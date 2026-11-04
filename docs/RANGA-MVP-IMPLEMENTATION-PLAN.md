@@ -148,7 +148,7 @@ Use Menya as a working example: study its behavior, edge cases, and past mistake
 - [ ] Create the Ranga release signing key and add it to the repository's secrets.
 - [ ] Study Menya's USSD, payment lifecycle, ledger, and beneficiary behavior as reference.
 - [ ] Verify each supported USSD menu on a physical device.
-- [ ] Design the domain model and SQLite schema for Ranga.
+- [x] Design the domain model and SQLite schema for Ranga ([RANGA-DATA-MODEL.md](./RANGA-DATA-MODEL.md)).
 - [ ] Establish a database backup and migration strategy for Ranga's own versions.
 - [ ] Introduce Ranga theme tokens and brand assets.
 
@@ -216,6 +216,7 @@ Balances derive from recorded opening positions and posted financial movements. 
 - Income increases and expense decreases applicable asset accounts.
 - Internal transfers adjust both accounts without changing net worth.
 - Archiving never destroys history.
+- Archiving removes the account from net worth, with a warning if it has a balance.
 
 ---
 

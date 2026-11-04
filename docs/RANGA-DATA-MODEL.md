@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed, for review |
+| Status | Approved |
 | Date | 4 November 2026 |
 | Covers | RAN-004 (schema design) and the model behind RAN-007 (ledger posting) |
 | Storage | Local SQLite, encrypted with SQLCipher |
@@ -380,7 +380,7 @@ Each change writes its status event, updates the intent, and posts any ledger en
 | Need | How |
 |---|---|
 | Account balance | `SUM(amount_minor)` of the account's entries, using `ix_entries_account` |
-| Net worth | Tracked asset and liability balances per currency. Archived accounts still count. |
+| Net worth | Tracked asset and liability balances per currency, excluding archived accounts. |
 | Different currencies | Shown separately. MVP has no exchange rates, so amounts in different currencies aren't added together. |
 | Activities | `transactions`, plus intents that aren't posted yet. A posted intent appears only as its transaction, so nothing shows twice. |
 | Activities amount | The entries on tracked accounts. Internal entries supply only the category label. |
@@ -439,6 +439,7 @@ CREATE INDEX ix_planned_due ON planned_payments (status, due_on);
 | Unresolved payments | Waiting, failed, and cancelled intents don't change any balance |
 | Reversals | Partial reversals work, and exceeding the original amount is rejected |
 | Own accounts | A payment to a tracked account posts as a transfer |
+| Archiving | An archived account leaves net worth, and its balance and history stay intact |
 | Recovery | An app restart at each payment status resumes correctly |
 | Reconciliation | All entries sum to zero per currency, and totals match after a restart |
 
@@ -462,12 +463,12 @@ Menya was read as a reference. No code or schema is shared.
 | Money in each currency's own smallest unit | RWF has no decimals, and MVP has no rate arithmetic needing extra precision |
 | Sync fields left out until sync is designed | Sync is optional and later. UUIDs and `updated_at` keep that path open. |
 
-## 10. Decisions to confirm
+## 10. Decisions
 
-| ID | Decision | Proposed default |
+| ID | Question | Decision |
 |---|---|---|
 | DM-1 | Non-RWF accounts in MVP | Allowed. Transfers between currencies ask for both amounts, and there are no exchange rates. |
 | DM-2 | Date on a user-reported payment | The time of the last USSD handoff, editable by the user |
 | DM-3 | Permanently erasing a beneficiary | Archive only in MVP. A privacy-driven erase is decided with the data protection review. |
-| DM-4 | Archiving an account with a balance | Allowed with a warning. It still counts toward net worth. |
+| DM-4 | Archiving an account with a balance | Allowed, with a warning that the balance will leave net worth. Its entries and history stay, and unarchiving restores it. |
 | DM-5 | Database encryption | SQLCipher from the first release, with the key in Android Keystore, because adding it later needs a data migration |
