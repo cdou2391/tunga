@@ -4,6 +4,7 @@ import 'package:ranga/accounts/accounts_screen.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/theme/ranga_theme.dart';
+import 'package:ranga/widgets/ranga_dropdown_field.dart';
 
 import '../support/test_database.dart';
 
@@ -59,13 +60,17 @@ void main() {
     await tester.pump();
   }
 
+  Finder dropdownField(String label) => find.byWidgetPredicate(
+    (widget) => widget is RangaDropdownField && widget.label == label,
+  );
+
   Future<void> choose(WidgetTester tester, String field, String option) async {
-    final finder = find.widgetWithText(DropdownButtonFormField<String>, field);
+    final finder = dropdownField(field);
     await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
     await tester.tap(finder);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(option).last);
+    await tester.tap(find.widgetWithText(MenuItemButton, option).last);
     await tester.pumpAndSettle();
   }
 
@@ -98,7 +103,7 @@ void main() {
 
       await enter(tester, 'Account name', 'My MoMo');
       await choose(tester, 'Provider', 'MTN MoMo');
-      await enter(tester, 'Opening balance (optional)', '200,000');
+      await enter(tester, 'Opening balance', '200,000');
       await tapText(tester, 'Add account');
 
       expect(find.text('My MoMo'), findsOneWidget);
@@ -117,6 +122,7 @@ void main() {
 
       await enter(tester, 'Account name', 'Airtel');
       await choose(tester, 'Provider', 'Airtel Money');
+      await enter(tester, 'Opening balance', '0');
       await tapText(tester, 'Add account');
 
       expect(ledger.accounts().single.fundingProvider, isNull);
@@ -130,6 +136,10 @@ void main() {
 
       expect(find.text('Enter a name for this account.'), findsOneWidget);
       expect(find.text('Choose a provider.'), findsOneWidget);
+      expect(
+        find.text('Enter what this account holds today, or 0 if it\'s empty.'),
+        findsOneWidget,
+      );
       expect(ledger.accounts(), isEmpty);
     });
 
@@ -140,11 +150,105 @@ void main() {
 
       await enter(tester, 'Account name', 'Wallet');
       await choose(tester, 'Provider', 'MTN MoMo');
-      await enter(tester, 'Opening balance (optional)', '10.50');
+      await enter(tester, 'Opening balance', '10.50');
       await tapText(tester, 'Add account');
 
       expect(find.text('Enter a valid amount in RWF.'), findsOneWidget);
       expect(ledger.accounts(), isEmpty);
+    });
+
+    testWidgets('a menu opens below its field, at the same width', (
+      tester,
+    ) async {
+      await useCompactPhone(tester);
+      await pumpScreen(tester);
+      await tapText(tester, 'Add account');
+
+      final field = dropdownField('Account type');
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+
+      final fieldBox = tester.getRect(field);
+      final item = tester.getRect(
+        find.widgetWithText(MenuItemButton, 'Bank account').last,
+      );
+      expect(item.top, greaterThanOrEqualTo(fieldBox.bottom));
+      expect(item.left, moreOrLessEquals(fieldBox.left, epsilon: 1));
+      expect(item.right, moreOrLessEquals(fieldBox.right, epsilon: 1));
+
+      final surrounding = tester.widgetList<Material>(
+        find.ancestor(
+          of: find.widgetWithText(MenuItemButton, 'Bank account').last,
+          matching: find.byType(Material),
+        ),
+      );
+      expect(
+        surrounding.map((material) => material.shape),
+        contains(
+          isA<RoundedRectangleBorder>().having(
+            (shape) => shape.borderRadius,
+            'borderRadius',
+            BorderRadius.circular(RangaSpacing.cardRadius),
+          ),
+        ),
+      );
+    });
+
+    testWidgets('back closes an open menu and keeps what was typed', (
+      tester,
+    ) async {
+      await useCompactPhone(tester);
+      await pumpScreen(tester);
+      await tapText(tester, 'Add account');
+      await enter(tester, 'Account name', 'Half finished');
+
+      await tester.tap(dropdownField('Account type'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(MenuItemButton, 'Savings'), findsWidgets);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MenuItemButton).hitTestable(), findsNothing);
+      expect(find.text('Half finished'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Half finished'), findsNothing);
+      expect(find.text('Add your first account'), findsOneWidget);
+    });
+
+    testWidgets('the app bar back button leaves the form', (tester) async {
+      await useCompactPhone(tester);
+      await pumpScreen(tester);
+      await tapText(tester, 'Add account');
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add your first account'), findsOneWidget);
+    });
+
+    testWidgets('dropdown fields match the white text fields', (tester) async {
+      await useCompactPhone(tester);
+      await pumpScreen(tester);
+      await tapText(tester, 'Add account');
+
+      final decorator = tester.widget<InputDecorator>(
+        find
+            .descendant(
+              of: dropdownField('Currency'),
+              matching: find.byType(InputDecorator),
+            )
+            .first,
+      );
+      final applied = decorator.decoration.applyDefaults(
+        Theme.of(tester.element(dropdownField('Currency')))
+            .inputDecorationTheme,
+      );
+      expect(applied.filled, isTrue);
+      expect(applied.fillColor, RangaColors.surface);
     });
 
     testWidgets('cash doesn\'t ask for an institution', (tester) async {
@@ -152,16 +256,14 @@ void main() {
       await pumpScreen(tester);
       await tapText(tester, 'Add account');
 
-      await tester.tap(find.text('Mobile money wallet'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Cash').last);
-      await tester.pumpAndSettle();
+      await choose(tester, 'Account type', 'Cash');
 
       expect(find.text('Provider'), findsNothing);
       expect(find.textContaining('Institution'), findsNothing);
       expect(find.textContaining('Last 4 digits'), findsNothing);
 
       await enter(tester, 'Account name', 'Pocket');
+      await enter(tester, 'Opening balance', '0');
       await tapText(tester, 'Add account');
 
       expect(ledger.accounts().single.type, TrackedAccountType.cash);
@@ -173,14 +275,11 @@ void main() {
       await pumpScreen(tester);
       await tapText(tester, 'Add account');
 
-      await tester.tap(find.text('Mobile money wallet'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Cash').last);
-      await tester.pumpAndSettle();
+      await choose(tester, 'Account type', 'Cash');
 
       await enter(tester, 'Account name', 'Dollars');
       await choose(tester, 'Currency', 'USD · US dollar');
-      await enter(tester, 'Opening balance (optional)', '12.50');
+      await enter(tester, 'Opening balance', '12.50');
       await tapText(tester, 'Add account');
 
       expect(ledger.accounts().single.balanceMinor, 1250);
@@ -265,6 +364,7 @@ void main() {
     testWidgets('never claims a wallet can pay yet', (tester) async {
       await useCompactPhone(tester);
       ledger.createAccount(
+        openingBalanceMinor: 0,
         name: 'MoMo',
         type: TrackedAccountType.mobileWallet,
         institution: 'MTN MoMo',
@@ -284,7 +384,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Edit account'));
       await tester.pumpAndSettle();
-      expect(find.text('Opening balance (optional)'), findsNothing);
+      expect(find.text('Opening balance'), findsNothing);
 
       await enter(tester, 'Account name', 'Main bank');
       await enter(tester, 'Last 4 digits (optional)', '4321');

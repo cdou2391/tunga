@@ -5,6 +5,7 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../theme/ranga_theme.dart';
+import '../widgets/ranga_dropdown_field.dart';
 import 'account_labels.dart';
 
 /// Adds a new account, or edits an existing account's details.
@@ -31,6 +32,23 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
   late String _currency;
   String? _walletProvider;
   bool _saving = false;
+
+  final MenuController _typeMenu = MenuController();
+  final MenuController _providerMenu = MenuController();
+  final MenuController _currencyMenu = MenuController();
+
+  /// Android's back button closes an open menu first, so it can't discard the
+  /// form by accident.
+  void _handleBack(bool didPop, Object? result) {
+    if (didPop) return;
+    for (final menu in [_typeMenu, _providerMenu, _currencyMenu]) {
+      if (menu.isOpen) {
+        menu.close();
+        return;
+      }
+    }
+    Navigator.of(context).pop();
+  }
 
   bool get _isEditing => widget.account != null;
 
@@ -83,16 +101,17 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
           maskedIdentifier: identifier.isEmpty ? null : identifier,
         );
       } else {
-        final opening = _opening.text.trim();
         widget.ledger.createAccount(
           name: _name.text,
           type: _type,
           currency: _currency,
           institution: institution,
           maskedIdentifier: identifier.isEmpty ? null : identifier,
-          openingBalanceMinor: opening.isEmpty
-              ? 0
-              : parseAmount(opening, _currency, allowNegative: true)!,
+          openingBalanceMinor: parseAmount(
+            _opening.text,
+            _currency,
+            allowNegative: true,
+          )!,
           fundingProvider:
               _type == TrackedAccountType.mobileWallet &&
                   _currency == 'RWF' &&
@@ -112,136 +131,148 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
   @override
   Widget build(BuildContext context) {
     const gap = SizedBox(height: RangaSpacing.screen);
-    return Scaffold(
-      appBar: AppBar(title: Text(_isEditing ? 'Edit account' : 'Add account')),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(RangaSpacing.screen),
-            children: [
-              if (_isEditing)
-                InputDecorator(
-                  decoration: const InputDecoration(labelText: 'Account type'),
-                  child: Text('${_type.label} · $_currency'),
-                )
-              else
-                DropdownButtonFormField<TrackedAccountType>(
-                  initialValue: _type,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Account type'),
-                  items: [
-                    for (final type in TrackedAccountType.values)
-                      DropdownMenuItem(value: type, child: Text(type.label)),
-                  ],
-                  onChanged: (value) => setState(() => _type = value!),
-                ),
-              gap,
-              TextFormField(
-                controller: _name,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'Account name'),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Enter a name for this account.'
-                    : null,
-              ),
-              if (_type.hasInstitution) ...[
-                gap,
-                if (_usesProviderList)
-                  DropdownButtonFormField<String>(
-                    initialValue: _walletProvider,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Provider'),
-                    items: [
-                      for (final provider in mobileWalletProviders)
-                        DropdownMenuItem(
-                          value: provider,
-                          child: Text(provider),
-                        ),
-                    ],
-                    onChanged: (value) =>
-                        setState(() => _walletProvider = value),
-                    validator: (value) =>
-                        value == null ? 'Choose a provider.' : null,
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: _handleBack,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_isEditing ? 'Edit account' : 'Add account'),
+        ),
+        body: SafeArea(
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(RangaSpacing.screen),
+              children: [
+                if (_isEditing)
+                  InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Account type',
+                    ),
+                    child: Text('${_type.label} · $_currency'),
                   )
                 else
-                  TextFormField(
-                    controller: _institution,
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(
-                      labelText: _type.requiresInstitution
-                          ? 'Institution'
-                          : 'Institution (optional)',
-                    ),
-                    validator: (value) =>
-                        _type.requiresInstitution &&
-                            (value == null || value.trim().isEmpty)
-                        ? 'Enter where this account is held.'
-                        : null,
+                  RangaDropdownField<TrackedAccountType>(
+                    label: 'Account type',
+                    menuController: _typeMenu,
+                    value: _type,
+                    entries: {
+                      for (final type in TrackedAccountType.values)
+                        type: type.label,
+                    },
+                    onSelected: (value) {
+                      if (value != null) setState(() => _type = value);
+                    },
                   ),
-              ],
-              if (_type.hasIdentifier) ...[
                 gap,
                 TextFormField(
-                  controller: _identifier,
-                  keyboardType: TextInputType.number,
+                  controller: _name,
+                  textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.next,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(4),
-                  ],
-                  decoration: const InputDecoration(
-                    labelText: 'Last 4 digits (optional)',
-                    helperText: 'Helps you tell similar accounts apart.',
-                  ),
+                  decoration: const InputDecoration(labelText: 'Account name'),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Enter a name for this account.'
+                      : null,
                 ),
-              ],
-              if (!_isEditing) ...[
-                gap,
-                DropdownButtonFormField<String>(
-                  initialValue: _currency,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Currency'),
-                  items: [
-                    for (final currency in supportedCurrencies)
-                      DropdownMenuItem(
-                        value: currency.code,
-                        child: Text('${currency.code} · ${currency.name}'),
+                if (_type.hasInstitution) ...[
+                  gap,
+                  if (_usesProviderList)
+                    RangaDropdownField<String>(
+                      label: 'Provider',
+                      menuController: _providerMenu,
+                      value: _walletProvider,
+                      entries: {
+                        for (final provider in mobileWalletProviders)
+                          provider: provider,
+                      },
+                      onSelected: (value) =>
+                          setState(() => _walletProvider = value),
+                      validator: (value) =>
+                          value == null ? 'Choose a provider.' : null,
+                    )
+                  else
+                    TextFormField(
+                      controller: _institution,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      decoration: InputDecoration(
+                        labelText: _type.requiresInstitution
+                            ? 'Institution'
+                            : 'Institution (optional)',
                       ),
-                  ],
-                  onChanged: (value) => setState(() => _currency = value!),
-                ),
-                gap,
-                TextFormField(
-                  controller: _opening,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    signed: true,
-                    decimal: true,
+                      validator: (value) =>
+                          _type.requiresInstitution &&
+                              (value == null || value.trim().isEmpty)
+                          ? 'Enter where this account is held.'
+                          : null,
+                    ),
+                ],
+                if (_type.hasIdentifier) ...[
+                  gap,
+                  TextFormField(
+                    controller: _identifier,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.next,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(4),
+                    ],
+                    decoration: const InputDecoration(
+                      labelText: 'Last 4 digits (optional)',
+                      helperText: 'Helps you tell similar accounts apart.',
+                    ),
                   ),
-                  decoration: InputDecoration(
-                    labelText: 'Opening balance (optional)',
-                    prefixText: '$_currency ',
-                    helperText: 'What this account holds today.',
-                    helperMaxLines: 2,
+                ],
+                if (!_isEditing) ...[
+                  gap,
+                  RangaDropdownField<String>(
+                    label: 'Currency',
+                    menuController: _currencyMenu,
+                    value: _currency,
+                    entries: {
+                      for (final currency in supportedCurrencies)
+                        currency.code: '${currency.code} · ${currency.name}',
+                    },
+                    onSelected: (value) {
+                      if (value != null) setState(() => _currency = value);
+                    },
                   ),
-                  validator: (value) {
-                    final text = value?.trim() ?? '';
-                    if (text.isEmpty) return null;
-                    return parseAmount(text, _currency, allowNegative: true) ==
-                            null
-                        ? 'Enter a valid amount in $_currency.'
-                        : null;
-                  },
+                  gap,
+                  TextFormField(
+                    controller: _opening,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      signed: true,
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Opening balance',
+                      prefixText: '$_currency ',
+                      helperText: 'What this account holds today. Enter 0 if it\'s empty.',
+                      helperMaxLines: 2,
+                    ),
+                    validator: (value) {
+                      final text = value?.trim() ?? '';
+                      if (text.isEmpty) {
+                        return 'Enter what this account holds today, or 0 if it\'s empty.';
+                      }
+                      return parseAmount(
+                                text,
+                                _currency,
+                                allowNegative: true,
+                              ) ==
+                              null
+                          ? 'Enter a valid amount in $_currency.'
+                          : null;
+                    },
+                  ),
+                ],
+                const SizedBox(height: RangaSpacing.screen * 1.5),
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: Text(_isEditing ? 'Save changes' : 'Add account'),
                 ),
               ],
-              const SizedBox(height: RangaSpacing.screen * 1.5),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: Text(_isEditing ? 'Save changes' : 'Add account'),
-              ),
-            ],
+            ),
           ),
         ),
       ),

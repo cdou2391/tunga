@@ -112,6 +112,7 @@ void main() {
     test('a zero opening balance posts nothing', () {
       final before = entryCount();
       final empty = ledger.createAccount(
+        openingBalanceMinor: 0,
         name: 'Cash',
         type: TrackedAccountType.cash,
       );

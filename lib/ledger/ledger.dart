@@ -46,7 +46,7 @@ class Ledger {
     required String name,
     required TrackedAccountType type,
     String currency = 'RWF',
-    int openingBalanceMinor = 0,
+    required int openingBalanceMinor,
     String? institution,
     String? maskedIdentifier,
     String? fundingProvider,

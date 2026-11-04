@@ -189,7 +189,7 @@ Design the account model so credit-card and loan accounts can be added without a
 | Account type | Required |
 | Institution/provider | Required where applicable |
 | Currency | Required; default RWF |
-| Opening balance | Optional; default zero |
+| Opening balance | Required; enter 0 for an empty account |
 | Identifier | Optional unless required by payment integration |
 | Color/icon | Optional |
 

@@ -33,6 +33,7 @@ void main() {
 
   test('a name is stored without surrounding spaces', () {
     final id = ledger.createAccount(
+      openingBalanceMinor: 0,
       name: '  Wallet  ',
       type: TrackedAccountType.cash,
     );
@@ -59,6 +60,7 @@ void main() {
 
   test('a tracked account isn\'t automatically payment-eligible', () {
     final id = ledger.createAccount(
+      openingBalanceMinor: 0,
       name: 'Bank',
       type: TrackedAccountType.bank,
     );
@@ -157,6 +159,7 @@ void main() {
 
     test('a fee in the same transaction is one line with the full amount', () {
       final wallet = ledger.createAccount(
+        openingBalanceMinor: 0,
         name: 'Wallet',
         type: TrackedAccountType.cash,
       );
@@ -177,6 +180,7 @@ void main() {
         openingBalanceMinor: 1000,
       );
       final cash = ledger.createAccount(
+        openingBalanceMinor: 0,
         name: 'Cash',
         type: TrackedAccountType.cash,
       );
