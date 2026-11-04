@@ -42,6 +42,12 @@ void main() {
   }
 
   Future<void> tapText(WidgetTester tester, String label) async {
+    // Some actions live in the account screen's menu.
+    if (find.text(label).evaluate().isEmpty &&
+        find.byTooltip('More actions').evaluate().isNotEmpty) {
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+    }
     // A form's title can share its button's text, so prefer the button.
     final button = find.widgetWithText(FilledButton, label);
     final finder = button.evaluate().isNotEmpty
@@ -627,8 +633,8 @@ void main() {
       expect(right, moreOrLessEquals(328, epsilon: 2));
 
       await tapText(tester, 'Bank');
-      final history = tester.getTopRight(find.text('+RWF 500,000')).dx;
-      expect(history, moreOrLessEquals(344, epsilon: 2));
+      final history = tester.getTopRight(find.text('+ RWF 500,000')).dx;
+      expect(history, moreOrLessEquals(332, epsilon: 2));
     });
 
     testWidgets('doesn\'t overflow at large text on a compact phone', (
@@ -658,7 +664,7 @@ void main() {
 
       expect(find.text('Tracked balance'), findsOneWidget);
       expect(find.text('Opening balance'), findsOneWidget);
-      expect(find.text('+RWF 500,000'), findsOneWidget);
+      expect(find.text('+ RWF 500,000'), findsOneWidget);
     });
 
     testWidgets('says a bank account is tracking only', (tester) async {
@@ -696,7 +702,7 @@ void main() {
       await pumpScreen(tester);
       await tapText(tester, 'Bank');
 
-      await tester.tap(find.byTooltip('Edit account'));
+      await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
       expect(find.text('Opening balance'), findsNothing);
 
@@ -728,8 +734,8 @@ void main() {
 
       expect(ledger.accounts().single.balanceMinor, 497000);
       expect(find.text('Balance adjustment'), findsOneWidget);
-      expect(find.text('-RWF 3,000'), findsOneWidget);
-      expect(find.text('+RWF 500,000'), findsOneWidget);
+      expect(find.text('- RWF 3,000'), findsOneWidget);
+      expect(find.text('+ RWF 500,000'), findsOneWidget);
       expect(ledger.integrityProblems(), isEmpty);
     });
 
@@ -800,7 +806,7 @@ void main() {
       await tapText(tester, 'Unarchive account');
 
       expect(ledger.netWorth(), {'RWF': 600000});
-      expect(find.text('Adjust balance'), findsOneWidget);
+      expect(find.byTooltip('More actions'), findsOneWidget);
     });
   });
 }

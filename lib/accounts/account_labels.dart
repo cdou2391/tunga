@@ -55,6 +55,18 @@ extension TransactionTypeLabels on TransactionType {
     TransactionType.reversal => 'Reversal',
     TransactionType.fee => 'Fee',
   };
+
+  IconData get icon => switch (this) {
+    TransactionType.income => Icons.file_download_outlined,
+    TransactionType.expense => Icons.shopping_cart_outlined,
+    TransactionType.payment => Icons.send_outlined,
+    TransactionType.transfer => Icons.swap_horiz,
+    TransactionType.openingBalance => Icons.flag_outlined,
+    TransactionType.adjustment => Icons.tune,
+    TransactionType.refund => Icons.undo,
+    TransactionType.reversal => Icons.undo,
+    TransactionType.fee => Icons.receipt_long_outlined,
+  };
 }
 
 /// The account's subtitle, such as `MTN MoMo •• 1234`.
