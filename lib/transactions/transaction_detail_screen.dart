@@ -128,96 +128,256 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     if (mounted) _reload();
   }
 
+  /// A row's value for an account, with its last digits when it has them.
+  String _accountValue(String accountId, String accountName) {
+    final digits = widget.ledger.account(accountId).maskedIdentifier;
+    return digits == null ? accountName : '$accountName •• $digits';
+  }
+
+  /// The rows that say which accounts this touched.
+  List<Widget> _accountRows(ActivityItem item) {
+    final seen = <String>{};
+    final lines = [
+      for (final line in item.lines)
+        if (seen.add(line.accountId)) line,
+    ];
+    if (_movesMoneyBetweenAccounts(item)) {
+      final from = lines.firstWhere((line) => line.amountMinor < 0);
+      final to = lines.firstWhere((line) => line.amountMinor > 0);
+      return [
+        _DetailRow(
+          icon: Icons.north_east,
+          label: 'From account',
+          value: _accountValue(from.accountId, from.accountName),
+        ),
+        _DetailRow(
+          icon: Icons.south_west,
+          label: 'To account',
+          value: _accountValue(to.accountId, to.accountName),
+        ),
+      ];
+    }
+    final label = switch (item.type) {
+      TransactionType.expense ||
+      TransactionType.payment ||
+      TransactionType.fee => 'Paid from account',
+      TransactionType.income => 'Received in account',
+      _ => 'Account',
+    };
+    return [
+      for (final line in lines)
+        _DetailRow(
+          icon: Icons.account_balance_wallet_outlined,
+          label: label,
+          value: _accountValue(line.accountId, line.accountName),
+        ),
+    ];
+  }
+
+  bool _movesMoneyBetweenAccounts(ActivityItem item) =>
+      item.lines.any((line) => line.amountMinor < 0) &&
+      item.lines.any((line) => line.amountMinor > 0);
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final item = _item;
-    final accounts = item.lines
-        .map((line) => line.accountName)
-        .toSet()
-        .join(' to ');
+    final currency = _options.currency;
     final fee = item.lines
         .where((line) => line.isFee)
         .fold(0, (total, line) => total + line.amountMinor.abs());
-    final currency = _options.currency;
+    final principal = item.lines
+        .where((line) => !line.isFee)
+        .fold(0, (total, line) => total + line.amountMinor.abs());
+    final description = item.description?.trim() ?? '';
+    final title = itemTitle(item);
+    final subtitle = _hasCategory && item.categoryName != null
+        ? item.categoryName!
+        : item.type.label;
+    final menuActions = <(String, VoidCallback)>[
+      if (_hasCategory) ('Change category', _changeCategory),
+      if (_options.canRefund)
+        ('Record a refund', () => _correct(isRefund: true)),
+      if (_options.canReverse)
+        ('Reverse transaction', () => _correct(isRefund: false)),
+    ];
     return Scaffold(
-      appBar: AppBar(title: Text(item.type.label)),
+      appBar: AppBar(
+        leadingWidth: 64,
+        leading: Center(
+          child: BackButton(
+            style: IconButton.styleFrom(
+              backgroundColor: RangaColors.darkEvergreen,
+              foregroundColor: Colors.white,
+            ),
+          ),
+        ),
+        titleSpacing: 0,
+        title: Text(
+          '${item.type.label} details',
+          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        actions: [
+          if (menuActions.isNotEmpty)
+            PopupMenuButton<VoidCallback>(
+              tooltip: 'More actions',
+              color: RangaColors.surface,
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+              ),
+              onSelected: (action) => action(),
+              itemBuilder: (_) => [
+                for (final (label, action) in menuActions)
+                  PopupMenuItem(value: action, child: Text(label)),
+              ],
+            ),
+          const SizedBox(width: RangaSpacing.fine),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            RangaSpacing.screen,
+            RangaSpacing.base,
+            RangaSpacing.screen,
+            RangaSpacing.base,
+          ),
+          child: OutlinedButton.icon(
+            onPressed: _editDetails,
+            icon: const Icon(Icons.edit_outlined, color: RangaColors.primary),
+            label: const Text('Edit'),
+          ),
+        ),
+      ),
       body: SafeArea(
+        bottom: false,
         child: ListView(
           padding: const EdgeInsets.all(RangaSpacing.screen),
           children: [
-            Text(
-              itemTitle(item),
-              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: RangaSpacing.fine),
-            Text(
-              itemAmount(item),
-              style: text.headlineMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: itemIsPositive(item) ? RangaColors.positive : null,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-            const SizedBox(height: RangaSpacing.screen),
-            Card(
+            CustomPaint(
+              painter: const _ReceiptPainter(),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: RangaSpacing.screen,
-                  vertical: RangaSpacing.base,
+                padding: const EdgeInsets.fromLTRB(
+                  RangaSpacing.screen,
+                  RangaSpacing.screen * 1.5,
+                  RangaSpacing.screen,
+                  RangaSpacing.screen * 1.5,
                 ),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _DetailRow('Date', formatDate(item.occurredAt)),
-                    _DetailRow(
-                      item.type == TransactionType.transfer
-                          ? 'Accounts'
-                          : 'Account',
-                      accounts,
+                    IntrinsicHeight(
+                      child: Row(
+                        children: [
+                          _RowIcon(icon: item.type.icon, size: 56),
+                          const VerticalDivider(
+                            width: RangaSpacing.screen * 1.5,
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  title,
+                                  style: text.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  subtitle,
+                                  style: text.bodyMedium?.copyWith(
+                                    color: RangaColors.secondaryText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    if (_hasCategory && item.categoryName != null)
-                      _DetailRow('Category', item.categoryName!),
+                    const SizedBox(height: RangaSpacing.screen),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: RangaSpacing.base,
+                      runSpacing: RangaSpacing.base,
+                      children: [
+                        Text(
+                          itemAmount(item),
+                          style: text.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: itemIsPositive(item)
+                                ? RangaColors.positive
+                                : null,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        _SourceChip(label: item.evidence.label),
+                      ],
+                    ),
+                    const SizedBox(height: RangaSpacing.base),
+                    const Divider(),
+                    const SizedBox(height: RangaSpacing.fine),
+                    _DetailRow(
+                      icon: Icons.calendar_today_outlined,
+                      label: 'Date and time',
+                      value: formatDateTime(item.occurredAt),
+                    ),
+                    ..._accountRows(item),
                     if (item.counterpartyName != null)
-                      _DetailRow('Paid to', item.counterpartyName!),
-                    if (fee > 0) _DetailRow('Fee', formatMoney(fee, currency)),
-                    if (item.description?.trim().isNotEmpty ?? false)
-                      _DetailRow('Description', item.description!),
-                    _DetailRow('Source', item.evidence.label),
+                      _DetailRow(
+                        icon: Icons.person_outline,
+                        label: 'Paid to',
+                        value: item.counterpartyName!,
+                      ),
+                    if (item.counterpartyIdentifier != null)
+                      _DetailRow(
+                        icon: Icons.tag,
+                        label: 'Destination',
+                        value: item.counterpartyIdentifier!,
+                      ),
+                    if (description.isNotEmpty && description != title)
+                      _DetailRow(
+                        icon: Icons.description_outlined,
+                        label: 'Description',
+                        value: description,
+                      ),
                     if (item.reversedMinor > 0)
                       _DetailRow(
-                        'Corrected',
-                        formatMoney(item.reversedMinor, currency),
+                        icon: Icons.undo,
+                        label: 'Corrected',
+                        value: formatMoney(item.reversedMinor, currency),
                       ),
+                    if (fee > 0) ...[
+                      const SizedBox(height: RangaSpacing.base),
+                      _AmountLine('Amount', formatMoney(principal, currency)),
+                      _AmountLine('Fee', formatMoney(fee, currency)),
+                      const SizedBox(height: RangaSpacing.fine),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: RangaSpacing.base,
+                        ),
+                        decoration: BoxDecoration(
+                          color: RangaColors.iconTint,
+                          borderRadius: BorderRadius.circular(
+                            RangaSpacing.base + 2,
+                          ),
+                        ),
+                        child: _AmountLine(
+                          'Total',
+                          itemAmount(item),
+                          isTotal: true,
+                          padding: EdgeInsets.zero,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: RangaSpacing.screen),
-            OutlinedButton(
-              onPressed: _editDetails,
-              child: const Text('Edit details'),
-            ),
-            if (_hasCategory) ...[
-              const SizedBox(height: RangaSpacing.base),
-              OutlinedButton(
-                onPressed: _changeCategory,
-                child: const Text('Change category'),
-              ),
-            ],
-            if (_options.canRefund) ...[
-              const SizedBox(height: RangaSpacing.base),
-              OutlinedButton(
-                onPressed: () => _correct(isRefund: true),
-                child: const Text('Record a refund'),
-              ),
-            ],
-            if (_options.canReverse) ...[
-              const SizedBox(height: RangaSpacing.base),
-              OutlinedButton(
-                onPressed: () => _correct(isRefund: false),
-                child: const Text('Reverse transaction'),
-              ),
-            ],
             if (_corrections.isNotEmpty) ...[
               const SizedBox(height: RangaSpacing.screen),
               Text(
@@ -251,37 +411,224 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   }
 }
 
-class _DetailRow extends StatelessWidget {
-  const _DetailRow(this.label, this.value);
+/// A receipt's outline: rounded corners, with small notches along the top and
+/// bottom edges.
+class _ReceiptPainter extends CustomPainter {
+  const _ReceiptPainter();
 
+  static const double _corner = RangaSpacing.cardRadius;
+  static const double _notchRadius = 4;
+  static const double _notchSpacing = 18;
+
+  Path _outline(Size size) {
+    final path = Path()..moveTo(_corner, 0);
+    final usable = size.width - _corner * 2;
+    final count = (usable / _notchSpacing).floor();
+    final step = count > 0 ? usable / count : usable;
+
+    for (var i = 0; i < count; i++) {
+      final center = _corner + step * (i + 0.5);
+      path
+        ..lineTo(center - _notchRadius, 0)
+        ..arcToPoint(
+          Offset(center + _notchRadius, 0),
+          radius: const Radius.circular(_notchRadius),
+          clockwise: false,
+        );
+    }
+    path
+      ..lineTo(size.width - _corner, 0)
+      ..arcToPoint(
+        Offset(size.width, _corner),
+        radius: const Radius.circular(_corner),
+      )
+      ..lineTo(size.width, size.height - _corner)
+      ..arcToPoint(
+        Offset(size.width - _corner, size.height),
+        radius: const Radius.circular(_corner),
+      );
+    for (var i = count - 1; i >= 0; i--) {
+      final center = _corner + step * (i + 0.5);
+      path
+        ..lineTo(center + _notchRadius, size.height)
+        ..arcToPoint(
+          Offset(center - _notchRadius, size.height),
+          radius: const Radius.circular(_notchRadius),
+          clockwise: false,
+        );
+    }
+    return path
+      ..lineTo(_corner, size.height)
+      ..arcToPoint(
+        Offset(0, size.height - _corner),
+        radius: const Radius.circular(_corner),
+      )
+      ..lineTo(0, _corner)
+      ..arcToPoint(
+        const Offset(_corner, 0),
+        radius: const Radius.circular(_corner),
+      )
+      ..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = _outline(size);
+    canvas
+      ..drawPath(path, Paint()..color = RangaColors.surface)
+      ..drawPath(
+        path,
+        Paint()
+          ..color = RangaColors.border
+          ..style = PaintingStyle.stroke,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_ReceiptPainter oldDelegate) => false;
+}
+
+class _RowIcon extends StatelessWidget {
+  const _RowIcon({required this.icon, this.size = 36});
+
+  final IconData icon;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: RangaColors.iconTint,
+        borderRadius: BorderRadius.circular(RangaSpacing.base + 2),
+      ),
+      child: Icon(icon, color: RangaColors.primary, size: size * 0.55),
+    );
+  }
+}
+
+class _SourceChip extends StatelessWidget {
+  const _SourceChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: RangaSpacing.fine,
+      ),
+      decoration: BoxDecoration(
+        color: RangaColors.iconTint,
+        borderRadius: BorderRadius.circular(100),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.check_circle_outline,
+            size: 16,
+            color: RangaColors.primary,
+          ),
+          const SizedBox(width: RangaSpacing.fine),
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: RangaColors.primary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final labelText = Text(
+      label,
+      style: text.bodyMedium?.copyWith(color: RangaColors.secondaryText),
+    );
+    final valueStyle = text.bodyMedium?.copyWith(fontWeight: FontWeight.w600);
+    // Two columns can't hold a whole word at large text, so stack them.
+    final isStacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: RangaSpacing.base),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 2,
-            child: Text(
-              label,
-              style: text.bodyMedium?.copyWith(
-                color: RangaColors.secondaryText,
-              ),
+      padding: const EdgeInsets.symmetric(vertical: RangaSpacing.fine + 2),
+      child: isStacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _RowIcon(icon: icon),
+                const SizedBox(height: RangaSpacing.fine),
+                labelText,
+                Text(value, style: valueStyle),
+              ],
+            )
+          : Row(
+              children: [
+                _RowIcon(icon: icon),
+                const SizedBox(width: 12),
+                Expanded(child: labelText),
+                const SizedBox(width: RangaSpacing.base),
+                Expanded(
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.end,
+                    style: valueStyle,
+                  ),
+                ),
+              ],
             ),
-          ),
+    );
+  }
+}
+
+class _AmountLine extends StatelessWidget {
+  const _AmountLine(
+    this.label,
+    this.value, {
+    this.isTotal = false,
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: 12,
+      vertical: RangaSpacing.fine,
+    ),
+  });
+
+  final String label;
+  final String value;
+  final bool isTotal;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(
+      color: isTotal ? RangaColors.primary : RangaColors.secondaryText,
+      fontWeight: isTotal ? FontWeight.w700 : null,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return Padding(
+      padding: padding,
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: style)),
           const SizedBox(width: RangaSpacing.base),
           Expanded(
-            flex: 3,
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: text.bodyMedium,
-            ),
+            child: Text(value, textAlign: TextAlign.end, style: style),
           ),
         ],
       ),

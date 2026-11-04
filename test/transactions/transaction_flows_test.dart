@@ -80,7 +80,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> tapButton(WidgetTester tester, String label) async {
+    // Corrections live in the transaction screen's menu.
+    if (find.text(label).evaluate().isEmpty &&
+        find.byTooltip('More actions').evaluate().isNotEmpty) {
+      await openMenu(tester);
+    }
     await tester.tap(find.text(label).last);
     await tester.pumpAndSettle();
   }
@@ -322,18 +332,19 @@ void main() {
     testWidgets('shows what happened and where it came from', (tester) async {
       await pump(tester, screen());
 
-      expect(find.text('Moto'), findsNWidgets(2));
+      expect(find.text('Moto'), findsOneWidget);
       expect(find.text('- RWF 5,000'), findsOneWidget);
       expect(find.text('Transport'), findsOneWidget);
       expect(find.text('Wallet'), findsOneWidget);
-      expect(find.text('10 Nov 2026'), findsOneWidget);
+      expect(find.textContaining('10 Nov 2026, '), findsOneWidget);
+      expect(find.text('Expense details'), findsOneWidget);
       expect(find.text('Recorded by you'), findsOneWidget);
     });
 
     testWidgets('editing the description keeps the amount', (tester) async {
       await pump(tester, screen());
 
-      await tapButton(tester, 'Edit details');
+      await tapButton(tester, 'Edit');
       await tester.enterText(
         find.widgetWithText(TextField, 'Description'),
         'Moto to town',
@@ -388,8 +399,10 @@ void main() {
       await tapButton(tester, 'Reverse');
 
       expect(ledger.balanceOf(wallet), 100000);
+      await openMenu(tester);
       expect(find.text('Reverse transaction'), findsNothing);
       expect(find.text('Record a refund'), findsNothing);
+      expect(find.text('Change category'), findsOneWidget);
     });
 
     testWidgets('a refund is recorded as a refund', (tester) async {
@@ -412,9 +425,14 @@ void main() {
       );
       await pump(tester, screen(id));
 
+      expect(find.text('Transfer details'), findsOneWidget);
+      expect(find.text('Bank to Wallet'), findsOneWidget);
+      expect(find.text('From account'), findsOneWidget);
+      expect(find.text('To account'), findsOneWidget);
+      await openMenu(tester);
       expect(find.text('Change category'), findsNothing);
       expect(find.text('Record a refund'), findsNothing);
-      expect(find.text('Bank to Wallet'), findsNWidgets(2));
+      expect(find.text('Reverse transaction'), findsOneWidget);
     });
 
     testWidgets('reversing a transfer shows the amount moved, not zero', (
@@ -437,6 +455,91 @@ void main() {
       expect(ledger.balanceOf(wallet), 95000);
     });
 
+    testWidgets('shows the last digits of the account when saved', (
+      tester,
+    ) async {
+      ledger.updateAccount(
+        accountId: wallet,
+        name: 'Wallet',
+        institution: 'MTN MoMo',
+        maskedIdentifier: '3783',
+      );
+      await pump(tester, screen());
+
+      expect(find.text('Wallet •• 3783'), findsOneWidget);
+      expect(find.text('Paid from account'), findsOneWidget);
+    });
+
+    testWidgets('a payment shows who was paid and adds up its fee', (
+      tester,
+    ) async {
+      final id = ledger.recordManualPayment(
+        accountId: wallet,
+        amountMinor: 50000,
+        feeMinor: 250,
+        counterpartyName: 'Annette',
+        idempotencyKey: 'payment',
+      );
+      await pump(tester, screen(id));
+
+      expect(find.text('Payment details'), findsOneWidget);
+      expect(find.text('Paid to'), findsOneWidget);
+      expect(find.text('RWF 50,000'), findsOneWidget);
+      expect(find.text('RWF 250'), findsOneWidget);
+      expect(find.text('- RWF 50,250'), findsNWidgets(2));
+      // The recipient heads the receipt, above the Paid to row.
+      expect(find.text('Annette'), findsNWidgets(2));
+      // Amounts line up on the right edge of the receipt.
+      final amountRight = tester.getTopRight(find.text('RWF 50,000')).dx;
+      final totalRight = tester.getTopRight(find.text('RWF 250')).dx;
+      expect(amountRight, totalRight);
+      expect(amountRight, greaterThan(280));
+    });
+
+    testWidgets('never shows data Ranga does not save', (tester) async {
+      await pump(tester, screen());
+
+      for (final label in [
+        'Items',
+        'Subtotal',
+        'Tags',
+        'Payment method',
+        'Reference ID',
+        'Save receipt',
+        'Completed',
+      ]) {
+        expect(find.text(label), findsNothing);
+      }
+    });
+
+    testWidgets('fits a compact phone', (tester) async {
+      await pump(tester, screen(), height: 780);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Edit'), findsOneWidget);
+    });
+
+    testWidgets('fits a compact phone at large text', (tester) async {
+      final id = ledger.recordManualPayment(
+        accountId: wallet,
+        amountMinor: 999999999,
+        feeMinor: 250,
+        counterpartyName: 'A recipient with a long name',
+        description: 'A description long enough to need several lines',
+        idempotencyKey: 'long',
+      );
+      await pump(tester, screen(id), textScale: 2, height: 780);
+
+      expect(tester.takeException(), isNull);
+
+      // A label sits above its value, so it keeps the whole width.
+      final label = tester.getRect(find.text('Paid to'));
+      final value = tester.getRect(
+        find.text('A recipient with a long name').last,
+      );
+      expect(label.bottom, lessThanOrEqualTo(value.top));
+    });
+
     testWidgets('a correction offers no further corrections', (tester) async {
       final reversal = ledger.reverse(
         transactionId: expense,
@@ -444,7 +547,7 @@ void main() {
       );
       await pump(tester, screen(reversal));
 
-      expect(find.text('Reverse transaction'), findsNothing);
+      expect(find.byTooltip('More actions'), findsNothing);
     });
   });
 

@@ -91,6 +91,14 @@ const List<String> _months = [
   'Dec',
 ];
 
+/// A date and time in the device's time zone, such as `4 Nov 2026, 14:27`.
+String formatDateTime(DateTime value) {
+  final local = value.toLocal();
+  final hour = local.hour.toString().padLeft(2, '0');
+  final minute = local.minute.toString().padLeft(2, '0');
+  return '${formatDate(local)}, $hour:$minute';
+}
+
 /// A date in the device's time zone, such as `4 Nov 2026`.
 String formatDate(DateTime value) {
   final local = value.toLocal();

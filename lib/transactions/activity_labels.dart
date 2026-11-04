@@ -15,8 +15,8 @@ String activityTitle({
   String? categoryName,
   String? transferTitle,
 }) =>
-    _clean(description) ??
     _clean(counterpartyName) ??
+    _clean(description) ??
     (type == TransactionType.transfer ? transferTitle : null) ??
     ((type == TransactionType.income ||
             type == TransactionType.expense ||
