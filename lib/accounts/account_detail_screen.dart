@@ -25,6 +25,14 @@ class AccountDetailScreen extends StatefulWidget {
 }
 
 class _AccountDetailScreenState extends State<AccountDetailScreen> {
+  /// Less side padding, so labels fit on one line at half the screen's width.
+  static final ButtonStyle _sideBySideButton = OutlinedButton.styleFrom(
+    padding: const EdgeInsets.symmetric(
+      horizontal: RangaSpacing.base,
+      vertical: RangaSpacing.base,
+    ),
+  );
+
   late TrackedAccount _account;
   List<AccountActivity> _activity = const [];
 
@@ -191,17 +199,36 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                 onPressed: _unarchive,
                 child: const Text('Unarchive account'),
               )
-            else ...[
-              OutlinedButton(
-                onPressed: _adjust,
-                child: const Text('Adjust balance'),
+            else
+              // Equal height, so they still match if large text wraps one.
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: _sideBySideButton,
+                        onPressed: _adjust,
+                        child: const Text(
+                          'Adjust balance',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: RangaSpacing.base),
+                    Expanded(
+                      child: OutlinedButton(
+                        style: _sideBySideButton,
+                        onPressed: _archive,
+                        child: const Text(
+                          'Archive account',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: RangaSpacing.base),
-              OutlinedButton(
-                onPressed: _archive,
-                child: const Text('Archive account'),
-              ),
-            ],
             const SizedBox(height: RangaSpacing.screen * 1.5),
             Text('History', style: text.titleMedium),
             const SizedBox(height: RangaSpacing.base),
