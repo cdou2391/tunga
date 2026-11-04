@@ -60,6 +60,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Lets a development build sit beside an installed release.
+            applicationIdSuffix = ".debug"
+        }
         release {
             if (hasReleaseKey) {
                 signingConfig = signingConfigs.getByName("release")

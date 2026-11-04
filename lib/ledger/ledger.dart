@@ -1,0 +1,977 @@
+import 'package:sqlite3/sqlite3.dart';
+import 'package:uuid/uuid.dart';
+
+import 'ledger_types.dart';
+
+const String _openingBalances = 'system:opening_balances';
+const String _balanceAdjustments = 'system:balance_adjustments';
+const String _currencyExchange = 'system:currency_exchange';
+const String _uncategorizedIncome = 'system:uncategorized_income';
+const String _uncategorizedExpense = 'system:uncategorized_expense';
+const String _fees = 'system:fees';
+
+class _NewEntry {
+  const _NewEntry(
+    this.accountId,
+    this.amountMinor,
+    this.currency, {
+    this.isFee = false,
+  });
+
+  final String accountId;
+  final int amountMinor;
+  final String currency;
+  final bool isFee;
+}
+
+/// Posts financial movements and reads balances.
+///
+/// This class owns the accounting rules. Each `idempotencyKey` identifies one
+/// user action: repeating a call with the same key returns the original
+/// transaction and posts nothing new. Create the key when a form opens, so a
+/// double tap or a retry can't post twice.
+class Ledger {
+  Ledger(this._db, {DateTime Function()? now, String Function()? newId})
+    : _now = now ?? DateTime.now,
+      _newId = newId ?? const Uuid().v7;
+
+  final Database _db;
+  final DateTime Function() _now;
+  final String Function() _newId;
+
+  // ---------------------------------------------------------------- Accounts
+
+  /// Creates a tracked asset account and posts its opening balance once.
+  String createAccount({
+    required String name,
+    required TrackedAccountType type,
+    String currency = 'RWF',
+    int openingBalanceMinor = 0,
+    String? institution,
+    String? maskedIdentifier,
+    DateTime? openedAt,
+  }) {
+    final id = _newId();
+    final at = _timestamp();
+    _inTransaction(() {
+      _db.execute(
+        'INSERT INTO ledger_accounts (id, kind, name, currency, created_at) '
+        'VALUES (?, ?, ?, ?, ?)',
+        [id, LedgerAccountKind.asset.wire, name, currency, at],
+      );
+      _db.execute(
+        'INSERT INTO tracked_accounts (ledger_account_id, account_type, '
+        'institution, masked_identifier, updated_at) VALUES (?, ?, ?, ?, ?)',
+        [id, type.wire, institution, maskedIdentifier, at],
+      );
+      if (openingBalanceMinor != 0) {
+        _post(
+          type: TransactionType.openingBalance,
+          occurredAt: openedAt,
+          idempotencyKey: 'opening:$id',
+          entries: [
+            _NewEntry(id, openingBalanceMinor, currency),
+            _NewEntry(_openingBalances, -openingBalanceMinor, currency),
+          ],
+        );
+      }
+    });
+    return id;
+  }
+
+  /// Archives an account. Its balance leaves net worth, and its history stays.
+  void archiveAccount(String accountId) {
+    final account = _trackedRow(accountId);
+    if (account['archived_at'] != null) {
+      throw const LedgerException(
+        LedgerErrorCode.accountAlreadyArchived,
+        'This account is already archived.',
+      );
+    }
+    _setArchived(accountId, _timestamp());
+  }
+
+  void unarchiveAccount(String accountId) {
+    final account = _trackedRow(accountId);
+    if (account['archived_at'] == null) {
+      throw const LedgerException(
+        LedgerErrorCode.accountNotArchived,
+        'This account is not archived.',
+      );
+    }
+    _setArchived(accountId, null);
+  }
+
+  void _setArchived(String accountId, String? archivedAt) {
+    final at = _timestamp();
+    _inTransaction(() {
+      _db.execute(
+        'UPDATE tracked_accounts SET archived_at = ?, updated_at = ? '
+        'WHERE ledger_account_id = ?',
+        [archivedAt, at, accountId],
+      );
+      _audit('account', accountId, 'archived_at', null, archivedAt, at);
+    });
+  }
+
+  /// Tracked accounts with their balances, leaving out archived ones by default.
+  List<TrackedAccount> accounts({bool includeArchived = false}) {
+    final rows = _db.select('''
+      SELECT a.id, a.name, a.kind, a.currency, t.account_type, t.institution,
+             t.masked_identifier, t.archived_at,
+             COALESCE((SELECT SUM(e.amount_minor) FROM ledger_entries e
+                       WHERE e.ledger_account_id = a.id), 0) AS total
+      FROM tracked_accounts t
+      JOIN ledger_accounts a ON a.id = t.ledger_account_id
+      ${includeArchived ? '' : 'WHERE t.archived_at IS NULL'}
+      ORDER BY t.sort_order IS NULL, t.sort_order, a.name, a.id
+    ''');
+    return [
+      for (final row in rows)
+        TrackedAccount(
+          id: row['id'] as String,
+          name: row['name'] as String,
+          kind: LedgerAccountKind.fromWire(row['kind'] as String),
+          type: TrackedAccountType.fromWire(row['account_type'] as String),
+          currency: row['currency'] as String,
+          balanceMinor: _displayBalance(
+            LedgerAccountKind.fromWire(row['kind'] as String),
+            row['total'] as int,
+          ),
+          institution: row['institution'] as String?,
+          maskedIdentifier: row['masked_identifier'] as String?,
+          archivedAt: _parseTime(row['archived_at'] as String?),
+        ),
+    ];
+  }
+
+  /// The balance as a person reads it: what an asset holds, or what a
+  /// liability owes. Archived accounts keep their balance.
+  int balanceOf(String accountId) {
+    final account = _trackedRow(accountId);
+    final total =
+        _db.select(
+              'SELECT COALESCE(SUM(amount_minor), 0) AS total FROM ledger_entries '
+              'WHERE ledger_account_id = ?',
+              [accountId],
+            ).first['total']
+            as int;
+    return _displayBalance(
+      LedgerAccountKind.fromWire(account['kind'] as String),
+      total,
+    );
+  }
+
+  int _displayBalance(LedgerAccountKind kind, int total) =>
+      kind == LedgerAccountKind.liability ? -total : total;
+
+  /// Net worth per currency, excluding archived accounts. Amounts in different
+  /// currencies aren't added together. A liability's negative entries reduce
+  /// the total.
+  Map<String, int> netWorth() {
+    final rows = _db.select('''
+      SELECT a.currency AS currency,
+             COALESCE(SUM(e.amount_minor), 0) AS total
+      FROM tracked_accounts t
+      JOIN ledger_accounts a ON a.id = t.ledger_account_id
+      LEFT JOIN ledger_entries e ON e.ledger_account_id = a.id
+      WHERE t.archived_at IS NULL
+      GROUP BY a.currency
+      ORDER BY a.currency
+    ''');
+    return {
+      for (final row in rows) row['currency'] as String: row['total'] as int,
+    };
+  }
+
+  // -------------------------------------------------------------- Categories
+
+  /// Creates an income or expense category and returns its ID.
+  String createCategory({
+    required String name,
+    required LedgerAccountKind kind,
+  }) {
+    if (kind != LedgerAccountKind.income && kind != LedgerAccountKind.expense) {
+      throw const LedgerException(
+        LedgerErrorCode.categoryKindMismatch,
+        'A category must be for income or expenses.',
+      );
+    }
+    final id = _newId();
+    final accountId = _newId();
+    final at = _timestamp();
+    _inTransaction(() {
+      _db.execute(
+        'INSERT INTO ledger_accounts (id, kind, name, created_at) '
+        'VALUES (?, ?, ?, ?)',
+        [accountId, kind.wire, name, at],
+      );
+      _db.execute(
+        'INSERT INTO categories (id, ledger_account_id, updated_at) '
+        'VALUES (?, ?, ?)',
+        [id, accountId, at],
+      );
+    });
+    return id;
+  }
+
+  // ----------------------------------------------------------------- Posting
+
+  /// Records money received into [accountId].
+  String recordIncome({
+    required String accountId,
+    required int amountMinor,
+    required String idempotencyKey,
+    String? categoryId,
+    DateTime? occurredAt,
+    String? description,
+    String? note,
+  }) => _inTransaction(() {
+    final existing = _existing(idempotencyKey);
+    if (existing != null) return existing;
+    _requirePositive(amountMinor);
+    final currency = _requireActiveAccount(accountId);
+    final category = _categoryAccount(
+      categoryId,
+      LedgerAccountKind.income,
+      _uncategorizedIncome,
+    );
+    return _post(
+      type: TransactionType.income,
+      occurredAt: occurredAt,
+      description: description,
+      note: note,
+      idempotencyKey: idempotencyKey,
+      entries: [
+        _NewEntry(accountId, amountMinor, currency),
+        _NewEntry(category, -amountMinor, currency),
+      ],
+    );
+  });
+
+  /// Records spending from [accountId].
+  String recordExpense({
+    required String accountId,
+    required int amountMinor,
+    required String idempotencyKey,
+    String? categoryId,
+    DateTime? occurredAt,
+    String? description,
+    String? note,
+  }) => _postOutgoing(
+    type: TransactionType.expense,
+    accountId: accountId,
+    amountMinor: amountMinor,
+    idempotencyKey: idempotencyKey,
+    categoryId: categoryId,
+    occurredAt: occurredAt,
+    description: description,
+    note: note,
+  );
+
+  /// Records a payment made outside the app, with who it went to.
+  ///
+  /// The recipient's name and destination are copied onto the transaction, so
+  /// editing a beneficiary later doesn't change history. A known fee posts in
+  /// the same transaction.
+  String recordManualPayment({
+    required String accountId,
+    required int amountMinor,
+    required String idempotencyKey,
+    String? categoryId,
+    String? beneficiaryId,
+    String? counterpartyName,
+    String? counterpartyIdentifier,
+    int feeMinor = 0,
+    DateTime? occurredAt,
+    String? description,
+    String? note,
+  }) => _postOutgoing(
+    type: TransactionType.payment,
+    accountId: accountId,
+    amountMinor: amountMinor,
+    idempotencyKey: idempotencyKey,
+    categoryId: categoryId,
+    beneficiaryId: beneficiaryId,
+    counterpartyName: counterpartyName,
+    counterpartyIdentifier: counterpartyIdentifier,
+    feeMinor: feeMinor,
+    occurredAt: occurredAt,
+    description: description,
+    note: note,
+  );
+
+  String _postOutgoing({
+    required TransactionType type,
+    required String accountId,
+    required int amountMinor,
+    required String idempotencyKey,
+    String? categoryId,
+    String? beneficiaryId,
+    String? counterpartyName,
+    String? counterpartyIdentifier,
+    int feeMinor = 0,
+    DateTime? occurredAt,
+    String? description,
+    String? note,
+  }) => _inTransaction(() {
+    final existing = _existing(idempotencyKey);
+    if (existing != null) return existing;
+    _requirePositive(amountMinor);
+    if (feeMinor < 0) {
+      throw const LedgerException(
+        LedgerErrorCode.invalidAmount,
+        'A fee can\'t be negative.',
+      );
+    }
+    final currency = _requireActiveAccount(accountId);
+    final category = _categoryAccount(
+      categoryId,
+      LedgerAccountKind.expense,
+      _uncategorizedExpense,
+    );
+    return _post(
+      type: type,
+      occurredAt: occurredAt,
+      description: description,
+      note: note,
+      beneficiaryId: beneficiaryId,
+      counterpartyName: counterpartyName,
+      counterpartyIdentifier: counterpartyIdentifier,
+      idempotencyKey: idempotencyKey,
+      entries: [
+        _NewEntry(accountId, -amountMinor, currency),
+        _NewEntry(category, amountMinor, currency),
+        if (feeMinor > 0) ...[
+          _NewEntry(accountId, -feeMinor, currency, isFee: true),
+          _NewEntry(_fees, feeMinor, currency, isFee: true),
+        ],
+      ],
+    );
+  });
+
+  /// Moves money between two of the user's own accounts.
+  ///
+  /// Between different currencies, [receivedMinor] is the amount that arrived.
+  /// The ledger stays balanced per currency through an internal exchange
+  /// account, and no exchange rate is stored.
+  String recordTransfer({
+    required String fromAccountId,
+    required String toAccountId,
+    required int amountMinor,
+    required String idempotencyKey,
+    int? receivedMinor,
+    DateTime? occurredAt,
+    String? description,
+    String? note,
+  }) => _inTransaction(() {
+    final existing = _existing(idempotencyKey);
+    if (existing != null) return existing;
+    _requirePositive(amountMinor);
+    if (fromAccountId == toAccountId) {
+      throw const LedgerException(
+        LedgerErrorCode.sameAccount,
+        'A transfer needs two different accounts.',
+      );
+    }
+    final from = _requireActiveAccount(fromAccountId);
+    final to = _requireActiveAccount(toAccountId);
+
+    final List<_NewEntry> entries;
+    if (from == to) {
+      if (receivedMinor != null && receivedMinor != amountMinor) {
+        throw const LedgerException(
+          LedgerErrorCode.currencyMismatch,
+          'A transfer in one currency sends and receives the same amount.',
+        );
+      }
+      entries = [
+        _NewEntry(fromAccountId, -amountMinor, from),
+        _NewEntry(toAccountId, amountMinor, to),
+      ];
+    } else {
+      if (receivedMinor == null) {
+        throw const LedgerException(
+          LedgerErrorCode.currencyMismatch,
+          'A transfer between currencies needs the amount received.',
+        );
+      }
+      _requirePositive(receivedMinor);
+      entries = [
+        _NewEntry(fromAccountId, -amountMinor, from),
+        _NewEntry(_currencyExchange, amountMinor, from),
+        _NewEntry(_currencyExchange, -receivedMinor, to),
+        _NewEntry(toAccountId, receivedMinor, to),
+      ];
+    }
+
+    return _post(
+      type: TransactionType.transfer,
+      occurredAt: occurredAt,
+      description: description,
+      note: note,
+      idempotencyKey: idempotencyKey,
+      entries: entries,
+    );
+  });
+
+  /// Changes a balance by [deltaMinor] without counting as income or spending.
+  String recordAdjustment({
+    required String accountId,
+    required int deltaMinor,
+    required String idempotencyKey,
+    DateTime? occurredAt,
+    String? note,
+  }) => _inTransaction(() {
+    final existing = _existing(idempotencyKey);
+    if (existing != null) return existing;
+    if (deltaMinor == 0) {
+      throw const LedgerException(
+        LedgerErrorCode.invalidAmount,
+        'An adjustment needs a non-zero amount.',
+      );
+    }
+    final currency = _requireActiveAccount(accountId);
+    return _post(
+      type: TransactionType.adjustment,
+      occurredAt: occurredAt,
+      note: note,
+      idempotencyKey: idempotencyKey,
+      entries: [
+        _NewEntry(accountId, deltaMinor, currency),
+        _NewEntry(_balanceAdjustments, -deltaMinor, currency),
+      ],
+    );
+  });
+
+  /// Records a fee learned after [relatedTransactionId] posted.
+  String recordLateFee({
+    required String relatedTransactionId,
+    required String accountId,
+    required int amountMinor,
+    required String idempotencyKey,
+    DateTime? occurredAt,
+    String? note,
+  }) => _inTransaction(() {
+    final existing = _existing(idempotencyKey);
+    if (existing != null) return existing;
+    _requirePositive(amountMinor);
+    _requireTransaction(relatedTransactionId);
+    final currency = _requireActiveAccount(accountId);
+    return _post(
+      type: TransactionType.fee,
+      occurredAt: occurredAt,
+      note: note,
+      relatedTransactionId: relatedTransactionId,
+      idempotencyKey: idempotencyKey,
+      entries: [
+        _NewEntry(accountId, -amountMinor, currency, isFee: true),
+        _NewEntry(_fees, amountMinor, currency, isFee: true),
+      ],
+    );
+  });
+
+  /// Corrects a posted transaction with a new, linked one. The original stays.
+  ///
+  /// With no [amountMinor], whatever remains unreversed is reversed. Partial
+  /// amounts work on transactions with two entries. This still works on an
+  /// archived account, because correcting history isn't new activity.
+  String reverse({
+    required String transactionId,
+    required String idempotencyKey,
+    int? amountMinor,
+    DateTime? occurredAt,
+    String? note,
+  }) => _postCorrection(
+    type: TransactionType.reversal,
+    transactionId: transactionId,
+    idempotencyKey: idempotencyKey,
+    amountMinor: amountMinor,
+    occurredAt: occurredAt,
+    note: note,
+  );
+
+  /// Records money returned for an expense or payment, linked to the original.
+  String refund({
+    required String transactionId,
+    required String idempotencyKey,
+    int? amountMinor,
+    DateTime? occurredAt,
+    String? note,
+  }) => _postCorrection(
+    type: TransactionType.refund,
+    transactionId: transactionId,
+    idempotencyKey: idempotencyKey,
+    amountMinor: amountMinor,
+    occurredAt: occurredAt,
+    note: note,
+  );
+
+  String _postCorrection({
+    required TransactionType type,
+    required String transactionId,
+    required String idempotencyKey,
+    int? amountMinor,
+    DateTime? occurredAt,
+    String? note,
+  }) => _inTransaction(() {
+    final existing = _existing(idempotencyKey);
+    if (existing != null) return existing;
+
+    final original = _requireTransaction(transactionId);
+    final originalType = TransactionType.fromWire(original['type'] as String);
+    if (originalType == TransactionType.reversal ||
+        originalType == TransactionType.refund) {
+      throw const LedgerException(
+        LedgerErrorCode.cannotReverse,
+        'A correction can\'t itself be reversed.',
+      );
+    }
+    if (type == TransactionType.refund &&
+        originalType != TransactionType.expense &&
+        originalType != TransactionType.payment) {
+      throw const LedgerException(
+        LedgerErrorCode.cannotReverse,
+        'Only an expense or payment can be refunded.',
+      );
+    }
+
+    final entries = _entriesOf(transactionId);
+    final reversed = _reversedSoFar(transactionId);
+    final List<_NewEntry> corrections;
+
+    if (entries.length == 2) {
+      final total = entries.first.amountMinor.abs();
+      final remaining = total - reversed;
+      final amount = amountMinor ?? remaining;
+      if (amount <= 0 && amountMinor != null) {
+        throw const LedgerException(
+          LedgerErrorCode.invalidAmount,
+          'An amount must be greater than zero.',
+        );
+      }
+      if (remaining <= 0 || amount > remaining) {
+        throw LedgerException(
+          LedgerErrorCode.reversalExceedsOriginal,
+          'Only $remaining of this transaction remains to reverse.',
+        );
+      }
+      corrections = [
+        for (final entry in entries)
+          _NewEntry(
+            entry.ledgerAccountId,
+            entry.amountMinor.isNegative ? amount : -amount,
+            entry.currency,
+            isFee: entry.isFee,
+          ),
+      ];
+    } else {
+      if (amountMinor != null) {
+        throw const LedgerException(
+          LedgerErrorCode.partialReversalNotSupported,
+          'This transaction can only be reversed in full.',
+        );
+      }
+      if (reversed > 0) {
+        throw const LedgerException(
+          LedgerErrorCode.reversalExceedsOriginal,
+          'This transaction has already been reversed.',
+        );
+      }
+      corrections = [
+        for (final entry in entries)
+          _NewEntry(
+            entry.ledgerAccountId,
+            -entry.amountMinor,
+            entry.currency,
+            isFee: entry.isFee,
+          ),
+      ];
+    }
+
+    return _post(
+      type: type,
+      occurredAt: occurredAt,
+      note: note,
+      reversesTransactionId: transactionId,
+      idempotencyKey: idempotencyKey,
+      entries: corrections,
+    );
+  });
+
+  /// The positive amount already reversed, across all linked corrections.
+  int _reversedSoFar(String transactionId) {
+    final row = _db
+        .select(
+          '''
+      SELECT COALESCE(SUM(e.amount_minor), 0) AS total
+      FROM ledger_entries e
+      JOIN transactions t ON t.id = e.transaction_id
+      WHERE t.reverses_transaction_id = ? AND e.amount_minor > 0
+      ''',
+          [transactionId],
+        )
+        .first;
+    return row['total'] as int;
+  }
+
+  // ----------------------------------------------------------------- Editing
+
+  /// Moves a transaction to another category without changing any tracked
+  /// balance. Linked corrections move too, so they keep offsetting the original.
+  void changeCategory({
+    required String transactionId,
+    required String categoryId,
+  }) {
+    _inTransaction(() {
+      final original = _requireTransaction(transactionId);
+      final type = TransactionType.fromWire(original['type'] as String);
+      final LedgerAccountKind kind;
+      switch (type) {
+        case TransactionType.income:
+          kind = LedgerAccountKind.income;
+        case TransactionType.expense:
+        case TransactionType.payment:
+          kind = LedgerAccountKind.expense;
+        default:
+          throw const LedgerException(
+            LedgerErrorCode.cannotRecategorize,
+            'This type of transaction has no category.',
+          );
+      }
+
+      final target = _categoryAccount(categoryId, kind, '');
+      final current =
+          _db
+                  .select(
+                    '''
+        SELECT e.ledger_account_id AS account_id
+        FROM ledger_entries e
+        JOIN ledger_accounts a ON a.id = e.ledger_account_id
+        WHERE e.transaction_id = ? AND e.line = 'PRINCIPAL'
+          AND a.kind IN ('INCOME', 'EXPENSE')
+        ''',
+                    [transactionId],
+                  )
+                  .first['account_id']
+              as String;
+      if (current == target) return;
+
+      final at = _timestamp();
+      _db.execute(
+        '''
+        UPDATE ledger_entries SET ledger_account_id = ?
+        WHERE ledger_account_id = ? AND line = 'PRINCIPAL'
+          AND (transaction_id = ?
+               OR transaction_id IN (SELECT id FROM transactions
+                                     WHERE reverses_transaction_id = ?))
+        ''',
+        [target, current, transactionId, transactionId],
+      );
+      _db.execute('UPDATE transactions SET updated_at = ? WHERE id = ?', [
+        at,
+        transactionId,
+      ]);
+      _audit('transaction', transactionId, 'category', current, target, at);
+    });
+  }
+
+  /// Updates a transaction's description, note, or date, keeping an audit trail.
+  /// Amounts can't change here; correct those with [reverse].
+  void updateDetails({
+    required String transactionId,
+    String? description,
+    String? note,
+    DateTime? occurredAt,
+  }) {
+    _inTransaction(() {
+      final row = _requireTransaction(transactionId);
+      final at = _timestamp();
+      final changes = <String, String?>{
+        'description': ?description,
+        'note': ?note,
+        if (occurredAt != null)
+          'occurred_at': occurredAt.toUtc().toIso8601String(),
+      };
+      changes.forEach((field, value) {
+        final old = row[field] as String?;
+        if (old == value) return;
+        _db.execute(
+          'UPDATE transactions SET $field = ?, updated_at = ? WHERE id = ?',
+          [value, at, transactionId],
+        );
+        _audit('transaction', transactionId, field, old, value, at);
+      });
+    });
+  }
+
+  // ----------------------------------------------------------------- Reading
+
+  PostedTransaction transaction(String transactionId) {
+    final row = _requireTransaction(transactionId);
+    return PostedTransaction(
+      id: row['id'] as String,
+      type: TransactionType.fromWire(row['type'] as String),
+      occurredAt: DateTime.parse(row['occurred_at'] as String),
+      origin: TransactionOrigin.fromWire(row['origin'] as String),
+      evidence: TransactionEvidence.fromWire(row['evidence'] as String),
+      entries: _entriesOf(transactionId),
+      description: row['description'] as String?,
+      note: row['note'] as String?,
+      beneficiaryId: row['beneficiary_id'] as String?,
+      counterpartyName: row['counterparty_name'] as String?,
+      counterpartyIdentifier: row['counterparty_identifier'] as String?,
+      paymentIntentId: row['payment_intent_id'] as String?,
+      reversesTransactionId: row['reverses_transaction_id'] as String?,
+      relatedTransactionId: row['related_transaction_id'] as String?,
+    );
+  }
+
+  /// Describes anything that breaks the ledger's rules. Empty means it's sound.
+  ///
+  /// Triggers should make these impossible, so a problem here means the
+  /// database was changed some other way.
+  List<String> integrityProblems() {
+    final problems = <String>[];
+    final unbalanced = _db.select('''
+      SELECT transaction_id, currency FROM ledger_entries
+      GROUP BY transaction_id, currency HAVING SUM(amount_minor) <> 0
+    ''');
+    for (final row in unbalanced) {
+      problems.add(
+        'Transaction ${row['transaction_id']} does not balance in '
+        '${row['currency']}.',
+      );
+    }
+    final total = _db.select('''
+      SELECT currency FROM ledger_entries
+      GROUP BY currency HAVING SUM(amount_minor) <> 0
+    ''');
+    for (final row in total) {
+      problems.add('The ledger does not balance in ${row['currency']}.');
+    }
+    final orphans = _db.select('''
+      SELECT e.id FROM ledger_entries e
+      LEFT JOIN transactions t ON t.id = e.transaction_id
+      WHERE t.id IS NULL
+    ''');
+    for (final row in orphans) {
+      problems.add('Entry ${row['id']} has no transaction.');
+    }
+    return problems;
+  }
+
+  // ----------------------------------------------------------------- Helpers
+
+  /// Writes the entries first and the transaction last. Inserting the
+  /// transaction seals it, and the database rejects it if it doesn't balance.
+  String _post({
+    required TransactionType type,
+    required String idempotencyKey,
+    required List<_NewEntry> entries,
+    DateTime? occurredAt,
+    String? description,
+    String? note,
+    String? beneficiaryId,
+    String? counterpartyName,
+    String? counterpartyIdentifier,
+    String? reversesTransactionId,
+    String? relatedTransactionId,
+  }) => _inTransaction(() {
+    final existing = _existing(idempotencyKey);
+    if (existing != null) return existing;
+
+    final id = _newId();
+    final at = _timestamp();
+    for (final entry in entries) {
+      _db.execute(
+        'INSERT INTO ledger_entries (id, transaction_id, ledger_account_id, '
+        'amount_minor, currency, line) VALUES (?, ?, ?, ?, ?, ?)',
+        [
+          _newId(),
+          id,
+          entry.accountId,
+          entry.amountMinor,
+          entry.currency,
+          entry.isFee ? 'FEE' : 'PRINCIPAL',
+        ],
+      );
+    }
+    _db.execute(
+      '''
+          INSERT INTO transactions (id, type, occurred_at, description, note,
+            origin, evidence, beneficiary_id, counterparty_name,
+            counterparty_identifier, reverses_transaction_id,
+            related_transaction_id, idempotency_key, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ''',
+      [
+        id,
+        type.wire,
+        occurredAt?.toUtc().toIso8601String() ?? at,
+        description,
+        note,
+        TransactionOrigin.manual.wire,
+        TransactionEvidence.userRecorded.wire,
+        beneficiaryId,
+        counterpartyName,
+        counterpartyIdentifier,
+        reversesTransactionId,
+        relatedTransactionId,
+        idempotencyKey,
+        at,
+        at,
+      ],
+    );
+    return id;
+  });
+
+  T _inTransaction<T>(T Function() action) {
+    if (!_db.autocommit) return action();
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      final result = action();
+      _db.execute('COMMIT');
+      return result;
+    } catch (_) {
+      if (!_db.autocommit) _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  String? _existing(String idempotencyKey) {
+    final rows = _db.select(
+      'SELECT id FROM transactions WHERE idempotency_key = ?',
+      [idempotencyKey],
+    );
+    return rows.isEmpty ? null : rows.first['id'] as String;
+  }
+
+  void _requirePositive(int amountMinor) {
+    if (amountMinor <= 0) {
+      throw const LedgerException(
+        LedgerErrorCode.invalidAmount,
+        'An amount must be greater than zero.',
+      );
+    }
+  }
+
+  Row _trackedRow(String accountId) {
+    final rows = _db.select(
+      '''
+      SELECT a.kind, a.currency, t.archived_at
+      FROM tracked_accounts t
+      JOIN ledger_accounts a ON a.id = t.ledger_account_id
+      WHERE t.ledger_account_id = ?
+      ''',
+      [accountId],
+    );
+    if (rows.isEmpty) {
+      throw LedgerException(
+        LedgerErrorCode.accountNotFound,
+        'No tracked account has the ID $accountId.',
+      );
+    }
+    return rows.first;
+  }
+
+  /// Returns the account's currency, or throws if it can't take new activity.
+  String _requireActiveAccount(String accountId) {
+    final account = _trackedRow(accountId);
+    if (account['archived_at'] != null) {
+      throw const LedgerException(
+        LedgerErrorCode.accountArchived,
+        'An archived account can\'t take new transactions.',
+      );
+    }
+    return account['currency'] as String;
+  }
+
+  String _categoryAccount(
+    String? categoryId,
+    LedgerAccountKind kind,
+    String fallback,
+  ) {
+    if (categoryId == null) return fallback;
+    final rows = _db.select(
+      '''
+      SELECT a.id, a.kind, c.archived_at
+      FROM categories c
+      JOIN ledger_accounts a ON a.id = c.ledger_account_id
+      WHERE c.id = ?
+      ''',
+      [categoryId],
+    );
+    if (rows.isEmpty) {
+      throw LedgerException(
+        LedgerErrorCode.categoryNotFound,
+        'No category has the ID $categoryId.',
+      );
+    }
+    final row = rows.first;
+    if (row['archived_at'] != null) {
+      throw const LedgerException(
+        LedgerErrorCode.categoryArchived,
+        'An archived category can\'t be used.',
+      );
+    }
+    if (row['kind'] != kind.wire) {
+      throw const LedgerException(
+        LedgerErrorCode.categoryKindMismatch,
+        'This category is the wrong kind for this transaction.',
+      );
+    }
+    return row['id'] as String;
+  }
+
+  Row _requireTransaction(String transactionId) {
+    final rows = _db.select('SELECT * FROM transactions WHERE id = ?', [
+      transactionId,
+    ]);
+    if (rows.isEmpty) {
+      throw LedgerException(
+        LedgerErrorCode.transactionNotFound,
+        'No transaction has the ID $transactionId.',
+      );
+    }
+    return rows.first;
+  }
+
+  List<LedgerEntry> _entriesOf(String transactionId) {
+    final rows = _db.select(
+      'SELECT id, ledger_account_id, amount_minor, currency, line '
+      'FROM ledger_entries WHERE transaction_id = ? ORDER BY rowid',
+      [transactionId],
+    );
+    return [
+      for (final row in rows)
+        LedgerEntry(
+          id: row['id'] as String,
+          ledgerAccountId: row['ledger_account_id'] as String,
+          amountMinor: row['amount_minor'] as int,
+          currency: row['currency'] as String,
+          isFee: row['line'] == 'FEE',
+        ),
+    ];
+  }
+
+  void _audit(
+    String entityType,
+    String entityId,
+    String field,
+    String? oldValue,
+    String? newValue,
+    String at,
+  ) {
+    _db.execute(
+      'INSERT INTO audit_log (id, entity_type, entity_id, field, old_value, '
+      'new_value, changed_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [_newId(), entityType, entityId, field, oldValue, newValue, at],
+    );
+  }
+
+  String _timestamp() => _now().toUtc().toIso8601String();
+
+  DateTime? _parseTime(String? value) =>
+      value == null ? null : DateTime.parse(value);
+}

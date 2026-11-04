@@ -27,6 +27,24 @@ flutter test
 flutter run
 ```
 
+The encryption tests need a connected Android device, because they use the real SQLCipher build and Android Keystore.
+
+**Warning:** when `flutter test` finishes on a device, it uninstalls `tech.corecrest.ranga` as well as the test app, which deletes that app's data. Never run these tests on a device with a Ranga install you need to keep.
+
+```bash
+flutter test integration_test -d <device-id>
+```
+
+## Project layout
+
+| Path | Holds |
+|---|---|
+| `lib/data/database/` | The encrypted database, its key, and the schema migrations |
+| `lib/ledger/` | The accounting rules: posting, balances, and corrections |
+| `integration_test/` | Tests that need a real device |
+
+The design behind these is in the [data model](docs/RANGA-DATA-MODEL.md).
+
 ## Continuous integration
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) checks formatting, runs the analyzer, and runs the tests on every push to `main` and every pull request.
