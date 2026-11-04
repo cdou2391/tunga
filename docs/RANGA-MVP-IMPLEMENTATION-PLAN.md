@@ -515,7 +515,13 @@ Unconfirmed initiation shall **never** automatically become a completed ledger m
 
 Long-term approved structure: **Home | Pay | Insights | Activities | More**, with an **upward arrow icon for More**.
 
-**MVP recommendation:** Use four active destinations: **Home | Pay | Activities | More**. Introduce Insights as the fifth tab upon release of actual analytics; alternatively show an explicitly unavailable placeholder if five tabs must be retained from MVP. Never present empty/fictional analytics as functional.
+**MVP recommendation:** Use four active destinations: **Home | Pay | Activities | More**. Introduce Insights as the fifth tab upon release of actual analytics; alternatively show an explicitly unavailable placeholder if five tabs must be retained from MVP. Never present empty/fictional analytics as functional. **Decided:** four tabs for MVP.
+
+### 9.7 Mockup
+
+The [Home and Pay mockup](./Ranga%20Fintech%20App%20UI%20Mockup.png) sets the visual direction for those screens, with the MVP adjustments listed in PRD section 13.8. The most important: Pay shows an eligible mobile money wallet as the source rather than a bank account, shows the recipient's destination, and labels balances by provenance. Unsupported quick actions look unavailable, and Home shows the net-worth figure without trends.
+
+Payment review, awaiting-confirmation and outcome states, and Activities still need designs (RAN-033).
 
 ---
 
@@ -632,6 +638,7 @@ UI and beneficiary work can proceed in parallel with ledger construction once co
 | RAN-030 | Project setup and release CI | P0 | 0 |
 | RAN-031 | Provider message matching | P1 | 4 |
 | RAN-032 | Manual planned payments | P1 | 5 |
+| RAN-033 | Design review, outcome, and Activities screens | P0 | 5 |
 
 ---
 

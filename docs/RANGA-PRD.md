@@ -271,13 +271,13 @@ Recipient, amount, and source may be completed in different orders. Valid inform
 
 **Header:** Back button, Pay title, and optional QR shortcut where supported.
 
-**Recipient selector:** Selected recipient name/identity, change option, search by supported identifiers, recent recipients, and validation where available.
+**Recipient selector:** Selected recipient name and destination (such as a phone number), change option, search by supported identifiers, recent recipients, and validation where available.
 
 **Amount entry:** Prominent horizontally centered amount with currency indicator, automatic numerical formatting, clear editing state, and no unnecessary colored amount card.
 
 **Suggested amounts (RWF):** 5,000; 10,000; 25,000; 50,000. Configurable; must not overwrite manual entry without a user action.
 
-**Funding source selector:** Selected account or wallet, provider/type, available balance when known, selection control, and ineligible-source handling.
+**Funding source selector:** Selected account or wallet, provider/type, balance when known and labeled by provenance (such as "Tracked balance"; "Available" only when provider-verified), selection control, and ineligible-source handling.
 
 **Custom numeric keypad:** Remains on-screen throughout amount-entry stage.
 
@@ -318,12 +318,12 @@ Recipient, amount, and source may be completed in different orders. Valid inform
 
 - Anchored within Pay amount-entry interface.
 - Accessible, sufficiently large targets.
-- Digits 0–9, backspace, and explicit forward action.
+- Digits 0–9 and backspace. **Continue** is the only forward action on the Pay screen.
 - Visual and accessibility feedback.
 - Supports font scaling and compact screens without clipping.
 - Supports hardware keyboard input where available.
 - Initial RWF implementation does not require fractional digits.
-- Advancing from keypad cannot bypass required review and initiation confirmation.
+- Continue cannot bypass required review and initiation confirmation.
 
 ### 7.7 Funding Sources
 
@@ -534,6 +534,26 @@ Validate at 360dp and 393dp widths, larger phones, gesture and three-button navi
 ### 13.7 Motion and Performance
 
 Animation communicates meaning, not decoration. Own it at the smallest appropriate widget level, avoiding whole-page rebuilds or repeated synchronous database queries. Respect reduced motion.
+
+### 13.8 Mockup
+
+[Home and Pay mockup](./Ranga%20Fintech%20App%20UI%20Mockup.png). It sets the visual direction and layout for these two screens. Where it differs from this PRD, the MVP follows these adjustments:
+
+| Mockup shows | MVP builds |
+|---|---|
+| Payment from a BK bank account | An eligible mobile money wallet as the source |
+| "Available" balance on a tracked account | A provenance label such as "Tracked balance" |
+| Recipient name only | Recipient name and destination |
+| Scan QR, Pay bills, Airtime, and Request as active | A clear unavailable state for any action not supported |
+| Net-worth bars and monthly change | The net-worth figure only; trends arrive with Insights |
+| Five tabs including Insights | Four tabs until Insights launches |
+| Forward arrow on the keypad as well as Continue | Continue only |
+| Slight gradients on Send Money and the account card | Solid colors |
+| A loan as the upcoming payment | A manual planned payment; loans are not in MVP |
+
+Also required on Home, though not shown: hide-balances control (HOME-007) and recent recipients (HOME-006). The amount chips must be validated at 360dp and with increased font sizes. Third-party logos such as BK's need permission before launch.
+
+**Not yet designed:** payment review, awaiting-confirmation and outcome states, and Activities.
 
 ---
 
@@ -773,12 +793,14 @@ Authorized aggregation, automated categorization, sync, household views, cross-a
 | DEC-011 | Sync | Local-first, controlled |
 | DEC-012 | Fees | Verified estimates; otherwise disclose uncertainty |
 | DEC-013 | Payment connectivity | Licensed PSP/bank partners after legal review |
-| DEC-014 | MVP navigation | Four working tabs until Insights launches |
+| DEC-014 | MVP navigation | **Decided:** four working tabs until Insights launches |
 | DEC-015 | Codebase | **Decided:** standalone; Menya is a reference only |
 | DEC-016 | Ledger model | **Decided:** single-entry with direction rules; transfers write two entries |
 | DEC-017 | Matched provider message | **Decided:** posts the payment, labeled *Confirmed by message* |
 | DEC-018 | Source of Home "Coming up" | Manual planned payments, with no automation (P1) |
 | DEC-019 | Menya users and data | No migration in MVP; the two apps can be installed side by side |
+| DEC-020 | Airtime in MVP | Shown as unavailable unless added to MVP scope |
+| DEC-021 | Pay forward action | **Decided:** Continue only; no forward key on the keypad |
 
 ---
 
