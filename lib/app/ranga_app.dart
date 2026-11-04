@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-import '../accounts/accounts_screen.dart';
 import '../data/database/app_database.dart';
 import '../data/database/database_key.dart';
 import '../ledger/ledger.dart';
 import '../theme/ranga_theme.dart';
+import 'app_shell.dart';
 
 /// Opens the encrypted database, then shows the app.
 class RangaApp extends StatefulWidget {
@@ -38,7 +38,7 @@ class _RangaAppState extends State<RangaApp> {
               body: Center(child: CircularProgressIndicator()),
             );
           }
-          return AccountsScreen(ledger: Ledger(snapshot.data!));
+          return AppShell(ledger: Ledger(snapshot.data!));
         },
       ),
     );

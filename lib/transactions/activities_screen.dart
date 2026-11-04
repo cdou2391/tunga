@@ -32,6 +32,7 @@ class ActivitiesScreen extends StatefulWidget {
     super.key,
     required this.ledger,
     this.accountId,
+    this.refreshCount = 0,
     this.now = DateTime.now,
   });
 
@@ -39,6 +40,9 @@ class ActivitiesScreen extends StatefulWidget {
 
   /// The account to start filtered to.
   final String? accountId;
+
+  /// When this changes, the screen loads its data again.
+  final int refreshCount;
 
   /// The current time. Tests can provide a fixed one.
   final DateTime Function() now;
@@ -51,9 +55,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   static const int _pageSize = 50;
 
   final _search = TextEditingController();
-  late final List<TrackedAccount> _accounts = widget.ledger.accounts(
-    includeArchived: true,
-  );
+  List<TrackedAccount> _accounts = const [];
   late String _accountFilter = widget.accountId ?? _all;
   String _typeFilter = _all;
   AccountPeriod _period = AccountPeriod.allTime;
@@ -64,6 +66,12 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(ActivitiesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshCount != widget.refreshCount) _load();
   }
 
   @override
@@ -88,6 +96,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   }
 
   void _load() {
+    _accounts = widget.ledger.accounts(includeArchived: true);
     _items = _fetch(0);
     _hasMore = _items.length == _pageSize;
   }
@@ -120,7 +129,12 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     final text = Theme.of(context).textTheme;
     const gap = SizedBox(height: RangaSpacing.base);
     return Scaffold(
-      appBar: AppBar(title: const Text('Activities')),
+      appBar: AppBar(
+        title: Text(
+          'Activities',
+          style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(RangaSpacing.screen),

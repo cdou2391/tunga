@@ -1,0 +1,81 @@
+import 'package:flutter/material.dart';
+
+import '../accounts/accounts_screen.dart';
+import '../ledger/ledger.dart';
+import '../theme/ranga_theme.dart';
+
+/// The directory of secondary features.
+class MoreScreen extends StatelessWidget {
+  const MoreScreen({super.key, required this.ledger});
+
+  final Ledger ledger;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          'More',
+          style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(RangaSpacing.screen),
+          children: [
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                leading: const Icon(
+                  Icons.account_balance_wallet_outlined,
+                  color: RangaColors.primary,
+                ),
+                title: const Text('Accounts'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => AccountsScreen(ledger: ledger),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: RangaSpacing.screen),
+            Text(
+              'Coming later',
+              style: text.titleSmall?.copyWith(
+                color: RangaColors.secondaryText,
+              ),
+            ),
+            const SizedBox(height: RangaSpacing.base),
+            const Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  _UnavailableRow(Icons.people_outline, 'Beneficiaries'),
+                  Divider(),
+                  _UnavailableRow(Icons.category_outlined, 'Categories'),
+                  Divider(),
+                  _UnavailableRow(Icons.file_upload_outlined, 'Data export'),
+                  Divider(),
+                  _UnavailableRow(Icons.settings_outlined, 'Settings'),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _UnavailableRow extends StatelessWidget {
+  const _UnavailableRow(this.icon, this.label);
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) =>
+      ListTile(enabled: false, leading: Icon(icon), title: Text(label));
+}

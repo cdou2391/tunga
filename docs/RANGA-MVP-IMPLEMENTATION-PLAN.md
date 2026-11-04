@@ -524,6 +524,8 @@ Long-term approved structure: **Home | Pay | Insights | Activities | More**, wit
 
 **MVP recommendation:** Use four active destinations: **Home | Pay | Activities | More**. Introduce Insights as the fifth tab upon release of actual analytics; alternatively show an explicitly unavailable placeholder if five tabs must be retained from MVP. Never present empty/fictional analytics as functional. **Decided:** four tabs for MVP.
 
+**Built ahead of Stage 5:** the navigation bar exists now. Until their stages are built, Home shows the accounts directory, Pay says Ranga can't send money yet, and More opens Accounts and lists the rest as coming later.
+
 ### 9.7 Mockup
 
 The [Home and Pay mockup](./Ranga%20Fintech%20App%20UI%20Mockup.png) sets the visual direction for those screens, with the MVP adjustments listed in PRD section 13.8. The most important: Pay shows an eligible mobile money wallet as the source rather than a bank account, shows the recipient's destination, and labels balances by provenance. Unsupported quick actions look unavailable, and Home shows the net-worth figure without trends.

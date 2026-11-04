@@ -97,5 +97,33 @@ ThemeData buildRangaTheme() {
       focusedErrorBorder: inputBorder(RangaColors.error),
     ),
     dividerTheme: const DividerThemeData(color: RangaColors.border, space: 1),
+    navigationBarTheme: NavigationBarThemeData(
+      height: 64,
+      backgroundColor: RangaColors.background,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: Colors.transparent,
+      elevation: 0,
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          color: states.contains(WidgetState.selected)
+              ? RangaColors.primary
+              : RangaColors.secondaryText,
+        ),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: RangaColors.primary,
+              )
+            : const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: RangaColors.secondaryText,
+              ),
+      ),
+    ),
   );
 }
