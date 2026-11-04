@@ -373,7 +373,7 @@ Do not infer success because the app resumes or the USSD interface closes.
 
 ### 8.4 Ledger Handling
 
-Ranga uses a **single-entry ledger with direction rules**: an operation and an account's nature (asset or liability) determine how that account's balance moves. There are no contra accounts, and a transfer writes two equal and opposite entries. Distinguish confirmed, message-confirmed, user-recorded, pending, cancelled/failed, reversed, and internal transfer records. Unconfirmed attempts do not automatically decrease balances. Transfers between owned accounts are not spending/income. Reversals are linked financial movements, not deletion or silent mutation of original records.
+Ranga uses a **double-entry ledger**: every posted transaction writes entries that sum to zero per currency, and an account's balance is the sum of its entries. The other side of a payment is an internal income or expense account for its category. Users don't see these as accounts, and one transaction appears as one line in Activities. Beneficiaries, merchant codes, and other people's accounts are not ledger accounts; they stay as details on the transaction. Distinguish confirmed, message-confirmed, user-recorded, pending, cancelled/failed, reversed, and internal transfer records. Unconfirmed attempts do not automatically decrease balances. Transfers between owned accounts are not spending/income. Reversals are linked financial movements, not deletion or silent mutation of original records.
 
 ### 8.5 Duplicate Prevention
 
@@ -569,6 +569,8 @@ Define ownership, authentication, authorization, conflict resolution, deduplicat
 
 ### 14.3 Core Entities
 
+The proposed schema is in [RANGA-DATA-MODEL.md](./RANGA-DATA-MODEL.md).
+
 | Entity | Purpose |
 |---|---|
 | UserProfile | Local preferences and user identity |
@@ -579,8 +581,8 @@ Define ownership, authentication, authorization, conflict resolution, deduplicat
 | PaymentAttempt | Individual initiation attempt |
 | PaymentStatusEvent | Status changes and evidence |
 | Transaction | Recorded financial movement |
-| LedgerPosting | Financial impact on account/ledger |
-| Category | Transaction classification |
+| LedgerPosting | One entry of a transaction against a tracked or internal account |
+| Category | Transaction classification, backed by an internal income or expense account |
 | Budget | Spending allocation |
 | Goal | Savings objective |
 | RecurringItem | Expected commitment |
@@ -795,7 +797,7 @@ Authorized aggregation, automated categorization, sync, household views, cross-a
 | DEC-013 | Payment connectivity | Licensed PSP/bank partners after legal review |
 | DEC-014 | MVP navigation | **Decided:** four working tabs until Insights launches |
 | DEC-015 | Codebase | **Decided:** standalone; Menya is a reference only |
-| DEC-016 | Ledger model | **Decided:** single-entry with direction rules; transfers write two entries |
+| DEC-016 | Ledger model | **Decided:** double-entry; beneficiaries are not ledger accounts |
 | DEC-017 | Matched provider message | **Decided:** posts the payment, labeled *Confirmed by message* |
 | DEC-018 | Source of Home "Coming up" | Manual planned payments, with no automation (P1) |
 | DEC-019 | Menya users and data | No migration in MVP; the two apps can be installed side by side |

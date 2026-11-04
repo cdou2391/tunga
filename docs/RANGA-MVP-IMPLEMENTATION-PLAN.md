@@ -10,7 +10,7 @@
 | Architecture | Local-first; device SQLite; future optional synchronization |
 | Product focus | Payment initiation and full financial ledger |
 
-**Companion document:** [RANGA-PRD.md](./RANGA-PRD.md)
+**Companion documents:** [RANGA-PRD.md](./RANGA-PRD.md), [RANGA-DATA-MODEL.md](./RANGA-DATA-MODEL.md)
 
 > **MVP boundary:** Accounts, manual transactions/payments, a complete financial ledger, beneficiaries (including editing), and mobile money USSD payment initiation. **Insights are post-MVP.**
 
@@ -128,7 +128,7 @@ Use Menya as a working example: study its behavior, edge cases, and past mistake
 ### 3.3 Rules
 
 - No direct database queries in widget `build()` methods.
-- Financial postings are atomic.
+- Financial postings are atomic, and each transaction's postings sum to zero per currency.
 - UI updates are scoped to affected widgets.
 - Posting operations must be idempotent where applicable.
 - Monetary values use exact integer/decimal representations.
@@ -246,7 +246,7 @@ A manual payment can be an expense linked to a beneficiary; it must not generate
 - Description, category.
 - Beneficiary reference if applicable.
 - Associated payment attempt reference.
-- Status and origin (manual, imported, initiated).
+- Origin (manual, imported, initiated) and evidence. A row exists only once posted; unresolved payments stay as payment intents and attempts.
 - Audit timestamps.
 - Correction/reversal relationship.
 
@@ -254,7 +254,7 @@ A manual payment can be an expense linked to a beneficiary; it must not generate
 
 - Posting ID and transaction ID.
 - Account/ledger-account ID.
-- Direction, resolved from the operation and the account's nature (asset or liability).
+- Signed amount, with all of a transaction's postings summing to zero per currency.
 - Exact monetary amount and currency.
 
 **Payment Attempt**
@@ -267,17 +267,19 @@ A manual payment can be an expense linked to a beneficiary; it must not generate
 - Evidence of outcome.
 - Linked posted transaction if relevant.
 
-The ledger is **single-entry with direction rules**: there are no contra or counterpart accounts, income and expense write one posting against the tracked account, and a transfer writes two equal and opposite postings. Income and expense totals come from transaction types and exclude transfers.
+The ledger is **double-entry**. Each category is backed by an internal income or expense account, and an uncategorized movement posts to an internal *Uncategorized* account. Users don't see these as accounts, and one transaction appears as one line in Activities. Beneficiaries, merchant codes, and other people's accounts are not ledger accounts; they stay as details on the transaction.
+
+Changing a category moves the transaction's internal posting to another account without changing any tracked account's balance, and the change is recorded in audit history.
 
 ### 6.3 Posting Rules and Examples
 
 **Income: RWF 100,000 into MoMo**
 - Wallet increases by RWF 100,000.
-- Income is recognized once.
+- The internal income account records RWF 100,000, so income is recognized once.
 
 **Expense: RWF 25,000 from bank**
 - Bank decreases by RWF 25,000.
-- Expense is recognized once.
+- The internal expense account records RWF 25,000, so the expense is recognized once.
 
 **Own-account transfer: RWF 50,000 from bank to MoMo**
 - Bank decreases RWF 50,000.
@@ -319,7 +321,7 @@ Own-account transfers choose source and destination rather than an expense categ
 ### Acceptance Criteria
 
 - Every posted movement has a ledger representation.
-- Every posting follows the direction rules, and a transfer's two postings are equal and opposite.
+- Every transaction's postings sum to zero per currency.
 - Account balances reconcile with ledger.
 - No unintended duplicate transactions.
 - Failed/cancelled attempts do not reduce balances.
@@ -530,7 +532,7 @@ Payment review, awaiting-confirmation and outcome states, and Activities still n
 ### 10.1 Unit Tests
 
 - Opening balance once only.
-- Income/expense posting.
+- Income/expense posting, with every transaction's postings summing to zero.
 - Internal transfer.
 - Adjustment and reversal.
 - Payment lifecycle transitions.

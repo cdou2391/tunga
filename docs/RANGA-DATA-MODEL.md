@@ -1,0 +1,473 @@
+# Ranga Data Model
+
+| Field | Value |
+|---|---|
+| Status | Proposed, for review |
+| Date | 4 November 2026 |
+| Covers | RAN-004 (schema design) and the model behind RAN-007 (ledger posting) |
+| Storage | Local SQLite, encrypted with SQLCipher |
+
+**Companion documents:** [PRD](./RANGA-PRD.md), [MVP plan](./RANGA-MVP-IMPLEMENTATION-PLAN.md)
+
+## 1. Summary
+
+- **Only money that has moved reaches the ledger.** A row in `transactions` means the movement is posted. An unresolved USSD payment lives in `payment_intents` and has no ledger entries, so it can't change a balance.
+- **Every transaction balances.** Its entries sum to zero per currency, and the database enforces this.
+- **Balances are never stored.** An account's balance is the sum of its entries, so the two can't disagree.
+- **History is never edited or deleted.** Amounts are fixed once posted. Mistakes are corrected with a new, linked transaction.
+- **One payment posts once.** A unique index stops a payment intent from posting twice, whatever order the user report and the provider message arrive in.
+
+```mermaid
+erDiagram
+    ledger_accounts ||--o{ ledger_entries : "receives"
+    ledger_accounts ||--o| tracked_accounts : "shown as"
+    ledger_accounts ||--o| categories : "backs"
+    transactions ||--|{ ledger_entries : "contains"
+    transactions |o--o| payment_intents : "posted from"
+    beneficiaries ||--o{ beneficiary_destinations : "reached at"
+    beneficiaries |o--o{ payment_intents : "paid in"
+    payment_intents ||--o{ payment_attempts : "dialled as"
+    payment_intents ||--o{ payment_status_events : "recorded by"
+    tracked_accounts ||--o| funding_sources : "can pay through"
+```
+
+## 2. Conventions
+
+| Topic | Rule |
+|---|---|
+| Money | `INTEGER` in the currency's smallest unit. RWF 50,000 is `50000`; USD 12.50 is `1250`. Never a float. |
+| Sign | Positive is a debit, negative is a credit. An asset or expense goes up with a positive entry; a liability or income goes up with a negative one. |
+| Displayed balance | Assets show the sum of entries. Liabilities show the sum with its sign flipped, so a debt reads as a positive amount owed. |
+| IDs | Time-ordered UUIDs (UUIDv7) as `TEXT`, created on the device. |
+| Dates | ISO 8601 UTC text, plus the display time zone from device settings. |
+| Tables | `STRICT`, so SQLite rejects a value of the wrong type. `PRAGMA foreign_keys = ON` on every connection. |
+| Migrations | Forward-only, numbered with `PRAGMA user_version`, each in one database transaction, with a backup copy of the file first. |
+
+## 3. Ledger
+
+### 3.1 Accounts
+
+`ledger_accounts` holds every account the ledger can post to. Users only see some of them:
+
+| Kind | Examples | Visible as |
+|---|---|---|
+| `ASSET` | Bank account, MoMo wallet, cash, savings | An account (`tracked_accounts`) |
+| `LIABILITY` | Credit card, loan (after MVP) | An account (`tracked_accounts`) |
+| `INCOME` | Salary, Uncategorized income | A category |
+| `EXPENSE` | Rent, Fees, Uncategorized expense | A category |
+| `EQUITY` | Opening balances, Balance adjustments, Currency exchange | Nothing; these are internal |
+
+**Beneficiaries, merchant codes, and other people's accounts are not ledger accounts.** They are details on the transaction.
+
+Tracked accounts have one fixed currency. Internal accounts have none, because their entries carry their own, so one Rent category can hold RWF and USD without being duplicated.
+
+Each new database is seeded with these system accounts, found by `system_key`:
+
+| `system_key` | Kind | Used for |
+|---|---|---|
+| `opening_balances` | `EQUITY` | The other side of an opening balance |
+| `balance_adjustments` | `EQUITY` | The other side of a manual balance adjustment |
+| `currency_exchange` | `EQUITY` | Balancing a transfer between two currencies |
+| `uncategorized_income` | `INCOME` | Income with no category |
+| `uncategorized_expense` | `EXPENSE` | Spending with no category |
+| `fees` | `EXPENSE` | Provider fees |
+
+Because opening balances and adjustments post to `EQUITY`, they never count as income or spending. Transfers touch only tracked accounts, so they don't count either.
+
+### 3.2 Schema
+
+```sql
+CREATE TABLE ledger_accounts (
+  id          TEXT NOT NULL PRIMARY KEY,
+  kind        TEXT NOT NULL CHECK (kind IN ('ASSET','LIABILITY','EQUITY','INCOME','EXPENSE')),
+  name        TEXT NOT NULL,
+  currency    TEXT,
+  system_key  TEXT UNIQUE,
+  created_at  TEXT NOT NULL,
+  CHECK ((kind IN ('ASSET','LIABILITY')) = (currency IS NOT NULL))
+) STRICT;
+
+CREATE TABLE tracked_accounts (
+  ledger_account_id TEXT NOT NULL PRIMARY KEY REFERENCES ledger_accounts(id),
+  account_type      TEXT NOT NULL CHECK (account_type IN ('BANK','MOBILE_WALLET','CASH','SAVINGS')),
+  institution       TEXT,
+  masked_identifier TEXT,
+  color             TEXT,
+  icon              TEXT,
+  sort_order        INTEGER,
+  archived_at       TEXT,
+  updated_at        TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE categories (
+  id                TEXT NOT NULL PRIMARY KEY,
+  ledger_account_id TEXT NOT NULL UNIQUE REFERENCES ledger_accounts(id),
+  archived_at       TEXT,
+  updated_at        TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE transactions (
+  id                      TEXT NOT NULL PRIMARY KEY,
+  type                    TEXT NOT NULL CHECK (type IN ('INCOME','EXPENSE','PAYMENT','TRANSFER',
+                            'OPENING_BALANCE','ADJUSTMENT','REFUND','REVERSAL','FEE')),
+  occurred_at             TEXT NOT NULL,
+  description             TEXT,
+  note                    TEXT,
+  origin                  TEXT NOT NULL CHECK (origin IN ('MANUAL','IMPORTED','INITIATED')),
+  evidence                TEXT NOT NULL CHECK (evidence IN ('USER_RECORDED','USER_REPORTED',
+                            'CONFIRMED_BY_MESSAGE','PROVIDER_CONFIRMED')),
+  beneficiary_id          TEXT REFERENCES beneficiaries(id),
+  counterparty_name       TEXT,
+  counterparty_identifier TEXT,
+  payment_intent_id       TEXT REFERENCES payment_intents(id),
+  reverses_transaction_id TEXT REFERENCES transactions(id),
+  related_transaction_id  TEXT REFERENCES transactions(id),
+  idempotency_key         TEXT NOT NULL UNIQUE,
+  created_at              TEXT NOT NULL,
+  updated_at              TEXT NOT NULL
+) STRICT;
+
+-- The rule that stops one payment from posting twice.
+CREATE UNIQUE INDEX ux_transactions_intent ON transactions (payment_intent_id)
+  WHERE payment_intent_id IS NOT NULL;
+CREATE INDEX ix_transactions_occurred ON transactions (occurred_at);
+
+CREATE TABLE ledger_entries (
+  id                TEXT NOT NULL PRIMARY KEY,
+  transaction_id    TEXT NOT NULL REFERENCES transactions(id) DEFERRABLE INITIALLY DEFERRED,
+  ledger_account_id TEXT NOT NULL REFERENCES ledger_accounts(id),
+  amount_minor      INTEGER NOT NULL CHECK (amount_minor <> 0),
+  currency          TEXT NOT NULL,
+  line              TEXT NOT NULL DEFAULT 'PRINCIPAL' CHECK (line IN ('PRINCIPAL','FEE'))
+) STRICT;
+
+CREATE INDEX ix_entries_account ON ledger_entries (ledger_account_id, currency);
+CREATE INDEX ix_entries_transaction ON ledger_entries (transaction_id);
+```
+
+### 3.3 How the database enforces the rules
+
+Entries are written first and the transaction row last, inside one database transaction. Inserting the transaction row **seals** it: the trigger checks that it balances, and no entry can be added afterwards. So the rules hold even if application code has a bug.
+
+```sql
+-- A transaction needs at least two entries that sum to zero per currency.
+CREATE TRIGGER transactions_must_balance AFTER INSERT ON transactions
+WHEN (SELECT COUNT(*) FROM ledger_entries WHERE transaction_id = NEW.id) < 2
+  OR EXISTS (SELECT 1 FROM ledger_entries WHERE transaction_id = NEW.id
+             GROUP BY currency HAVING SUM(amount_minor) <> 0)
+BEGIN
+  SELECT RAISE(ABORT, 'transaction does not balance');
+END;
+
+-- A posted transaction can't gain entries.
+CREATE TRIGGER entries_sealed BEFORE INSERT ON ledger_entries
+WHEN EXISTS (SELECT 1 FROM transactions WHERE id = NEW.transaction_id)
+BEGIN
+  SELECT RAISE(ABORT, 'transaction is sealed');
+END;
+
+-- A tracked account only takes entries in its own currency.
+CREATE TRIGGER entries_match_account_currency BEFORE INSERT ON ledger_entries
+WHEN (SELECT currency FROM ledger_accounts WHERE id = NEW.ledger_account_id) IS NOT NULL
+ AND (SELECT currency FROM ledger_accounts WHERE id = NEW.ledger_account_id) <> NEW.currency
+BEGIN
+  SELECT RAISE(ABORT, 'entry currency does not match account');
+END;
+
+-- Amounts are permanent.
+CREATE TRIGGER entries_amount_fixed BEFORE UPDATE OF id, transaction_id, amount_minor, currency, line
+ON ledger_entries
+BEGIN
+  SELECT RAISE(ABORT, 'entries are permanent');
+END;
+
+-- The only allowed entry change is re-categorizing: moving between two
+-- internal accounts of the same kind.
+CREATE TRIGGER entries_recategorize_only BEFORE UPDATE OF ledger_account_id ON ledger_entries
+WHEN (SELECT kind FROM ledger_accounts WHERE id = OLD.ledger_account_id) NOT IN ('INCOME','EXPENSE')
+  OR (SELECT kind FROM ledger_accounts WHERE id = NEW.ledger_account_id)
+     IS NOT (SELECT kind FROM ledger_accounts WHERE id = OLD.ledger_account_id)
+BEGIN
+  SELECT RAISE(ABORT, 'only a category can change');
+END;
+
+CREATE TRIGGER entries_no_delete BEFORE DELETE ON ledger_entries
+BEGIN
+  SELECT RAISE(ABORT, 'entries are permanent');
+END;
+
+CREATE TRIGGER transactions_no_delete BEFORE DELETE ON transactions
+BEGIN
+  SELECT RAISE(ABORT, 'transactions are permanent');
+END;
+
+CREATE TRIGGER transactions_identity_fixed
+BEFORE UPDATE OF id, type, payment_intent_id, reverses_transaction_id, idempotency_key ON transactions
+BEGIN
+  SELECT RAISE(ABORT, 'a transaction''s identity is permanent');
+END;
+```
+
+The rule that reversals can't exceed the original amount spans several transactions, so the posting service enforces it instead, with tests.
+
+### 3.4 Posting examples
+
+Amounts are signed. Internal accounts are in italics.
+
+| Event | Transaction type | Entries |
+|---|---|---|
+| Opening balance of RWF 200,000 on a wallet | `OPENING_BALANCE` | Wallet +200,000; *Opening balances* −200,000 |
+| Income of RWF 100,000 into a wallet | `INCOME` | Wallet +100,000; *Salary* −100,000 |
+| Expense of RWF 25,000 from a bank account | `EXPENSE` | Bank −25,000; *Groceries* +25,000 |
+| Payment of RWF 50,000 to a beneficiary | `PAYMENT` | Wallet −50,000; *Rent* +50,000 |
+| The same payment with a known RWF 250 fee | `PAYMENT` | Wallet −50,000; *Rent* +50,000; Wallet −250 (`FEE`); *Fees* +250 (`FEE`) |
+| Transfer of RWF 50,000, bank to wallet | `TRANSFER` | Bank −50,000; Wallet +50,000 |
+| Transfer of USD 100 to a wallet that received RWF 145,000 | `TRANSFER` | USD bank −100.00; *Currency exchange* +100.00 USD; *Currency exchange* −145,000 RWF; Wallet +145,000 |
+| Balance adjustment of −RWF 3,000 | `ADJUSTMENT` | Wallet −3,000; *Balance adjustments* +3,000 |
+| Refund of RWF 20,000 from a merchant | `REFUND` | Wallet +20,000; *Groceries* −20,000 |
+| Reversal of the RWF 25,000 expense | `REVERSAL` | Bank +25,000; *Groceries* −25,000 |
+
+**Corrections and fees**
+
+- **Reversals and refunds** are new transactions linked to the original, and both stay visible. Partial amounts are allowed, up to what remains unreversed.
+- **A fee learned after posting** becomes a separate `FEE` transaction with `related_transaction_id` set, because posted transactions are sealed.
+- **Changing a category** moves the internal entry and writes to `audit_log`. Tracked balances don't change.
+- **Changing a description, note, or date** updates the transaction and writes to `audit_log`.
+
+## 4. Beneficiaries
+
+Identity is separate from destination, so one person can later have several payment routes.
+
+```sql
+CREATE TABLE beneficiaries (
+  id           TEXT NOT NULL PRIMARY KEY,
+  display_name TEXT NOT NULL,
+  party_type   TEXT NOT NULL CHECK (party_type IN ('PERSON','BUSINESS')),
+  nickname     TEXT,
+  note         TEXT,
+  archived_at  TEXT,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE beneficiary_destinations (
+  id             TEXT NOT NULL PRIMARY KEY,
+  beneficiary_id TEXT NOT NULL REFERENCES beneficiaries(id),
+  kind           TEXT NOT NULL CHECK (kind IN ('PHONE','BANK_ACCOUNT','MERCHANT_CODE')),
+  provider       TEXT NOT NULL,
+  identifier     TEXT NOT NULL,
+  archived_at    TEXT,
+  created_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL
+) STRICT;
+
+-- Normalized identifiers make likely duplicates easy to find.
+CREATE UNIQUE INDEX ux_active_destination ON beneficiary_destinations (kind, provider, identifier)
+  WHERE archived_at IS NULL;
+```
+
+**History is copied, not referenced.** Payment intents and transactions store the recipient's name and destination as they were at the time. Editing a beneficiary changes future payments only. Beneficiaries are archived rather than deleted, so a past payment always shows who it went to.
+
+## 5. Payments
+
+### 5.1 Structure
+
+| Table | Holds |
+|---|---|
+| `funding_sources` | Which tracked accounts can pay, through which provider |
+| `payment_intents` | One payment the user confirmed: recipient, source, amount, and current status |
+| `payment_attempts` | Each time it was dialled. A retry is a new attempt on the same intent. |
+| `payment_status_events` | Append-only history of status changes and the evidence for each |
+
+The payment composer's draft stays in app state. An intent is written when the user confirms, before the USSD handoff, so it survives the app being killed.
+
+```sql
+CREATE TABLE funding_sources (
+  ledger_account_id TEXT NOT NULL PRIMARY KEY REFERENCES tracked_accounts(ledger_account_id),
+  provider          TEXT NOT NULL,
+  enabled           INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0,1)),
+  updated_at        TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE payment_intents (
+  id                     TEXT NOT NULL PRIMARY KEY,
+  status                 TEXT NOT NULL CHECK (status IN ('INITIATION_REQUESTED','HANDOFF_STARTED',
+                           'AWAITING_CONFIRMATION','USER_REPORTED_COMPLETED','CONFIRMED_BY_MESSAGE',
+                           'COMPLETED','FAILED','CANCELLED','EXPIRED','REVERSED')),
+  payment_kind           TEXT NOT NULL,
+  provider               TEXT NOT NULL,
+  source_account_id      TEXT NOT NULL REFERENCES funding_sources(ledger_account_id),
+  beneficiary_id         TEXT REFERENCES beneficiaries(id),
+  recipient_name         TEXT,
+  destination_kind       TEXT NOT NULL,
+  destination_identifier TEXT NOT NULL,
+  destination_account_id TEXT REFERENCES tracked_accounts(ledger_account_id),
+  amount_minor           INTEGER NOT NULL CHECK (amount_minor > 0),
+  currency               TEXT NOT NULL,
+  known_fee_minor        INTEGER CHECK (known_fee_minor IS NULL OR known_fee_minor >= 0),
+  category_id            TEXT REFERENCES categories(id),
+  note                   TEXT,
+  client_key             TEXT NOT NULL UNIQUE,
+  created_at             TEXT NOT NULL,
+  updated_at             TEXT NOT NULL
+) STRICT;
+
+CREATE INDEX ix_intents_status ON payment_intents (status);
+
+CREATE TABLE payment_attempts (
+  id             TEXT NOT NULL PRIMARY KEY,
+  intent_id      TEXT NOT NULL REFERENCES payment_intents(id),
+  attempt_number INTEGER NOT NULL CHECK (attempt_number >= 1),
+  adapter        TEXT NOT NULL,
+  handoff_result TEXT CHECK (handoff_result IN ('STARTED','FAILED')),
+  started_at     TEXT NOT NULL,
+  UNIQUE (intent_id, attempt_number)
+) STRICT;
+
+CREATE TABLE payment_status_events (
+  id                 TEXT NOT NULL PRIMARY KEY,
+  intent_id          TEXT NOT NULL REFERENCES payment_intents(id),
+  attempt_id         TEXT REFERENCES payment_attempts(id),
+  from_status        TEXT,
+  to_status          TEXT NOT NULL,
+  evidence_kind      TEXT NOT NULL CHECK (evidence_kind IN ('SYSTEM','USER','MESSAGE','PROVIDER')),
+  provider_reference TEXT,
+  occurred_at        TEXT NOT NULL,
+  recorded_at        TEXT NOT NULL
+) STRICT;
+
+-- The same provider message can't be counted twice.
+CREATE UNIQUE INDEX ux_message_reference ON payment_status_events (provider_reference)
+  WHERE evidence_kind = 'MESSAGE' AND provider_reference IS NOT NULL;
+
+CREATE TRIGGER status_events_no_update BEFORE UPDATE ON payment_status_events
+BEGIN
+  SELECT RAISE(ABORT, 'status events are append-only');
+END;
+
+CREATE TRIGGER status_events_no_delete BEFORE DELETE ON payment_status_events
+BEGIN
+  SELECT RAISE(ABORT, 'status events are append-only');
+END;
+```
+
+### 5.2 Status changes
+
+| From | To | Trigger | Posts to ledger? |
+|---|---|---|---|
+| (new) | `INITIATION_REQUESTED` | User confirms the review | No |
+| `INITIATION_REQUESTED` | `HANDOFF_STARTED` | USSD launched | No |
+| `INITIATION_REQUESTED` | `FAILED` | USSD couldn't launch | No |
+| `HANDOFF_STARTED` | `AWAITING_CONFIRMATION` | App regains focus or restarts | No |
+| `AWAITING_CONFIRMATION` | `USER_REPORTED_COMPLETED` | User says it went through | **Yes** |
+| `AWAITING_CONFIRMATION` | `CONFIRMED_BY_MESSAGE` | A provider message matches | **Yes** |
+| `AWAITING_CONFIRMATION` | `FAILED` or `CANCELLED` | User report or provider message | No |
+| `USER_REPORTED_COMPLETED` | `CONFIRMED_BY_MESSAGE` | A message matches later | No; updates `evidence` only |
+| Any posted status | `REVERSED` | Reversal, or a message shows it failed | Yes; a linked `REVERSAL` |
+
+Each change writes its status event, updates the intent, and posts any ledger entries in **one database transaction**. An intent can wait in `AWAITING_CONFIRMATION` indefinitely. `COMPLETED` and `EXPIRED` are reserved for future provider integrations.
+
+### 5.3 Payment rules
+
+- **Paying your own account is a transfer.** If the destination matches a tracked account, `destination_account_id` is set and the payment posts as a `TRANSFER`, so it doesn't count as spending.
+- **Double taps are harmless.** `client_key` is created when the review screen opens, so a repeated tap finds the existing intent. Only one attempt can be in progress at a time.
+- **A retry warns first.** The earlier attempt may have succeeded, so the app asks the user to check before dialling again. If both attempts really went through, the second is recorded as its own payment.
+- **Message matching can't guess.** A message posts automatically only if its amount, destination, and time window match exactly one waiting intent. Otherwise, the app asks the user. The rules are specified with RAN-031.
+- **Raw messages aren't stored.** Only the provider reference and the matched facts are kept, which limits what a stolen device or backup can reveal.
+
+## 6. Reading the data
+
+| Need | How |
+|---|---|
+| Account balance | `SUM(amount_minor)` of the account's entries, using `ix_entries_account` |
+| Net worth | Tracked asset and liability balances per currency. Archived accounts still count. |
+| Different currencies | Shown separately. MVP has no exchange rates, so amounts in different currencies aren't added together. |
+| Activities | `transactions`, plus intents that aren't posted yet. A posted intent appears only as its transaction, so nothing shows twice. |
+| Activities amount | The entries on tracked accounts. Internal entries supply only the category label. |
+| Spending by category (post-MVP) | Entries on `EXPENSE` accounts. Transfers, opening balances, and adjustments never touch those accounts, so they are excluded automatically. |
+| Balance source label | "Tracked balance" for all MVP balances, because all of them are derived from the ledger. |
+
+Queries run in repositories, never in widget `build()` methods.
+
+## 7. Other tables
+
+```sql
+CREATE TABLE audit_log (
+  id          TEXT NOT NULL PRIMARY KEY,
+  entity_type TEXT NOT NULL,
+  entity_id   TEXT NOT NULL,
+  field       TEXT NOT NULL,
+  old_value   TEXT,
+  new_value   TEXT,
+  changed_at  TEXT NOT NULL
+) STRICT;
+
+CREATE INDEX ix_audit_entity ON audit_log (entity_type, entity_id);
+
+-- Manual planned payments for Home's "Coming up" (RAN-032). Never ledger entries.
+CREATE TABLE planned_payments (
+  id                    TEXT NOT NULL PRIMARY KEY,
+  title                 TEXT NOT NULL,
+  amount_minor          INTEGER NOT NULL CHECK (amount_minor > 0),
+  currency              TEXT NOT NULL,
+  due_on                TEXT NOT NULL,
+  beneficiary_id        TEXT REFERENCES beneficiaries(id),
+  source_account_id     TEXT REFERENCES tracked_accounts(ledger_account_id),
+  status                TEXT NOT NULL CHECK (status IN ('UPCOMING','DONE','CANCELLED')),
+  posted_transaction_id TEXT REFERENCES transactions(id),
+  created_at            TEXT NOT NULL,
+  updated_at            TEXT NOT NULL
+) STRICT;
+
+CREATE INDEX ix_planned_due ON planned_payments (status, due_on);
+```
+
+**Left out of MVP:** budgets, goals, loans, households, recurring rules, exchange rates, and sync state. The PRD's `UserProfile` stays in device settings until a feature needs it in the database. Each of these can be added later with a migration and without changing the ledger.
+
+## 8. Required tests
+
+| Rule | Test |
+|---|---|
+| Balancing | Unbalanced and single-entry transactions are rejected |
+| Sealing | Adding an entry to a posted transaction is rejected |
+| Permanence | Changing an amount or deleting an entry or transaction is rejected |
+| Categories | Re-categorizing works, and tracked balances don't change |
+| Category limits | Moving an entry to a tracked account or a different kind is rejected |
+| Currency | A tracked account rejects other currencies, and a cross-currency transfer balances per currency |
+| Single posting | A user report followed by a matching message posts once and upgrades the evidence |
+| Replay | The same provider message or idempotency key can't apply twice |
+| Unresolved payments | Waiting, failed, and cancelled intents don't change any balance |
+| Reversals | Partial reversals work, and exceeding the original amount is rejected |
+| Own accounts | A payment to a tracked account posts as a transfer |
+| Recovery | An app restart at each payment status resumes correctly |
+| Reconciliation | All entries sum to zero per currency, and totals match after a restart |
+
+## 9. What came from studying Menya
+
+Menya was read as a reference. No code or schema is shared.
+
+| Kept as an idea | Why |
+|---|---|
+| `STRICT` tables and integer money | Bad types and rounding errors can't reach a balance |
+| A retry is another attempt at one payment | Dialling again shouldn't create a second record |
+| Failed and cancelled are separate | They mean different things to the user |
+| Reversals are new movements | The original stays true, and partial amounts work |
+| Recipient details copied as facts | Tidying up a beneficiary can't damage history |
+
+| Done differently | Why |
+|---|---|
+| Double-entry instead of a stored direction | The database can prove that every transaction balances |
+| Opening balance as ledger entries, not an account column | Balances have one formula with no special case |
+| No status or soft delete on transactions | Unposted payments can't leak into a balance through a missed filter |
+| Money in each currency's own smallest unit | RWF has no decimals, and MVP has no rate arithmetic needing extra precision |
+| Sync fields left out until sync is designed | Sync is optional and later. UUIDs and `updated_at` keep that path open. |
+
+## 10. Decisions to confirm
+
+| ID | Decision | Proposed default |
+|---|---|---|
+| DM-1 | Non-RWF accounts in MVP | Allowed. Transfers between currencies ask for both amounts, and there are no exchange rates. |
+| DM-2 | Date on a user-reported payment | The time of the last USSD handoff, editable by the user |
+| DM-3 | Permanently erasing a beneficiary | Archive only in MVP. A privacy-driven erase is decided with the data protection review. |
+| DM-4 | Archiving an account with a balance | Allowed with a warning. It still counts toward net worth. |
+| DM-5 | Database encryption | SQLCipher from the first release, with the key in Android Keystore, because adding it later needs a data migration |
