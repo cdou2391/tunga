@@ -96,6 +96,7 @@ CREATE TABLE tracked_accounts (
   color             TEXT,
   icon              TEXT,
   sort_order        INTEGER,
+  is_favorite       INTEGER NOT NULL DEFAULT 0 CHECK (is_favorite IN (0,1)),
   archived_at       TEXT,
   updated_at        TEXT NOT NULL
 ) STRICT;
@@ -474,4 +475,5 @@ Menya was read as a reference. No code or schema is shared.
 | DM-3 | Permanently erasing a beneficiary | Archive only in MVP. A privacy-driven erase is decided with the data protection review. |
 | DM-4 | Archiving an account with a balance | Allowed, with a warning that the balance will leave net worth. Its entries and history stay, and unarchiving restores it. |
 | DM-6 | Account types | Current bank, savings bank, cash, mobile money wallet, credit card, prepaid card, investment, and other. Only a credit card is a liability. |
+| DM-7 | Favorite account | One active account holding money. It is the featured card on the Accounts screen, or the first account when none is chosen. A unique index allows only one. |
 | DM-5 | Database encryption | SQLCipher from the first release, with the key in Android Keystore, because adding it later needs a data migration |

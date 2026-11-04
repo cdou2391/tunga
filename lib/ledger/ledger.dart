@@ -207,13 +207,57 @@ class Ledger {
     _setArchived(accountId, null);
   }
 
+  /// Makes this the one favorite account, replacing any previous favorite. A
+  /// favorite holds money and is active, so debts and archived accounts can't
+  /// be one.
+  void setFavorite(String accountId) {
+    _inTransaction(() {
+      final current = account(accountId);
+      if (current.isArchived || current.kind == LedgerAccountKind.liability) {
+        throw const LedgerException(
+          LedgerErrorCode.cannotBeFavorite,
+          'Only an active account that holds money can be your favorite.',
+        );
+      }
+      if (current.isFavorite) return;
+      final at = _timestamp();
+      _db.execute(
+        'UPDATE tracked_accounts SET is_favorite = 0, updated_at = ? '
+        'WHERE is_favorite = 1',
+        [at],
+      );
+      _db.execute(
+        'UPDATE tracked_accounts SET is_favorite = 1, updated_at = ? '
+        'WHERE ledger_account_id = ?',
+        [at, accountId],
+      );
+      _audit('account', accountId, 'is_favorite', '0', '1', at);
+    });
+  }
+
+  /// Stops this account being the favorite.
+  void clearFavorite(String accountId) {
+    _inTransaction(() {
+      if (!account(accountId).isFavorite) return;
+      final at = _timestamp();
+      _db.execute(
+        'UPDATE tracked_accounts SET is_favorite = 0, updated_at = ? '
+        'WHERE ledger_account_id = ?',
+        [at, accountId],
+      );
+      _audit('account', accountId, 'is_favorite', '1', '0', at);
+    });
+  }
+
   void _setArchived(String accountId, String? archivedAt) {
     final at = _timestamp();
     _inTransaction(() {
+      // An archived account can't stay the favorite.
       _db.execute(
-        'UPDATE tracked_accounts SET archived_at = ?, updated_at = ? '
+        'UPDATE tracked_accounts SET archived_at = ?, updated_at = ?, '
+        'is_favorite = CASE WHEN ? IS NULL THEN is_favorite ELSE 0 END '
         'WHERE ledger_account_id = ?',
-        [archivedAt, at, accountId],
+        [archivedAt, at, archivedAt, accountId],
       );
       _audit('account', accountId, 'archived_at', null, archivedAt, at);
     });
@@ -229,7 +273,7 @@ class Ledger {
   ]) {
     final rows = _db.select('''
       SELECT a.id, a.name, a.kind, a.currency, t.account_type, t.institution,
-             t.masked_identifier, t.archived_at, f.provider,
+             t.masked_identifier, t.archived_at, t.is_favorite, f.provider,
              COALESCE((SELECT SUM(e.amount_minor) FROM ledger_entries e
                        WHERE e.ledger_account_id = a.id), 0) AS total
       FROM tracked_accounts t
@@ -255,6 +299,7 @@ class Ledger {
           maskedIdentifier: row['masked_identifier'] as String?,
           archivedAt: _parseTime(row['archived_at'] as String?),
           fundingProvider: row['provider'] as String?,
+          isFavorite: row['is_favorite'] == 1,
         ),
     ];
   }

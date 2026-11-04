@@ -466,6 +466,98 @@ void main() {
       expect(find.text('Account name'), findsOneWidget);
     });
 
+    testWidgets('the favorite becomes the green card', (tester) async {
+      await useCompactPhone(tester);
+      addAccountDirectly(name: 'Alpha', opening: 100);
+      addAccountDirectly(name: 'Beta', opening: 200);
+      await pumpScreen(tester);
+
+      Color? nameColor(String name) =>
+          tester.widget<Text>(find.text(name)).style?.color;
+
+      expect(nameColor('Alpha'), Colors.white);
+      expect(nameColor('Beta'), isNot(Colors.white));
+      expect(find.byIcon(Icons.star), findsNothing);
+
+      await tapText(tester, 'Beta');
+      await tester.tap(find.byTooltip('Set as favorite'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Remove as favorite'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(nameColor('Beta'), Colors.white);
+      expect(nameColor('Alpha'), isNot(Colors.white));
+      expect(find.byIcon(Icons.star), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Beta')).dy,
+        lessThan(tester.getTopLeft(find.text('Alpha')).dy),
+      );
+
+      await tapText(tester, 'Beta');
+      await tester.tap(find.byTooltip('Remove as favorite'));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(nameColor('Alpha'), Colors.white);
+      expect(find.byIcon(Icons.star), findsNothing);
+    });
+
+    testWidgets('choosing a new favorite replaces the old one', (tester) async {
+      await useCompactPhone(tester);
+      final alpha = addAccountDirectly(name: 'Alpha', opening: 100);
+      addAccountDirectly(name: 'Beta', opening: 200);
+      ledger.setFavorite(alpha);
+      await pumpScreen(tester);
+
+      await tapText(tester, 'Beta');
+      await tester.tap(find.byTooltip('Set as favorite'));
+      await tester.pumpAndSettle();
+
+      expect(ledger.account(alpha).isFavorite, isFalse);
+    });
+
+    testWidgets('a credit card has no favorite star', (tester) async {
+      await useCompactPhone(tester);
+      ledger.createAccount(
+        name: 'Visa',
+        type: TrackedAccountType.creditCard,
+        openingBalanceMinor: 100,
+      );
+      await pumpScreen(tester);
+      await tapText(tester, 'Visa');
+
+      expect(find.byTooltip('Set as favorite'), findsNothing);
+    });
+
+    testWidgets('an archived account has no favorite star', (tester) async {
+      await useCompactPhone(tester);
+      final id = addAccountDirectly();
+      ledger.archiveAccount(id);
+      await pumpScreen(tester);
+      await tapText(tester, 'Show archived accounts (1)');
+      await tapText(tester, 'Bank');
+
+      expect(find.byTooltip('Set as favorite'), findsNothing);
+    });
+
+    testWidgets('a favorite keeps a long name from overflowing', (
+      tester,
+    ) async {
+      await useCompactPhone(tester);
+      final id = addAccountDirectly(
+        name: 'A very long favorite account name that keeps going',
+        opening: 999999999,
+      );
+      ledger.setFavorite(id);
+      await pumpScreen(tester);
+      expect(tester.takeException(), isNull);
+
+      await pumpScreen(tester, textScale: 2);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('features the first account and lists the rest', (
       tester,
     ) async {

@@ -133,6 +133,19 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     }
   }
 
+  void _toggleFavorite() {
+    try {
+      if (_account.isFavorite) {
+        widget.ledger.clearFavorite(_account.id);
+      } else {
+        widget.ledger.setFavorite(_account.id);
+      }
+      _reload();
+    } on LedgerException catch (error) {
+      _showError(error);
+    }
+  }
+
   String get _paymentNote {
     if (_account.fundingProvider != null) {
       return 'Payments through ${_account.fundingProvider} aren\'t available '
@@ -150,6 +163,18 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
       appBar: AppBar(
         title: Text(account.name),
         actions: [
+          if (!archived && !account.type.isLiability)
+            IconButton(
+              tooltip: account.isFavorite
+                  ? 'Remove as favorite'
+                  : 'Set as favorite',
+              isSelected: account.isFavorite,
+              icon: Icon(
+                account.isFavorite ? Icons.star : Icons.star_border,
+                color: account.isFavorite ? RangaColors.favoriteStar : null,
+              ),
+              onPressed: _toggleFavorite,
+            ),
           IconButton(
             tooltip: 'Edit account',
             icon: const Icon(Icons.edit_outlined),

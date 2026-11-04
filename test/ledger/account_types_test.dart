@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:ranga/data/database/app_database.dart';
+import 'package:ranga/data/database/migrations.dart';
 import 'package:ranga/data/database/schema_v1.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
@@ -170,7 +171,12 @@ void main() {
         type: TrackedAccountType.savings,
         openingBalanceMinor: 900,
       );
-      oldLedger.archiveAccount(archived);
+      // Written directly, because today's archiving code expects newer columns.
+      old.execute(
+        'UPDATE tracked_accounts SET archived_at = ? '
+        'WHERE ledger_account_id = ?',
+        ['2026-01-01T00:00:00.000Z', archived],
+      );
       oldLedger.recordExpense(
         accountId: wallet,
         amountMinor: 3000,
@@ -192,10 +198,13 @@ void main() {
       expect(ledger.activityOf(wallet), hasLength(2));
       expect(ledger.integrityProblems(), isEmpty);
 
-      expect(db.userVersion, 2);
+      expect(db.userVersion, appMigrations.length);
       expect(db.select('PRAGMA foreign_keys').first.values.first, 1);
       expect(db.select('PRAGMA foreign_key_check'), isEmpty);
-      expect(File(migrationBackupPath(path, 2)).existsSync(), isTrue);
+      expect(
+        File(migrationBackupPath(path, appMigrations.length)).existsSync(),
+        isTrue,
+      );
     });
 
     test('foreign keys into the rebuilt table still work', () {

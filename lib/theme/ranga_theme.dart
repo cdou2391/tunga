@@ -7,6 +7,7 @@ abstract final class RangaColors {
   static const Color stackMiddle = Color(0xFF6FA88F);
   static const Color stackBack = Color(0xFFB9D6C7);
   static const Color iconTint = Color(0xFFE6F2EC);
+  static const Color favoriteStar = Color(0xFFE0A526);
   static const Color background = Color(0xFFFAF8F3);
   static const Color surface = Color(0xFFFFFFFF);
   static const Color text = Color(0xFF14241D);

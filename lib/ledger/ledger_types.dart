@@ -106,6 +106,7 @@ enum LedgerErrorCode {
   cannotRecategorize,
   accountAlreadyArchived,
   accountNotArchived,
+  cannotBeFavorite,
 }
 
 class LedgerException implements Exception {
@@ -131,7 +132,11 @@ class TrackedAccount {
     this.maskedIdentifier,
     this.archivedAt,
     this.fundingProvider,
+    this.isFavorite = false,
   });
+
+  /// Whether this is the account the person chose to feature.
+  final bool isFavorite;
 
   /// The payment provider this account could pay through, if any. A tracked
   /// account isn't automatically able to make payments.

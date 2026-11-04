@@ -74,6 +74,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
       for (final account in _active)
         if (account.kind != LedgerAccountKind.liability) account,
     ];
+    // The favorite is featured. With no favorite, the first account is.
+    final featured = holdings.isEmpty
+        ? null
+        : holdings.firstWhere(
+            (account) => account.isFavorite,
+            orElse: () => holdings.first,
+          );
     final owed = [
       for (final account in _active)
         if (account.kind == LedgerAccountKind.liability) account,
@@ -125,7 +132,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       ),
                       child: Text('All of your accounts are archived.'),
                     )
-                  else if (holdings.isEmpty)
+                  else if (featured == null)
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         vertical: RangaSpacing.base,
@@ -139,15 +146,16 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     )
                   else ...[
                     _FeaturedAccountCard(
-                      account: holdings.first,
+                      account: featured,
                       layersBehind: (holdings.length - 1).clamp(0, 2),
-                      onTap: () => _open(holdings.first),
+                      onTap: () => _open(featured),
                     ),
-                    for (final account in holdings.skip(1))
-                      _AccountTile(
-                        account: account,
-                        onTap: () => _open(account),
-                      ),
+                    for (final account in holdings)
+                      if (account.id != featured.id)
+                        _AccountTile(
+                          account: account,
+                          onTap: () => _open(account),
+                        ),
                   ],
                   if (owed.isNotEmpty) ...[
                     const SizedBox(height: RangaSpacing.base),
@@ -286,7 +294,7 @@ class _TotalBalanceCard extends StatelessWidget {
   }
 }
 
-/// The first account as a solid evergreen card. Layers behind it show that
+/// The featured account as a solid evergreen card. Layers behind it show that
 /// there are more accounts.
 class _FeaturedAccountCard extends StatelessWidget {
   const _FeaturedAccountCard({
@@ -345,7 +353,9 @@ class _FeaturedAccountCard extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: Semantics(
                 button: true,
-                label: '${account.name}, $subtitle, tracked balance $balance',
+                label:
+                    '${account.name}${account.isFavorite ? ', favorite' : ''}, '
+                    '$subtitle, tracked balance $balance',
                 excludeSemantics: true,
                 child: InkWell(
                   onTap: onTap,
@@ -363,11 +373,25 @@ class _FeaturedAccountCard extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  account.name,
-                                  style: text.titleMedium?.copyWith(
-                                    color: Colors.white,
-                                  ),
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        account.name,
+                                        style: text.titleMedium?.copyWith(
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    if (account.isFavorite) ...[
+                                      const SizedBox(width: RangaSpacing.fine),
+                                      const Icon(
+                                        Icons.star,
+                                        size: 16,
+                                        color: RangaColors.favoriteStar,
+                                      ),
+                                    ],
+                                  ],
                                 ),
                                 Text(
                                   subtitle,
