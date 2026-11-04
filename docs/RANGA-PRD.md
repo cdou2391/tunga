@@ -508,6 +508,7 @@ Use upward arrow icon. Choose a clear, accessible dedicated directory or expanda
 | Main text | `#14241D` |
 | Secondary text | `#66736B` |
 | Positive | `#137B51` |
+| Logo accent | `#94F5A0`; used only in the logo, not the interface |
 | Warning | Accessible amber/brown pair; validate |
 | Error | Accessible muted red pair; validate |
 | Screen horizontal padding | 16dp |
@@ -549,6 +550,7 @@ Animation communicates meaning, not decoration. Own it at the smallest appropria
 | Five tabs including Insights | Four tabs until Insights launches |
 | Forward arrow on the keypad as well as Continue | Continue only |
 | Slight gradients on Send Money and the account card | Solid colors |
+| "/// Ranga" in the Home header | The lowercase wordmark from `assets/brand/` |
 | A loan as the upcoming payment | A manual planned payment; loans are not in MVP |
 
 Also required on Home, though not shown: hide-balances control (HOME-007) and recent recipients (HOME-006). The amount chips must be validated at 360dp and with increased font sizes. Third-party logos such as BK's need permission before launch.
