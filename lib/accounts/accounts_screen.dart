@@ -9,7 +9,7 @@ import 'account_form_screen.dart';
 import 'account_labels.dart';
 import 'amount_row.dart';
 
-/// The directory of tracked accounts, with net worth.
+/// The directory of tracked accounts, with the total balance.
 class AccountsScreen extends StatefulWidget {
   const AccountsScreen({super.key, required this.ledger});
 
@@ -22,7 +22,7 @@ class AccountsScreen extends StatefulWidget {
 class _AccountsScreenState extends State<AccountsScreen> {
   List<TrackedAccount> _active = const [];
   List<TrackedAccount> _archived = const [];
-  Map<String, int> _netWorth = const {};
+  Map<String, int> _totals = const {};
   bool _showArchived = false;
 
   @override
@@ -41,7 +41,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
       for (final account in all)
         if (account.isArchived) account,
     ];
-    _netWorth = widget.ledger.netWorth();
+    _totals = widget.ledger.totalBalance();
     if (_archived.isEmpty) _showArchived = false;
   }
 
@@ -68,16 +68,23 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     final isEmpty = _active.isEmpty && _archived.isEmpty;
+    final holdings = [
+      for (final account in _active)
+        if (account.kind != LedgerAccountKind.liability) account,
+    ];
+    final owed = [
+      for (final account in _active)
+        if (account.kind == LedgerAccountKind.liability) account,
+    ];
     return Scaffold(
-      appBar: AppBar(title: const Text('Accounts')),
-      floatingActionButton: isEmpty
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: _addAccount,
-              icon: const Icon(Icons.add),
-              label: const Text('Add account'),
-            ),
+      appBar: AppBar(
+        title: Text(
+          'Accounts',
+          style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ),
       body: SafeArea(
         child: isEmpty
             ? _EmptyState(onAdd: _addAccount)
@@ -86,20 +93,83 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   RangaSpacing.screen,
                   RangaSpacing.base,
                   RangaSpacing.screen,
-                  96,
+                  RangaSpacing.screen,
                 ),
                 children: [
-                  _NetWorthCard(netWorth: _netWorth),
+                  _TotalBalanceCard(totals: _totals),
                   const SizedBox(height: RangaSpacing.screen),
+                  // Wraps onto two lines rather than overflowing at large text.
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        'Your accounts',
+                        style: text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: _addAccount,
+                        iconAlignment: IconAlignment.end,
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add account'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: RangaSpacing.fine),
                   if (_active.isEmpty)
                     const Padding(
-                      padding: EdgeInsets.all(RangaSpacing.screen),
+                      padding: EdgeInsets.symmetric(
+                        vertical: RangaSpacing.screen,
+                      ),
                       child: Text('All of your accounts are archived.'),
+                    )
+                  else if (holdings.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: RangaSpacing.base,
+                      ),
+                      child: Text(
+                        'No accounts holding money yet.',
+                        style: text.bodyMedium?.copyWith(
+                          color: RangaColors.secondaryText,
+                        ),
+                      ),
+                    )
+                  else ...[
+                    _FeaturedAccountCard(
+                      account: holdings.first,
+                      layersBehind: (holdings.length - 1).clamp(0, 2),
+                      onTap: () => _open(holdings.first),
                     ),
-                  for (final account in _active)
-                    _AccountTile(account: account, onTap: () => _open(account)),
-                  if (_archived.isNotEmpty) ...[
+                    for (final account in holdings.skip(1))
+                      _AccountTile(
+                        account: account,
+                        onTap: () => _open(account),
+                      ),
+                  ],
+                  if (owed.isNotEmpty) ...[
                     const SizedBox(height: RangaSpacing.base),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: RangaSpacing.base,
+                      ),
+                      child: Text(
+                        'Liabilities',
+                        style: text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    for (final account in owed)
+                      _AccountTile(
+                        account: account,
+                        onTap: () => _open(account),
+                      ),
+                  ],
+                  if (_archived.isNotEmpty) ...[
+                    const SizedBox(height: RangaSpacing.fine),
                     TextButton.icon(
                       onPressed: () =>
                           setState(() => _showArchived = !_showArchived),
@@ -169,44 +239,184 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-class _NetWorthCard extends StatelessWidget {
-  const _NetWorthCard({required this.netWorth});
+class _TotalBalanceCard extends StatelessWidget {
+  const _TotalBalanceCard({required this.totals});
 
-  final Map<String, int> netWorth;
+  final Map<String, int> totals;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final amounts = netWorth.isEmpty ? const {'RWF': 0} : netWorth;
+    final amounts = totals.isEmpty ? const {'RWF': 0} : totals;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(RangaSpacing.screen),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Net worth',
-              style: text.labelLarge?.copyWith(
-                color: RangaColors.secondaryText,
-              ),
-            ),
-            const SizedBox(height: RangaSpacing.fine),
-            for (final entry in amounts.entries)
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                formatMoney(entry.value, entry.key),
-                style: text.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                'Total balance',
+                style: text.labelLarge?.copyWith(
+                  color: RangaColors.secondaryText,
                 ),
               ),
-            const SizedBox(height: RangaSpacing.fine),
-            Text(
-              'From your tracked balances',
-              style: text.bodySmall?.copyWith(color: RangaColors.secondaryText),
-            ),
-          ],
+              const SizedBox(height: RangaSpacing.fine),
+              for (final entry in amounts.entries)
+                Text(
+                  formatMoney(entry.value, entry.key),
+                  style: text.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              const SizedBox(height: RangaSpacing.fine),
+              Text(
+                'From your tracked balances',
+                style: text.bodySmall?.copyWith(
+                  color: RangaColors.secondaryText,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// The first account as a solid evergreen card. Layers behind it show that
+/// there are more accounts.
+class _FeaturedAccountCard extends StatelessWidget {
+  const _FeaturedAccountCard({
+    required this.account,
+    required this.layersBehind,
+    required this.onTap,
+  });
+
+  final TrackedAccount account;
+  final int layersBehind;
+  final VoidCallback onTap;
+
+  static const double _layerOffset = 10;
+
+  Widget _layer(Color color, double right, double left, double top) =>
+      Positioned(
+        top: top,
+        bottom: 0,
+        left: left,
+        right: right,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final subtitle = accountSubtitle(account);
+    final balance = formatMoney(account.balanceMinor, account.currency);
+    final radius = BorderRadius.circular(RangaSpacing.cardRadius);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: RangaSpacing.base),
+      child: Stack(
+        children: [
+          if (layersBehind >= 2)
+            _layer(RangaColors.stackBack, 0, _layerOffset * 4, _layerOffset),
+          if (layersBehind >= 1)
+            _layer(
+              RangaColors.stackMiddle,
+              layersBehind >= 2 ? _layerOffset : 0,
+              _layerOffset * 3,
+              _layerOffset / 2,
+            ),
+          Padding(
+            padding: EdgeInsets.only(
+              right: _layerOffset * layersBehind,
+              bottom: layersBehind > 0 ? _layerOffset / 2 : 0,
+            ),
+            child: Material(
+              color: RangaColors.darkEvergreen,
+              borderRadius: radius,
+              clipBehavior: Clip.antiAlias,
+              child: Semantics(
+                button: true,
+                label: '${account.name}, $subtitle, tracked balance $balance',
+                excludeSemantics: true,
+                child: InkWell(
+                  onTap: onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.all(RangaSpacing.screen),
+                    child: AmountRow(
+                      details: Row(
+                        children: [
+                          _AccountIcon(
+                            type: account.type,
+                            background: RangaColors.iconTint,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  account.name,
+                                  style: text.titleMedium?.copyWith(
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                Text(
+                                  subtitle,
+                                  style: text.bodySmall?.copyWith(
+                                    color: Colors.white.withValues(alpha: 0.8),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      amount: Text(
+                        balance,
+                        textAlign: TextAlign.end,
+                        style: text.titleSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccountIcon extends StatelessWidget {
+  const _AccountIcon({required this.type, required this.background});
+
+  final TrackedAccountType type;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(RangaSpacing.base + 2),
+      ),
+      child: Icon(type.icon, color: RangaColors.primary),
     );
   }
 }
@@ -229,20 +439,20 @@ class _AccountTile extends StatelessWidget {
         child: Semantics(
           button: true,
           label:
-              '${account.name}, $subtitle, tracked balance $balance'
-              '${account.isArchived ? ', archived' : ''}',
+              '${account.name}, $subtitle, '
+              '${account.kind == LedgerAccountKind.liability ? 'tracked amount owed' : 'tracked balance'} '
+              '$balance${account.isArchived ? ', archived' : ''}',
           excludeSemantics: true,
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: const EdgeInsets.all(12),
               child: AmountRow(
                 details: Row(
                   children: [
-                    CircleAvatar(
-                      backgroundColor: RangaColors.background,
-                      foregroundColor: RangaColors.primary,
-                      child: Icon(account.type.icon),
+                    _AccountIcon(
+                      type: account.type,
+                      background: RangaColors.iconTint,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -267,6 +477,7 @@ class _AccountTile extends StatelessWidget {
                   balance,
                   textAlign: TextAlign.end,
                   style: text.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),

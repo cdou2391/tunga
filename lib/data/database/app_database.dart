@@ -85,15 +85,27 @@ void _migrate(Database db, String path, List<Migration> migrations) {
     File(path).copySync(migrationBackupPath(path, latest));
   }
 
-  for (var version = current + 1; version <= latest; version++) {
-    db.execute('BEGIN IMMEDIATE');
-    try {
-      migrations[version - 1].forEach(db.execute);
-      db.userVersion = version;
-      db.execute('COMMIT');
-    } catch (_) {
-      db.execute('ROLLBACK');
-      rethrow;
+  // Rebuilding a table needs foreign keys off, and this can't change inside a
+  // transaction. Each migration proves they still hold before it commits.
+  db.execute('PRAGMA foreign_keys = OFF');
+  try {
+    for (var version = current + 1; version <= latest; version++) {
+      db.execute('BEGIN IMMEDIATE');
+      try {
+        migrations[version - 1].forEach(db.execute);
+        if (db.select('PRAGMA foreign_key_check').isNotEmpty) {
+          throw DatabaseOpenException(
+            'Upgrading to version $version broke a foreign key.',
+          );
+        }
+        db.userVersion = version;
+        db.execute('COMMIT');
+      } catch (_) {
+        db.execute('ROLLBACK');
+        rethrow;
+      }
     }
+  } finally {
+    db.execute('PRAGMA foreign_keys = ON');
   }
 }

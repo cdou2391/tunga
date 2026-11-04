@@ -146,8 +146,9 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
               children: [
                 if (_isEditing)
                   InputDecorator(
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Account type',
+                      prefixIcon: Icon(_type.icon, color: RangaColors.primary),
                     ),
                     child: Text('${_type.label} · $_currency'),
                   )
@@ -159,6 +160,10 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                     entries: {
                       for (final type in TrackedAccountType.values)
                         type: type.label,
+                    },
+                    icons: {
+                      for (final type in TrackedAccountType.values)
+                        type: type.icon,
                     },
                     onSelected: (value) {
                       if (value != null) setState(() => _type = value);
@@ -244,13 +249,17 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                       decimal: true,
                     ),
                     decoration: InputDecoration(
-                      labelText: 'Opening balance',
+                      labelText: _type.isLiability
+                          ? 'Amount owed'
+                          : 'Opening balance',
                       prefixText: '$_currency ',
                     ),
                     validator: (value) {
                       final text = value?.trim() ?? '';
                       if (text.isEmpty) {
-                        return 'Enter what this account holds today, or 0 if it\'s empty.';
+                        return _type.isLiability
+                            ? 'Enter what you owe today, or 0 if nothing.'
+                            : 'Enter what this account holds today, or 0 if it\'s empty.';
                       }
                       return parseAmount(
                                 text,

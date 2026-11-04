@@ -9,30 +9,38 @@ const String supportedPaymentProvider = 'MTN MoMo';
 
 extension TrackedAccountTypeLabels on TrackedAccountType {
   String get label => switch (this) {
-    TrackedAccountType.bank => 'Bank account',
-    TrackedAccountType.mobileWallet => 'Mobile money wallet',
+    TrackedAccountType.bank => 'Current bank account',
+    TrackedAccountType.savings => 'Savings bank account',
     TrackedAccountType.cash => 'Cash',
-    TrackedAccountType.savings => 'Savings',
+    TrackedAccountType.mobileWallet => 'Mobile money wallet',
+    TrackedAccountType.creditCard => 'Credit card',
+    TrackedAccountType.prepaidCard => 'Prepaid card',
+    TrackedAccountType.investment => 'Investment',
+    TrackedAccountType.other => 'Other',
   };
 
   IconData get icon => switch (this) {
     TrackedAccountType.bank => Icons.account_balance_outlined,
-    TrackedAccountType.mobileWallet => Icons.smartphone_outlined,
-    TrackedAccountType.cash => Icons.payments_outlined,
     TrackedAccountType.savings => Icons.savings_outlined,
+    TrackedAccountType.cash => Icons.payments_outlined,
+    TrackedAccountType.mobileWallet => Icons.smartphone_outlined,
+    TrackedAccountType.creditCard => Icons.credit_card_outlined,
+    TrackedAccountType.prepaidCard => Icons.card_giftcard_outlined,
+    TrackedAccountType.investment => Icons.trending_up,
+    TrackedAccountType.other => Icons.category_outlined,
   };
 
-  /// Whether the form must ask where this account is held.
-  bool get requiresInstitution =>
-      this == TrackedAccountType.bank ||
-      this == TrackedAccountType.mobileWallet;
-
+  /// Whether the form asks where this account is held.
   bool get hasInstitution => this != TrackedAccountType.cash;
 
+  /// Whether the form insists on knowing where this account is held.
+  bool get requiresInstitution =>
+      hasInstitution &&
+      this != TrackedAccountType.investment &&
+      this != TrackedAccountType.other;
+
   bool get hasIdentifier =>
-      this == TrackedAccountType.bank ||
-      this == TrackedAccountType.mobileWallet ||
-      this == TrackedAccountType.savings;
+      this != TrackedAccountType.cash && this != TrackedAccountType.other;
 }
 
 extension TransactionTypeLabels on TransactionType {

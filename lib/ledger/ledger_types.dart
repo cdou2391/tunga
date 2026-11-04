@@ -17,13 +17,22 @@ enum LedgerAccountKind {
 /// The types of account a user can track in the MVP.
 enum TrackedAccountType {
   bank('BANK'),
-  mobileWallet('MOBILE_WALLET'),
+  savings('SAVINGS'),
   cash('CASH'),
-  savings('SAVINGS');
+  mobileWallet('MOBILE_WALLET'),
+  creditCard('CREDIT_CARD', kind: LedgerAccountKind.liability),
+  prepaidCard('PREPAID_CARD'),
+  investment('INVESTMENT'),
+  other('OTHER');
 
-  const TrackedAccountType(this.wire);
+  const TrackedAccountType(this.wire, {this.kind = LedgerAccountKind.asset});
 
   final String wire;
+
+  /// Whether this type holds money or represents money owed.
+  final LedgerAccountKind kind;
+
+  bool get isLiability => kind == LedgerAccountKind.liability;
 
   static TrackedAccountType fromWire(String wire) =>
       values.firstWhere((value) => value.wire == wire);
@@ -159,7 +168,8 @@ class AccountActivity {
   final TransactionType type;
   final DateTime occurredAt;
 
-  /// The change to the account's balance, as a person reads it.
+  /// The effect on what the person has: negative when money leaves an account
+  /// or a debt grows, and positive when money arrives or a debt shrinks.
   final int amountMinor;
   final String? description;
   final String? note;

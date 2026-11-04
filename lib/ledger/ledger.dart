@@ -41,7 +41,10 @@ class Ledger {
 
   // ---------------------------------------------------------------- Accounts
 
-  /// Creates a tracked asset account and posts its opening balance once.
+  /// Creates a tracked account and posts its opening balance once.
+  ///
+  /// [openingBalanceMinor] is the balance as a person reads it: what an asset
+  /// holds, or what a liability owes.
   String createAccount({
     required String name,
     required TrackedAccountType type,
@@ -59,7 +62,7 @@ class Ledger {
       _db.execute(
         'INSERT INTO ledger_accounts (id, kind, name, currency, created_at) '
         'VALUES (?, ?, ?, ?, ?)',
-        [id, LedgerAccountKind.asset.wire, cleanName, currency, at],
+        [id, type.kind.wire, cleanName, currency, at],
       );
       _db.execute(
         'INSERT INTO tracked_accounts (ledger_account_id, account_type, '
@@ -74,13 +77,14 @@ class Ledger {
         );
       }
       if (openingBalanceMinor != 0) {
+        final entry = _displayBalance(type.kind, openingBalanceMinor);
         _post(
           type: TransactionType.openingBalance,
           occurredAt: openedAt,
           idempotencyKey: 'opening:$id',
           entries: [
-            _NewEntry(id, openingBalanceMinor, currency),
-            _NewEntry(_openingBalances, -openingBalanceMinor, currency),
+            _NewEntry(id, entry, currency),
+            _NewEntry(_openingBalances, -entry, currency),
           ],
         );
       }
@@ -154,8 +158,7 @@ class Ledger {
 
   /// What has happened on an account, newest first.
   List<AccountActivity> activityOf(String accountId) {
-    final account = _trackedRow(accountId);
-    final kind = LedgerAccountKind.fromWire(account['kind'] as String);
+    _trackedRow(accountId);
     final rows = _db.select(
       '''
       SELECT t.id, t.type, t.occurred_at, t.description, t.note,
@@ -174,7 +177,7 @@ class Ledger {
           transactionId: row['id'] as String,
           type: TransactionType.fromWire(row['type'] as String),
           occurredAt: DateTime.parse(row['occurred_at'] as String),
-          amountMinor: _displayBalance(kind, row['total'] as int),
+          amountMinor: row['total'] as int,
           description: row['description'] as String?,
           note: row['note'] as String?,
         ),
@@ -290,6 +293,27 @@ class Ledger {
       GROUP BY a.currency
       ORDER BY a.currency
     ''');
+    return {
+      for (final row in rows) row['currency'] as String: row['total'] as int,
+    };
+  }
+
+  /// What the person holds per currency, leaving out money owed and archived
+  /// accounts.
+  Map<String, int> totalBalance() {
+    final rows = _db.select(
+      '''
+      SELECT a.currency AS currency,
+             COALESCE(SUM(e.amount_minor), 0) AS total
+      FROM tracked_accounts t
+      JOIN ledger_accounts a ON a.id = t.ledger_account_id
+      LEFT JOIN ledger_entries e ON e.ledger_account_id = a.id
+      WHERE t.archived_at IS NULL AND a.kind = ?
+      GROUP BY a.currency
+      ORDER BY a.currency
+      ''',
+      [LedgerAccountKind.asset.wire],
+    );
     return {
       for (final row in rows) row['currency'] as String: row['total'] as int,
     };
@@ -527,6 +551,8 @@ class Ledger {
   });
 
   /// Changes a balance by [deltaMinor] without counting as income or spending.
+  /// The change is to the balance as a person reads it, so a positive amount
+  /// on a liability means more is owed.
   String recordAdjustment({
     required String accountId,
     required int deltaMinor,
@@ -543,14 +569,18 @@ class Ledger {
       );
     }
     final currency = _requireActiveAccount(accountId);
+    final entry = _displayBalance(
+      LedgerAccountKind.fromWire(_trackedRow(accountId)['kind'] as String),
+      deltaMinor,
+    );
     return _post(
       type: TransactionType.adjustment,
       occurredAt: occurredAt,
       note: note,
       idempotencyKey: idempotencyKey,
       entries: [
-        _NewEntry(accountId, deltaMinor, currency),
-        _NewEntry(_balanceAdjustments, -deltaMinor, currency),
+        _NewEntry(accountId, entry, currency),
+        _NewEntry(_balanceAdjustments, -entry, currency),
       ],
     );
   });

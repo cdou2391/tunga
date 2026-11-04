@@ -555,6 +555,8 @@ Animation communicates meaning, not decoration. Own it at the smallest appropria
 
 Also required on Home, though not shown: hide-balances control (HOME-007) and recent recipients (HOME-006). The amount chips must be validated at 360dp and with increased font sizes. Third-party logos such as BK's need permission before launch.
 
+**Accounts screen:** It follows the same visual direction: only the screen name at the top, a Total balance card, "Your accounts" with the first account as a stacked evergreen card, other accounts as rows, and Liabilities listed separately. Total balance counts money held and leaves out money owed. Trend bars wait for Insights, and institution logos need permission.
+
 **Not yet designed:** payment review, awaiting-confirmation and outcome states, and Activities.
 
 ---

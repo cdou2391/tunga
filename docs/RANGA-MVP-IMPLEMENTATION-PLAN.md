@@ -174,12 +174,16 @@ The project builds and releases through CI; the domain model is agreed; no Menya
 
 Minimum:
 
-- Bank account.
+- Current bank account.
+- Savings bank account.
+- Cash.
 - Mobile money wallet.
-- Cash account.
-- Savings account.
+- Credit card (a liability; shown as an amount owed).
+- Prepaid card.
+- Investment.
+- Other.
 
-Design the account model so credit-card and loan accounts can be added without a redesign. They are not committed for MVP.
+Loan accounts are not committed for MVP, and the account model allows adding them later without a redesign.
 
 ### 5.2 Add Account
 
@@ -187,9 +191,9 @@ Design the account model so credit-card and loan accounts can be added without a
 |---|---|
 | Account name | Required |
 | Account type | Required |
-| Institution/provider | Required where applicable |
+| Institution/provider | Required, except optional for investment and other, and not asked for cash |
 | Currency | Required; default RWF |
-| Opening balance | Required; enter 0 for an empty account |
+| Opening balance | Required; enter 0 for an empty account. For a credit card, this is the amount owed. |
 | Identifier | Optional unless required by payment integration |
 | Color/icon | Optional |
 

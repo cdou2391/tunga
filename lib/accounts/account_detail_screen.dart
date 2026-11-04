@@ -94,8 +94,13 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
           balance == 0
               ? 'It will move out of your active accounts. Its history stays, '
                     'and you can unarchive it at any time.'
+              : _account.type.isLiability
+              ? '${formatMoney(balance, _account.currency)} will no longer '
+                    'show as money you owe, even though nothing has been '
+                    'paid. Its history stays, and you can unarchive it at any '
+                    'time.'
               : '${formatMoney(balance, _account.currency)} will leave your '
-                    'net worth, even though no money has moved. Its history '
+                    'total balance, even though no money has moved. Its history '
                     'stays, and you can unarchive it at any time.',
         ),
         actions: [
@@ -164,8 +169,11 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                   borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
                 ),
                 child: Text(
-                  'Archived. This account isn\'t counted in your net worth and '
-                  'can\'t take new transactions.',
+                  account.type.isLiability
+                      ? 'Archived. This debt doesn\'t show under your '
+                            'liabilities and can\'t take new transactions.'
+                      : 'Archived. This account isn\'t counted in your total '
+                            'balance and can\'t take new transactions.',
                   style: text.bodyMedium?.copyWith(
                     color: RangaColors.warningText,
                   ),
@@ -188,7 +196,9 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
               ),
             ),
             Text(
-              'Tracked balance',
+              account.type.isLiability
+                  ? 'Tracked amount owed'
+                  : 'Tracked balance',
               style: text.bodySmall?.copyWith(color: RangaColors.secondaryText),
             ),
             const SizedBox(height: RangaSpacing.screen),
@@ -322,6 +332,7 @@ class _AdjustBalanceDialogState extends State<_AdjustBalanceDialog> {
   @override
   Widget build(BuildContext context) {
     final currency = widget.account.currency;
+    final isLiability = widget.account.type.isLiability;
     return AlertDialog(
       title: const Text('Adjust balance'),
       content: Form(
@@ -330,10 +341,10 @@ class _AdjustBalanceDialogState extends State<_AdjustBalanceDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Enter what this account actually holds. Ranga records the '
-              'difference as an adjustment, which doesn\'t count as income or '
-              'spending.',
+            Text(
+              '${isLiability ? 'Enter what you actually owe.' : 'Enter what this account actually holds.'} '
+              'Ranga records the difference as an adjustment, which doesn\'t '
+              'count as income or spending.',
             ),
             const SizedBox(height: RangaSpacing.screen),
             TextFormField(
@@ -344,7 +355,7 @@ class _AdjustBalanceDialogState extends State<_AdjustBalanceDialog> {
                 decimal: true,
               ),
               decoration: InputDecoration(
-                labelText: 'Actual balance',
+                labelText: isLiability ? 'Amount owed' : 'Actual balance',
                 prefixText: '$currency ',
               ),
               validator: (value) =>

@@ -5,7 +5,6 @@ import 'package:path/path.dart' as p;
 import 'package:ranga/data/database/app_database.dart';
 import 'package:ranga/data/database/database_key.dart';
 import 'package:ranga/data/database/migrations.dart';
-import 'package:ranga/data/database/schema_v1.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../support/test_database.dart';
@@ -117,8 +116,11 @@ void main() {
       final db = openAppDatabase(path: path, keyHex: testKey);
       addTearDown(db.close);
 
-      expect(db.userVersion, 1);
-      expect(File(migrationBackupPath(path, 1)).existsSync(), isFalse);
+      expect(db.userVersion, appMigrations.length);
+      expect(
+        File(migrationBackupPath(path, appMigrations.length)).existsSync(),
+        isFalse,
+      );
     });
 
     test('seeds the system accounts', () {
@@ -150,20 +152,20 @@ void main() {
       final upgraded = openAppDatabase(
         path: path,
         keyHex: testKey,
-        migrations: [schemaV1, addNotes],
+        migrations: [...appMigrations, addNotes],
       );
       addTearDown(upgraded.close);
 
-      expect(upgraded.userVersion, 2);
+      expect(upgraded.userVersion, appMigrations.length + 1);
       expect(
         upgraded.select("SELECT id FROM ledger_accounts WHERE id = 'kept'"),
         hasLength(1),
       );
 
-      final backupPath = migrationBackupPath(path, 2);
+      final backupPath = migrationBackupPath(path, appMigrations.length + 1);
       final backup = openAppDatabase(path: backupPath, keyHex: testKey);
       addTearDown(backup.close);
-      expect(backup.userVersion, 1);
+      expect(backup.userVersion, appMigrations.length);
       expect(
         backup.select("SELECT id FROM ledger_accounts WHERE id = 'kept'"),
         hasLength(1),
@@ -178,7 +180,7 @@ void main() {
           path: path,
           keyHex: testKey,
           migrations: [
-            schemaV1,
+            ...appMigrations,
             [...addNotes, 'THIS IS NOT SQL'],
           ],
         ),
@@ -187,7 +189,7 @@ void main() {
 
       final db = openAppDatabase(path: path, keyHex: testKey);
       addTearDown(db.close);
-      expect(db.userVersion, 1);
+      expect(db.userVersion, appMigrations.length);
       expect(
         db.select("SELECT name FROM sqlite_master WHERE name = 'notes'"),
         isEmpty,
@@ -198,7 +200,7 @@ void main() {
       openAppDatabase(
         path: path,
         keyHex: testKey,
-        migrations: [schemaV1, addNotes],
+        migrations: [...appMigrations, addNotes],
       ).close();
 
       expect(

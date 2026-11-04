@@ -15,7 +15,11 @@ class RangaDropdownField<T> extends StatefulWidget {
     this.value,
     this.validator,
     this.menuController,
+    this.icons,
   });
+
+  /// An optional icon per entry, shown in the menu and on the selected value.
+  final Map<T, IconData>? icons;
 
   /// Lets the screen close this menu, such as when Android's back button is
   /// pressed. A menu doesn't handle that itself, so the screen would close.
@@ -74,6 +78,9 @@ class _RangaDropdownFieldState<T> extends State<RangaDropdownField<T>> {
         final selected = field.value == null
             ? null
             : widget.entries[field.value as T];
+        final selectedIcon = field.value == null
+            ? null
+            : widget.icons?[field.value as T];
         return LayoutBuilder(
           builder: (context, constraints) => MenuAnchor(
             controller: _controller,
@@ -91,7 +98,11 @@ class _RangaDropdownFieldState<T> extends State<RangaDropdownField<T>> {
                     padding: const EdgeInsets.symmetric(
                       horizontal: RangaSpacing.screen,
                     ),
+                    iconColor: RangaColors.primary,
                   ),
+                  leadingIcon: widget.icons?[entry.key] == null
+                      ? null
+                      : Icon(widget.icons![entry.key]),
                   onPressed: () {
                     field.didChange(entry.key);
                     widget.onSelected(entry.key);
@@ -114,6 +125,9 @@ class _RangaDropdownFieldState<T> extends State<RangaDropdownField<T>> {
                   decoration: InputDecoration(
                     labelText: widget.label,
                     errorText: field.errorText,
+                    prefixIcon: selectedIcon == null
+                        ? null
+                        : Icon(selectedIcon, color: RangaColors.primary),
                     suffixIcon: AnimatedRotation(
                       turns: _isOpen ? 0.5 : 0,
                       duration: reduceMotion

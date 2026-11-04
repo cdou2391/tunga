@@ -51,8 +51,8 @@ erDiagram
 
 | Kind | Examples | Visible as |
 |---|---|---|
-| `ASSET` | Bank account, MoMo wallet, cash, savings | An account (`tracked_accounts`) |
-| `LIABILITY` | Credit card, loan (after MVP) | An account (`tracked_accounts`) |
+| `ASSET` | Bank account, MoMo wallet, cash, savings, prepaid card, investment, other | An account (`tracked_accounts`) |
+| `LIABILITY` | Credit card; loan (after MVP) | An account (`tracked_accounts`), under Liabilities |
 | `INCOME` | Salary, Uncategorized income | A category |
 | `EXPENSE` | Rent, Fees, Uncategorized expense | A category |
 | `EQUITY` | Opening balances, Balance adjustments, Currency exchange | Nothing; these are internal |
@@ -89,7 +89,8 @@ CREATE TABLE ledger_accounts (
 
 CREATE TABLE tracked_accounts (
   ledger_account_id TEXT NOT NULL PRIMARY KEY REFERENCES ledger_accounts(id),
-  account_type      TEXT NOT NULL CHECK (account_type IN ('BANK','MOBILE_WALLET','CASH','SAVINGS')),
+  account_type      TEXT NOT NULL CHECK (account_type IN ('BANK','SAVINGS','CASH','MOBILE_WALLET',
+                      'CREDIT_CARD','PREPAID_CARD','INVESTMENT','OTHER')),
   institution       TEXT,
   masked_identifier TEXT,
   color             TEXT,
@@ -381,6 +382,7 @@ Each change writes its status event, updates the intent, and posts any ledger en
 |---|---|
 | Account balance | `SUM(amount_minor)` of the account's entries, using `ix_entries_account` |
 | Net worth | Tracked asset and liability balances per currency, excluding archived accounts. |
+| Total balance | Tracked asset balances per currency, excluding archived accounts. Money owed is shown separately under Liabilities. |
 | Different currencies | Shown separately. MVP has no exchange rates, so amounts in different currencies aren't added together. |
 | Activities | `transactions`, plus intents that aren't posted yet. A posted intent appears only as its transaction, so nothing shows twice. |
 | Activities amount | The entries on tracked accounts. Internal entries supply only the category label. |
@@ -471,4 +473,5 @@ Menya was read as a reference. No code or schema is shared.
 | DM-2 | Date on a user-reported payment | The time of the last USSD handoff, editable by the user |
 | DM-3 | Permanently erasing a beneficiary | Archive only in MVP. A privacy-driven erase is decided with the data protection review. |
 | DM-4 | Archiving an account with a balance | Allowed, with a warning that the balance will leave net worth. Its entries and history stay, and unarchiving restores it. |
+| DM-6 | Account types | Current bank, savings bank, cash, mobile money wallet, credit card, prepaid card, investment, and other. Only a credit card is a liability. |
 | DM-5 | Database encryption | SQLCipher from the first release, with the key in Android Keystore, because adding it later needs a data migration |

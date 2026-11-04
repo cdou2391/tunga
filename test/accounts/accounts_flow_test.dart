@@ -91,7 +91,7 @@ void main() {
       await pumpScreen(tester);
 
       expect(find.text('Add your first account'), findsOneWidget);
-      expect(find.text('Net worth'), findsNothing);
+      expect(find.text('Total balance'), findsNothing);
     });
   });
 
@@ -170,7 +170,7 @@ void main() {
 
       final fieldBox = tester.getRect(field);
       final item = tester.getRect(
-        find.widgetWithText(MenuItemButton, 'Bank account').last,
+        find.widgetWithText(MenuItemButton, 'Current bank account').last,
       );
       expect(item.top, greaterThanOrEqualTo(fieldBox.bottom));
       expect(item.left, moreOrLessEquals(fieldBox.left, epsilon: 1));
@@ -178,7 +178,7 @@ void main() {
 
       final surrounding = tester.widgetList<Material>(
         find.ancestor(
-          of: find.widgetWithText(MenuItemButton, 'Bank account').last,
+          of: find.widgetWithText(MenuItemButton, 'Current bank account').last,
           matching: find.byType(Material),
         ),
       );
@@ -204,7 +204,10 @@ void main() {
 
       await tester.tap(dropdownField('Account type'));
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(MenuItemButton, 'Savings'), findsWidgets);
+      expect(
+        find.widgetWithText(MenuItemButton, 'Savings bank account'),
+        findsWidgets,
+      );
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -251,6 +254,149 @@ void main() {
       expect(applied.fillColor, RangaColors.surface);
     });
 
+    testWidgets('the type menu lists each type with its icon', (tester) async {
+      await useCompactPhone(tester);
+      await pumpScreen(tester);
+      await tapText(tester, 'Add account');
+      await tester.tap(dropdownField('Account type'));
+      await tester.pumpAndSettle();
+
+      const expected = {
+        'Current bank account': Icons.account_balance_outlined,
+        'Savings bank account': Icons.savings_outlined,
+        'Cash': Icons.payments_outlined,
+        'Mobile money wallet': Icons.smartphone_outlined,
+        'Credit card': Icons.credit_card_outlined,
+        'Prepaid card': Icons.card_giftcard_outlined,
+        'Investment': Icons.trending_up,
+        'Other': Icons.category_outlined,
+      };
+      final items = tester
+          .widgetList<MenuItemButton>(find.byType(MenuItemButton))
+          .toList();
+      expect(items.map((item) => (item.child! as Text).data), expected.keys);
+      expect(
+        items.map((item) => (item.leadingIcon! as Icon).icon),
+        expected.values,
+      );
+    });
+
+    testWidgets('the selected type shows its icon in the field', (
+      tester,
+    ) async {
+      await useCompactPhone(tester);
+      await pumpScreen(tester);
+      await tapText(tester, 'Add account');
+
+      Finder fieldIcon(IconData icon) => find.descendant(
+        of: dropdownField('Account type'),
+        matching: find.byIcon(icon),
+      );
+
+      expect(fieldIcon(Icons.smartphone_outlined), findsOneWidget);
+
+      await choose(tester, 'Account type', 'Savings bank account');
+
+      expect(fieldIcon(Icons.savings_outlined), findsOneWidget);
+      expect(fieldIcon(Icons.smartphone_outlined), findsNothing);
+    });
+
+    testWidgets('a savings bank account requires its bank', (tester) async {
+      await useCompactPhone(tester);
+      await pumpScreen(tester);
+      await tapText(tester, 'Add account');
+      await choose(tester, 'Account type', 'Savings bank account');
+
+      await enter(tester, 'Account name', 'Rainy day');
+      await enter(tester, 'Opening balance', '1000');
+      await tapText(tester, 'Add account');
+
+      expect(find.text('Enter where this account is held.'), findsOneWidget);
+      expect(ledger.accounts(), isEmpty);
+
+      await enter(tester, 'Institution', 'Test Bank');
+      await tapText(tester, 'Add account');
+
+      expect(ledger.accounts().single.type, TrackedAccountType.savings);
+      expect(ledger.accounts().single.institution, 'Test Bank');
+    });
+
+    testWidgets('a credit card asks what is owed and lists it as a liability', (
+      tester,
+    ) async {
+      await useCompactPhone(tester);
+      addAccountDirectly(name: 'Main', opening: 500000);
+      await pumpScreen(tester);
+      await tapText(tester, 'Add account');
+      await choose(tester, 'Account type', 'Credit card');
+
+      expect(find.text('Opening balance'), findsNothing);
+      await enter(tester, 'Account name', 'Visa');
+      await enter(tester, 'Institution', 'Test Bank');
+      await enter(tester, 'Amount owed', '80,000');
+      await tapText(tester, 'Add account');
+
+      expect(find.text('Liabilities'), findsOneWidget);
+      expect(find.text('RWF 80,000'), findsOneWidget);
+      expect(find.text('RWF 500,000'), findsNWidgets(2));
+      expect(ledger.netWorth(), {'RWF': 420000});
+
+      await tapText(tester, 'Visa');
+      expect(find.text('Tracked amount owed'), findsOneWidget);
+
+      await tapText(tester, 'Archive account');
+      expect(find.textContaining('show as money you owe'), findsOneWidget);
+    });
+
+    testWidgets('adjusting a credit card sets what is owed', (tester) async {
+      await useCompactPhone(tester);
+      ledger.createAccount(
+        name: 'Visa',
+        type: TrackedAccountType.creditCard,
+        institution: 'Test Bank',
+        openingBalanceMinor: 80000,
+      );
+      await pumpScreen(tester);
+      await tapText(tester, 'Visa');
+      await tapText(tester, 'Adjust balance');
+
+      expect(find.text('Amount owed'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField), '75,000');
+      await tapText(tester, 'Save');
+
+      expect(ledger.accounts().single.balanceMinor, 75000);
+    });
+
+    testWidgets('only liabilities still shows a clear screen', (tester) async {
+      await useCompactPhone(tester);
+      ledger.createAccount(
+        name: 'Visa',
+        type: TrackedAccountType.creditCard,
+        openingBalanceMinor: 80000,
+      );
+      await pumpScreen(tester);
+
+      expect(find.text('No accounts holding money yet.'), findsOneWidget);
+      expect(find.text('RWF 0'), findsOneWidget);
+      expect(find.text('Liabilities'), findsOneWidget);
+    });
+
+    testWidgets('investment and other don\'t require an institution', (
+      tester,
+    ) async {
+      await useCompactPhone(tester);
+      await pumpScreen(tester);
+      await tapText(tester, 'Add account');
+      await choose(tester, 'Account type', 'Other');
+
+      expect(find.text('Institution (optional)'), findsOneWidget);
+      await enter(tester, 'Account name', 'Chama');
+      await enter(tester, 'Opening balance', '500');
+      await tapText(tester, 'Add account');
+
+      expect(ledger.accounts().single.type, TrackedAccountType.other);
+    });
+
     testWidgets('cash doesn\'t ask for an institution', (tester) async {
       await useCompactPhone(tester);
       await pumpScreen(tester);
@@ -288,7 +434,83 @@ void main() {
   });
 
   group('the directory', () {
-    testWidgets('shows net worth per currency, kept separate', (tester) async {
+    testWidgets('has only the screen name at the top', (tester) async {
+      await useCompactPhone(tester);
+      addAccountDirectly();
+      await pumpScreen(tester);
+
+      final title = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(Text),
+      );
+      expect(tester.widget<Text>(title).data, 'Accounts');
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byType(IconButton),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('adds accounts from the section header, with no floating '
+        'button', (tester) async {
+      await useCompactPhone(tester);
+      addAccountDirectly();
+      await pumpScreen(tester);
+
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.text('Your accounts'), findsOneWidget);
+
+      await tapText(tester, 'Add account');
+      expect(find.text('Account name'), findsOneWidget);
+    });
+
+    testWidgets('features the first account and lists the rest', (
+      tester,
+    ) async {
+      await useCompactPhone(tester);
+      addAccountDirectly(name: 'Alpha', opening: 100);
+      addAccountDirectly(name: 'Beta', opening: 200);
+      addAccountDirectly(name: 'Gamma', opening: 300);
+      await pumpScreen(tester);
+
+      final alpha = tester.widget<Text>(find.text('Alpha'));
+      final beta = tester.widget<Text>(find.text('Beta'));
+      expect(alpha.style?.color, Colors.white);
+      expect(beta.style?.color, isNot(Colors.white));
+      expect(
+        tester.getTopLeft(find.text('Alpha')).dy,
+        lessThan(tester.getTopLeft(find.text('Beta')).dy),
+      );
+
+      await tapText(tester, 'Alpha');
+      expect(find.text('Tracked balance'), findsOneWidget);
+    });
+
+    testWidgets('never draws a chart without trend data', (tester) async {
+      await useCompactPhone(tester);
+      addAccountDirectly();
+      await pumpScreen(tester);
+
+      expect(find.text('Total balance'), findsOneWidget);
+      expect(find.text('From your tracked balances'), findsOneWidget);
+      expect(find.textContaining('this month'), findsNothing);
+    });
+
+    testWidgets('three accounts fit at large text on a compact phone', (
+      tester,
+    ) async {
+      await useCompactPhone(tester);
+      addAccountDirectly(name: 'A long first account', opening: 999999999);
+      addAccountDirectly(name: 'A long second account', opening: 999999999);
+      addAccountDirectly(name: 'A long third account', opening: 999999999);
+      await pumpScreen(tester, textScale: 2);
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('shows the total per currency, kept separate', (tester) async {
       await useCompactPhone(tester);
       addAccountDirectly();
       ledger.createAccount(
@@ -432,7 +654,7 @@ void main() {
   });
 
   group('archiving', () {
-    testWidgets('warns that the balance leaves net worth', (tester) async {
+    testWidgets('warns that the balance leaves the total', (tester) async {
       await useCompactPhone(tester);
       addAccountDirectly();
       await pumpScreen(tester);
@@ -441,7 +663,7 @@ void main() {
 
       expect(
         find.textContaining(
-          'RWF 500,000 will leave your net worth, even though no money has '
+          'RWF 500,000 will leave your total balance, even though no money has '
           'moved.',
         ),
         findsOneWidget,
