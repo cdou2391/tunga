@@ -148,29 +148,6 @@ void main() {
   });
 
   group('actions', () {
-    testWidgets('coming-soon tiles say so and change nothing', (tester) async {
-      await pumpDetail(tester);
-
-      expect(find.text('Coming soon'), findsNWidgets(2));
-      final before = ledger.activityOf(accountId).length;
-
-      await tester.tap(find.text('Add transaction'));
-      await tester.pump();
-      expect(
-        find.text('Adding a transaction is coming in a later update.'),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.text('Transfer'));
-      await tester.pump();
-      expect(
-        find.text('Transferring money is coming in a later update.'),
-        findsOneWidget,
-      );
-
-      expect(ledger.activityOf(accountId), hasLength(before));
-    });
-
     testWidgets('edit opens the edit form', (tester) async {
       await pumpDetail(tester);
 

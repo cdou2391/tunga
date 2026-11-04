@@ -1,10 +1,11 @@
 import 'schema_v1.dart';
 import 'schema_v2.dart';
 import 'schema_v3.dart';
+import 'schema_v4.dart';
 
 /// A forward-only schema change. Its position in [appMigrations] sets its
 /// version: the first entry is version 1.
 typedef Migration = List<String>;
 
 /// Every migration, in order. Never edit a released entry; add a new one.
-const List<Migration> appMigrations = [schemaV1, schemaV2, schemaV3];
+const List<Migration> appMigrations = [schemaV1, schemaV2, schemaV3, schemaV4];

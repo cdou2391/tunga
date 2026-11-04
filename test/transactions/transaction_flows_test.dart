@@ -1,0 +1,654 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/accounts/account_detail_screen.dart';
+import 'package:ranga/ledger/ledger.dart';
+import 'package:ranga/ledger/ledger_types.dart';
+import 'package:ranga/theme/ranga_theme.dart';
+import 'package:ranga/transactions/activities_screen.dart';
+import 'package:ranga/transactions/add_transaction_screen.dart';
+import 'package:ranga/transactions/transaction_detail_screen.dart';
+import 'package:ranga/transactions/transfer_screen.dart';
+import 'package:ranga/widgets/ranga_dropdown_field.dart';
+
+import '../support/test_database.dart';
+
+final DateTime _now = DateTime(2026, 11, 20, 12);
+
+void main() {
+  late TestDatabase database;
+  late Ledger ledger;
+  late String wallet;
+  late String bank;
+
+  setUp(() {
+    database = TestDatabase();
+    ledger = Ledger(database.db);
+    wallet = ledger.createAccount(
+      name: 'Wallet',
+      type: TrackedAccountType.mobileWallet,
+      institution: 'MTN MoMo',
+      openingBalanceMinor: 100000,
+      openedAt: DateTime(2026, 11, 1),
+    );
+    bank = ledger.createAccount(
+      name: 'Bank',
+      type: TrackedAccountType.bank,
+      institution: 'Test Bank',
+      openingBalanceMinor: 500000,
+      openedAt: DateTime(2026, 11, 1),
+    );
+  });
+
+  tearDown(() {
+    expect(ledger.integrityProblems(), isEmpty);
+    database.dispose();
+  });
+
+  Future<void> pump(
+    WidgetTester tester,
+    Widget screen, {
+    double textScale = 1,
+    double height = 1400,
+  }) async {
+    tester.view.physicalSize = Size(360, height);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildRangaTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        home: screen,
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder field(String label) => find.widgetWithText(TextFormField, label);
+
+  Finder dropdown(String label) => find.byWidgetPredicate(
+    (widget) => widget is RangaDropdownField && widget.label == label,
+  );
+
+  Future<void> choose(WidgetTester tester, String label, String option) async {
+    await tester.tap(dropdown(label));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(MenuItemButton, option).last);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapButton(WidgetTester tester, String label) async {
+    await tester.tap(find.text(label).last);
+    await tester.pumpAndSettle();
+  }
+
+  group('adding a transaction', () {
+    Widget screen() => AddTransactionScreen(
+      ledger: ledger,
+      accountId: wallet,
+      now: () => _now,
+    );
+
+    testWidgets('records an expense with its category', (tester) async {
+      await pump(tester, screen());
+
+      await tester.enterText(field('Amount'), '5,000');
+      await choose(tester, 'Category', 'Transport');
+      await tester.enterText(field('Description (optional)'), 'Moto');
+      await tapButton(tester, 'Save transaction');
+
+      expect(ledger.balanceOf(wallet), 95000);
+      final item = ledger.activities(types: {TransactionType.expense}).single;
+      expect(item.categoryName, 'Transport');
+      expect(item.description, 'Moto');
+      expect(item.evidence, TransactionEvidence.userRecorded);
+    });
+
+    testWidgets('records income', (tester) async {
+      await pump(tester, screen());
+
+      await tapButton(tester, 'Income');
+      await tester.enterText(field('Amount'), '80000');
+      await choose(tester, 'Category', 'Salary');
+      await tapButton(tester, 'Save transaction');
+
+      expect(ledger.balanceOf(wallet), 180000);
+    });
+
+    testWidgets('switching kind offers the right categories', (tester) async {
+      await pump(tester, screen());
+
+      await tester.tap(dropdown('Category'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(MenuItemButton, 'Salary'), findsNothing);
+      await tester.tapAt(const Offset(180, 1380));
+      await tester.pumpAndSettle();
+
+      await tapButton(tester, 'Income');
+      await tester.tap(dropdown('Category'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(MenuItemButton, 'Salary'), findsWidgets);
+      expect(find.widgetWithText(MenuItemButton, 'Transport'), findsNothing);
+    });
+
+    testWidgets('a payment records who was paid and a fee', (tester) async {
+      await pump(tester, screen());
+
+      await tapButton(tester, 'Payment');
+      await tester.enterText(field('Amount'), '50000');
+      await tester.enterText(field('Paid to'), 'Annette');
+      await tester.enterText(field('Fee (optional)'), '250');
+      await tapButton(tester, 'Save transaction');
+
+      expect(ledger.balanceOf(wallet), 49750);
+      final item = ledger.activities(types: {TransactionType.payment}).single;
+      expect(item.counterpartyName, 'Annette');
+    });
+
+    testWidgets('a payment requires who was paid', (tester) async {
+      await pump(tester, screen());
+
+      await tapButton(tester, 'Payment');
+      await tester.enterText(field('Amount'), '50000');
+      await tapButton(tester, 'Save transaction');
+
+      expect(find.text('Enter who you paid.'), findsOneWidget);
+      expect(ledger.balanceOf(wallet), 100000);
+    });
+
+    testWidgets('rejects missing and invalid amounts', (tester) async {
+      await pump(tester, screen());
+
+      await tapButton(tester, 'Save transaction');
+      expect(find.text('Enter an amount.'), findsOneWidget);
+
+      await tester.enterText(field('Amount'), '0');
+      await tapButton(tester, 'Save transaction');
+      expect(find.text('Enter an amount above zero.'), findsOneWidget);
+
+      await tester.enterText(field('Amount'), '10.50');
+      await tapButton(tester, 'Save transaction');
+      expect(find.text('Enter a valid amount in RWF.'), findsOneWidget);
+
+      expect(ledger.balanceOf(wallet), 100000);
+    });
+
+    testWidgets('spending on a credit card raises what is owed', (
+      tester,
+    ) async {
+      final card = ledger.createAccount(
+        name: 'Visa',
+        type: TrackedAccountType.creditCard,
+        openingBalanceMinor: 1000,
+      );
+      await pump(
+        tester,
+        AddTransactionScreen(ledger: ledger, accountId: card, now: () => _now),
+      );
+
+      await tester.enterText(field('Amount'), '500');
+      await tapButton(tester, 'Save transaction');
+
+      expect(ledger.balanceOf(card), 1500);
+    });
+
+    testWidgets('the account defaults to the favorite', (tester) async {
+      ledger.setFavorite(bank);
+      await pump(tester, AddTransactionScreen(ledger: ledger, now: () => _now));
+
+      await tester.enterText(field('Amount'), '100');
+      await tapButton(tester, 'Save transaction');
+
+      expect(ledger.balanceOf(bank), 499900);
+    });
+
+    testWidgets('fits a compact phone at large text', (tester) async {
+      await pump(tester, screen(), textScale: 2, height: 780);
+
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('transfers', () {
+    Widget screen() =>
+        TransferScreen(ledger: ledger, fromAccountId: bank, now: () => _now);
+
+    testWidgets('moves money between accounts', (tester) async {
+      await pump(tester, screen());
+
+      await choose(tester, 'To', 'Wallet');
+      await tester.enterText(field('Amount'), '20000');
+      await tapButton(tester, 'Save transfer');
+
+      expect(ledger.balanceOf(bank), 480000);
+      expect(ledger.balanceOf(wallet), 120000);
+      expect(ledger.netWorth(), {'RWF': 600000});
+    });
+
+    testWidgets('can\'t transfer to the same account', (tester) async {
+      await pump(tester, screen());
+
+      await choose(tester, 'To', 'Bank');
+      await tester.enterText(field('Amount'), '20000');
+      await tapButton(tester, 'Save transfer');
+
+      expect(find.text('Choose a different account.'), findsOneWidget);
+      expect(ledger.balanceOf(bank), 500000);
+    });
+
+    testWidgets('requires a destination', (tester) async {
+      await pump(tester, screen());
+
+      await tester.enterText(field('Amount'), '20000');
+      await tapButton(tester, 'Save transfer');
+
+      expect(find.text('Choose an account.'), findsOneWidget);
+    });
+
+    testWidgets('between currencies asks for the amount received', (
+      tester,
+    ) async {
+      ledger.createAccount(
+        name: 'Dollars',
+        type: TrackedAccountType.cash,
+        currency: 'USD',
+        openingBalanceMinor: 0,
+      );
+      await pump(tester, screen());
+
+      expect(field('Amount received'), findsNothing);
+      await choose(tester, 'To', 'Dollars');
+      await tester.enterText(field('Amount sent'), '14500');
+      await tester.enterText(field('Amount received'), '10.00');
+      await tapButton(tester, 'Save transfer');
+
+      expect(ledger.balanceOf(bank), 485500);
+      final dollars = ledger.accounts().firstWhere((a) => a.currency == 'USD');
+      expect(dollars.balanceMinor, 1000);
+    });
+
+    testWidgets('repaying a credit card lowers what is owed', (tester) async {
+      final card = ledger.createAccount(
+        name: 'Visa',
+        type: TrackedAccountType.creditCard,
+        openingBalanceMinor: 80000,
+      );
+      await pump(tester, screen());
+
+      await choose(tester, 'To', 'Visa');
+      await tester.enterText(field('Amount'), '30000');
+      await tapButton(tester, 'Save transfer');
+
+      expect(ledger.balanceOf(card), 50000);
+      expect(ledger.balanceOf(bank), 470000);
+    });
+
+    testWidgets('one account explains why a transfer isn\'t possible', (
+      tester,
+    ) async {
+      ledger.archiveAccount(bank);
+      await pump(tester, TransferScreen(ledger: ledger, now: () => _now));
+
+      expect(find.textContaining('at least two active'), findsOneWidget);
+    });
+  });
+
+  group('transaction details', () {
+    late String expense;
+
+    setUp(() {
+      expense = ledger.recordExpense(
+        accountId: wallet,
+        amountMinor: 5000,
+        description: 'Moto',
+        categoryId: ledger
+            .categories(LedgerAccountKind.expense)
+            .firstWhere((c) => c.name == 'Transport')
+            .id,
+        occurredAt: DateTime(2026, 11, 10),
+        idempotencyKey: 'expense',
+      );
+    });
+
+    Widget screen([String? id]) => TransactionDetailScreen(
+      ledger: ledger,
+      transactionId: id ?? expense,
+      now: () => _now,
+    );
+
+    testWidgets('shows what happened and where it came from', (tester) async {
+      await pump(tester, screen());
+
+      expect(find.text('Moto'), findsNWidgets(2));
+      expect(find.text('- RWF 5,000'), findsOneWidget);
+      expect(find.text('Transport'), findsOneWidget);
+      expect(find.text('Wallet'), findsOneWidget);
+      expect(find.text('10 Nov 2026'), findsOneWidget);
+      expect(find.text('Recorded by you'), findsOneWidget);
+    });
+
+    testWidgets('editing the description keeps the amount', (tester) async {
+      await pump(tester, screen());
+
+      await tapButton(tester, 'Edit details');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Description'),
+        'Moto to town',
+      );
+      await tapButton(tester, 'Save');
+
+      expect(ledger.activityItem(expense).description, 'Moto to town');
+      expect(ledger.balanceOf(wallet), 95000);
+    });
+
+    testWidgets('changing the category keeps the balance', (tester) async {
+      await pump(tester, screen());
+
+      await tapButton(tester, 'Change category');
+      await tapButton(tester, 'Health');
+
+      expect(ledger.activityItem(expense).categoryName, 'Health');
+      expect(ledger.balanceOf(wallet), 95000);
+    });
+
+    testWidgets('a partial reversal adds a linked correction', (tester) async {
+      await pump(tester, screen());
+
+      await tapButton(tester, 'Reverse transaction');
+      await tester.enterText(find.byType(TextFormField), '2,000');
+      await tapButton(tester, 'Reverse');
+
+      expect(ledger.balanceOf(wallet), 97000);
+      expect(find.text('Corrections'), findsOneWidget);
+      expect(find.text('RWF 2,000'), findsOneWidget);
+      expect(find.text('- RWF 5,000'), findsOneWidget);
+      expect(ledger.activityItem(expense).lines, isNotEmpty);
+    });
+
+    testWidgets('a reversal can\'t exceed what remains', (tester) async {
+      await pump(tester, screen());
+
+      await tapButton(tester, 'Reverse transaction');
+      await tester.enterText(find.byType(TextFormField), '5,001');
+      await tapButton(tester, 'Reverse');
+
+      expect(find.text('Enter no more than RWF 5,000.'), findsOneWidget);
+      expect(ledger.balanceOf(wallet), 95000);
+    });
+
+    testWidgets('a full reversal leaves nothing more to correct', (
+      tester,
+    ) async {
+      await pump(tester, screen());
+
+      await tapButton(tester, 'Reverse transaction');
+      await tapButton(tester, 'Reverse');
+
+      expect(ledger.balanceOf(wallet), 100000);
+      expect(find.text('Reverse transaction'), findsNothing);
+      expect(find.text('Record a refund'), findsNothing);
+    });
+
+    testWidgets('a refund is recorded as a refund', (tester) async {
+      await pump(tester, screen());
+
+      await tapButton(tester, 'Record a refund');
+      await tester.enterText(find.byType(TextFormField), '1,000');
+      await tapButton(tester, 'Save refund');
+
+      expect(ledger.balanceOf(wallet), 96000);
+      expect(ledger.correctionsOf(expense).single.type, TransactionType.refund);
+    });
+
+    testWidgets('a transfer has no category to change', (tester) async {
+      final id = ledger.recordTransfer(
+        fromAccountId: bank,
+        toAccountId: wallet,
+        amountMinor: 100,
+        idempotencyKey: 'transfer',
+      );
+      await pump(tester, screen(id));
+
+      expect(find.text('Change category'), findsNothing);
+      expect(find.text('Record a refund'), findsNothing);
+      expect(find.text('Bank to Wallet'), findsNWidgets(2));
+    });
+
+    testWidgets('reversing a transfer shows the amount moved, not zero', (
+      tester,
+    ) async {
+      final id = ledger.recordTransfer(
+        fromAccountId: bank,
+        toAccountId: wallet,
+        amountMinor: 10000,
+        idempotencyKey: 'transfer',
+      );
+      await pump(tester, screen(id));
+
+      await tapButton(tester, 'Reverse transaction');
+      await tapButton(tester, 'Reverse');
+
+      expect(find.textContaining('RWF 0'), findsNothing);
+      expect(find.text('RWF 10,000'), findsNWidgets(3));
+      expect(ledger.balanceOf(bank), 500000);
+      expect(ledger.balanceOf(wallet), 95000);
+    });
+
+    testWidgets('a correction offers no further corrections', (tester) async {
+      final reversal = ledger.reverse(
+        transactionId: expense,
+        idempotencyKey: 'reversal',
+      );
+      await pump(tester, screen(reversal));
+
+      expect(find.text('Reverse transaction'), findsNothing);
+    });
+  });
+
+  group('activities', () {
+    Widget screen({String? accountId}) =>
+        ActivitiesScreen(ledger: ledger, accountId: accountId, now: () => _now);
+
+    setUp(() {
+      ledger.recordExpense(
+        accountId: wallet,
+        amountMinor: 5000,
+        description: 'Moto',
+        occurredAt: DateTime(2026, 11, 10),
+        idempotencyKey: 'a',
+      );
+      ledger.recordIncome(
+        accountId: bank,
+        amountMinor: 80000,
+        description: 'Pay',
+        occurredAt: DateTime(2026, 10, 25),
+        idempotencyKey: 'b',
+      );
+      ledger.recordTransfer(
+        fromAccountId: bank,
+        toAccountId: wallet,
+        amountMinor: 3000,
+        occurredAt: DateTime(2026, 11, 12),
+        idempotencyKey: 'c',
+      );
+    });
+
+    testWidgets('lists everything, newest first', (tester) async {
+      await pump(tester, screen());
+
+      expect(find.text('Moto'), findsOneWidget);
+      expect(find.text('Pay'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Moto')).dy,
+        lessThan(tester.getTopLeft(find.text('Pay')).dy),
+      );
+    });
+
+    testWidgets('a transfer shows no sign across all accounts', (tester) async {
+      await pump(tester, screen());
+
+      expect(find.text('Bank to Wallet'), findsOneWidget);
+      expect(find.text('RWF 3,000'), findsOneWidget);
+    });
+
+    testWidgets('filtered to an account, a transfer shows its side', (
+      tester,
+    ) async {
+      await pump(tester, screen(accountId: wallet));
+
+      expect(find.text('+ RWF 3,000'), findsOneWidget);
+      expect(find.text('Pay'), findsNothing);
+    });
+
+    testWidgets('search narrows the list', (tester) async {
+      await pump(tester, screen());
+
+      await tester.enterText(find.widgetWithText(TextField, 'Search'), 'moto');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Moto'), findsOneWidget);
+      expect(find.text('Pay'), findsNothing);
+    });
+
+    testWidgets('explains an empty result', (tester) async {
+      await pump(tester, screen());
+
+      await tester.enterText(find.widgetWithText(TextField, 'Search'), 'xyz');
+      await tester.pumpAndSettle();
+
+      expect(find.text('No transactions match these filters.'), findsOneWidget);
+    });
+
+    testWidgets('type and period filters apply', (tester) async {
+      await pump(tester, screen());
+
+      await choose(tester, 'Type', 'Income');
+      expect(find.text('Pay'), findsOneWidget);
+      expect(find.text('Moto'), findsNothing);
+
+      await tester.tap(find.text('This month'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pay'), findsNothing);
+    });
+
+    testWidgets('account filter can widen to all accounts', (tester) async {
+      await pump(tester, screen(accountId: wallet));
+      expect(find.text('Pay'), findsNothing);
+
+      await choose(tester, 'Account', 'All accounts');
+
+      expect(find.text('Pay'), findsOneWidget);
+    });
+
+    testWidgets('opens a transaction and reflects a change on return', (
+      tester,
+    ) async {
+      await pump(tester, screen());
+
+      await tester.tap(find.text('Moto'));
+      await tester.pumpAndSettle();
+      await tapButton(tester, 'Reverse transaction');
+      await tapButton(tester, 'Reverse');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Reversal'), findsOneWidget);
+    });
+
+    testWidgets('shows more when there are many', (tester) async {
+      for (var i = 0; i < 60; i++) {
+        ledger.recordExpense(
+          accountId: wallet,
+          amountMinor: 1,
+          description: 'Item $i',
+          occurredAt: DateTime(2026, 1, 1),
+          idempotencyKey: 'many-$i',
+        );
+      }
+      await pump(tester, screen(), height: 800);
+
+      await tester.scrollUntilVisible(
+        find.text('Load more'),
+        500,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Load more'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Load more'), findsNothing);
+    });
+
+    testWidgets('fits a compact phone at large text', (tester) async {
+      await pump(tester, screen(), textScale: 2, height: 780);
+
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('from the account screen', () {
+    Widget screen() =>
+        AccountDetailScreen(ledger: ledger, accountId: wallet, now: () => _now);
+
+    testWidgets('adding a transaction updates the balance and totals', (
+      tester,
+    ) async {
+      await pump(tester, screen());
+
+      await tapButton(tester, 'Add transaction');
+      await tester.enterText(field('Amount'), '5,000');
+      await tapButton(tester, 'Save transaction');
+
+      expect(find.text('RWF 95,000'), findsOneWidget);
+      expect(find.text('RWF 5,000'), findsOneWidget);
+      expect(find.text('- RWF 5,000'), findsOneWidget);
+    });
+
+    testWidgets('transfer starts from this account', (tester) async {
+      await pump(tester, screen());
+
+      await tapButton(tester, 'Transfer');
+      await choose(tester, 'To', 'Bank');
+      await tester.enterText(field('Amount'), '1000');
+      await tapButton(tester, 'Save transfer');
+
+      expect(ledger.balanceOf(wallet), 99000);
+      expect(find.text('To Bank'), findsOneWidget);
+    });
+
+    testWidgets('see all opens Activities for this account', (tester) async {
+      ledger.recordIncome(
+        accountId: bank,
+        amountMinor: 80000,
+        description: 'Other account',
+        idempotencyKey: 'other',
+      );
+      await pump(tester, screen());
+
+      await tapButton(tester, 'See all');
+
+      expect(find.text('Activities'), findsOneWidget);
+      expect(find.text('Other account'), findsNothing);
+      expect(find.text('Opening balance'), findsOneWidget);
+    });
+
+    testWidgets('recent activity shows the latest five', (tester) async {
+      for (var i = 0; i < 8; i++) {
+        ledger.recordExpense(
+          accountId: wallet,
+          amountMinor: 1,
+          description: 'Item $i',
+          occurredAt: DateTime(2026, 11, i + 2),
+          idempotencyKey: 'item-$i',
+        );
+      }
+      await pump(tester, screen());
+
+      expect(find.text('Item 7'), findsOneWidget);
+      expect(find.text('Item 3'), findsOneWidget);
+      expect(find.text('Item 2'), findsNothing);
+    });
+  });
+}

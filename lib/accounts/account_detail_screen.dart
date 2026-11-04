@@ -5,10 +5,15 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../theme/ranga_theme.dart';
+import '../transactions/activities_screen.dart';
+import '../transactions/activity_labels.dart';
+import '../transactions/activity_tile.dart';
+import '../transactions/add_transaction_screen.dart';
+import '../transactions/transaction_detail_screen.dart';
+import '../transactions/transfer_screen.dart';
 import 'account_form_screen.dart';
 import 'account_labels.dart';
 import 'account_period.dart';
-import 'amount_row.dart';
 
 /// One account: its balance, history, and management actions.
 class AccountDetailScreen extends StatefulWidget {
@@ -152,12 +157,11 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     return 'Tracking only. Ranga can\'t make payments from this account.';
   }
 
-  void _showComingSoon(String action) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('$action is coming in a later update.')),
-      );
+  /// Opens a screen, then refreshes in case it changed something.
+  Future<void> _push(Widget screen) async {
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => screen));
+    if (mounted) _reload();
   }
 
   @override
@@ -305,14 +309,24 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                   _ActionTile(
                     icon: Icons.add,
                     label: 'Add transaction',
-                    available: false,
-                    onTap: () => _showComingSoon('Adding a transaction'),
+                    onTap: () => _push(
+                      AddTransactionScreen(
+                        ledger: widget.ledger,
+                        accountId: account.id,
+                        now: widget.now,
+                      ),
+                    ),
                   ),
                   _ActionTile(
                     icon: Icons.send_outlined,
                     label: 'Transfer',
-                    available: false,
-                    onTap: () => _showComingSoon('Transferring money'),
+                    onTap: () => _push(
+                      TransferScreen(
+                        ledger: widget.ledger,
+                        fromAccountId: account.id,
+                        now: widget.now,
+                      ),
+                    ),
                   ),
                 ],
                 _ActionTile(
@@ -330,11 +344,32 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
               ),
             ],
             const SizedBox(height: RangaSpacing.screen),
-            Text(
-              'Recent activity',
-              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Recent activity',
+                    style: text.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (_activity.isNotEmpty)
+                  TextButton.icon(
+                    iconAlignment: IconAlignment.end,
+                    icon: const Icon(Icons.chevron_right),
+                    label: const Text('See all'),
+                    onPressed: () => _push(
+                      ActivitiesScreen(
+                        ledger: widget.ledger,
+                        accountId: account.id,
+                        now: widget.now,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            const SizedBox(height: RangaSpacing.base),
+            const SizedBox(height: RangaSpacing.fine),
             if (_activity.isEmpty)
               Text(
                 'Nothing has been recorded on this account yet.',
@@ -347,9 +382,32 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
-                    for (final (index, item) in _activity.indexed) ...[
+                    for (final (index, item) in _activity.take(5).indexed) ...[
                       if (index > 0) const Divider(),
-                      _ActivityRow(item: item, currency: account.currency),
+                      ActivityTile(
+                        icon: item.type.icon,
+                        title: activityTitle(
+                          type: item.type,
+                          description: item.description,
+                          counterpartyName: item.counterpartyName,
+                          categoryName: item.categoryName,
+                          transferTitle: item.otherAccountName == null
+                              ? null
+                              : item.amountMinor < 0
+                              ? 'To ${item.otherAccountName}'
+                              : 'From ${item.otherAccountName}',
+                        ),
+                        subtitle: formatDate(item.occurredAt),
+                        amount: signedMoney(item.amountMinor, account.currency),
+                        isPositive: item.amountMinor > 0,
+                        onTap: () => _push(
+                          TransactionDetailScreen(
+                            ledger: widget.ledger,
+                            transactionId: item.transactionId,
+                            now: widget.now,
+                          ),
+                        ),
+                      ),
                     ],
                   ],
                 ),
@@ -527,30 +585,25 @@ class _ActionTiles extends StatelessWidget {
   }
 }
 
-/// A tile for an action. One that isn't [available] yet looks muted, says so,
-/// and explains when tapped instead of doing anything.
 class _ActionTile extends StatelessWidget {
   const _ActionTile({
     required this.icon,
     required this.label,
     required this.onTap,
-    this.available = true,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final bool available;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final color = available ? RangaColors.text : RangaColors.secondaryText;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Semantics(
         button: true,
-        label: available ? label : '$label, coming soon',
+        label: label,
         excludeSemantics: true,
         child: InkWell(
           onTap: onTap,
@@ -562,81 +615,15 @@ class _ActionTile extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  icon,
-                  color: available
-                      ? RangaColors.primary
-                      : RangaColors.secondaryText,
-                ),
+                Icon(icon, color: RangaColors.primary),
                 const SizedBox(height: RangaSpacing.fine),
                 Text(
                   label,
                   textAlign: TextAlign.center,
-                  style: text.labelLarge?.copyWith(color: color),
+                  style: text.labelLarge?.copyWith(color: RangaColors.text),
                 ),
-                if (!available)
-                  Text(
-                    'Coming soon',
-                    textAlign: TextAlign.center,
-                    style: text.labelSmall?.copyWith(
-                      color: RangaColors.secondaryText,
-                    ),
-                  ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ActivityRow extends StatelessWidget {
-  const _ActivityRow({required this.item, required this.currency});
-
-  final AccountActivity item;
-  final String currency;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final amount = item.amountMinor;
-    final sign = amount > 0 ? '+' : '-';
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: AmountRow(
-        details: Row(
-          children: [
-            _IconTile(icon: item.type.icon),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.description ?? item.type.label,
-                    style: text.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(
-                    formatDate(item.occurredAt),
-                    style: text.bodySmall?.copyWith(
-                      color: RangaColors.secondaryText,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        amount: Text(
-          '$sign ${formatMoney(amount.abs(), currency)}',
-          textAlign: TextAlign.end,
-          style: text.bodyMedium?.copyWith(
-            color: amount > 0 ? RangaColors.positive : RangaColors.text,
-            fontWeight: FontWeight.w700,
-            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ),

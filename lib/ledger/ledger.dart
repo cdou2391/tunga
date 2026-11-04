@@ -159,29 +159,232 @@ class Ledger {
   /// What has happened on an account, newest first.
   List<AccountActivity> activityOf(String accountId) {
     _trackedRow(accountId);
+    return [
+      for (final item in activities(accountId: accountId))
+        AccountActivity(
+          transactionId: item.id,
+          type: item.type,
+          occurredAt: item.occurredAt,
+          amountMinor: item.amountOn(accountId),
+          description: item.description,
+          note: item.note,
+          counterpartyName: item.counterpartyName,
+          categoryName: item.categoryName,
+          otherAccountName: item.lines
+              .where((line) => line.accountId != accountId)
+              .map((line) => line.accountName)
+              .firstOrNull,
+        ),
+    ];
+  }
+
+  /// Posted transactions, newest first. Every filter is optional.
+  ///
+  /// [from] is inclusive and [until] is exclusive. [search] matches the
+  /// description, note, recipient, category, and account names.
+  List<ActivityItem> activities({
+    String? transactionId,
+    String? correctsTransactionId,
+    String? accountId,
+    Set<TransactionType>? types,
+    DateTime? from,
+    DateTime? until,
+    String? search,
+    int? limit,
+    int offset = 0,
+  }) {
+    const category = '''
+      (SELECT %s FROM ledger_entries ce
+       JOIN ledger_accounts ca ON ca.id = ce.ledger_account_id
+       LEFT JOIN categories cc ON cc.ledger_account_id = ca.id
+       WHERE ce.transaction_id = t.id AND ce.line = 'PRINCIPAL'
+         AND ca.kind IN ('INCOME', 'EXPENSE')
+       LIMIT 1)
+    ''';
+    final conditions = <String>[];
+    final parameters = <Object?>[];
+
+    if (transactionId != null) {
+      conditions.add('t.id = ?');
+      parameters.add(transactionId);
+    }
+    if (correctsTransactionId != null) {
+      conditions.add('t.reverses_transaction_id = ?');
+      parameters.add(correctsTransactionId);
+    }
+    if (accountId != null) {
+      conditions.add(
+        'EXISTS (SELECT 1 FROM ledger_entries fe WHERE '
+        'fe.transaction_id = t.id AND fe.ledger_account_id = ?)',
+      );
+      parameters.add(accountId);
+    }
+    if (types != null) {
+      final marks = List.filled(types.length, '?').join(', ');
+      conditions.add('t.type IN ($marks)');
+      parameters.addAll(types.map((type) => type.wire));
+    }
+    if (from != null) {
+      conditions.add('t.occurred_at >= ?');
+      parameters.add(from.toUtc().toIso8601String());
+    }
+    if (until != null) {
+      conditions.add('t.occurred_at < ?');
+      parameters.add(until.toUtc().toIso8601String());
+    }
+    final term = search?.trim() ?? '';
+    if (term.isNotEmpty) {
+      final like =
+          '%${term.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_')}%';
+      conditions.add('''
+        (t.description LIKE ? ESCAPE '\\'
+         OR t.note LIKE ? ESCAPE '\\'
+         OR t.counterparty_name LIKE ? ESCAPE '\\'
+         OR ${category.replaceFirst('%s', 'ca.name')} LIKE ? ESCAPE '\\'
+         OR EXISTS (SELECT 1 FROM ledger_entries se
+                    JOIN tracked_accounts st
+                      ON st.ledger_account_id = se.ledger_account_id
+                    JOIN ledger_accounts sa ON sa.id = st.ledger_account_id
+                    WHERE se.transaction_id = t.id
+                      AND sa.name LIKE ? ESCAPE '\\'))
+      ''');
+      parameters.addAll(List.filled(5, like));
+    }
+
+    final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')}';
+    final page = limit == null ? '' : 'LIMIT ? OFFSET ?';
+    if (limit != null) parameters.addAll([limit, offset]);
+
+    final rows = _db.select('''
+      SELECT t.*,
+             ${category.replaceFirst('%s', 'ca.name')} AS category_name,
+             ${category.replaceFirst('%s', 'cc.id')} AS category_id,
+             (SELECT COALESCE(SUM(re.amount_minor), 0)
+              FROM ledger_entries re
+              JOIN transactions r ON r.id = re.transaction_id
+              WHERE r.reverses_transaction_id = t.id
+                AND re.amount_minor > 0) AS reversed_minor
+      FROM transactions t
+      $where
+      ORDER BY t.occurred_at DESC, t.id DESC
+      $page
+    ''', parameters);
+
+    final lines = _linesFor([for (final row in rows) row['id'] as String]);
+    return [for (final row in rows) _activityItem(row, lines)];
+  }
+
+  /// One posted transaction, as the screens show it.
+  ActivityItem activityItem(String transactionId) {
+    _requireTransaction(transactionId);
+    return activities(transactionId: transactionId).single;
+  }
+
+  /// The reversals and refunds linked to a transaction, newest first.
+  List<ActivityItem> correctionsOf(String transactionId) =>
+      activities(correctsTransactionId: transactionId);
+
+  /// What can still be corrected on a posted transaction.
+  CorrectionOptions correctionOptions(String transactionId) {
+    final row = _requireTransaction(transactionId);
+    final type = TransactionType.fromWire(row['type'] as String);
+    final entries = _entriesOf(transactionId);
+    final currency = entries.first.currency;
+    if (type == TransactionType.reversal || type == TransactionType.refund) {
+      return CorrectionOptions(
+        remainingMinor: 0,
+        currency: currency,
+        allowsPartial: false,
+        canRefund: false,
+      );
+    }
+    final total = entries
+        .where((entry) => entry.amountMinor > 0)
+        .fold(0, (sum, entry) => sum + entry.amountMinor);
+    final remaining = total - _reversedSoFar(transactionId);
+    final isSimple = entries.length == 2;
+    return CorrectionOptions(
+      remainingMinor: isSimple || remaining == total ? remaining : 0,
+      currency: currency,
+      allowsPartial: isSimple,
+      canRefund:
+          remaining > 0 &&
+          (type == TransactionType.expense || type == TransactionType.payment),
+    );
+  }
+
+  /// Active categories of one kind, with Uncategorized last.
+  List<LedgerCategory> categories(LedgerAccountKind kind) {
     final rows = _db.select(
       '''
-      SELECT t.id, t.type, t.occurred_at, t.description, t.note,
-             SUM(e.amount_minor) AS total
-      FROM ledger_entries e
-      JOIN transactions t ON t.id = e.transaction_id
-      WHERE e.ledger_account_id = ?
-      GROUP BY t.id
-      ORDER BY t.occurred_at DESC, t.id DESC
+      SELECT c.id, a.name
+      FROM categories c
+      JOIN ledger_accounts a ON a.id = c.ledger_account_id
+      WHERE a.kind = ? AND c.archived_at IS NULL AND a.id <> ?
+      ORDER BY a.system_key IS NOT NULL, a.name
       ''',
-      [accountId],
+      [kind.wire, _fees],
     );
     return [
       for (final row in rows)
-        AccountActivity(
-          transactionId: row['id'] as String,
-          type: TransactionType.fromWire(row['type'] as String),
-          occurredAt: DateTime.parse(row['occurred_at'] as String),
-          amountMinor: row['total'] as int,
-          description: row['description'] as String?,
-          note: row['note'] as String?,
+        LedgerCategory(
+          id: row['id'] as String,
+          name: row['name'] as String,
+          kind: kind,
         ),
     ];
+  }
+
+  Map<String, List<ActivityLine>> _linesFor(List<String> transactionIds) {
+    final lines = <String, List<ActivityLine>>{};
+    const chunkSize = 500;
+    for (var start = 0; start < transactionIds.length; start += chunkSize) {
+      final end = (start + chunkSize).clamp(0, transactionIds.length);
+      final chunk = transactionIds.sublist(start, end);
+      final marks = List.filled(chunk.length, '?').join(', ');
+      final rows = _db.select('''
+        SELECT e.transaction_id, e.ledger_account_id, e.amount_minor,
+               e.currency, e.line, a.name
+        FROM ledger_entries e
+        JOIN tracked_accounts t ON t.ledger_account_id = e.ledger_account_id
+        JOIN ledger_accounts a ON a.id = e.ledger_account_id
+        WHERE e.transaction_id IN ($marks)
+        ORDER BY e.rowid
+      ''', chunk);
+      for (final row in rows) {
+        (lines[row['transaction_id'] as String] ??= []).add(
+          ActivityLine(
+            accountId: row['ledger_account_id'] as String,
+            accountName: row['name'] as String,
+            amountMinor: row['amount_minor'] as int,
+            currency: row['currency'] as String,
+            isFee: row['line'] == 'FEE',
+          ),
+        );
+      }
+    }
+    return lines;
+  }
+
+  ActivityItem _activityItem(Row row, Map<String, List<ActivityLine>> lines) {
+    final id = row['id'] as String;
+    return ActivityItem(
+      id: id,
+      type: TransactionType.fromWire(row['type'] as String),
+      occurredAt: DateTime.parse(row['occurred_at'] as String),
+      origin: TransactionOrigin.fromWire(row['origin'] as String),
+      evidence: TransactionEvidence.fromWire(row['evidence'] as String),
+      lines: lines[id] ?? const [],
+      reversedMinor: row['reversed_minor'] as int,
+      description: row['description'] as String?,
+      note: row['note'] as String?,
+      counterpartyName: row['counterparty_name'] as String?,
+      counterpartyIdentifier: row['counterparty_identifier'] as String?,
+      categoryId: row['category_id'] as String?,
+      categoryName: row['category_name'] as String?,
+      reversesTransactionId: row['reverses_transaction_id'] as String?,
+      relatedTransactionId: row['related_transaction_id'] as String?,
+    );
   }
 
   /// Archives an account. Its balance leaves net worth, and its history stays.

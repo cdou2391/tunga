@@ -42,6 +42,8 @@ flutter test integration_test -d <device-id>
 | `lib/data/database/` | The encrypted database, its key, and the schema migrations |
 | `lib/ledger/` | The accounting rules: posting, balances, and corrections |
 | `lib/accounts/` | The account screens |
+| `lib/transactions/` | Adding transactions, transfers, corrections, and Activities |
+| `lib/widgets/` | Form fields shared across screens |
 | `lib/theme/` | Colors, spacing, and the Material theme |
 | `lib/app/` | App startup |
 | `integration_test/` | Tests that need a real device |

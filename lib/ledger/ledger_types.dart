@@ -167,6 +167,9 @@ class AccountActivity {
     required this.amountMinor,
     this.description,
     this.note,
+    this.counterpartyName,
+    this.categoryName,
+    this.otherAccountName,
   });
 
   final String transactionId;
@@ -178,6 +181,105 @@ class AccountActivity {
   final int amountMinor;
   final String? description;
   final String? note;
+  final String? counterpartyName;
+  final String? categoryName;
+
+  /// The other account's name, for a transfer.
+  final String? otherAccountName;
+}
+
+/// An income or expense category.
+class LedgerCategory {
+  const LedgerCategory({
+    required this.id,
+    required this.name,
+    required this.kind,
+  });
+
+  final String id;
+  final String name;
+  final LedgerAccountKind kind;
+}
+
+/// A posted transaction's effect on one tracked account.
+class ActivityLine {
+  const ActivityLine({
+    required this.accountId,
+    required this.accountName,
+    required this.amountMinor,
+    required this.currency,
+    required this.isFee,
+  });
+
+  final String accountId;
+  final String accountName;
+
+  /// Negative when money leaves or a debt grows.
+  final int amountMinor;
+  final String currency;
+  final bool isFee;
+}
+
+/// A posted transaction as the screens show it.
+class ActivityItem {
+  const ActivityItem({
+    required this.id,
+    required this.type,
+    required this.occurredAt,
+    required this.origin,
+    required this.evidence,
+    required this.lines,
+    required this.reversedMinor,
+    this.description,
+    this.note,
+    this.counterpartyName,
+    this.counterpartyIdentifier,
+    this.categoryId,
+    this.categoryName,
+    this.reversesTransactionId,
+    this.relatedTransactionId,
+  });
+
+  final String id;
+  final TransactionType type;
+  final DateTime occurredAt;
+  final TransactionOrigin origin;
+  final TransactionEvidence evidence;
+  final List<ActivityLine> lines;
+
+  /// How much has been reversed or refunded so far.
+  final int reversedMinor;
+  final String? description;
+  final String? note;
+  final String? counterpartyName;
+  final String? counterpartyIdentifier;
+  final String? categoryId;
+  final String? categoryName;
+  final String? reversesTransactionId;
+  final String? relatedTransactionId;
+
+  /// The total effect on one account.
+  int amountOn(String accountId) => lines
+      .where((line) => line.accountId == accountId)
+      .fold(0, (total, line) => total + line.amountMinor);
+}
+
+/// What corrections a posted transaction still allows.
+class CorrectionOptions {
+  const CorrectionOptions({
+    required this.remainingMinor,
+    required this.currency,
+    required this.allowsPartial,
+    required this.canRefund,
+  });
+
+  /// How much can still be reversed. Zero means nothing more can be.
+  final int remainingMinor;
+  final String currency;
+  final bool allowsPartial;
+  final bool canRefund;
+
+  bool get canReverse => remainingMinor > 0;
 }
 
 /// One side of a posted transaction.

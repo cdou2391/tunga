@@ -128,7 +128,10 @@ void main() {
       addTearDown(db.close);
 
       final keys = db
-          .select('SELECT system_key FROM ledger_accounts ORDER BY system_key')
+          .select(
+            'SELECT system_key FROM ledger_accounts '
+            'WHERE system_key IS NOT NULL ORDER BY system_key',
+          )
           .map((row) => row['system_key'])
           .toList();
       expect(keys, [

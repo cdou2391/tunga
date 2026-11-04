@@ -312,15 +312,15 @@ Own-account transfers choose source and destination rather than an expense categ
 
 ### 6.5 Ledger UI — Activities
 
-- [ ] Chronological transactions.
-- [ ] Income, expenses, transfers, refunds, reversals.
+- [x] Chronological transactions.
+- [x] Income, expenses, transfers, refunds, reversals.
 - [ ] Payment attempts with accurate statuses.
-- [ ] Transaction detail view.
-- [ ] Filter by account, date, type, status.
-- [ ] Search.
-- [ ] Edit non-financial metadata.
-- [ ] Correct financial records through audit-preserving entries.
-- [ ] See reversals and linked records.
+- [x] Transaction detail view.
+- [x] Filter by account, date, and type. Status filters arrive with payment attempts in Stage 4.
+- [x] Search.
+- [x] Edit non-financial metadata.
+- [x] Correct financial records through audit-preserving entries.
+- [x] See reversals and linked records.
 - [ ] CSV export.
 
 ### Acceptance Criteria

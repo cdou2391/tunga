@@ -1,0 +1,91 @@
+import '../accounts/account_labels.dart';
+import '../ledger/currency.dart';
+import '../ledger/ledger_types.dart';
+
+String? _clean(String? value) {
+  final text = value?.trim();
+  return text == null || text.isEmpty ? null : text;
+}
+
+/// The line a person recognizes a transaction by.
+String activityTitle({
+  required TransactionType type,
+  String? description,
+  String? counterpartyName,
+  String? categoryName,
+  String? transferTitle,
+}) =>
+    _clean(description) ??
+    _clean(counterpartyName) ??
+    (type == TransactionType.transfer ? transferTitle : null) ??
+    ((type == TransactionType.income ||
+            type == TransactionType.expense ||
+            type == TransactionType.payment)
+        ? _clean(categoryName)
+        : null) ??
+    type.label;
+
+String itemTitle(ActivityItem item) {
+  final from = item.lines.where((line) => line.amountMinor < 0).firstOrNull;
+  final to = item.lines.where((line) => line.amountMinor > 0).firstOrNull;
+  return activityTitle(
+    type: item.type,
+    description: item.description,
+    counterpartyName: item.counterpartyName,
+    categoryName: item.categoryName,
+    transferTitle: from != null && to != null
+        ? '${from.accountName} to ${to.accountName}'
+        : null,
+  );
+}
+
+/// An amount with an explicit sign, such as `- RWF 3,000`.
+String signedMoney(int minor, String currency) =>
+    '${minor > 0 ? '+' : '-'} ${formatMoney(minor.abs(), currency)}';
+
+/// Whether money left one tracked account and arrived in another, as in a
+/// transfer or its reversal.
+bool _movesBetweenAccounts(ActivityItem item) =>
+    item.lines.any((line) => line.amountMinor < 0) &&
+    item.lines.any((line) => line.amountMinor > 0);
+
+/// The amount to show for [item], on one account or across all of them.
+///
+/// Money moving between the person's own accounts has no effect across all of
+/// them, so without an account it shows how much moved, with no sign.
+String itemAmount(ActivityItem item, {String? accountId}) {
+  if (item.lines.isEmpty) return '';
+  final currency = item.lines.first.currency;
+  if (accountId != null) {
+    final line = item.lines.firstWhere(
+      (line) => line.accountId == accountId,
+      orElse: () => item.lines.first,
+    );
+    return signedMoney(item.amountOn(accountId), line.currency);
+  }
+  if (_movesBetweenAccounts(item)) {
+    final out = item.lines.firstWhere(
+      (line) => line.amountMinor < 0,
+      orElse: () => item.lines.first,
+    );
+    return formatMoney(out.amountMinor.abs(), out.currency);
+  }
+  final total = item.lines.fold(0, (sum, line) => sum + line.amountMinor);
+  return signedMoney(total, currency);
+}
+
+/// Whether [item] should read as money arriving.
+bool itemIsPositive(ActivityItem item, {String? accountId}) {
+  if (accountId != null) return item.amountOn(accountId) > 0;
+  if (_movesBetweenAccounts(item)) return false;
+  return item.lines.fold(0, (sum, line) => sum + line.amountMinor) > 0;
+}
+
+extension TransactionEvidenceLabels on TransactionEvidence {
+  String get label => switch (this) {
+    TransactionEvidence.userRecorded => 'Recorded by you',
+    TransactionEvidence.userReported => 'Reported by you',
+    TransactionEvidence.confirmedByMessage => 'Confirmed by message',
+    TransactionEvidence.providerConfirmed => 'Confirmed by provider',
+  };
+}

@@ -14,6 +14,18 @@ enum AccountPeriod {
   /// How the period reads after "Money in", such as "last month".
   final String phrase;
 
+  /// When this period starts, or null if it has no start.
+  DateTime? from(DateTime now) => switch (this) {
+    thisMonth => DateTime(now.year, now.month),
+    lastMonth => DateTime(now.year, now.month - 1),
+    lastThreeMonths => DateTime(now.year, now.month - 2),
+    allTime => null,
+  };
+
+  /// When this period ends, or null if it has no end.
+  DateTime? until(DateTime now) =>
+      this == lastMonth ? DateTime(now.year, now.month) : null;
+
   /// Whether [occurred] falls in this period, in the phone's time zone.
   bool contains(DateTime occurred, DateTime now) {
     final local = occurred.toLocal();
@@ -48,13 +60,25 @@ class MoneyFlow {
           !period.contains(item.occurredAt, now)) {
         continue;
       }
-      if (item.amountMinor > 0) {
+      // A correction undoes the original movement instead of being a new one.
+      if (item.type == TransactionType.reversal ||
+          item.type == TransactionType.refund) {
+        if (item.amountMinor > 0) {
+          moneyOut -= item.amountMinor;
+        } else {
+          moneyIn += item.amountMinor;
+        }
+      } else if (item.amountMinor > 0) {
         moneyIn += item.amountMinor;
       } else {
         moneyOut -= item.amountMinor;
       }
     }
-    return MoneyFlow(inMinor: moneyIn, outMinor: moneyOut);
+    // A correction can fall in a later period than what it corrects.
+    return MoneyFlow(
+      inMinor: moneyIn < 0 ? 0 : moneyIn,
+      outMinor: moneyOut < 0 ? 0 : moneyOut,
+    );
   }
 
   final int inMinor;
