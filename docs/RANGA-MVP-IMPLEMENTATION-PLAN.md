@@ -195,15 +195,15 @@ Design the account model so credit-card and loan accounts can be added without a
 
 ### 5.3 Functional Tasks
 
-- [ ] Create account.
-- [ ] Validate required fields.
-- [ ] Post opening balance exactly once through the ledger.
-- [ ] Display account in Home and account directory.
-- [ ] Edit metadata.
-- [ ] Archive account without deleting history.
-- [ ] Exclude archived accounts from new transactions.
-- [ ] Distinguish **tracked** accounts from **payment-eligible** sources.
-- [ ] Support manual ledger-based balance adjustments.
+- [x] Create account.
+- [x] Validate required fields.
+- [x] Post opening balance exactly once through the ledger.
+- [ ] Display account in Home and account directory. The directory is done; Home comes with Stage 5.
+- [x] Edit metadata.
+- [x] Archive account without deleting history.
+- [x] Exclude archived accounts from new transactions.
+- [x] Distinguish **tracked** accounts from **payment-eligible** sources.
+- [x] Support manual ledger-based balance adjustments.
 
 ### 5.4 Balance Policy
 

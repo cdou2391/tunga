@@ -81,6 +81,7 @@ enum TransactionEvidence {
 /// Why the ledger refused an operation.
 enum LedgerErrorCode {
   invalidAmount,
+  invalidName,
   accountNotFound,
   accountArchived,
   notATrackedAccount,
@@ -120,7 +121,12 @@ class TrackedAccount {
     this.institution,
     this.maskedIdentifier,
     this.archivedAt,
+    this.fundingProvider,
   });
+
+  /// The payment provider this account could pay through, if any. A tracked
+  /// account isn't automatically able to make payments.
+  final String? fundingProvider;
 
   final String id;
   final String name;
@@ -136,6 +142,27 @@ class TrackedAccount {
   final DateTime? archivedAt;
 
   bool get isArchived => archivedAt != null;
+}
+
+/// One transaction as it affected one account.
+class AccountActivity {
+  const AccountActivity({
+    required this.transactionId,
+    required this.type,
+    required this.occurredAt,
+    required this.amountMinor,
+    this.description,
+    this.note,
+  });
+
+  final String transactionId;
+  final TransactionType type;
+  final DateTime occurredAt;
+
+  /// The change to the account's balance, as a person reads it.
+  final int amountMinor;
+  final String? description;
+  final String? note;
 }
 
 /// One side of a posted transaction.

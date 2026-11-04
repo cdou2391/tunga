@@ -49,21 +49,30 @@ class Ledger {
     int openingBalanceMinor = 0,
     String? institution,
     String? maskedIdentifier,
+    String? fundingProvider,
     DateTime? openedAt,
   }) {
+    final cleanName = _requireName(name);
     final id = _newId();
     final at = _timestamp();
     _inTransaction(() {
       _db.execute(
         'INSERT INTO ledger_accounts (id, kind, name, currency, created_at) '
         'VALUES (?, ?, ?, ?, ?)',
-        [id, LedgerAccountKind.asset.wire, name, currency, at],
+        [id, LedgerAccountKind.asset.wire, cleanName, currency, at],
       );
       _db.execute(
         'INSERT INTO tracked_accounts (ledger_account_id, account_type, '
         'institution, masked_identifier, updated_at) VALUES (?, ?, ?, ?, ?)',
         [id, type.wire, institution, maskedIdentifier, at],
       );
+      if (fundingProvider != null) {
+        _db.execute(
+          'INSERT INTO funding_sources (ledger_account_id, provider, '
+          'updated_at) VALUES (?, ?, ?)',
+          [id, fundingProvider, at],
+        );
+      }
       if (openingBalanceMinor != 0) {
         _post(
           type: TransactionType.openingBalance,
@@ -77,6 +86,99 @@ class Ledger {
       }
     });
     return id;
+  }
+
+  /// Updates an account's descriptive details, keeping an audit trail. An
+  /// account's type, currency, and balance can't change here.
+  void updateAccount({
+    required String accountId,
+    required String name,
+    String? institution,
+    String? maskedIdentifier,
+  }) {
+    final cleanName = _requireName(name);
+    _inTransaction(() {
+      final current = account(accountId);
+      final at = _timestamp();
+      if (current.name != cleanName) {
+        _db.execute('UPDATE ledger_accounts SET name = ? WHERE id = ?', [
+          cleanName,
+          accountId,
+        ]);
+        _audit('account', accountId, 'name', current.name, cleanName, at);
+      }
+      if (current.institution != institution) {
+        _audit(
+          'account',
+          accountId,
+          'institution',
+          current.institution,
+          institution,
+          at,
+        );
+      }
+      if (current.maskedIdentifier != maskedIdentifier) {
+        _audit(
+          'account',
+          accountId,
+          'masked_identifier',
+          current.maskedIdentifier,
+          maskedIdentifier,
+          at,
+        );
+      }
+      _db.execute(
+        'UPDATE tracked_accounts SET institution = ?, masked_identifier = ?, '
+        'updated_at = ? WHERE ledger_account_id = ?',
+        [institution, maskedIdentifier, at, accountId],
+      );
+    });
+  }
+
+  String _requireName(String name) {
+    final clean = name.trim();
+    if (clean.isEmpty) {
+      throw const LedgerException(
+        LedgerErrorCode.invalidName,
+        'An account needs a name.',
+      );
+    }
+    return clean;
+  }
+
+  /// One tracked account with its balance.
+  TrackedAccount account(String accountId) {
+    _trackedRow(accountId);
+    return _selectAccounts('WHERE t.ledger_account_id = ?', [accountId]).single;
+  }
+
+  /// What has happened on an account, newest first.
+  List<AccountActivity> activityOf(String accountId) {
+    final account = _trackedRow(accountId);
+    final kind = LedgerAccountKind.fromWire(account['kind'] as String);
+    final rows = _db.select(
+      '''
+      SELECT t.id, t.type, t.occurred_at, t.description, t.note,
+             SUM(e.amount_minor) AS total
+      FROM ledger_entries e
+      JOIN transactions t ON t.id = e.transaction_id
+      WHERE e.ledger_account_id = ?
+      GROUP BY t.id
+      ORDER BY t.occurred_at DESC, t.id DESC
+      ''',
+      [accountId],
+    );
+    return [
+      for (final row in rows)
+        AccountActivity(
+          transactionId: row['id'] as String,
+          type: TransactionType.fromWire(row['type'] as String),
+          occurredAt: DateTime.parse(row['occurred_at'] as String),
+          amountMinor: _displayBalance(kind, row['total'] as int),
+          description: row['description'] as String?,
+          note: row['note'] as String?,
+        ),
+    ];
   }
 
   /// Archives an account. Its balance leaves net worth, and its history stays.
@@ -115,17 +217,25 @@ class Ledger {
   }
 
   /// Tracked accounts with their balances, leaving out archived ones by default.
-  List<TrackedAccount> accounts({bool includeArchived = false}) {
+  List<TrackedAccount> accounts({bool includeArchived = false}) =>
+      _selectAccounts(includeArchived ? '' : 'WHERE t.archived_at IS NULL');
+
+  List<TrackedAccount> _selectAccounts(
+    String where, [
+    List<Object?> parameters = const [],
+  ]) {
     final rows = _db.select('''
       SELECT a.id, a.name, a.kind, a.currency, t.account_type, t.institution,
-             t.masked_identifier, t.archived_at,
+             t.masked_identifier, t.archived_at, f.provider,
              COALESCE((SELECT SUM(e.amount_minor) FROM ledger_entries e
                        WHERE e.ledger_account_id = a.id), 0) AS total
       FROM tracked_accounts t
       JOIN ledger_accounts a ON a.id = t.ledger_account_id
-      ${includeArchived ? '' : 'WHERE t.archived_at IS NULL'}
+      LEFT JOIN funding_sources f
+        ON f.ledger_account_id = t.ledger_account_id AND f.enabled = 1
+      $where
       ORDER BY t.sort_order IS NULL, t.sort_order, a.name, a.id
-    ''');
+    ''', parameters);
     return [
       for (final row in rows)
         TrackedAccount(
@@ -141,6 +251,7 @@ class Ledger {
           institution: row['institution'] as String?,
           maskedIdentifier: row['masked_identifier'] as String?,
           archivedAt: _parseTime(row['archived_at'] as String?),
+          fundingProvider: row['provider'] as String?,
         ),
     ];
   }

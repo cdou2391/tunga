@@ -1,0 +1,392 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/accounts/accounts_screen.dart';
+import 'package:ranga/ledger/ledger.dart';
+import 'package:ranga/ledger/ledger_types.dart';
+import 'package:ranga/theme/ranga_theme.dart';
+
+import '../support/test_database.dart';
+
+void main() {
+  late TestDatabase database;
+  late Ledger ledger;
+
+  setUp(() {
+    database = TestDatabase();
+    ledger = Ledger(database.db);
+  });
+
+  tearDown(() => database.dispose());
+
+  Future<void> pumpScreen(WidgetTester tester, {double textScale = 1}) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildRangaTheme(),
+        home: MediaQuery(
+          data: MediaQueryData(
+            size: const Size(360, 780),
+            textScaler: TextScaler.linear(textScale),
+          ),
+          child: AccountsScreen(ledger: ledger),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> useCompactPhone(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
+  Future<void> tapText(WidgetTester tester, String label) async {
+    // A form's title can share its button's text, so prefer the button.
+    final button = find.widgetWithText(FilledButton, label);
+    final finder = button.evaluate().isNotEmpty
+        ? button
+        : find.text(label).last;
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> enter(WidgetTester tester, String label, String value) async {
+    final field = find.widgetWithText(TextFormField, label);
+    await tester.ensureVisible(field);
+    await tester.enterText(field, value);
+    await tester.pump();
+  }
+
+  Future<void> choose(WidgetTester tester, String field, String option) async {
+    final finder = find.widgetWithText(DropdownButtonFormField<String>, field);
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(option).last);
+    await tester.pumpAndSettle();
+  }
+
+  String addAccountDirectly({
+    String name = 'Bank',
+    TrackedAccountType type = TrackedAccountType.bank,
+    int opening = 500000,
+  }) => ledger.createAccount(
+    name: name,
+    type: type,
+    institution: 'Test Bank',
+    openingBalanceMinor: opening,
+  );
+
+  group('empty state', () {
+    testWidgets('explains what to do first', (tester) async {
+      await useCompactPhone(tester);
+      await pumpScreen(tester);
+
+      expect(find.text('Add your first account'), findsOneWidget);
+      expect(find.text('Net worth'), findsNothing);
+    });
+  });
+
+  group('adding an account', () {
+    testWidgets('adds a wallet with an opening balance', (tester) async {
+      await useCompactPhone(tester);
+      await pumpScreen(tester);
+      await tapText(tester, 'Add account');
+
+      await enter(tester, 'Account name', 'My MoMo');
+      await choose(tester, 'Provider', 'MTN MoMo');
+      await enter(tester, 'Opening balance (optional)', '200,000');
+      await tapText(tester, 'Add account');
+
+      expect(find.text('My MoMo'), findsOneWidget);
+      expect(find.text('RWF 200,000'), findsNWidgets(2));
+
+      final account = ledger.accounts().single;
+      expect(account.balanceMinor, 200000);
+      expect(account.institution, 'MTN MoMo');
+      expect(account.fundingProvider, 'MTN MoMo');
+    });
+
+    testWidgets('an unsupported wallet is tracking only', (tester) async {
+      await useCompactPhone(tester);
+      await pumpScreen(tester);
+      await tapText(tester, 'Add account');
+
+      await enter(tester, 'Account name', 'Airtel');
+      await choose(tester, 'Provider', 'Airtel Money');
+      await tapText(tester, 'Add account');
+
+      expect(ledger.accounts().single.fundingProvider, isNull);
+    });
+
+    testWidgets('requires a name and provider', (tester) async {
+      await useCompactPhone(tester);
+      await pumpScreen(tester);
+      await tapText(tester, 'Add account');
+      await tapText(tester, 'Add account');
+
+      expect(find.text('Enter a name for this account.'), findsOneWidget);
+      expect(find.text('Choose a provider.'), findsOneWidget);
+      expect(ledger.accounts(), isEmpty);
+    });
+
+    testWidgets('rejects an invalid opening balance', (tester) async {
+      await useCompactPhone(tester);
+      await pumpScreen(tester);
+      await tapText(tester, 'Add account');
+
+      await enter(tester, 'Account name', 'Wallet');
+      await choose(tester, 'Provider', 'MTN MoMo');
+      await enter(tester, 'Opening balance (optional)', '10.50');
+      await tapText(tester, 'Add account');
+
+      expect(find.text('Enter a valid amount in RWF.'), findsOneWidget);
+      expect(ledger.accounts(), isEmpty);
+    });
+
+    testWidgets('cash doesn\'t ask for an institution', (tester) async {
+      await useCompactPhone(tester);
+      await pumpScreen(tester);
+      await tapText(tester, 'Add account');
+
+      await tester.tap(find.text('Mobile money wallet'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cash').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Provider'), findsNothing);
+      expect(find.textContaining('Institution'), findsNothing);
+      expect(find.textContaining('Last 4 digits'), findsNothing);
+
+      await enter(tester, 'Account name', 'Pocket');
+      await tapText(tester, 'Add account');
+
+      expect(ledger.accounts().single.type, TrackedAccountType.cash);
+      expect(ledger.accounts().single.balanceMinor, 0);
+    });
+
+    testWidgets('a dollar account takes decimals', (tester) async {
+      await useCompactPhone(tester);
+      await pumpScreen(tester);
+      await tapText(tester, 'Add account');
+
+      await tester.tap(find.text('Mobile money wallet'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cash').last);
+      await tester.pumpAndSettle();
+
+      await enter(tester, 'Account name', 'Dollars');
+      await choose(tester, 'Currency', 'USD · US dollar');
+      await enter(tester, 'Opening balance (optional)', '12.50');
+      await tapText(tester, 'Add account');
+
+      expect(ledger.accounts().single.balanceMinor, 1250);
+      expect(find.text('USD 12.50'), findsNWidgets(2));
+    });
+  });
+
+  group('the directory', () {
+    testWidgets('shows net worth per currency, kept separate', (tester) async {
+      await useCompactPhone(tester);
+      addAccountDirectly();
+      ledger.createAccount(
+        name: 'Dollars',
+        type: TrackedAccountType.cash,
+        currency: 'USD',
+        openingBalanceMinor: 1250,
+      );
+      await pumpScreen(tester);
+
+      expect(find.text('RWF 500,000'), findsNWidgets(2));
+      expect(find.text('USD 12.50'), findsNWidgets(2));
+    });
+
+    testWidgets('lines amounts up on the right edge', (tester) async {
+      await useCompactPhone(tester);
+      addAccountDirectly();
+      await pumpScreen(tester);
+
+      // A 360 wide screen, less 16 of screen and 16 of card padding.
+      final right = tester.getTopRight(find.text('RWF 500,000').last).dx;
+      expect(right, moreOrLessEquals(328, epsilon: 2));
+
+      await tapText(tester, 'Bank');
+      final history = tester.getTopRight(find.text('+RWF 500,000')).dx;
+      expect(history, moreOrLessEquals(344, epsilon: 2));
+    });
+
+    testWidgets('doesn\'t overflow at large text on a compact phone', (
+      tester,
+    ) async {
+      await useCompactPhone(tester);
+      ledger.createAccount(
+        name: 'A rather long savings account name',
+        type: TrackedAccountType.savings,
+        institution: 'An institution with a long name',
+        openingBalanceMinor: 999999999999,
+      );
+      await pumpScreen(tester, textScale: 2);
+
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('account detail', () {
+    testWidgets('labels the balance as tracked and shows history', (
+      tester,
+    ) async {
+      await useCompactPhone(tester);
+      addAccountDirectly();
+      await pumpScreen(tester);
+      await tapText(tester, 'Bank');
+
+      expect(find.text('Tracked balance'), findsOneWidget);
+      expect(find.text('Opening balance'), findsOneWidget);
+      expect(find.text('+RWF 500,000'), findsOneWidget);
+    });
+
+    testWidgets('says a bank account is tracking only', (tester) async {
+      await useCompactPhone(tester);
+      addAccountDirectly();
+      await pumpScreen(tester);
+      await tapText(tester, 'Bank');
+
+      expect(
+        find.text(
+          'Tracking only. Ranga can\'t make payments from this account.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('never claims a wallet can pay yet', (tester) async {
+      await useCompactPhone(tester);
+      ledger.createAccount(
+        name: 'MoMo',
+        type: TrackedAccountType.mobileWallet,
+        institution: 'MTN MoMo',
+        fundingProvider: 'MTN MoMo',
+      );
+      await pumpScreen(tester);
+      await tapText(tester, 'MoMo');
+
+      expect(find.textContaining('aren\'t available yet'), findsOneWidget);
+    });
+
+    testWidgets('edits details without changing the balance', (tester) async {
+      await useCompactPhone(tester);
+      addAccountDirectly();
+      await pumpScreen(tester);
+      await tapText(tester, 'Bank');
+
+      await tester.tap(find.byTooltip('Edit account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Opening balance (optional)'), findsNothing);
+
+      await enter(tester, 'Account name', 'Main bank');
+      await enter(tester, 'Last 4 digits (optional)', '4321');
+      await tapText(tester, 'Save changes');
+
+      expect(find.text('Main bank'), findsOneWidget);
+      expect(find.text('Test Bank •• 4321'), findsOneWidget);
+      expect(ledger.accounts().single.balanceMinor, 500000);
+    });
+
+    testWidgets('adjusts to the actual balance through the ledger', (
+      tester,
+    ) async {
+      await useCompactPhone(tester);
+      addAccountDirectly();
+      await pumpScreen(tester);
+      await tapText(tester, 'Bank');
+      await tapText(tester, 'Adjust balance');
+
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        '500,000',
+      );
+
+      await tester.enterText(find.byType(TextFormField), '497,000');
+      await tapText(tester, 'Save');
+
+      expect(ledger.accounts().single.balanceMinor, 497000);
+      expect(find.text('Balance adjustment'), findsOneWidget);
+      expect(find.text('-RWF 3,000'), findsOneWidget);
+      expect(find.text('+RWF 500,000'), findsOneWidget);
+      expect(ledger.integrityProblems(), isEmpty);
+    });
+
+    testWidgets('an unchanged adjustment records nothing', (tester) async {
+      await useCompactPhone(tester);
+      final id = addAccountDirectly();
+      await pumpScreen(tester);
+      await tapText(tester, 'Bank');
+      await tapText(tester, 'Adjust balance');
+      await tapText(tester, 'Save');
+
+      expect(ledger.activityOf(id), hasLength(1));
+    });
+  });
+
+  group('archiving', () {
+    testWidgets('warns that the balance leaves net worth', (tester) async {
+      await useCompactPhone(tester);
+      addAccountDirectly();
+      await pumpScreen(tester);
+      await tapText(tester, 'Bank');
+      await tapText(tester, 'Archive account');
+
+      expect(
+        find.textContaining(
+          'RWF 500,000 will leave your net worth, even though no money has '
+          'moved.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('cancelling keeps the account active', (tester) async {
+      await useCompactPhone(tester);
+      addAccountDirectly();
+      await pumpScreen(tester);
+      await tapText(tester, 'Bank');
+      await tapText(tester, 'Archive account');
+      await tapText(tester, 'Cancel');
+
+      expect(ledger.accounts(), hasLength(1));
+    });
+
+    testWidgets('removes it from net worth, keeps it, and restores it', (
+      tester,
+    ) async {
+      await useCompactPhone(tester);
+      addAccountDirectly();
+      addAccountDirectly(name: 'Other', opening: 100000);
+      await pumpScreen(tester);
+      await tapText(tester, 'Bank');
+      await tapText(tester, 'Archive account');
+      await tapText(tester, 'Archive');
+
+      expect(find.textContaining('Archived. This account'), findsOneWidget);
+      expect(find.text('Adjust balance'), findsNothing);
+      expect(find.text('RWF 500,000'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(ledger.netWorth(), {'RWF': 100000});
+      expect(find.text('Bank'), findsNothing);
+      expect(find.text('Show archived accounts (1)'), findsOneWidget);
+
+      await tapText(tester, 'Show archived accounts (1)');
+      await tapText(tester, 'Bank');
+      await tapText(tester, 'Unarchive account');
+
+      expect(ledger.netWorth(), {'RWF': 600000});
+      expect(find.text('Adjust balance'), findsOneWidget);
+    });
+  });
+}

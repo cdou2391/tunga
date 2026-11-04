@@ -1,0 +1,250 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../ledger/currency.dart';
+import '../ledger/ledger.dart';
+import '../ledger/ledger_types.dart';
+import '../theme/ranga_theme.dart';
+import 'account_labels.dart';
+
+/// Adds a new account, or edits an existing account's details.
+class AccountFormScreen extends StatefulWidget {
+  const AccountFormScreen({super.key, required this.ledger, this.account});
+
+  final Ledger ledger;
+
+  /// The account being edited, or null when adding one.
+  final TrackedAccount? account;
+
+  @override
+  State<AccountFormScreen> createState() => _AccountFormScreenState();
+}
+
+class _AccountFormScreenState extends State<AccountFormScreen> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _name;
+  late final TextEditingController _institution;
+  late final TextEditingController _identifier;
+  final TextEditingController _opening = TextEditingController();
+
+  late TrackedAccountType _type;
+  late String _currency;
+  String? _walletProvider;
+  bool _saving = false;
+
+  bool get _isEditing => widget.account != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final account = widget.account;
+    _type = account?.type ?? TrackedAccountType.mobileWallet;
+    _currency = account?.currency ?? 'RWF';
+    _name = TextEditingController(text: account?.name);
+    _identifier = TextEditingController(text: account?.maskedIdentifier);
+    _institution = TextEditingController(text: account?.institution);
+    if (mobileWalletProviders.contains(account?.institution)) {
+      _walletProvider = account?.institution;
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _institution.dispose();
+    _identifier.dispose();
+    _opening.dispose();
+    super.dispose();
+  }
+
+  bool get _usesProviderList =>
+      _type == TrackedAccountType.mobileWallet &&
+      (!_isEditing || _walletProvider != null || _institution.text.isEmpty);
+
+  String? _currentInstitution() {
+    if (!_type.hasInstitution) return null;
+    final value = _usesProviderList ? _walletProvider : _institution.text;
+    final clean = value?.trim();
+    return clean == null || clean.isEmpty ? null : clean;
+  }
+
+  void _save() {
+    if (_saving || !_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    final identifier = _type.hasIdentifier ? _identifier.text.trim() : '';
+    try {
+      final institution = _currentInstitution();
+      final account = widget.account;
+      if (account != null) {
+        widget.ledger.updateAccount(
+          accountId: account.id,
+          name: _name.text,
+          institution: institution,
+          maskedIdentifier: identifier.isEmpty ? null : identifier,
+        );
+      } else {
+        final opening = _opening.text.trim();
+        widget.ledger.createAccount(
+          name: _name.text,
+          type: _type,
+          currency: _currency,
+          institution: institution,
+          maskedIdentifier: identifier.isEmpty ? null : identifier,
+          openingBalanceMinor: opening.isEmpty
+              ? 0
+              : parseAmount(opening, _currency, allowNegative: true)!,
+          fundingProvider:
+              _type == TrackedAccountType.mobileWallet &&
+                  _currency == 'RWF' &&
+                  institution == supportedPaymentProvider
+              ? institution
+              : null,
+        );
+      }
+      Navigator.of(context).pop(true);
+    } on LedgerException catch (error) {
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = SizedBox(height: RangaSpacing.screen);
+    return Scaffold(
+      appBar: AppBar(title: Text(_isEditing ? 'Edit account' : 'Add account')),
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(RangaSpacing.screen),
+            children: [
+              if (_isEditing)
+                InputDecorator(
+                  decoration: const InputDecoration(labelText: 'Account type'),
+                  child: Text('${_type.label} · $_currency'),
+                )
+              else
+                DropdownButtonFormField<TrackedAccountType>(
+                  initialValue: _type,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Account type'),
+                  items: [
+                    for (final type in TrackedAccountType.values)
+                      DropdownMenuItem(value: type, child: Text(type.label)),
+                  ],
+                  onChanged: (value) => setState(() => _type = value!),
+                ),
+              gap,
+              TextFormField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(labelText: 'Account name'),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Enter a name for this account.'
+                    : null,
+              ),
+              if (_type.hasInstitution) ...[
+                gap,
+                if (_usesProviderList)
+                  DropdownButtonFormField<String>(
+                    initialValue: _walletProvider,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Provider'),
+                    items: [
+                      for (final provider in mobileWalletProviders)
+                        DropdownMenuItem(
+                          value: provider,
+                          child: Text(provider),
+                        ),
+                    ],
+                    onChanged: (value) =>
+                        setState(() => _walletProvider = value),
+                    validator: (value) =>
+                        value == null ? 'Choose a provider.' : null,
+                  )
+                else
+                  TextFormField(
+                    controller: _institution,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    decoration: InputDecoration(
+                      labelText: _type.requiresInstitution
+                          ? 'Institution'
+                          : 'Institution (optional)',
+                    ),
+                    validator: (value) =>
+                        _type.requiresInstitution &&
+                            (value == null || value.trim().isEmpty)
+                        ? 'Enter where this account is held.'
+                        : null,
+                  ),
+              ],
+              if (_type.hasIdentifier) ...[
+                gap,
+                TextFormField(
+                  controller: _identifier,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.next,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(4),
+                  ],
+                  decoration: const InputDecoration(
+                    labelText: 'Last 4 digits (optional)',
+                    helperText: 'Helps you tell similar accounts apart.',
+                  ),
+                ),
+              ],
+              if (!_isEditing) ...[
+                gap,
+                DropdownButtonFormField<String>(
+                  initialValue: _currency,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Currency'),
+                  items: [
+                    for (final currency in supportedCurrencies)
+                      DropdownMenuItem(
+                        value: currency.code,
+                        child: Text('${currency.code} · ${currency.name}'),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() => _currency = value!),
+                ),
+                gap,
+                TextFormField(
+                  controller: _opening,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    signed: true,
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Opening balance (optional)',
+                    prefixText: '$_currency ',
+                    helperText: 'What this account holds today.',
+                    helperMaxLines: 2,
+                  ),
+                  validator: (value) {
+                    final text = value?.trim() ?? '';
+                    if (text.isEmpty) return null;
+                    return parseAmount(text, _currency, allowNegative: true) ==
+                            null
+                        ? 'Enter a valid amount in $_currency.'
+                        : null;
+                  },
+                ),
+              ],
+              const SizedBox(height: RangaSpacing.screen * 1.5),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                child: Text(_isEditing ? 'Save changes' : 'Add account'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
