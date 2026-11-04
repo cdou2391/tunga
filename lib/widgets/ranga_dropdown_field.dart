@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../theme/ranga_theme.dart';
 
-/// A form dropdown whose menu opens below its field, leaving the field visible.
-/// The menu is the same width as the field, with rounded corners.
-class RangaDropdownField<T> extends StatelessWidget {
+/// A form dropdown whose menu expands below its field, leaving the field
+/// visible. The menu is the same width as the field, with rounded corners.
+///
+/// Its motion follows the phone's setting for removing animations.
+class RangaDropdownField<T> extends StatefulWidget {
   const RangaDropdownField({
     super.key,
     required this.label,
@@ -26,35 +28,111 @@ class RangaDropdownField<T> extends StatelessWidget {
   final FormFieldValidator<T>? validator;
 
   @override
-  Widget build(BuildContext context) {
-    return DropdownMenuFormField<T>(
-      label: Text(label),
-      menuController: menuController,
-      inputDecorationTheme: Theme.of(context).inputDecorationTheme,
-      initialSelection: value,
-      expandedInsets: EdgeInsets.zero,
-      requestFocusOnTap: false,
-      enableFilter: false,
-      enableSearch: false,
-      onSelected: onSelected,
-      validator: validator,
-      menuStyle: MenuStyle(
-        backgroundColor: const WidgetStatePropertyAll(RangaColors.surface),
-        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: const WidgetStatePropertyAll(3),
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(vertical: RangaSpacing.base),
-        ),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
-          ),
-        ),
+  State<RangaDropdownField<T>> createState() => _RangaDropdownFieldState<T>();
+}
+
+class _RangaDropdownFieldState<T> extends State<RangaDropdownField<T>> {
+  MenuController? _ownController;
+  bool _isOpen = false;
+
+  MenuController get _controller =>
+      widget.menuController ?? (_ownController ??= MenuController());
+
+  void _toggle() {
+    if (_controller.isOpen) {
+      _controller.close();
+    } else {
+      // Dismiss the keyboard so it doesn't cover the menu.
+      FocusManager.instance.primaryFocus?.unfocus();
+      _controller.open();
+    }
+  }
+
+  MenuStyle _menuStyle(double width) => MenuStyle(
+    backgroundColor: const WidgetStatePropertyAll(RangaColors.surface),
+    surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+    elevation: const WidgetStatePropertyAll(3),
+    padding: const WidgetStatePropertyAll(
+      EdgeInsets.symmetric(vertical: RangaSpacing.base),
+    ),
+    minimumSize: WidgetStatePropertyAll(Size(width, 0)),
+    maximumSize: WidgetStatePropertyAll(Size(width, double.infinity)),
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
       ),
-      dropdownMenuEntries: [
-        for (final entry in entries.entries)
-          DropdownMenuEntry<T>(value: entry.key, label: entry.value),
-      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return FormField<T>(
+      initialValue: widget.value,
+      validator: widget.validator,
+      builder: (field) {
+        final selected = field.value == null
+            ? null
+            : widget.entries[field.value as T];
+        return LayoutBuilder(
+          builder: (context, constraints) => MenuAnchor(
+            controller: _controller,
+            animated: !reduceMotion,
+            crossAxisUnconstrained: false,
+            style: _menuStyle(constraints.maxWidth),
+            onOpen: () => setState(() => _isOpen = true),
+            onClose: () => setState(() => _isOpen = false),
+            menuChildren: [
+              for (final entry in widget.entries.entries)
+                MenuItemButton(
+                  style: MenuItemButton.styleFrom(
+                    minimumSize: Size(constraints.maxWidth, 48),
+                    maximumSize: Size(constraints.maxWidth, double.infinity),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: RangaSpacing.screen,
+                    ),
+                  ),
+                  onPressed: () {
+                    field.didChange(entry.key);
+                    widget.onSelected(entry.key);
+                  },
+                  child: Text(entry.value),
+                ),
+            ],
+            builder: (context, controller, child) => Semantics(
+              button: true,
+              label: widget.label,
+              value: selected,
+              expanded: _isOpen,
+              excludeSemantics: true,
+              child: InkWell(
+                onTap: _toggle,
+                borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+                child: InputDecorator(
+                  isEmpty: selected == null,
+                  isFocused: _isOpen,
+                  decoration: InputDecoration(
+                    labelText: widget.label,
+                    errorText: field.errorText,
+                    suffixIcon: AnimatedRotation(
+                      turns: _isOpen ? 0.5 : 0,
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 200),
+                      curve: Curves.easeOut,
+                      child: const Icon(Icons.arrow_drop_down),
+                    ),
+                  ),
+                  child: Text(
+                    selected ?? '',
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

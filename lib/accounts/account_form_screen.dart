@@ -219,7 +219,6 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                     ],
                     decoration: const InputDecoration(
                       labelText: 'Last 4 digits (optional)',
-                      helperText: 'Helps you tell similar accounts apart.',
                     ),
                   ),
                 ],
@@ -247,8 +246,6 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                     decoration: InputDecoration(
                       labelText: 'Opening balance',
                       prefixText: '$_currency ',
-                      helperText: 'What this account holds today. Enter 0 if it\'s empty.',
-                      helperMaxLines: 2,
                     ),
                     validator: (value) {
                       final text = value?.trim() ?? '';
