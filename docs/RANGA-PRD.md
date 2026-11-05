@@ -817,6 +817,7 @@ Authorized aggregation, automated categorization, sync, household views, cross-a
 | DEC-030 | Merchant payments | **Decided:** the Pay screen offers Send money and Pay. Pay has a Merchant option, which pays a typed or saved MTN merchant code through `*182*8*1*`, code then amount. MTN's fee table doesn't cover merchants, so the fee stays unknown. |
 | DEC-031 | Provider logos | **Decided:** providers show their logo in a rounded white frame in the Provider choices, on accounts, and on beneficiary details. A provider without a logo keeps its icon. Bank, savings and card accounts choose from the listed banks or Other. The logos need trademark clearance before launch. |
 | DEC-032 | Paying from other accounts | **Decided:** Pay lists every active account under From account. Choosing one Ranga can't pay from blocks the rest of the screen and says support is coming. Pay starts on an account that can pay. |
+| DEC-033 | First-time setup | **Decided:** the first open asks for an MTN MoMo account, then to turn on the fingerprint. Either can be skipped. It shows once, and never to someone who already has accounts. |
 
 ---
 

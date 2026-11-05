@@ -4,6 +4,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../data/database/app_database.dart';
 import '../data/database/database_key.dart';
 import '../ledger/ledger.dart';
+import '../onboarding/onboarding_screen.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/payment_rail.dart';
 import '../payments/rails/ussd_rail.dart';
@@ -18,6 +19,7 @@ class RangaApp extends StatefulWidget {
     super.key,
     this.openDatabase = openDeviceDatabase,
     this.appLock,
+    this.onboardingStore = const SecureOnboardingStore(),
   });
 
   /// How the database is opened. Tests can provide their own.
@@ -25,6 +27,9 @@ class RangaApp extends StatefulWidget {
 
   /// The app's lock. Tests can provide their own.
   final AppLock? appLock;
+
+  /// Remembers that first-time setup is finished. Tests can provide their own.
+  final OnboardingStore onboardingStore;
 
   @override
   State<RangaApp> createState() => _RangaAppState();
@@ -56,14 +61,19 @@ class _RangaAppState extends State<RangaApp> {
             );
           }
           final ledger = Ledger(snapshot.data!);
-          return AppShell(
+          return OnboardingGate(
             ledger: ledger,
-            payments: PaymentOrchestrator(
-              snapshot.data!,
-              ledger,
-              const RailRegistry([UssdRail(AndroidUssdDialer())]),
-            ),
             appLock: _appLock,
+            store: widget.onboardingStore,
+            child: AppShell(
+              ledger: ledger,
+              payments: PaymentOrchestrator(
+                snapshot.data!,
+                ledger,
+                const RailRegistry([UssdRail(AndroidUssdDialer())]),
+              ),
+              appLock: _appLock,
+            ),
           );
         },
       ),

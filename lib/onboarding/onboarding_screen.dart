@@ -1,0 +1,342 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../accounts/account_labels.dart';
+import '../ledger/currency.dart';
+import '../ledger/ledger.dart';
+import '../ledger/ledger_types.dart';
+import '../security/app_lock.dart';
+import '../theme/ranga_theme.dart';
+import '../widgets/provider_logo.dart';
+
+/// Remembers that first-time setup is finished.
+abstract class OnboardingStore {
+  Future<bool> isDone();
+
+  Future<void> markDone();
+}
+
+class SecureOnboardingStore implements OnboardingStore {
+  const SecureOnboardingStore({this._storage = const FlutterSecureStorage()});
+
+  static const String _key = 'ranga_onboarding_done_v1';
+
+  final FlutterSecureStorage _storage;
+
+  @override
+  Future<bool> isDone() async => await _storage.read(key: _key) == 'yes';
+
+  @override
+  Future<void> markDone() => _storage.write(key: _key, value: 'yes');
+}
+
+/// Shows first-time setup, then [child]. Someone who already has accounts has
+/// used the app before, so they go straight to [child].
+class OnboardingGate extends StatefulWidget {
+  const OnboardingGate({
+    super.key,
+    required this.ledger,
+    required this.appLock,
+    required this.store,
+    required this.child,
+  });
+
+  final Ledger ledger;
+  final AppLock appLock;
+  final OnboardingStore store;
+  final Widget child;
+
+  @override
+  State<OnboardingGate> createState() => _OnboardingGateState();
+}
+
+class _OnboardingGateState extends State<OnboardingGate> {
+  bool? _isDone;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    var isDone = true;
+    try {
+      isDone = await widget.store.isDone();
+    } on Exception {
+      // Setup is only a help, so a storage problem shouldn't stand in the way.
+    }
+    if (!mounted) return;
+    setState(() => _isDone = isDone || widget.ledger.accounts().isNotEmpty);
+  }
+
+  Future<void> _finish() async {
+    setState(() => _isDone = true);
+    try {
+      await widget.store.markDone();
+    } on Exception {
+      // Having an account skips setup next time. Without one, it just shows
+      // again, which does no harm.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return switch (_isDone) {
+      null => const Scaffold(body: SizedBox.shrink()),
+      true => widget.child,
+      false => OnboardingScreen(
+        ledger: widget.ledger,
+        appLock: widget.appLock,
+        onFinished: _finish,
+      ),
+    };
+  }
+}
+
+/// First-time setup: add a MoMo account, then turn on the fingerprint. Either
+/// can be skipped, and both can be done later.
+class OnboardingScreen extends StatefulWidget {
+  const OnboardingScreen({
+    super.key,
+    required this.ledger,
+    required this.appLock,
+    required this.onFinished,
+  });
+
+  final Ledger ledger;
+  final AppLock appLock;
+  final VoidCallback onFinished;
+
+  @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  bool _isOnFingerprint = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return _isOnFingerprint
+        ? _FingerprintStep(
+            appLock: widget.appLock,
+            onFinished: widget.onFinished,
+          )
+        : _AccountStep(
+            ledger: widget.ledger,
+            onFinished: () => setState(() => _isOnFingerprint = true),
+          );
+  }
+}
+
+class _AccountStep extends StatefulWidget {
+  const _AccountStep({required this.ledger, required this.onFinished});
+
+  final Ledger ledger;
+  final VoidCallback onFinished;
+
+  @override
+  State<_AccountStep> createState() => _AccountStepState();
+}
+
+class _AccountStepState extends State<_AccountStep> {
+  static const String _currency = 'RWF';
+
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController(text: 'MoMo');
+  final _balance = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _balance.dispose();
+    super.dispose();
+  }
+
+  void _add() {
+    if (_saving || !_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    try {
+      widget.ledger.createAccount(
+        name: _name.text,
+        type: TrackedAccountType.mobileWallet,
+        currency: _currency,
+        institution: supportedPaymentProvider,
+        fundingProvider: supportedPaymentProvider,
+        openingBalanceMinor: parseAmount(_balance.text, _currency)!,
+      );
+      widget.onFinished();
+    } on LedgerException catch (error) {
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = SizedBox(height: RangaSpacing.screen);
+    return _StepPage(
+      step: 1,
+      image: const ProviderLogo(provider: supportedPaymentProvider, size: 64),
+      title: 'Add your MoMo account',
+      message: 'You need it to pay from Ranga.',
+      form: Form(
+        key: _formKey,
+        child: Column(
+          children: [
+            TextFormField(
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(labelText: 'Account name'),
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'Enter a name for this account.'
+                  : null,
+            ),
+            gap,
+            TextFormField(
+              controller: _balance,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Balance',
+                prefixText: '$_currency ',
+              ),
+              validator: (value) => parseAmount(value ?? '', _currency) == null
+                  ? 'Enter what this account holds today, or 0 if it\'s empty.'
+                  : null,
+            ),
+          ],
+        ),
+      ),
+      actionLabel: 'Add account',
+      onAction: _saving ? null : _add,
+      onSkip: widget.onFinished,
+    );
+  }
+}
+
+class _FingerprintStep extends StatefulWidget {
+  const _FingerprintStep({required this.appLock, required this.onFinished});
+
+  final AppLock appLock;
+  final VoidCallback onFinished;
+
+  @override
+  State<_FingerprintStep> createState() => _FingerprintStepState();
+}
+
+class _FingerprintStepState extends State<_FingerprintStep> {
+  bool _isAsking = false;
+
+  Future<void> _turnOn() async {
+    if (_isAsking) return;
+    setState(() => _isAsking = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await widget.appLock.setEnabled(true);
+    if (!mounted) return;
+    setState(() => _isAsking = false);
+    switch (result) {
+      case AppLockChange.changed:
+        widget.onFinished();
+      case AppLockChange.noFingerprint:
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Add a fingerprint in your phone\'s settings first.'),
+          ),
+        );
+      case AppLockChange.notSaved:
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Couldn\'t save that. Try again.')),
+        );
+      case AppLockChange.refused:
+        break;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _StepPage(
+      step: 2,
+      image: const Icon(
+        Icons.fingerprint,
+        size: 64,
+        color: RangaColors.primary,
+      ),
+      title: 'Secure Ranga',
+      message: 'Use your fingerprint to open the app.',
+      actionLabel: 'Turn on fingerprint',
+      onAction: _isAsking ? null : _turnOn,
+      onSkip: widget.onFinished,
+    );
+  }
+}
+
+class _StepPage extends StatelessWidget {
+  const _StepPage({
+    required this.step,
+    required this.image,
+    required this.title,
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
+    required this.onSkip,
+    this.form,
+  });
+
+  final int step;
+  final Widget image;
+  final String title;
+  final String message;
+  final Widget? form;
+  final String actionLabel;
+  final VoidCallback? onAction;
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    const gap = SizedBox(height: RangaSpacing.screen);
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(RangaSpacing.screen),
+          children: [
+            Text(
+              'Step $step of 2',
+              textAlign: TextAlign.center,
+              style: text.labelLarge?.copyWith(
+                color: RangaColors.secondaryText,
+              ),
+            ),
+            const SizedBox(height: RangaSpacing.screen * 2),
+            Center(child: image),
+            gap,
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: RangaSpacing.base),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: text.bodyMedium?.copyWith(
+                color: RangaColors.secondaryText,
+              ),
+            ),
+            const SizedBox(height: RangaSpacing.screen * 2),
+            ?form,
+            if (form != null) gap,
+            FilledButton(onPressed: onAction, child: Text(actionLabel)),
+            const SizedBox(height: RangaSpacing.base),
+            TextButton(onPressed: onSkip, child: const Text('Skip for now')),
+          ],
+        ),
+      ),
+    );
+  }
+}
