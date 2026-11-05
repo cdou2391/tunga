@@ -87,6 +87,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  const payType = ValueKey('payment-type-Pay');
+
   Future<void> tapButton(WidgetTester tester, String label) async {
     await tester.ensureVisible(find.text(label));
     await tester.pumpAndSettle();
@@ -141,7 +143,7 @@ void main() {
     testWidgets('has the mockup\'s parts', (tester) async {
       await pump(tester);
 
-      expect(find.text('Pay'), findsOneWidget);
+      expect(find.text('Pay'), findsNWidgets(2));
       expect(find.text('Amount / RWF'), findsOneWidget);
       for (final chip in ['5,000', '10,000', '25,000', '50,000']) {
         expect(find.text(chip), findsOneWidget);
@@ -305,8 +307,9 @@ void main() {
       await pump(tester);
 
       expect(find.text('Send money'), findsOneWidget);
-      expect(find.text('Pay a bill'), findsOneWidget);
-      expect(find.text('Buy'), findsOneWidget);
+      expect(find.byKey(payType), findsOneWidget);
+      expect(find.text('Pay a bill'), findsNothing);
+      expect(find.text('Buy'), findsNothing);
       expect(selectedChannel(tester), 'Momo');
     });
 
@@ -351,12 +354,15 @@ void main() {
     });
   });
 
-  group('Buy', () {
+  group('Pay', () {
     testWidgets('types a merchant code, and dials it', (tester) async {
       await pump(tester);
-      await tapButton(tester, 'Buy');
+      await tester.tap(find.byKey(payType));
+      await tester.pumpAndSettle();
 
       expect(find.text('Momo'), findsNothing);
+      expect(find.text('Merchant'), findsOneWidget);
+      expect(selectedChannel(tester), isNull);
       expect(find.text('Merchant code'), findsOneWidget);
       expect(find.text('Enter code'), findsOneWidget);
 
@@ -376,7 +382,8 @@ void main() {
 
     testWidgets('needs a code', (tester) async {
       await pump(tester);
-      await tapButton(tester, 'Buy');
+      await tester.tap(find.byKey(payType));
+      await tester.pumpAndSettle();
       await pressKey(tester, 'next');
 
       expect(
@@ -387,7 +394,8 @@ void main() {
 
     testWidgets('going back to Send money drops the code', (tester) async {
       await pump(tester);
-      await tapButton(tester, 'Buy');
+      await tester.tap(find.byKey(payType));
+      await tester.pumpAndSettle();
       await press(tester, '12345');
 
       await tapButton(tester, 'Send money');
@@ -397,18 +405,10 @@ void main() {
       expect(selectedChannel(tester), 'Momo');
     });
 
-    testWidgets('Pay a bill can\'t be chosen yet', (tester) async {
-      await pump(tester);
-
-      await tapButton(tester, 'Pay a bill');
-
-      expect(find.text('Momo'), findsOneWidget);
-      expect(find.text('07X XXX XXXX'), findsOneWidget);
-    });
-
     testWidgets('fits a compact phone', (tester) async {
       await pump(tester, height: 780);
-      await tapButton(tester, 'Buy');
+      await tester.tap(find.byKey(payType));
+      await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
     });
@@ -474,7 +474,7 @@ void main() {
 
       await tapButton(tester, 'Edit details');
 
-      expect(find.text('Pay'), findsOneWidget);
+      expect(find.text('Pay'), findsNWidgets(2));
       expect(find.text('0728 123 456'), findsOneWidget);
       expect(database.db.select('SELECT 1 FROM payment_intents'), isEmpty);
     });
@@ -684,7 +684,7 @@ void main() {
       );
 
       await tapButton(tester, 'Send money');
-      expect(find.text('Pay'), findsOneWidget);
+      expect(find.text('Pay'), findsNWidgets(2));
       expect(find.text('AM'), findsOneWidget);
       expect(find.text('Annette Mukamana'), findsOneWidget);
       expect(find.text('MTN MoMo • +250 788 123 456'), findsOneWidget);
@@ -790,7 +790,7 @@ void main() {
       expect(find.text('4012345678'), findsOneWidget);
     });
 
-    testWidgets('a saved merchant pays through Buy', (tester) async {
+    testWidgets('a saved merchant pays through Pay', (tester) async {
       final shop = ledger.beneficiaries.add(
         name: 'Shop',
         partyType: PartyType.business,

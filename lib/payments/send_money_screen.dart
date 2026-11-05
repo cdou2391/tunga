@@ -65,7 +65,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   String? _recipientError;
   String? _amountError;
   SendChannel _channel = SendChannel.momo;
-  bool _isBuying = false;
+  bool _isPaying = false;
   List<TrackedAccount> _sources = const [];
   List<PaymentIntent> _waiting = const [];
 
@@ -82,26 +82,26 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
 
   /// Sets what kind of payment this is from who's being paid.
   void _matchBeneficiary(Beneficiary beneficiary) {
-    _isBuying = beneficiary.kind == DestinationKind.merchantCode;
+    _isPaying = beneficiary.kind == DestinationKind.merchantCode;
     _channel =
         SendChannel.of(beneficiary.kind, beneficiary.identifier) ?? _channel;
   }
 
   /// What's been typed, in its stored form, or null if it isn't complete.
   String? get _typedDestination => normalizeDestination(
-    _isBuying ? DestinationKind.merchantCode : DestinationKind.phone,
+    _isPaying ? DestinationKind.merchantCode : DestinationKind.phone,
     _number,
   );
 
-  String get _destinationHint => _isBuying
+  String get _destinationHint => _isPaying
       ? 'Enter the merchant code, using digits only.'
       : 'Enter a Rwandan mobile number, such as 0788 123 456.';
 
   /// What was typed was for the other kind, so it doesn't carry over.
-  void _chooseBuying(bool isBuying) {
-    if (isBuying == _isBuying) return;
+  void _choosePaying(bool isPaying) {
+    if (isPaying == _isPaying) return;
     setState(() {
-      _isBuying = isBuying;
+      _isPaying = isPaying;
       _beneficiary = null;
       _number = '';
       _recipientError = null;
@@ -139,11 +139,11 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     setState(() {
       if (_target == _Target.number) {
         _recipientError = null;
-        final limit = _isBuying ? _merchantCodeLength : _numberLength;
+        final limit = _isPaying ? _merchantCodeLength : _numberLength;
         if (_number.length < limit) _number += digit;
         // A complete number moves on to the amount by itself, on the channel
         // that reaches it. A merchant code can be any length, so it waits.
-        final phone = _isBuying ? null : normalizeRwandaPhone(_number);
+        final phone = _isPaying ? null : normalizeRwandaPhone(_number);
         if (phone != null) {
           _target = _Target.amount;
           _channel = SendChannel.of(DestinationKind.phone, phone) ?? _channel;
@@ -242,7 +242,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     final amount = parseAmount(_amount, source.currency);
     final kind =
         beneficiary?.kind ??
-        (_isBuying ? DestinationKind.merchantCode : DestinationKind.phone);
+        (_isPaying ? DestinationKind.merchantCode : DestinationKind.phone);
     final needed = destination == null
         ? null
         : SendChannel.of(kind, destination);
@@ -307,7 +307,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     _amountError = null;
     _target = _Target.number;
     _channel = SendChannel.momo;
-    _isBuying = false;
+    _isPaying = false;
   }
 
   Future<void> _openStatus(PaymentIntent intent) async {
@@ -404,11 +404,13 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                     gap,
                   ],
                   _PaymentTypeBar(
-                    isBuying: _isBuying,
-                    onChanged: _chooseBuying,
+                    isPaying: _isPaying,
+                    onChanged: _choosePaying,
                   ),
                   gap,
-                  if (!_isBuying) ...[
+                  if (_isPaying)
+                    const _PayChoice()
+                  else
                     _ChannelChoice(
                       selected: _channel,
                       onSelected: (channel) => setState(() {
@@ -416,11 +418,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                         _recipientError = null;
                       }),
                     ),
-                    gap,
-                  ],
+                  gap,
                   _RecipientCard(
                     beneficiary: _beneficiary,
-                    isBuying: _isBuying,
+                    isPaying: _isPaying,
                     number: _number,
                     isActive: _target == _Target.number,
                     onTapBody: _typeNumber,
@@ -518,11 +519,11 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   }
 }
 
-/// What kind of payment this is. Paying a bill doesn't exist yet.
+// Whether this sends money to someone or pays for something.
 class _PaymentTypeBar extends StatelessWidget {
-  const _PaymentTypeBar({required this.isBuying, required this.onChanged});
+  const _PaymentTypeBar({required this.isPaying, required this.onChanged});
 
-  final bool isBuying;
+  final bool isPaying;
   final ValueChanged<bool> onChanged;
 
   @override
@@ -530,18 +531,18 @@ class _PaymentTypeBar extends StatelessWidget {
     final text = Theme.of(context).textTheme.labelLarge;
     Widget segment(
       String label, {
-      bool isSelected = false,
-      VoidCallback? onTap,
+      required bool isSelected,
+      required VoidCallback onTap,
     }) => Expanded(
       child: Semantics(
         button: true,
         selected: isSelected,
-        enabled: onTap != null,
         child: Material(
           color: isSelected ? RangaColors.darkEvergreen : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
+            key: ValueKey('payment-type-$label'),
             onTap: onTap,
             child: Container(
               height: 40,
@@ -555,11 +556,7 @@ class _PaymentTypeBar extends StatelessWidget {
                   label,
                   maxLines: 1,
                   style: text?.copyWith(
-                    color: isSelected
-                        ? Colors.white
-                        : onTap == null
-                        ? RangaColors.secondaryText.withValues(alpha: 0.5)
-                        : RangaColors.text,
+                    color: isSelected ? Colors.white : RangaColors.text,
                   ),
                 ),
               ),
@@ -578,11 +575,10 @@ class _PaymentTypeBar extends StatelessWidget {
         children: [
           segment(
             'Send money',
-            isSelected: !isBuying,
+            isSelected: !isPaying,
             onTap: () => onChanged(false),
           ),
-          segment('Pay a bill'),
-          segment('Buy', isSelected: isBuying, onTap: () => onChanged(true)),
+          segment('Pay', isSelected: isPaying, onTap: () => onChanged(true)),
         ],
       ),
     );
@@ -597,67 +593,107 @@ class _ChannelChoice extends StatelessWidget {
   final ValueChanged<SendChannel> onSelected;
 
   @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: _OptionCard(
+          label: SendChannel.momo.label,
+          icon: Icons.smartphone_outlined,
+          isSelected: selected == SendChannel.momo,
+          onTap: () => onSelected(SendChannel.momo),
+        ),
+      ),
+      const SizedBox(width: RangaSpacing.base),
+      Expanded(
+        child: _OptionCard(
+          label: SendChannel.ekash.label,
+          icon: Icons.account_balance_outlined,
+          isSelected: selected == SendChannel.ekash,
+          onTap: () => onSelected(SendChannel.ekash),
+        ),
+      ),
+    ],
+  );
+}
+
+/// What can be paid. A merchant is the only option so far, so it's half the
+/// width, as it will be with another beside it.
+class _PayChoice extends StatelessWidget {
+  const _PayChoice();
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      const Expanded(
+        child: _OptionCard(
+          label: 'Merchant',
+          icon: Icons.storefront_outlined,
+          isSelected: true,
+        ),
+      ),
+      const SizedBox(width: RangaSpacing.base),
+      const Spacer(),
+    ],
+  );
+}
+
+class _OptionCard extends StatelessWidget {
+  const _OptionCard({
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+  final VoidCallback? onTap;
+
+  @override
   Widget build(BuildContext context) {
-    Widget card(SendChannel channel, IconData icon) {
-      final isSelected = channel == selected;
-      final color = isSelected
-          ? RangaColors.primary
-          : RangaColors.secondaryText;
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: isSelected,
-          label: channel.label,
-          excludeSemantics: true,
-          child: Material(
-            color: isSelected ? RangaColors.iconTint : RangaColors.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
-              side: BorderSide(
-                color: isSelected ? RangaColors.primary : RangaColors.border,
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => onSelected(channel),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
+    final color = isSelected ? RangaColors.primary : RangaColors.secondaryText;
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: isSelected ? RangaColors.iconTint : RangaColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+          side: BorderSide(
+            color: isSelected ? RangaColors.primary : RangaColors.border,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: color),
+                const SizedBox(width: RangaSpacing.base),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    Icon(icon, size: 20, color: color),
-                    const SizedBox(width: RangaSpacing.base),
-                    Expanded(
-                      child: Text(
-                        channel.label,
-                        style: Theme.of(context).textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    Icon(
-                      isSelected
-                          ? Icons.check_circle
-                          : Icons.radio_button_unchecked,
-                      size: 20,
-                      color: color,
-                    ),
-                  ],
+                Icon(
+                  isSelected
+                      ? Icons.check_circle
+                      : Icons.radio_button_unchecked,
+                  size: 20,
+                  color: color,
                 ),
-              ),
+              ],
             ),
           ),
         ),
-      );
-    }
-
-    return Row(
-      children: [
-        card(SendChannel.momo, Icons.smartphone_outlined),
-        const SizedBox(width: RangaSpacing.base),
-        card(SendChannel.ekash, Icons.account_balance_outlined),
-      ],
+      ),
     );
   }
 }
@@ -665,7 +701,7 @@ class _ChannelChoice extends StatelessWidget {
 class _RecipientCard extends StatelessWidget {
   const _RecipientCard({
     required this.beneficiary,
-    required this.isBuying,
+    required this.isPaying,
     required this.number,
     required this.isActive,
     required this.onTapBody,
@@ -673,7 +709,7 @@ class _RecipientCard extends StatelessWidget {
   });
 
   final Beneficiary? beneficiary;
-  final bool isBuying;
+  final bool isPaying;
   final String number;
   final bool isActive;
   final VoidCallback onTapBody;
@@ -681,7 +717,7 @@ class _RecipientCard extends StatelessWidget {
 
   /// A number as it's typed, such as `0788 123 456`.
   String get _typed {
-    if (isBuying || number.length <= 4) return number;
+    if (isPaying || number.length <= 4) return number;
     if (number.length <= 7) {
       return '${number.substring(0, 4)} ${number.substring(4)}';
     }
@@ -720,7 +756,7 @@ class _RecipientCard extends StatelessWidget {
                         backgroundColor: RangaColors.iconTint,
                         child: saved == null
                             ? Icon(
-                                isBuying
+                                isPaying
                                     ? Icons.storefront_outlined
                                     : Icons.phone_outlined,
                                 color: RangaColors.primary,
@@ -749,7 +785,7 @@ class _RecipientCard extends StatelessWidget {
                               ),
                             ] else ...[
                               Text(
-                                isBuying
+                                isPaying
                                     ? 'Merchant code'
                                     : 'Destination number',
                                 style: text.bodySmall?.copyWith(
@@ -758,7 +794,7 @@ class _RecipientCard extends StatelessWidget {
                               ),
                               Text(
                                 number.isEmpty
-                                    ? isBuying
+                                    ? isPaying
                                           ? 'Enter code'
                                           : '07X XXX XXXX'
                                     : _typed,
