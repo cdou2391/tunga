@@ -29,32 +29,40 @@ class StatusChip extends StatelessWidget {
     super.key,
     required this.label,
     this.icon = Icons.check_circle_outline,
+    this.isWarning = false,
   });
 
   final String label;
-  final IconData icon;
+  final IconData? icon;
+
+  /// Whether this needs the person's attention.
+  final bool isWarning;
 
   @override
   Widget build(BuildContext context) {
+    final color = isWarning ? RangaColors.warningText : RangaColors.primary;
+    final icon = this.icon;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: 10,
         vertical: RangaSpacing.fine,
       ),
       decoration: BoxDecoration(
-        color: RangaColors.iconTint,
+        color: isWarning ? RangaColors.warningSurface : RangaColors.iconTint,
         borderRadius: BorderRadius.circular(100),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: RangaColors.primary),
-          const SizedBox(width: RangaSpacing.fine),
+          if (icon != null) ...[
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: RangaSpacing.fine),
+          ],
           Flexible(
             child: Text(
               label,
               style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: RangaColors.primary),
+                  ?.copyWith(color: color),
             ),
           ),
         ],

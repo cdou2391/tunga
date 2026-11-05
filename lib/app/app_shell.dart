@@ -81,6 +81,7 @@ class _AppShellState extends State<AppShell> {
             ),
             ActivitiesScreen(
               ledger: widget.ledger,
+              payments: widget.payments,
               refreshCount: _refreshCount,
             ),
             MoreScreen(ledger: widget.ledger, payments: widget.payments),

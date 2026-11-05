@@ -632,6 +632,8 @@ void main() {
     testWidgets('search narrows the list', (tester) async {
       await pump(tester, screen());
 
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Search'), 'moto');
       await tester.pumpAndSettle();
 
@@ -642,6 +644,8 @@ void main() {
     testWidgets('explains an empty result', (tester) async {
       await pump(tester, screen());
 
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Search'), 'xyz');
       await tester.pumpAndSettle();
 
@@ -651,11 +655,18 @@ void main() {
     testWidgets('type and period filters apply', (tester) async {
       await pump(tester, screen());
 
-      await choose(tester, 'Type', 'Income');
+      await tester.ensureVisible(find.text('Income'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Income'));
+      await tester.pumpAndSettle();
       expect(find.text('Pay'), findsOneWidget);
       expect(find.text('Moto'), findsNothing);
 
+      await tester.tap(find.byTooltip('Filters'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('This month'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
       expect(find.text('Pay'), findsNothing);
     });
@@ -675,17 +686,83 @@ void main() {
       );
       await pump(tester, screen());
 
-      await choose(tester, 'Type', 'Payments');
+      await tester.tap(find.text('Payments'));
+      await tester.pumpAndSettle();
 
       expect(find.text('Annette'), findsOneWidget);
       expect(find.text('Old expense'), findsOneWidget);
+    });
+
+    testWidgets('groups by day and shows when, with where it came from', (
+      tester,
+    ) async {
+      ledger.recordIncome(
+        accountId: wallet,
+        amountMinor: 700,
+        description: 'Today item',
+        occurredAt: _now,
+        idempotencyKey: 'today',
+      );
+      ledger.recordIncome(
+        accountId: wallet,
+        amountMinor: 800,
+        description: 'Yesterday item',
+        occurredAt: _now.subtract(const Duration(days: 1)),
+        idempotencyKey: 'yesterday',
+      );
+      await pump(tester, screen());
+
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Yesterday'), findsOneWidget);
+      expect(find.text('Earlier'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Today item')).dy,
+        lessThan(tester.getTopLeft(find.text('Yesterday')).dy),
+      );
+      expect(find.text('Recorded by you'), findsWidgets);
+      expect(find.text('Completed'), findsNothing);
+    });
+
+    testWidgets('search stays hidden until asked for, and clears on closing', (
+      tester,
+    ) async {
+      await pump(tester, screen());
+      expect(find.byType(TextField), findsNothing);
+
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'moto');
+      await tester.pumpAndSettle();
+      expect(find.text('Pay'), findsNothing);
+
+      await tester.tap(find.byTooltip('Close search'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Pay'), findsOneWidget);
+    });
+
+    testWidgets('the totals show this month, even with everything listed', (
+      tester,
+    ) async {
+      await pump(tester, screen());
+
+      expect(find.text('Total out (This month)'), findsOneWidget);
+      expect(find.text('Total in (This month)'), findsOneWidget);
+      // Only the 5,000 moto counts: the transfer stays within own accounts.
+      expect(find.text('RWF 5,000'), findsWidgets);
+      expect(find.text('RWF 0'), findsOneWidget);
     });
 
     testWidgets('account filter can widen to all accounts', (tester) async {
       await pump(tester, screen(accountId: wallet));
       expect(find.text('Pay'), findsNothing);
 
+      await tester.tap(find.byTooltip('Filters'));
+      await tester.pumpAndSettle();
       await choose(tester, 'Account', 'All accounts');
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
 
       expect(find.text('Pay'), findsOneWidget);
     });

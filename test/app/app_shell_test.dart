@@ -158,6 +158,8 @@ void main() {
   testWidgets('a tab keeps its search when another tab opens', (tester) async {
     await pump(tester);
     await openTab(tester, 'Activities');
+    await tester.tap(find.byTooltip('Search'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'rent');
     await tester.pump();
 

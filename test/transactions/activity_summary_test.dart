@@ -1,0 +1,267 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/beneficiaries/beneficiary_types.dart';
+import 'package:ranga/ledger/ledger.dart';
+import 'package:ranga/ledger/ledger_types.dart';
+import 'package:ranga/payments/payment_orchestrator.dart';
+import 'package:ranga/payments/payment_rail.dart';
+import 'package:ranga/payments/rails/ussd_rail.dart';
+import 'package:ranga/theme/ranga_theme.dart';
+import 'package:ranga/transactions/activities_screen.dart';
+import 'package:ranga/transactions/activity_summary.dart';
+
+import '../support/test_database.dart';
+
+class _FakeDialer implements UssdDialer {
+  @override
+  Future<bool> open(String code) async => true;
+}
+
+void main() {
+  late TestDatabase database;
+  late Ledger ledger;
+  late String wallet;
+  late String bank;
+
+  setUp(() {
+    database = TestDatabase();
+    ledger = Ledger(database.db);
+    wallet = ledger.createAccount(
+      name: 'MoMo',
+      type: TrackedAccountType.mobileWallet,
+      institution: 'MTN MoMo',
+      fundingProvider: 'MTN MoMo',
+      openingBalanceMinor: 100000,
+    );
+    bank = ledger.createAccount(
+      name: 'Bank',
+      type: TrackedAccountType.bank,
+      institution: 'BK',
+      openingBalanceMinor: 100000,
+    );
+  });
+
+  tearDown(() => database.dispose());
+
+  group('totals', () {
+    test('count money in and out, and not opening balances', () {
+      ledger.recordIncome(
+        accountId: wallet,
+        amountMinor: 8000,
+        idempotencyKey: 'in',
+      );
+      ledger.recordManualPayment(
+        accountId: wallet,
+        amountMinor: 3000,
+        feeMinor: 100,
+        counterpartyName: 'Annette',
+        idempotencyKey: 'out',
+      );
+
+      final flow = summarizeActivity(ledger.activities())['RWF']!;
+
+      expect(flow.inMinor, 8000);
+      expect(flow.outMinor, 3100);
+    });
+
+    test('a transfer counts for one account, not across all of them', () {
+      ledger.recordTransfer(
+        fromAccountId: bank,
+        toAccountId: wallet,
+        amountMinor: 2000,
+        idempotencyKey: 'transfer',
+      );
+
+      expect(summarizeActivity(ledger.activities()), isEmpty);
+      expect(
+        summarizeActivity(
+          ledger.activities(),
+          accountId: wallet,
+        )['RWF']!.inMinor,
+        2000,
+      );
+      expect(
+        summarizeActivity(
+          ledger.activities(),
+          accountId: bank,
+        )['RWF']!.outMinor,
+        2000,
+      );
+    });
+
+    test('a reversal undoes what it corrects', () {
+      final id = ledger.recordManualPayment(
+        accountId: wallet,
+        amountMinor: 3000,
+        counterpartyName: 'Annette',
+        idempotencyKey: 'out',
+      );
+      ledger.reverse(transactionId: id, idempotencyKey: 'reverse');
+
+      final flow = summarizeActivity(ledger.activities())['RWF']!;
+
+      expect(flow.outMinor, 0);
+      expect(flow.inMinor, 0);
+    });
+
+    test('currencies stay apart', () {
+      final dollars = ledger.createAccount(
+        name: 'Dollars',
+        type: TrackedAccountType.bank,
+        institution: 'BK',
+        currency: 'USD',
+        openingBalanceMinor: 0,
+      );
+      ledger.recordIncome(
+        accountId: dollars,
+        amountMinor: 500,
+        idempotencyKey: 'usd',
+      );
+      ledger.recordIncome(
+        accountId: wallet,
+        amountMinor: 700,
+        idempotencyKey: 'rwf',
+      );
+
+      final summary = summarizeActivity(ledger.activities());
+
+      expect(summary['USD']!.inMinor, 500);
+      expect(summary['RWF']!.inMinor, 700);
+    });
+  });
+
+  group('when something happened', () {
+    final now = DateTime(2026, 11, 5, 15);
+
+    test('falls into today, yesterday, or earlier', () {
+      expect(
+        ActivityDay.of(DateTime(2026, 11, 5, 0, 1), now),
+        ActivityDay.today,
+      );
+      expect(
+        ActivityDay.of(DateTime(2026, 11, 4, 23, 59), now),
+        ActivityDay.yesterday,
+      );
+      expect(ActivityDay.of(DateTime(2026, 11, 3), now), ActivityDay.earlier);
+    });
+
+    test('works across the start of a month', () {
+      expect(
+        ActivityDay.of(DateTime(2026, 10, 31), DateTime(2026, 11, 1, 9)),
+        ActivityDay.yesterday,
+      );
+    });
+
+    test('shows the time today, and the date otherwise', () {
+      expect(formatActivityWhen(DateTime(2026, 11, 5, 9, 7), now), '09:07');
+      expect(formatActivityWhen(DateTime(2026, 11, 4, 9), now), '4 Nov');
+      expect(formatActivityWhen(DateTime(2025, 12, 4, 9), now), '4 Dec 2025');
+    });
+  });
+
+  group('the list', () {
+    Future<void> pump(WidgetTester tester, Widget screen) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(theme: buildRangaTheme(), home: screen),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    PaymentOrchestrator orchestrator() => PaymentOrchestrator(
+      database.db,
+      ledger,
+      RailRegistry([UssdRail(_FakeDialer())]),
+    );
+
+    Future<void> startPayment(
+      WidgetTester tester,
+      PaymentOrchestrator payments,
+    ) async {
+      final intent = payments.create(
+        PaymentRequest(
+          sourceAccountId: wallet,
+          destinationKind: DestinationKind.phone,
+          destinationIdentifier: '250788123456',
+          recipientName: 'Annette',
+          amountMinor: 5000,
+        ),
+        clientKey: 'waiting',
+      );
+      await tester.runAsync(() => payments.send(intent.id));
+    }
+
+    testWidgets('a waiting payment shows, and doesn\'t count in the totals', (
+      tester,
+    ) async {
+      final payments = orchestrator();
+      await startPayment(tester, payments);
+      await pump(tester, ActivitiesScreen(ledger: ledger, payments: payments));
+
+      expect(find.text('Waiting for your answer'), findsOneWidget);
+      expect(find.text('Annette'), findsOneWidget);
+      expect(find.text('- RWF 5,000'), findsOneWidget);
+      expect(find.text('RWF 5,000'), findsNothing);
+
+      await tester.tap(find.text('Annette'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Did the payment go through?'), findsOneWidget);
+    });
+
+    testWidgets('a waiting payment follows the filters', (tester) async {
+      final payments = orchestrator();
+      await startPayment(tester, payments);
+      await pump(tester, ActivitiesScreen(ledger: ledger, payments: payments));
+
+      await tester.ensureVisible(find.text('Income'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Income'));
+      await tester.pumpAndSettle();
+      expect(find.text('Annette'), findsNothing);
+
+      await tester.ensureVisible(find.text('Payments'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Payments'));
+      await tester.pumpAndSettle();
+      expect(find.text('Annette'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'nobody');
+      await tester.pumpAndSettle();
+      expect(find.text('Annette'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'anne');
+      await tester.pumpAndSettle();
+      expect(find.text('Annette'), findsOneWidget);
+    });
+
+    testWidgets('a category adds to who was paid, but Uncategorized doesn\'t', (
+      tester,
+    ) async {
+      final transport = ledger
+          .categories(LedgerAccountKind.expense)
+          .firstWhere((category) => category.name == 'Transport');
+      ledger.recordManualPayment(
+        accountId: wallet,
+        amountMinor: 100,
+        categoryId: transport.id,
+        counterpartyName: 'Moto',
+        idempotencyKey: 'categorized',
+      );
+      ledger.recordManualPayment(
+        accountId: wallet,
+        amountMinor: 200,
+        counterpartyName: 'Annette',
+        idempotencyKey: 'plain',
+      );
+      await pump(tester, ActivitiesScreen(ledger: ledger));
+
+      expect(find.text('Transport – Moto'), findsOneWidget);
+      expect(find.text('Annette'), findsOneWidget);
+    });
+  });
+}

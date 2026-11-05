@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../accounts/amount_row.dart';
 import '../theme/ranga_theme.dart';
+import '../widgets/detail_rows.dart';
 
 /// One line of history: an icon, what it was, when, and how much.
 class ActivityTile extends StatelessWidget {
@@ -13,6 +14,8 @@ class ActivityTile extends StatelessWidget {
     required this.amount,
     required this.isPositive,
     required this.onTap,
+    this.status,
+    this.isWarning = false,
   });
 
   final IconData icon;
@@ -22,12 +25,18 @@ class ActivityTile extends StatelessWidget {
   final bool isPositive;
   final VoidCallback onTap;
 
+  /// Where this came from or how it stands, shown beside the subtitle.
+  final String? status;
+
+  /// Whether [status] needs the person's attention.
+  final bool isWarning;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Semantics(
       button: true,
-      label: '$title, $subtitle, $amount',
+      label: [title, subtitle, ?status, amount].join(', '),
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -56,11 +65,24 @@ class ActivityTile extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      Text(
-                        subtitle,
-                        style: text.bodySmall?.copyWith(
-                          color: RangaColors.secondaryText,
-                        ),
+                      Wrap(
+                        spacing: RangaSpacing.base,
+                        runSpacing: RangaSpacing.fine,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            subtitle,
+                            style: text.bodySmall?.copyWith(
+                              color: RangaColors.secondaryText,
+                            ),
+                          ),
+                          if (status != null)
+                            StatusChip(
+                              label: status!,
+                              icon: null,
+                              isWarning: isWarning,
+                            ),
+                        ],
                       ),
                     ],
                   ),

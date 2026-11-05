@@ -2,21 +2,28 @@ import 'package:flutter/material.dart';
 
 import '../accounts/account_labels.dart';
 import '../accounts/account_period.dart';
+import '../beneficiaries/beneficiary_types.dart';
+import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../payments/payment_orchestrator.dart';
+import '../payments/payment_rail.dart';
+import '../payments/payment_status_screen.dart';
 import '../theme/ranga_theme.dart';
+import '../widgets/detail_rows.dart';
 import '../widgets/ranga_dropdown_field.dart';
 import 'activity_labels.dart';
+import 'activity_summary.dart';
 import 'activity_tile.dart';
 import 'transaction_detail_screen.dart';
 
 const String _all = 'all';
 
-/// Which transactions the type filter can show.
+/// Which transactions each filter chip shows.
 const Map<String, Set<TransactionType>> _typeFilters = {
-  'Income': {TransactionType.income},
   'Payments': {TransactionType.expense, TransactionType.payment},
   'Transfers': {TransactionType.transfer},
+  'Income': {TransactionType.income},
   'Refunds and reversals': {TransactionType.refund, TransactionType.reversal},
   'Fees': {TransactionType.fee},
   'Balance changes': {
@@ -25,11 +32,20 @@ const Map<String, Set<TransactionType>> _typeFilters = {
   },
 };
 
-/// The searchable history of every posted transaction.
+/// One line in the list: a posted transaction, or a payment still waiting.
+class _Entry {
+  const _Entry(this.occurredAt, this.build);
+
+  final DateTime occurredAt;
+  final Widget Function() build;
+}
+
+/// The history of every transaction, and the payments waiting for an answer.
 class ActivitiesScreen extends StatefulWidget {
   const ActivitiesScreen({
     super.key,
     required this.ledger,
+    this.payments,
     this.accountId,
     this.beneficiaryId,
     this.title = 'Activities',
@@ -38,6 +54,9 @@ class ActivitiesScreen extends StatefulWidget {
   });
 
   final Ledger ledger;
+
+  /// Lists payments waiting for an answer, when given.
+  final PaymentOrchestrator? payments;
 
   /// The account to start filtered to.
   final String? accountId;
@@ -61,11 +80,14 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   static const int _pageSize = 50;
 
   final _search = TextEditingController();
+  bool _isSearching = false;
   List<TrackedAccount> _accounts = const [];
   late String _accountFilter = widget.accountId ?? _all;
   String _typeFilter = _all;
   AccountPeriod _period = AccountPeriod.allTime;
   List<ActivityItem> _items = const [];
+  List<PaymentIntent> _waiting = const [];
+  Map<String, MoneyFlow> _summary = const {};
   bool _hasMore = false;
 
   @override
@@ -88,6 +110,14 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
 
   String? get _accountId => _accountFilter == _all ? null : _accountFilter;
 
+  /// The totals cover this month, unless a shorter period is chosen.
+  AccountPeriod get _summaryPeriod =>
+      _period == AccountPeriod.allTime ? AccountPeriod.thisMonth : _period;
+
+  bool get _hasFilters =>
+      _accountFilter != (widget.accountId ?? _all) ||
+      _period != AccountPeriod.allTime;
+
   List<ActivityItem> _fetch(int offset) {
     final now = widget.now();
     return widget.ledger.activities(
@@ -102,10 +132,41 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     );
   }
 
+  bool _waitingMatches(PaymentIntent payment) {
+    final now = widget.now();
+    final term = _search.text.trim().toLowerCase();
+    if (_typeFilter != _all && _typeFilter != 'Payments') return false;
+    if (_accountId != null && payment.sourceAccountId != _accountId) {
+      return false;
+    }
+    if (!_period.contains(payment.createdAt, now)) return false;
+    if (widget.beneficiaryId != null &&
+        payment.beneficiaryId != widget.beneficiaryId) {
+      return false;
+    }
+    return term.isEmpty ||
+        (payment.recipientName ?? '').toLowerCase().contains(term) ||
+        payment.destinationIdentifier.contains(term) ||
+        payment.reference.toLowerCase().contains(term);
+  }
+
   void _load() {
+    final now = widget.now();
     _accounts = widget.ledger.accounts(includeArchived: true);
     _items = _fetch(0);
     _hasMore = _items.length == _pageSize;
+    _waiting = (widget.payments?.waiting() ?? const <PaymentIntent>[])
+        .where(_waitingMatches)
+        .toList();
+    _summary = summarizeActivity(
+      widget.ledger.activities(
+        accountId: _accountId,
+        beneficiaryId: widget.beneficiaryId,
+        from: _summaryPeriod.from(now),
+        until: _summaryPeriod.until(now),
+      ),
+      accountId: _accountId,
+    );
   }
 
   void _reload() => setState(_load);
@@ -118,94 +179,210 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     });
   }
 
-  Future<void> _open(ActivityItem item) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => TransactionDetailScreen(
-          ledger: widget.ledger,
-          transactionId: item.id,
-          now: widget.now,
-        ),
+  Future<void> _push(Widget screen) async {
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => screen));
+    if (mounted) _reload();
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _isSearching = !_isSearching;
+      if (!_isSearching) {
+        _search.clear();
+        _load();
+      }
+    });
+  }
+
+  Future<void> _openFilters() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: RangaColors.surface,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final text = Theme.of(context).textTheme;
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(RangaSpacing.screen),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Filters',
+                    style: text.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: RangaSpacing.screen),
+                  RangaDropdownField<String>(
+                    label: 'Account',
+                    value: _accountFilter,
+                    entries: {
+                      _all: 'All accounts',
+                      for (final account in _accounts) account.id: account.name,
+                    },
+                    onSelected: (value) {
+                      _accountFilter = value ?? _all;
+                      _reload();
+                      setSheetState(() {});
+                    },
+                  ),
+                  const SizedBox(height: RangaSpacing.screen),
+                  Text('Period', style: text.labelLarge),
+                  const SizedBox(height: RangaSpacing.base),
+                  Wrap(
+                    spacing: RangaSpacing.base,
+                    runSpacing: RangaSpacing.base,
+                    children: [
+                      for (final period in AccountPeriod.values)
+                        _FilterChip(
+                          label: period.label,
+                          isSelected: period == _period,
+                          onTap: () {
+                            _period = period;
+                            _reload();
+                            setSheetState(() {});
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: RangaSpacing.screen),
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Done'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
-    if (mounted) _reload();
+  }
+
+  /// What most identifies a transaction, with its category when that adds
+  /// something, such as `Groceries – Nakumatt`.
+  String _titleOf(ActivityItem item) {
+    final title = itemTitle(item);
+    final category = item.categoryName;
+    final hasRecipient =
+        item.counterpartyName != null || item.counterpartyIdentifier != null;
+    return hasRecipient && category != null && category != 'Uncategorized'
+        ? '$category – $title'
+        : title;
+  }
+
+  List<_Entry> _entries() {
+    final now = widget.now();
+    return [
+      for (final payment in _waiting)
+        _Entry(
+          payment.createdAt,
+          () => ActivityTile(
+            icon: Icons.hourglass_empty,
+            title:
+                payment.recipientName ??
+                formatDestination(payment.destinationIdentifier),
+            subtitle: formatActivityWhen(payment.createdAt, now),
+            status: 'Waiting for your answer',
+            isWarning: true,
+            amount: '- ${formatMoney(payment.amountMinor, payment.currency)}',
+            isPositive: false,
+            onTap: () => _push(
+              PaymentStatusScreen(
+                payments: widget.payments!,
+                intentId: payment.id,
+              ),
+            ),
+          ),
+        ),
+      for (final item in _items)
+        _Entry(
+          item.occurredAt,
+          () => ActivityTile(
+            icon: item.type.icon,
+            title: _titleOf(item),
+            subtitle: formatActivityWhen(item.occurredAt, now),
+            status: item.evidence.label,
+            amount: itemAmount(item, accountId: _accountId),
+            isPositive: itemIsPositive(item, accountId: _accountId),
+            onTap: () => _push(
+              TransactionDetailScreen(
+                ledger: widget.ledger,
+                transactionId: item.id,
+                now: widget.now,
+              ),
+            ),
+          ),
+        ),
+    ]..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
   }
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    const gap = SizedBox(height: RangaSpacing.base);
+    final now = widget.now();
+    final entries = _entries();
     return Scaffold(
       appBar: AppBar(
         title: Text(
           widget.title,
           style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
         ),
+        actions: [
+          IconButton(
+            tooltip: _isSearching ? 'Close search' : 'Search',
+            icon: Icon(_isSearching ? Icons.close : Icons.search),
+            onPressed: _toggleSearch,
+          ),
+          IconButton(
+            tooltip: 'Filters',
+            icon: Badge(
+              isLabelVisible: _hasFilters,
+              backgroundColor: RangaColors.primary,
+              smallSize: 8,
+              child: const Icon(Icons.tune),
+            ),
+            onPressed: _openFilters,
+          ),
+          const SizedBox(width: RangaSpacing.fine),
+        ],
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(RangaSpacing.screen),
+          padding: const EdgeInsets.fromLTRB(
+            RangaSpacing.screen,
+            RangaSpacing.fine,
+            RangaSpacing.screen,
+            RangaSpacing.screen,
+          ),
           children: [
-            TextField(
-              controller: _search,
-              textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(
-                labelText: 'Search',
-                prefixIcon: Icon(Icons.search),
+            if (_isSearching) ...[
+              TextField(
+                controller: _search,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                decoration: const InputDecoration(
+                  labelText: 'Search',
+                  prefixIcon: Icon(Icons.search),
+                ),
+                onChanged: (_) => _reload(),
               ),
-              onChanged: (_) => _reload(),
-            ),
-            gap,
-            RangaDropdownField<String>(
-              label: 'Account',
-              value: _accountFilter,
-              entries: {
-                _all: 'All accounts',
-                for (final account in _accounts) account.id: account.name,
-              },
-              onSelected: (value) {
-                _accountFilter = value ?? _all;
-                _reload();
-              },
-            ),
-            gap,
-            RangaDropdownField<String>(
-              label: 'Type',
-              value: _typeFilter,
-              entries: {
-                _all: 'All types',
-                for (final type in _typeFilters.keys) type: type,
-              },
-              onSelected: (value) {
-                _typeFilter = value ?? _all;
-                _reload();
-              },
-            ),
-            gap,
+              const SizedBox(height: RangaSpacing.base),
+            ],
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  for (final period in AccountPeriod.values) ...[
-                    ChoiceChip(
-                      label: Text(period.label),
-                      showCheckmark: false,
-                      selected: period == _period,
-                      selectedColor: RangaColors.iconTint,
-                      backgroundColor: RangaColors.background,
-                      side: BorderSide(
-                        color: period == _period
-                            ? RangaColors.primary
-                            : RangaColors.border,
-                      ),
-                      shape: const StadiumBorder(),
-                      labelStyle: text.labelLarge?.copyWith(
-                        color: period == _period
-                            ? RangaColors.primary
-                            : RangaColors.text,
-                      ),
-                      onSelected: (_) {
-                        _period = period;
+                  for (final filter in [_all, ..._typeFilters.keys]) ...[
+                    _FilterChip(
+                      label: filter == _all ? 'All' : filter,
+                      isSelected: filter == _typeFilter,
+                      onTap: () {
+                        _typeFilter = filter;
                         _reload();
                       },
                     ),
@@ -214,10 +391,15 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: RangaSpacing.screen),
-            if (_items.isEmpty)
+            const SizedBox(height: RangaSpacing.base + 4),
+            _SummaryCard(
+              periodLabel: _summaryPeriod.label,
+              summary: _summary,
+              fallbackCurrency: _accounts.firstOrNull?.currency ?? 'RWF',
+            ),
+            if (entries.isEmpty)
               Padding(
-                padding: const EdgeInsets.all(RangaSpacing.screen),
+                padding: const EdgeInsets.all(RangaSpacing.screen * 2),
                 child: Text(
                   'No transactions match these filters.',
                   textAlign: TextAlign.center,
@@ -227,31 +409,186 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                 ),
               )
             else
-              Card(
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [
-                    for (final (index, item) in _items.indexed) ...[
-                      if (index > 0) const Divider(),
-                      ActivityTile(
-                        icon: item.type.icon,
-                        title: itemTitle(item),
-                        subtitle: formatDate(item.occurredAt),
-                        amount: itemAmount(item, accountId: _accountId),
-                        isPositive: itemIsPositive(item, accountId: _accountId),
-                        onTap: () => _open(item),
+              for (final day in ActivityDay.values)
+                if (entries.any(
+                  (entry) => ActivityDay.of(entry.occurredAt, now) == day,
+                )) ...[
+                  const SizedBox(height: RangaSpacing.screen),
+                  Text(
+                    day.label,
+                    style: text.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  for (final entry in entries)
+                    if (ActivityDay.of(entry.occurredAt, now) == day)
+                      Padding(
+                        padding: const EdgeInsets.only(top: RangaSpacing.base),
+                        child: Card(
+                          clipBehavior: Clip.antiAlias,
+                          child: entry.build(),
+                        ),
                       ),
-                    ],
-                  ],
-                ),
-              ),
+                ],
             if (_hasMore) ...[
-              gap,
+              const SizedBox(height: RangaSpacing.base),
               TextButton(onPressed: _loadMore, child: const Text('Load more')),
             ],
           ],
         ),
       ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: Material(
+        color: isSelected ? RangaColors.darkEvergreen : RangaColors.background,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: isSelected ? RangaColors.darkEvergreen : RangaColors.border,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: isSelected ? Colors.white : RangaColors.text,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({
+    required this.periodLabel,
+    required this.summary,
+    required this.fallbackCurrency,
+  });
+
+  final String periodLabel;
+  final Map<String, MoneyFlow> summary;
+  final String fallbackCurrency;
+
+  String _totals(int Function(MoneyFlow flow) amount) {
+    if (summary.isEmpty) return formatMoney(0, fallbackCurrency);
+    // Different currencies can't be added together, so each gets its own line.
+    return [
+      for (final entry in summary.entries)
+        formatMoney(amount(entry.value), entry.key),
+    ].join('\n');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final out = _Total(
+      icon: Icons.file_upload_outlined,
+      label: 'Total out ($periodLabel)',
+      value: _totals((flow) => flow.outMinor),
+      color: RangaColors.text,
+    );
+    final incoming = _Total(
+      icon: Icons.file_download_outlined,
+      label: 'Total in ($periodLabel)',
+      value: _totals((flow) => flow.inMinor),
+      color: RangaColors.positive,
+    );
+    // Side by side can't hold a whole amount at large text, so stack them.
+    final isStacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: isStacked
+            ? Column(
+                children: [
+                  out,
+                  const SizedBox(height: RangaSpacing.base),
+                  incoming,
+                ],
+              )
+            : IntrinsicHeight(
+                child: Row(
+                  children: [
+                    Expanded(child: out),
+                    const VerticalDivider(width: RangaSpacing.screen),
+                    Expanded(child: incoming),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _Total extends StatelessWidget {
+  const _Total({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        RowIcon(icon: icon),
+        const SizedBox(width: RangaSpacing.base),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Shrinks a little so both totals' labels stay on one line.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: text.bodySmall?.copyWith(
+                    color: RangaColors.secondaryText,
+                  ),
+                ),
+              ),
+              Text(
+                value,
+                style: text.titleSmall?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
