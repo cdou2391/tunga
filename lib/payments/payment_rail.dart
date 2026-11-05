@@ -10,6 +10,7 @@ class PaymentRequest {
     required this.amountMinor,
     this.beneficiaryId,
     this.recipientName,
+    this.destinationProvider,
     this.destinationAccountId,
     this.knownFeeMinor,
     this.categoryId,
@@ -24,6 +25,10 @@ class PaymentRequest {
   final int amountMinor;
   final String? beneficiaryId;
   final String? recipientName;
+
+  /// Who holds the destination, such as a bank, when that's known. It's only
+  /// for showing the person, and isn't saved with the payment.
+  final String? destinationProvider;
 
   /// Set when the destination is the person's own account, which makes the
   /// payment a transfer rather than spending.
@@ -188,7 +193,7 @@ abstract class PaymentRail {
   });
 
   /// How this rail moves the money, in words a person understands.
-  String describeMethod(String provider) => provider;
+  String describeMethod(String provider, PaymentRequest request) => provider;
 
   /// What this rail will do, in words a person can check before confirming.
   String? describeAction(

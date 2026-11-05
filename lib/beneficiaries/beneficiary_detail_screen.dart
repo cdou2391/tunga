@@ -175,11 +175,17 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                     _Header(beneficiary: beneficiary),
                     const SizedBox(height: RangaSpacing.base),
                     DetailRow(
-                      icon: beneficiary.kind == DestinationKind.phone
-                          ? Icons.phone_outlined
-                          : Icons.storefront_outlined,
-                      label: beneficiary.kind.label,
-                      value: formatDestination(beneficiary.identifier),
+                      icon: switch (beneficiary.kind) {
+                        DestinationKind.phone => Icons.phone_outlined,
+                        DestinationKind.bankAccount =>
+                          Icons.account_balance_outlined,
+                        DestinationKind.merchantCode =>
+                          Icons.storefront_outlined,
+                      },
+                      label: beneficiary.kind == DestinationKind.bankAccount
+                          ? 'Account number'
+                          : beneficiary.kind.label,
+                      value: beneficiary.displayDestination,
                     ),
                     DetailRow(
                       icon: Icons.account_balance_wallet_outlined,

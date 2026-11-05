@@ -135,6 +135,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
     final intent = _intent;
     final state = _StatusText.of(intent.status);
     final body = state.body?.call(intent.provider);
+    final kind = intent.destinationKind;
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -207,9 +208,21 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                         value: intent.recipientName!,
                       ),
                     DetailRow(
-                      icon: Icons.phone_outlined,
-                      label: 'Destination number',
-                      value: formatDestination(intent.destinationIdentifier),
+                      icon: switch (kind) {
+                        DestinationKind.phone => Icons.phone_outlined,
+                        DestinationKind.bankAccount =>
+                          Icons.account_balance_outlined,
+                        DestinationKind.merchantCode =>
+                          Icons.storefront_outlined,
+                      },
+                      label: switch (kind) {
+                        DestinationKind.phone => 'Destination number',
+                        DestinationKind.bankAccount => 'Account number',
+                        DestinationKind.merchantCode => 'Merchant code',
+                      },
+                      value: kind == DestinationKind.phone
+                          ? formatDestination(intent.destinationIdentifier)
+                          : intent.destinationIdentifier,
                     ),
                     DetailRow(
                       icon: Icons.confirmation_number_outlined,

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import '../../beneficiaries/beneficiary_types.dart';
 import '../payment_rail.dart';
+import '../send_channel.dart';
 import 'ussd_profiles.dart';
 
 /// Opens a USSD code on the phone.
@@ -62,10 +63,10 @@ class UssdRail extends PaymentRail {
     if (currency != _currency) {
       return const RailEligibility.no('USSD payments must be in RWF.');
     }
-    if (request.destinationKind != DestinationKind.phone) {
-      return const RailEligibility.no(
-        'Ranga can\'t pay merchant codes through USSD yet.',
-      );
+    if (request.destinationKind == DestinationKind.merchantCode &&
+        request.destinationProvider != null &&
+        request.destinationProvider != provider) {
+      return RailEligibility.no('Ranga can only pay $provider merchant codes.');
     }
     final code = profile.codeFor(
       kind: request.destinationKind,
@@ -78,7 +79,11 @@ class UssdRail extends PaymentRail {
   }
 
   @override
-  String describeMethod(String provider) => '$provider via USSD';
+  String describeMethod(String provider, PaymentRequest request) =>
+      SendChannel.of(request.destinationKind, request.destinationIdentifier) ==
+          SendChannel.ekash
+      ? 'eKash via USSD'
+      : '$provider via USSD';
 
   @override
   String? describeAction(

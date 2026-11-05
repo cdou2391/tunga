@@ -812,6 +812,9 @@ Authorized aggregation, automated categorization, sync, household views, cross-a
 | DEC-025 | Balance wording | **Decided:** screens say "Balance", not "Tracked balance". Balances still come from the ledger, not from a provider. |
 | DEC-026 | App lock | **Decided:** an optional fingerprint lock in Settings, off by default. It locks on opening and after one minute away, and falls back to the phone's PIN or pattern. |
 | DEC-027 | Activities calendar | **Decided:** Activities shows one month at a time, with a grid of its days. Tapping a day shows that day, and the totals stay on the whole month. Search looks through every date. |
+| DEC-028 | Bank account beneficiaries | **Decided:** a beneficiary can be saved with a bank account at one of ten banks, listed under Provider with the wallets. A bank goes with a bank account, and a wallet with a phone number or merchant code. The same account number can be saved at two different banks. |
+| DEC-029 | Momo and eKash | **Decided:** Pay offers Momo, which reaches MTN numbers through `*182*1*1*`, and eKash, which reaches Airtel numbers and bank accounts through `*182*1*2*`. The destination decides which one a payment uses, so nothing extra is saved with it. |
+| DEC-030 | Merchant payments | **Decided:** the Buy option on Pay pays a typed or saved MTN merchant code through `*182*8*1*`, code then amount. MTN's fee table doesn't cover merchants, so the fee stays unknown. |
 
 ---
 

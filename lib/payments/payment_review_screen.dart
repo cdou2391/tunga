@@ -248,9 +248,14 @@ class _RecipientCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final name = request.recipientName;
-    final destination = formatDestination(request.destinationIdentifier);
+    final kind = request.destinationKind;
+    final destination = kind == DestinationKind.phone
+        ? formatDestination(request.destinationIdentifier)
+        : request.destinationIdentifier;
     final destinationProvider =
-        providerForPhone(request.destinationIdentifier) ?? provider;
+        request.destinationProvider ??
+        providerForPhone(request.destinationIdentifier) ??
+        provider;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -261,8 +266,10 @@ class _RecipientCard extends StatelessWidget {
                 radius: 24,
                 backgroundColor: RangaColors.iconTint,
                 child: name == null
-                    ? const Icon(
-                        Icons.phone_outlined,
+                    ? Icon(
+                        kind == DestinationKind.merchantCode
+                            ? Icons.storefront_outlined
+                            : Icons.phone_outlined,
                         color: RangaColors.primary,
                       )
                     : Text(

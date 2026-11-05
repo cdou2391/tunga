@@ -39,8 +39,24 @@ class _RangaDropdownFieldState<T> extends State<RangaDropdownField<T>> {
   MenuController? _ownController;
   bool _isOpen = false;
 
+  final _field = GlobalKey<FormFieldState<T>>();
+
   MenuController get _controller =>
       widget.menuController ?? (_ownController ??= MenuController());
+
+  /// Shows a value the screen changed itself, such as when another field decides
+  /// this one. It waits for the frame because a form can't change while building.
+  @override
+  void didUpdateWidget(RangaDropdownField<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value == oldWidget.value) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final field = _field.currentState;
+      if (field != null && field.value != widget.value) {
+        field.didChange(widget.value);
+      }
+    });
+  }
 
   void _toggle() {
     if (_controller.isOpen) {
@@ -72,6 +88,7 @@ class _RangaDropdownFieldState<T> extends State<RangaDropdownField<T>> {
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return FormField<T>(
+      key: _field,
       initialValue: widget.value,
       validator: widget.validator,
       builder: (field) {

@@ -15,11 +15,14 @@ import 'payment_rail.dart';
 import 'payment_review_screen.dart';
 import 'payment_status.dart';
 import 'payment_status_screen.dart';
+import 'send_channel.dart';
 
 const List<int> _suggestedAmounts = [5000, 10000, 25000, 50000];
 
-/// A local number has 10 digits. An amount stops at 999,999,999.
+/// A local number has 10 digits, and a merchant code has no fixed length, so it
+/// only stops where it would no longer fit. An amount stops at 999,999,999.
 const int _numberLength = 10;
+const int _merchantCodeLength = 30;
 const int _maxAmountDigits = 9;
 
 /// What the keypad is typing into.
@@ -61,6 +64,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   final _categoryMenu = MenuController();
   String? _recipientError;
   String? _amountError;
+  SendChannel _channel = SendChannel.momo;
+  bool _isBuying = false;
   List<TrackedAccount> _sources = const [];
   List<PaymentIntent> _waiting = const [];
 
@@ -69,7 +74,39 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     super.initState();
     _load();
     _beneficiary = widget.beneficiary;
-    if (_beneficiary != null) _target = _Target.amount;
+    if (_beneficiary != null) {
+      _target = _Target.amount;
+      _matchBeneficiary(_beneficiary!);
+    }
+  }
+
+  /// Sets what kind of payment this is from who's being paid.
+  void _matchBeneficiary(Beneficiary beneficiary) {
+    _isBuying = beneficiary.kind == DestinationKind.merchantCode;
+    _channel =
+        SendChannel.of(beneficiary.kind, beneficiary.identifier) ?? _channel;
+  }
+
+  /// What's been typed, in its stored form, or null if it isn't complete.
+  String? get _typedDestination => normalizeDestination(
+    _isBuying ? DestinationKind.merchantCode : DestinationKind.phone,
+    _number,
+  );
+
+  String get _destinationHint => _isBuying
+      ? 'Enter the merchant code, using digits only.'
+      : 'Enter a Rwandan mobile number, such as 0788 123 456.';
+
+  /// What was typed was for the other kind, so it doesn't carry over.
+  void _chooseBuying(bool isBuying) {
+    if (isBuying == _isBuying) return;
+    setState(() {
+      _isBuying = isBuying;
+      _beneficiary = null;
+      _number = '';
+      _recipientError = null;
+      _target = _Target.number;
+    });
   }
 
   @override
@@ -102,9 +139,15 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     setState(() {
       if (_target == _Target.number) {
         _recipientError = null;
-        if (_number.length < _numberLength) _number += digit;
-        // A complete number moves on to the amount by itself.
-        if (normalizeRwandaPhone(_number) != null) _target = _Target.amount;
+        final limit = _isBuying ? _merchantCodeLength : _numberLength;
+        if (_number.length < limit) _number += digit;
+        // A complete number moves on to the amount by itself, on the channel
+        // that reaches it. A merchant code can be any length, so it waits.
+        final phone = _isBuying ? null : normalizeRwandaPhone(_number);
+        if (phone != null) {
+          _target = _Target.amount;
+          _channel = SendChannel.of(DestinationKind.phone, phone) ?? _channel;
+        }
       } else {
         _amountError = null;
         if (_amount.isEmpty && digit == '0') return;
@@ -131,9 +174,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   void _onNext() {
     if (_target == _Target.number) {
       setState(() {
-        if (normalizeRwandaPhone(_number) == null) {
-          _recipientError =
-              'Enter a Rwandan mobile number, such as 0788 123 456.';
+        if (_typedDestination == null) {
+          _recipientError = _destinationHint;
         } else {
           _target = _Target.amount;
         }
@@ -162,6 +204,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       _number = '';
       _recipientError = null;
       _target = _Target.amount;
+      _matchBeneficiary(chosen);
     });
   }
 
@@ -195,27 +238,41 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   Future<void> _continue() async {
     final beneficiary = _beneficiary;
     final source = _source;
-    final destination =
-        beneficiary?.identifier ?? normalizeRwandaPhone(_number);
+    final destination = beneficiary?.identifier ?? _typedDestination;
     final amount = parseAmount(_amount, source.currency);
+    final kind =
+        beneficiary?.kind ??
+        (_isBuying ? DestinationKind.merchantCode : DestinationKind.phone);
+    final needed = destination == null
+        ? null
+        : SendChannel.of(kind, destination);
+    final isWrongChannel = needed != null && needed != _channel;
     setState(() {
       _recipientError = destination == null
-          ? 'Enter a Rwandan mobile number, such as 0788 123 456.'
+          ? _destinationHint
+          : isWrongChannel
+          ? _channel.mismatch
           : null;
       _amountError = amount == null || amount == 0
           ? 'Enter an amount above zero.'
           : null;
       if (destination == null) _target = _Target.number;
     });
-    if (destination == null || amount == null || amount == 0) return;
+    if (destination == null ||
+        isWrongChannel ||
+        amount == null ||
+        amount == 0) {
+      return;
+    }
 
     final request = PaymentRequest(
       sourceAccountId: source.id,
-      destinationKind: beneficiary?.kind ?? DestinationKind.phone,
+      destinationKind: kind,
       destinationIdentifier: destination,
       amountMinor: amount,
       beneficiaryId: beneficiary?.id,
       recipientName: beneficiary?.displayName,
+      destinationProvider: beneficiary?.provider,
       categoryId: _categoryId,
     );
     final PaymentPreview preview;
@@ -249,6 +306,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     _recipientError = null;
     _amountError = null;
     _target = _Target.number;
+    _channel = SendChannel.momo;
+    _isBuying = false;
   }
 
   Future<void> _openStatus(PaymentIntent intent) async {
@@ -344,8 +403,24 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                     _WaitingRow(count: _waiting.length, onTap: _openWaiting),
                     gap,
                   ],
+                  _PaymentTypeBar(
+                    isBuying: _isBuying,
+                    onChanged: _chooseBuying,
+                  ),
+                  gap,
+                  if (!_isBuying) ...[
+                    _ChannelChoice(
+                      selected: _channel,
+                      onSelected: (channel) => setState(() {
+                        _channel = channel;
+                        _recipientError = null;
+                      }),
+                    ),
+                    gap,
+                  ],
                   _RecipientCard(
                     beneficiary: _beneficiary,
+                    isBuying: _isBuying,
                     number: _number,
                     isActive: _target == _Target.number,
                     onTapBody: _typeNumber,
@@ -373,8 +448,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                     onSelected: (amount) => setState(() {
                       _amount = '$amount';
                       _amountError = null;
-                      if (_beneficiary != null ||
-                          normalizeRwandaPhone(_number) != null) {
+                      if (_beneficiary != null || _typedDestination != null) {
                         _target = _Target.amount;
                       }
                     }),
@@ -444,9 +518,154 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   }
 }
 
+/// What kind of payment this is. Paying a bill doesn't exist yet.
+class _PaymentTypeBar extends StatelessWidget {
+  const _PaymentTypeBar({required this.isBuying, required this.onChanged});
+
+  final bool isBuying;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme.labelLarge;
+    Widget segment(
+      String label, {
+      bool isSelected = false,
+      VoidCallback? onTap,
+    }) => Expanded(
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        enabled: onTap != null,
+        child: Material(
+          color: isSelected ? RangaColors.darkEvergreen : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              height: 40,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(
+                horizontal: RangaSpacing.fine,
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: text?.copyWith(
+                    color: isSelected
+                        ? Colors.white
+                        : onTap == null
+                        ? RangaColors.secondaryText.withValues(alpha: 0.5)
+                        : RangaColors.text,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.all(RangaSpacing.fine),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: RangaColors.border),
+      ),
+      child: Row(
+        children: [
+          segment(
+            'Send money',
+            isSelected: !isBuying,
+            onTap: () => onChanged(false),
+          ),
+          segment('Pay a bill'),
+          segment('Buy', isSelected: isBuying, onTap: () => onChanged(true)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Which of MTN MoMo's two ways of sending to use.
+class _ChannelChoice extends StatelessWidget {
+  const _ChannelChoice({required this.selected, required this.onSelected});
+
+  final SendChannel selected;
+  final ValueChanged<SendChannel> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget card(SendChannel channel, IconData icon) {
+      final isSelected = channel == selected;
+      final color = isSelected
+          ? RangaColors.primary
+          : RangaColors.secondaryText;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: isSelected,
+          label: channel.label,
+          excludeSemantics: true,
+          child: Material(
+            color: isSelected ? RangaColors.iconTint : RangaColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+              side: BorderSide(
+                color: isSelected ? RangaColors.primary : RangaColors.border,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => onSelected(channel),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Icon(icon, size: 20, color: color),
+                    const SizedBox(width: RangaSpacing.base),
+                    Expanded(
+                      child: Text(
+                        channel.label,
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    Icon(
+                      isSelected
+                          ? Icons.check_circle
+                          : Icons.radio_button_unchecked,
+                      size: 20,
+                      color: color,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        card(SendChannel.momo, Icons.smartphone_outlined),
+        const SizedBox(width: RangaSpacing.base),
+        card(SendChannel.ekash, Icons.account_balance_outlined),
+      ],
+    );
+  }
+}
+
 class _RecipientCard extends StatelessWidget {
   const _RecipientCard({
     required this.beneficiary,
+    required this.isBuying,
     required this.number,
     required this.isActive,
     required this.onTapBody,
@@ -454,6 +673,7 @@ class _RecipientCard extends StatelessWidget {
   });
 
   final Beneficiary? beneficiary;
+  final bool isBuying;
   final String number;
   final bool isActive;
   final VoidCallback onTapBody;
@@ -461,7 +681,7 @@ class _RecipientCard extends StatelessWidget {
 
   /// A number as it's typed, such as `0788 123 456`.
   String get _typed {
-    if (number.length <= 4) return number;
+    if (isBuying || number.length <= 4) return number;
     if (number.length <= 7) {
       return '${number.substring(0, 4)} ${number.substring(4)}';
     }
@@ -499,8 +719,10 @@ class _RecipientCard extends StatelessWidget {
                         radius: 24,
                         backgroundColor: RangaColors.iconTint,
                         child: saved == null
-                            ? const Icon(
-                                Icons.phone_outlined,
+                            ? Icon(
+                                isBuying
+                                    ? Icons.storefront_outlined
+                                    : Icons.phone_outlined,
                                 color: RangaColors.primary,
                               )
                             : Text(
@@ -520,20 +742,26 @@ class _RecipientCard extends StatelessWidget {
                               Text(saved.displayName, style: titleStyle),
                               Text(
                                 '${saved.provider} • '
-                                '${formatDestination(saved.identifier)}',
+                                '${saved.displayDestination}',
                                 style: text.bodySmall?.copyWith(
                                   color: RangaColors.secondaryText,
                                 ),
                               ),
                             ] else ...[
                               Text(
-                                'Destination number',
+                                isBuying
+                                    ? 'Merchant code'
+                                    : 'Destination number',
                                 style: text.bodySmall?.copyWith(
                                   color: RangaColors.secondaryText,
                                 ),
                               ),
                               Text(
-                                number.isEmpty ? '07X XXX XXXX' : _typed,
+                                number.isEmpty
+                                    ? isBuying
+                                          ? 'Enter code'
+                                          : '07X XXX XXXX'
+                                    : _typed,
                                 style: titleStyle?.copyWith(
                                   color: number.isEmpty
                                       ? RangaColors.secondaryText

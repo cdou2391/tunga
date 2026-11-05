@@ -57,15 +57,64 @@ void main() {
       expect(code('250788123456', -5), isNull);
     });
 
-    test('has no code for a merchant yet', () {
-      expect(
-        mtnMoMoProfile.codeFor(
-          kind: DestinationKind.merchantCode,
-          identifier: '12345',
-          amount: 5000,
-        ),
-        isNull,
+    test('sends to a bank account through the second menu', () {
+      String? bank(String identifier, int amount) => mtnMoMoProfile.codeFor(
+        kind: DestinationKind.bankAccount,
+        identifier: identifier,
+        amount: amount,
       );
+
+      expect(bank('4012345678', 5000), '*182*1*2*4012345678*5000#');
+      // The first digit stays, and a phone's layout doesn't apply.
+      expect(bank('004012345', 5000), '*182*1*2*004012345*5000#');
+      expect(bank('250788123456', 5000), '*182*1*2*250788123456*5000#');
+    });
+
+    test('only ever puts digits from a bank account in the code', () {
+      for (final identifier in ['40123#', '*182#', '12 34', '']) {
+        expect(
+          mtnMoMoProfile.codeFor(
+            kind: DestinationKind.bankAccount,
+            identifier: identifier,
+            amount: 5000,
+          ),
+          isNull,
+          reason: identifier,
+        );
+      }
+    });
+
+    test('charges the flat fee to a bank account, at any amount', () {
+      for (final amount in [1000, 150001, 10000000]) {
+        expect(
+          mtnMoMoProfile.feeFor(
+            kind: DestinationKind.bankAccount,
+            identifier: '250788123456',
+            amount: amount,
+          ),
+          20,
+        );
+      }
+    });
+
+    test('pays a merchant through its own menu, code then amount', () {
+      String? merchant(String identifier, int amount) => mtnMoMoProfile.codeFor(
+        kind: DestinationKind.merchantCode,
+        identifier: identifier,
+        amount: amount,
+      );
+
+      expect(merchant('12345', 500), '*182*8*1*12345*500#');
+      // A code keeps its leading zeros, and can be any length.
+      expect(merchant('000123', 500), '*182*8*1*000123*500#');
+      expect(
+        merchant('12345678901234567', 500),
+        '*182*8*1*12345678901234567*500#',
+      );
+      expect(merchant('12345', 0), isNull);
+      for (final identifier in ['123#', '*182#', '12 34', '']) {
+        expect(merchant(identifier, 500), isNull, reason: identifier);
+      }
     });
   });
 
@@ -144,6 +193,39 @@ void main() {
       );
     });
 
+    test('pays an MTN merchant, but not another provider\'s', () {
+      PaymentRequest merchant(String? provider) => PaymentRequest(
+        sourceAccountId: 'source',
+        destinationKind: DestinationKind.merchantCode,
+        destinationIdentifier: '12345',
+        destinationProvider: provider,
+        amountMinor: 500,
+      );
+
+      for (final provider in [null, 'MTN MoMo']) {
+        expect(
+          rail
+              .check(merchant(provider), provider: 'MTN MoMo', currency: 'RWF')
+              .canPay,
+          isTrue,
+        );
+      }
+      expect(
+        rail
+            .check(
+              merchant('Airtel Money'),
+              provider: 'MTN MoMo',
+              currency: 'RWF',
+            )
+            .reason,
+        contains('MTN MoMo merchant codes'),
+      );
+      expect(
+        rail.describeMethod('MTN MoMo', merchant(null)),
+        'MTN MoMo via USSD',
+      );
+    });
+
     test('refuses what it can\'t pay, and says why', () {
       expect(
         rail.check(request(), provider: 'Airtel Money', currency: 'RWF').reason,
@@ -161,8 +243,30 @@ void main() {
               currency: 'RWF',
             )
             .reason,
-        contains('merchant'),
+        isNull,
       );
+      expect(
+        rail
+            .check(
+              request(kind: DestinationKind.bankAccount, identifier: '4012345'),
+              provider: 'MTN MoMo',
+              currency: 'RWF',
+            )
+            .reason,
+        isNull,
+      );
+      expect(
+        rail.describeMethod(
+          'MTN MoMo',
+          request(kind: DestinationKind.bankAccount, identifier: '4012345'),
+        ),
+        'eKash via USSD',
+      );
+      expect(
+        rail.describeMethod('MTN MoMo', request(identifier: '250728123456')),
+        'eKash via USSD',
+      );
+      expect(rail.describeMethod('MTN MoMo', request()), 'MTN MoMo via USSD');
       expect(
         rail
             .check(

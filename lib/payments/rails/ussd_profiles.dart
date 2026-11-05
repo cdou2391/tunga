@@ -16,6 +16,7 @@ class UssdProfile {
     required this.provider,
     required this.sameProviderTemplate,
     required this.otherProviderTemplate,
+    required this.merchantTemplate,
     required this.sameProviderFees,
     required this.otherProviderFees,
   });
@@ -26,24 +27,38 @@ class UssdProfile {
   /// The code for a number on this provider, with `{number}` and `{amount}`.
   final String sameProviderTemplate;
 
-  /// The code for a number on any other provider.
+  /// The code for a number on any other provider, or a bank account.
   final String otherProviderTemplate;
+
+  /// The code for a merchant on this provider.
+  final String merchantTemplate;
 
   /// The fees for a number on this provider, smallest band first.
   final List<UssdFeeBand> sameProviderFees;
 
-  /// The fees for a number on any other provider, smallest band first.
+  /// The fees for a number on any other provider or a bank account, smallest
+  /// band first.
   final List<UssdFeeBand> otherProviderFees;
 
-  /// The code that sends [amount] whole units to a stored Rwandan number, or
-  /// null if this profile can't. Only digits ever reach the code, so nothing
-  /// else can be dialled through it.
+  /// The code that sends [amount] whole units to a stored Rwandan number, bank
+  /// account or merchant code, or null if this profile can't. Only digits ever
+  /// reach the code, so nothing else can be dialled through it.
   String? codeFor({
     required DestinationKind kind,
     required String identifier,
     required int amount,
   }) {
-    if (kind != DestinationKind.phone || amount <= 0) return null;
+    if (amount <= 0) return null;
+    if (kind != DestinationKind.phone) {
+      final template = kind == DestinationKind.bankAccount
+          ? otherProviderTemplate
+          : merchantTemplate;
+      return RegExp(r'^\d+$').hasMatch(identifier)
+          ? template
+                .replaceFirst('{number}', identifier)
+                .replaceFirst('{amount}', '$amount')
+          : null;
+    }
     final destinationProvider = providerForPhone(identifier);
     if (destinationProvider == null) return null;
     final template = destinationProvider == provider
@@ -55,16 +70,19 @@ class UssdProfile {
   }
 
   /// What the provider charges the sender for [amount] whole units, or null if
-  /// this profile can't say, as above the largest band.
+  /// this profile can't say, as above the largest band or to a merchant.
   int? feeFor({
     required DestinationKind kind,
     required String identifier,
     required int amount,
   }) {
-    if (codeFor(kind: kind, identifier: identifier, amount: amount) == null) {
+    if (kind == DestinationKind.merchantCode ||
+        codeFor(kind: kind, identifier: identifier, amount: amount) == null) {
       return null;
     }
-    final bands = providerForPhone(identifier) == provider
+    final bands =
+        kind == DestinationKind.phone &&
+            providerForPhone(identifier) == provider
         ? sameProviderFees
         : otherProviderFees;
     for (final band in bands) {
@@ -75,12 +93,12 @@ class UssdProfile {
 }
 
 /// Confirmed by the person who uses them. After the code, the provider's own
-/// USSD session asks for the PIN, so Ranga never sees it. There's no merchant
-/// code here yet, because its menu path isn't known.
+/// USSD session asks for the PIN, so Ranga never sees it.
 const UssdProfile mtnMoMoProfile = UssdProfile(
   provider: 'MTN MoMo',
   sameProviderTemplate: '*182*1*1*{number}*{amount}#',
   otherProviderTemplate: '*182*1*2*{number}*{amount}#',
+  merchantTemplate: '*182*8*1*{number}*{amount}#',
   // MTN's published sending fees, as given by the person who uses them on
   // 5 November 2026. The sender pays them. A payment keeps the fee it was
   // confirmed with, so changing these never rewrites an earlier payment.

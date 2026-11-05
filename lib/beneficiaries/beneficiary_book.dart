@@ -139,7 +139,7 @@ class BeneficiaryBook {
     final cleanName = _requireName(name);
     final destination = _requireDestination(kind, identifier);
     return _inTransaction(() {
-      _requireFree(kind, destination);
+      _requireFree(kind, provider, destination);
       final id = _newId();
       final at = _timestamp();
       _db.execute(
@@ -189,7 +189,7 @@ class BeneficiaryBook {
           current.provider == provider &&
           current.identifier == destination;
       if (!isSameDestination) {
-        _requireFree(kind, destination, exceptId: id);
+        _requireFree(kind, provider, destination, exceptId: id);
         _db.execute(
           'UPDATE beneficiary_destinations SET archived_at = ?, updated_at = ? '
           'WHERE beneficiary_id = ? AND archived_at IS NULL',
@@ -238,7 +238,12 @@ class BeneficiaryBook {
           'This beneficiary isn\'t archived.',
         );
       }
-      _requireFree(current.kind, current.identifier, exceptId: id);
+      _requireFree(
+        current.kind,
+        current.provider,
+        current.identifier,
+        exceptId: id,
+      );
       final at = _timestamp();
       _db.execute(
         'UPDATE beneficiaries SET archived_at = NULL, updated_at = ? '
@@ -273,9 +278,11 @@ class BeneficiaryBook {
     );
   }
 
-  /// A number belongs to one person, whichever provider it was saved under.
+  /// A number belongs to one person, whichever provider it was saved under. An
+  /// account number is different: two banks can each have the same one.
   void _requireFree(
     DestinationKind kind,
+    String provider,
     String identifier, {
     String? exceptId,
   }) {
@@ -285,8 +292,15 @@ class BeneficiaryBook {
       JOIN beneficiaries b ON b.id = d.beneficiary_id
       WHERE d.archived_at IS NULL AND d.kind = ? AND d.identifier = ?
         AND d.beneficiary_id IS NOT ?
+        AND (d.kind <> ? OR d.provider = ?)
       ''',
-      [kind.wire, identifier, exceptId],
+      [
+        kind.wire,
+        identifier,
+        exceptId,
+        DestinationKind.bankAccount.wire,
+        provider,
+      ],
     );
     if (rows.isNotEmpty) {
       throw BeneficiaryException(

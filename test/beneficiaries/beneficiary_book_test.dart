@@ -73,6 +73,44 @@ void main() {
       expect(mobileWalletProviders, contains('Airtel Money'));
     });
 
+    test('offers ten banks, none of them a wallet', () {
+      expect(bankProviders, hasLength(10));
+      expect(bankProviders.toSet(), hasLength(10));
+      expect(bankProviders.first, 'Bank of Kigali');
+      expect(
+        bankProviders.toSet().intersection(mobileWalletProviders.toSet()),
+        isEmpty,
+      );
+    });
+
+    test('a bank account number is digits, without its spacing', () {
+      String? account(String input) =>
+          normalizeDestination(DestinationKind.bankAccount, input);
+
+      expect(account('000 4012-345 67'), '000401234567');
+      expect(account('12345'), '12345');
+      expect(account('1234'), isNull);
+      expect(account('123456789012345678901'), isNull);
+      expect(account('12AB5678'), isNull);
+      expect(account(''), isNull);
+    });
+
+    test('an account number never reads as a phone number', () {
+      final account = Beneficiary(
+        id: 'id',
+        displayName: 'Annette',
+        partyType: PartyType.person,
+        kind: DestinationKind.bankAccount,
+        provider: 'Bank of Kigali',
+        identifier: '250788123456',
+        createdAt: DateTime(2026),
+      );
+
+      expect(account.displayDestination, '250788123456');
+      expect(account.destinationLabel, 'Bank of Kigali · 250788123456');
+      expect(formatDestination('250401234567'), '250401234567');
+    });
+
     test('formats a number for reading and leaves a code alone', () {
       expect(formatDestination('250788123456'), '+250 788 123 456');
       expect(formatDestination('12345'), '12345');
@@ -122,6 +160,78 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  group('saving a bank account', () {
+    String addAccount(String name, String bank, String number) => add(
+      name,
+      kind: DestinationKind.bankAccount,
+      provider: bank,
+      identifier: number,
+    );
+
+    test('keeps the bank and the account number', () {
+      final saved = book.byId(
+        addAccount('Annette', 'BPR Bank', '4012 345 678'),
+      );
+
+      expect(saved.kind, DestinationKind.bankAccount);
+      expect(saved.provider, 'BPR Bank');
+      expect(saved.identifier, '4012345678');
+      expect(saved.destinationLabel, 'BPR Bank · 4012345678');
+    });
+
+    test('the same number can be at two banks, for two people', () {
+      addAccount('Annette', 'BPR Bank', '4012345678');
+      addAccount('Eric', 'Bank of Kigali', '4012345678');
+
+      expect(book.active(), hasLength(2));
+    });
+
+    test('the same number at the same bank is refused', () {
+      addAccount('Annette', 'BPR Bank', '4012345678');
+
+      expect(
+        () => addAccount('Eric', 'BPR Bank', '4012345678'),
+        throwsA(
+          isA<BeneficiaryException>().having(
+            (error) => error.code,
+            'code',
+            BeneficiaryErrorCode.duplicateDestination,
+          ),
+        ),
+      );
+    });
+
+    test('a phone number stays with one person, whichever provider', () {
+      add('Annette');
+
+      expect(
+        () => add('Eric', provider: 'Airtel Money'),
+        throwsA(isA<BeneficiaryException>()),
+      );
+    });
+
+    test('can be found by its number', () {
+      addAccount('Annette', 'BPR Bank', '4012345678');
+
+      expect(book.active(search: '012345').single.displayName, 'Annette');
+    });
+
+    test('a person can move from a phone number to a bank account', () {
+      final id = add('Annette');
+
+      book.update(
+        id: id,
+        name: 'Annette',
+        partyType: PartyType.person,
+        kind: DestinationKind.bankAccount,
+        provider: 'Equity Bank',
+        identifier: '4012345678',
+      );
+
+      expect(book.byId(id).destinationLabel, 'Equity Bank · 4012345678');
     });
   });
 

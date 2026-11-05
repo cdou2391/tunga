@@ -33,9 +33,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
     text: widget.beneficiary?.displayName,
   );
   late final _identifier = TextEditingController(
-    text: widget.beneficiary == null
-        ? null
-        : formatDestination(widget.beneficiary!.identifier),
+    text: widget.beneficiary?.displayDestination,
   );
   late final _nickname = TextEditingController(
     text: widget.beneficiary?.nickname,
@@ -49,6 +47,39 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
   bool _saving = false;
 
   bool get _isEditing => widget.beneficiary != null;
+
+  /// A bank is paid into an account, and a wallet by phone or merchant code, so
+  /// choosing one of these fields keeps the other one possible.
+  void _chooseProvider(String provider) {
+    final isBank = bankProviders.contains(provider);
+    setState(() {
+      _provider = provider;
+      if (isBank != (_kind == DestinationKind.bankAccount)) {
+        _changeKind(
+          isBank ? DestinationKind.bankAccount : DestinationKind.phone,
+        );
+      }
+    });
+  }
+
+  void _chooseKind(DestinationKind kind) {
+    if (kind == _kind) return;
+    setState(() {
+      _changeKind(kind);
+      final isBankAccount = kind == DestinationKind.bankAccount;
+      if (isBankAccount != bankProviders.contains(_provider)) {
+        _provider = isBankAccount
+            ? bankProviders.first
+            : supportedPaymentProvider;
+      }
+    });
+  }
+
+  /// What was typed was for the other kind, so it doesn't carry over.
+  void _changeKind(DestinationKind kind) {
+    _kind = kind;
+    _identifier.clear();
+  }
 
   @override
   void dispose() {
@@ -169,7 +200,6 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
   @override
   Widget build(BuildContext context) {
     const gap = SizedBox(height: RangaSpacing.screen);
-    final isPhone = _kind == DestinationKind.phone;
     return MenuBackGuard(
       menus: [_typeMenu, _providerMenu, _kindMenu],
       child: Scaffold(
@@ -217,11 +247,15 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
                   menuController: _providerMenu,
                   value: _provider,
                   entries: {
-                    for (final provider in mobileWalletProviders)
+                    for (final provider in {
+                      ...mobileWalletProviders,
+                      ...bankProviders,
+                      _provider,
+                    })
                       provider: provider,
                   },
                   onSelected: (value) {
-                    if (value != null) setState(() => _provider = value);
+                    if (value != null) _chooseProvider(value);
                   },
                 ),
                 gap,
@@ -233,7 +267,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
                     for (final kind in DestinationKind.values) kind: kind.label,
                   },
                   onSelected: (value) {
-                    if (value != null) setState(() => _kind = value);
+                    if (value != null) _chooseKind(value);
                   },
                 ),
                 gap,
@@ -241,16 +275,24 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
                   // The keyboard and rules change with the kind.
                   key: ValueKey(_kind),
                   controller: _identifier,
-                  keyboardType: isPhone
+                  keyboardType: _kind == DestinationKind.phone
                       ? TextInputType.phone
                       : TextInputType.number,
                   textInputAction: TextInputAction.next,
-                  decoration: InputDecoration(labelText: _kind.label),
+                  decoration: InputDecoration(
+                    labelText: _kind == DestinationKind.bankAccount
+                        ? 'Account number'
+                        : _kind.label,
+                  ),
                   validator: (value) =>
                       normalizeDestination(_kind, value ?? '') == null
-                      ? isPhone
-                            ? 'Enter a Rwandan mobile number, such as 0788 123 456.'
-                            : 'Enter the code, using digits only.'
+                      ? switch (_kind) {
+                          DestinationKind.phone => 'Enter a Rwandan mobile number, such as 0788 123 456.',
+                          DestinationKind.bankAccount =>
+                            'Enter the account number, using digits only.',
+                          DestinationKind.merchantCode =>
+                            'Enter the code, using digits only.',
+                        }
                       : null,
                 ),
                 gap,

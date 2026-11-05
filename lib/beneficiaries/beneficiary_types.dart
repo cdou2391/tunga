@@ -11,10 +11,10 @@ enum PartyType {
       values.firstWhere((type) => type.wire == wire);
 }
 
-/// How a beneficiary can be paid. The database also allows bank accounts, which
-/// Ranga can't pay yet.
+/// How a beneficiary can be paid.
 enum DestinationKind {
   phone('PHONE', 'Phone number'),
+  bankAccount('BANK_ACCOUNT', 'Bank account'),
   merchantCode('MERCHANT_CODE', 'Merchant code');
 
   const DestinationKind(this.wire, this.label);
@@ -76,8 +76,13 @@ class Beneficiary {
   /// Up to two initials from the name, such as `AM` for `Annette Mukamana`.
   String get initials => initialsOf(displayName);
 
+  /// The destination for reading. Only a phone number gets a phone's layout.
+  String get displayDestination => kind == DestinationKind.phone
+      ? formatDestination(identifier)
+      : identifier;
+
   /// Where the money goes, such as `MTN MoMo · +250 788 123 456`.
-  String get destinationLabel => '$provider · ${formatDestination(identifier)}';
+  String get destinationLabel => '$provider · $displayDestination';
 }
 
 /// Up to two initials from a name, such as `AM` for `Annette Mukamana`.
@@ -115,12 +120,21 @@ String? normalizeDestination(DestinationKind kind, String input) =>
       DestinationKind.phone => normalizeRwandaPhone(input),
       DestinationKind.merchantCode =>
         RegExp(r'^\d+$').hasMatch(input.trim()) ? input.trim() : null,
+      DestinationKind.bankAccount => _normalizeBankAccount(input),
     };
+
+/// A bank account number as digits only. Banks use different lengths, so this
+/// only rules out what can't be an account number.
+String? _normalizeBankAccount(String input) {
+  final digits = input.replaceAll(RegExp(r'[\s\-]'), '');
+  return RegExp(r'^\d{5,20}$').hasMatch(digits) ? digits : null;
+}
 
 /// A stored destination for display. A stored Rwandan number reads as
 /// `+250 788 123 456`, and anything else stays as it is.
 String formatDestination(String identifier) {
-  final phone = RegExp(r'^250(\d{3})(\d{3})(\d{3})$').firstMatch(identifier);
+  final phone = RegExp(r'^250(7[2389]\d)(\d{3})(\d{3})$')
+      .firstMatch(identifier);
   return phone == null
       ? identifier
       : '+250 ${phone.group(1)} ${phone.group(2)} ${phone.group(3)}';

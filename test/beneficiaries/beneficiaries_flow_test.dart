@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/beneficiaries/beneficiaries_screen.dart';
+import 'package:ranga/beneficiaries/beneficiary_form_screen.dart';
 import 'package:ranga/beneficiaries/beneficiary_types.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
@@ -70,6 +71,105 @@ void main() {
 
     expect(find.text('Annette'), findsOneWidget);
     expect(find.text('MTN MoMo · +250 788 123 456'), findsOneWidget);
+  });
+
+  group('a bank account', () {
+    Future<void> openForm(WidgetTester tester) async {
+      await pump(tester, BeneficiariesScreen(ledger: ledger));
+      await tester.tap(find.text('Add your first beneficiary'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pay to'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bank account').last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Provider lists the wallets and banks together', (
+      tester,
+    ) async {
+      await pump(tester, BeneficiaryFormScreen(ledger: ledger));
+
+      await tester.tap(find.text('Provider'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Airtel Money'), findsOneWidget);
+      for (final name in ['Bank of Kigali', 'BPR Bank', 'Equity Bank']) {
+        expect(find.text(name), findsOneWidget, reason: name);
+      }
+    });
+
+    testWidgets('choosing a bank sets Pay to, and a wallet sets it back', (
+      tester,
+    ) async {
+      await pump(tester, BeneficiaryFormScreen(ledger: ledger));
+      expect(field('Phone number'), findsOneWidget);
+
+      await tester.tap(find.text('Provider'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('BPR Bank').last);
+      await tester.pumpAndSettle();
+      expect(field('Account number'), findsOneWidget);
+      expect(find.text('Bank account'), findsOneWidget);
+
+      await tester.tap(find.text('Provider'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('MTN MoMo').last);
+      await tester.pumpAndSettle();
+      expect(field('Phone number'), findsOneWidget);
+    });
+
+    testWidgets('picks a bank from Provider, and saves', (tester) async {
+      await openForm(tester);
+
+      // Choosing Bank account can't stay on a wallet.
+      expect(find.text('Bank of Kigali'), findsOneWidget);
+      expect(find.text('MTN MoMo'), findsNothing);
+
+      await tester.tap(find.text('Provider'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Equity Bank').last);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(field('Name'), 'Annette');
+      await tester.enterText(field('Account number'), '4012 345 678');
+      await tapSave(tester, 'Add beneficiary');
+
+      final saved = ledger.beneficiaries.active().single;
+      expect(saved.kind, DestinationKind.bankAccount);
+      expect(saved.provider, 'Equity Bank');
+      expect(saved.identifier, '4012345678');
+      expect(find.text('Equity Bank · 4012345678'), findsOneWidget);
+    });
+
+    testWidgets('the form rejects what can\'t be an account', (tester) async {
+      await openForm(tester);
+      await tester.enterText(field('Name'), 'Annette');
+      await tester.enterText(field('Account number'), '12');
+      await tapSave(tester, 'Add beneficiary');
+
+      expect(
+        find.text('Enter the account number, using digits only.'),
+        findsOneWidget,
+      );
+      expect(ledger.beneficiaries.active(), isEmpty);
+    });
+
+    testWidgets('going back to a phone number offers the wallets', (
+      tester,
+    ) async {
+      await openForm(tester);
+      await tester.enterText(field('Account number'), '4012345678');
+
+      await tester.tap(find.text('Pay to'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Phone number').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Provider'), findsOneWidget);
+      expect(find.text('MTN MoMo'), findsOneWidget);
+      // What was typed for the account doesn't carry over.
+      expect(find.text('4012345678'), findsNothing);
+    });
   });
 
   testWidgets('the form rejects an invalid number', (tester) async {

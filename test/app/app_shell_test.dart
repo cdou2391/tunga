@@ -25,7 +25,7 @@ void main() {
     WidgetTester tester, {
     double textScale = 1,
     double width = 360,
-    double height = 780,
+    double height = 1000,
   }) async {
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;

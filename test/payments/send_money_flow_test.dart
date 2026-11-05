@@ -8,6 +8,7 @@ import 'package:ranga/payments/payment_orchestrator.dart';
 import 'package:ranga/payments/payment_rail.dart';
 import 'package:ranga/payments/payment_status.dart';
 import 'package:ranga/payments/rails/ussd_rail.dart';
+import 'package:ranga/payments/send_channel.dart';
 import 'package:ranga/payments/send_money_screen.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 import 'package:ranga/transactions/activity_labels.dart';
@@ -56,8 +57,9 @@ void main() {
     WidgetTester tester, {
     Widget? screen,
     double textScale = 1,
+    double height = 1000,
   }) async {
-    tester.view.physicalSize = const Size(360, 780);
+    tester.view.physicalSize = Size(360, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -100,6 +102,19 @@ void main() {
     await press(tester, number);
     await press(tester, amount);
     await tapButton(tester, 'Continue');
+  }
+
+  String? selectedChannel(WidgetTester tester) {
+    for (final channel in SendChannel.values) {
+      final isSelected = find.ancestor(
+        of: find.text(channel.label),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Semantics && widget.properties.selected == true,
+        ),
+      );
+      if (isSelected.evaluate().isNotEmpty) return channel.label;
+    }
+    return null;
   }
 
   Future<void> throughToResult(WidgetTester tester) async {
@@ -194,8 +209,12 @@ void main() {
       // Once on the chip, and once as the amount.
       expect(find.text('25,000'), findsNWidgets(2));
       expect(
-        find.byWidgetPredicate(
-          (widget) => widget is Semantics && widget.properties.selected == true,
+        find.ancestor(
+          of: find.text('25,000').last,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics && widget.properties.selected == true,
+          ),
         ),
         findsOneWidget,
       );
@@ -269,13 +288,129 @@ void main() {
     });
 
     testWidgets('fits a compact phone', (tester) async {
-      await pump(tester);
+      await pump(tester, height: 780);
 
       expect(tester.takeException(), isNull);
       expect(
         tester.getBottomLeft(find.text('Continue')).dy,
         lessThanOrEqualTo(780),
       );
+    });
+  });
+
+  group('Momo and eKash', () {
+    testWidgets('only sending money can be chosen, and Momo comes first', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      expect(find.text('Send money'), findsOneWidget);
+      expect(find.text('Pay a bill'), findsOneWidget);
+      expect(find.text('Buy'), findsOneWidget);
+      expect(selectedChannel(tester), 'Momo');
+    });
+
+    testWidgets('a complete number picks the channel that reaches it', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      await press(tester, '0728123456');
+      expect(selectedChannel(tester), 'eKash');
+    });
+
+    testWidgets('an MTN number can\'t go through eKash', (tester) async {
+      await pump(tester);
+      await press(tester, '0788123456');
+      expect(selectedChannel(tester), 'Momo');
+      await press(tester, '5000');
+
+      await tester.tap(find.text('eKash'));
+      await tester.pumpAndSettle();
+      await tapButton(tester, 'Continue');
+
+      expect(find.text(SendChannel.ekash.mismatch), findsOneWidget);
+      expect(find.text('Review payment'), findsNothing);
+    });
+
+    testWidgets('an Airtel number can\'t go through Momo', (tester) async {
+      await pump(tester);
+      await press(tester, '0728123456');
+      await press(tester, '5000');
+
+      await tester.tap(find.text('Momo'));
+      await tester.pumpAndSettle();
+      await tapButton(tester, 'Continue');
+      expect(find.text(SendChannel.momo.mismatch), findsOneWidget);
+
+      await tester.tap(find.text('eKash'));
+      await tester.pumpAndSettle();
+      expect(find.text(SendChannel.momo.mismatch), findsNothing);
+      await tapButton(tester, 'Continue');
+      expect(find.text('Review payment'), findsOneWidget);
+    });
+  });
+
+  group('Buy', () {
+    testWidgets('types a merchant code, and dials it', (tester) async {
+      await pump(tester);
+      await tapButton(tester, 'Buy');
+
+      expect(find.text('Momo'), findsNothing);
+      expect(find.text('Merchant code'), findsOneWidget);
+      expect(find.text('Enter code'), findsOneWidget);
+
+      await press(tester, '000123');
+      expect(find.text('000123'), findsOneWidget);
+      await pressKey(tester, 'next');
+      await press(tester, '500');
+      await tapButton(tester, 'Continue');
+
+      expect(find.text('*182*8*1*000123*500#'), findsOneWidget);
+
+      await tapButton(tester, 'Confirm & continue');
+
+      expect(dialer.opened, ['*182*8*1*000123*500#']);
+      expect(find.text('Merchant code'), findsOneWidget);
+    });
+
+    testWidgets('needs a code', (tester) async {
+      await pump(tester);
+      await tapButton(tester, 'Buy');
+      await pressKey(tester, 'next');
+
+      expect(
+        find.text('Enter the merchant code, using digits only.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('going back to Send money drops the code', (tester) async {
+      await pump(tester);
+      await tapButton(tester, 'Buy');
+      await press(tester, '12345');
+
+      await tapButton(tester, 'Send money');
+
+      expect(find.text('12345'), findsNothing);
+      expect(find.text('07X XXX XXXX'), findsOneWidget);
+      expect(selectedChannel(tester), 'Momo');
+    });
+
+    testWidgets('Pay a bill can\'t be chosen yet', (tester) async {
+      await pump(tester);
+
+      await tapButton(tester, 'Pay a bill');
+
+      expect(find.text('Momo'), findsOneWidget);
+      expect(find.text('07X XXX XXXX'), findsOneWidget);
+    });
+
+    testWidgets('fits a compact phone', (tester) async {
+      await pump(tester, height: 780);
+      await tapButton(tester, 'Buy');
+
+      expect(tester.takeException(), isNull);
     });
   });
 
@@ -292,7 +427,7 @@ void main() {
       expect(find.text('Airtel Money'), findsOneWidget);
       expect(find.text('MoMo'), findsOneWidget);
       expect(find.text('Balance RWF 100,000'), findsOneWidget);
-      expect(find.text('MTN MoMo via USSD'), findsOneWidget);
+      expect(find.text('eKash via USSD'), findsOneWidget);
       expect(find.text('*182*1*2*0728123456*5000#'), findsOneWidget);
       expect(find.text('Uncategorized'), findsOneWidget);
       expect(find.text('Edit details'), findsOneWidget);
@@ -625,7 +760,37 @@ void main() {
       expect(find.text('0728'), findsOneWidget);
     });
 
-    testWidgets('a merchant says it can\'t be paid yet', (tester) async {
+    testWidgets('a bank account pays through eKash', (tester) async {
+      ledger.beneficiaries.add(
+        name: 'Annette',
+        partyType: PartyType.person,
+        kind: DestinationKind.bankAccount,
+        provider: 'BPR Bank',
+        identifier: '4012345678',
+      );
+      await pump(tester);
+      await tapButton(tester, 'Saved');
+      await tester.tap(find.text('Annette'));
+      await tester.pumpAndSettle();
+      expect(selectedChannel(tester), 'eKash');
+
+      await press(tester, '5000');
+      await tapButton(tester, 'Continue');
+
+      expect(find.text('Review payment'), findsOneWidget);
+      expect(find.text('BPR Bank • 4012345678'), findsOneWidget);
+      expect(find.text('eKash via USSD'), findsOneWidget);
+      expect(find.text('*182*1*2*4012345678*5000#'), findsOneWidget);
+      expect(find.text('RWF 5,020'), findsOneWidget);
+
+      await tapButton(tester, 'Confirm & continue');
+
+      expect(dialer.opened, ['*182*1*2*4012345678*5000#']);
+      expect(find.text('Account number'), findsOneWidget);
+      expect(find.text('4012345678'), findsOneWidget);
+    });
+
+    testWidgets('a saved merchant pays through Buy', (tester) async {
       final shop = ledger.beneficiaries.add(
         name: 'Shop',
         partyType: PartyType.business,
@@ -645,8 +810,11 @@ void main() {
       await press(tester, '2000');
       await tapButton(tester, 'Continue');
 
-      expect(find.textContaining('merchant codes'), findsOneWidget);
-      expect(find.text('Review payment'), findsNothing);
+      expect(find.text('Review payment'), findsOneWidget);
+      expect(find.text('*182*8*1*12345*2000#'), findsOneWidget);
+      // MTN's table doesn't cover merchants, so Ranga doesn't guess.
+      expect(find.text('Not known'), findsOneWidget);
+      expect(find.text('Total before fees'), findsOneWidget);
     });
 
     testWidgets('without payments, Send money looks unavailable', (
@@ -663,7 +831,7 @@ void main() {
   });
 
   testWidgets('every step fits a compact phone at large text', (tester) async {
-    await pump(tester, textScale: 2);
+    await pump(tester, textScale: 2, height: 780);
     expect(tester.takeException(), isNull);
 
     await fillIn(tester);

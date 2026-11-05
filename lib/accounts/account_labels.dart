@@ -4,6 +4,21 @@ import '../ledger/ledger_types.dart';
 
 const List<String> mobileWalletProviders = ['MTN MoMo', 'Airtel Money'];
 
+/// Rwanda's main banks. Bank of Kigali and BPR are the two largest, and the rest
+/// are in no particular order, because no ranking of them was found.
+const List<String> bankProviders = [
+  'Bank of Kigali',
+  'BPR Bank',
+  'I&M Bank',
+  'Equity Bank',
+  'Ecobank',
+  'Access Bank',
+  'GT Bank',
+  'NCBA Bank',
+  'Bank of Africa',
+  'Zigama CSS',
+];
+
 /// The wallet provider Ranga plans to support for payments first.
 const String supportedPaymentProvider = 'MTN MoMo';
 
