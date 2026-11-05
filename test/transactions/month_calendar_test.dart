@@ -40,8 +40,12 @@ void main() {
 
   tearDown(() => database.dispose());
 
-  Future<void> pump(WidgetTester tester, {double textScale = 1}) async {
-    tester.view.physicalSize = const Size(360, 780);
+  Future<void> pump(
+    WidgetTester tester, {
+    double textScale = 1,
+    double height = 1400,
+  }) async {
+    tester.view.physicalSize = Size(360, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -77,7 +81,7 @@ void main() {
     await tap(tester, day(number));
   }
 
-  testWidgets('opens on this whole month, with today in view', (tester) async {
+  testWidgets('opens on this whole month', (tester) async {
     await pump(tester);
 
     expect(find.text('November 2026'), findsOneWidget);
@@ -85,10 +89,21 @@ void main() {
     expect(find.text('On the 3rd'), findsOneWidget);
     expect(find.text('On the 1st'), findsOneWidget);
     expect(find.text('In October'), findsNothing);
+  });
 
-    final today = tester.getCenter(day(20)).dx;
-    expect(today, greaterThan(100));
-    expect(today, lessThan(260));
+  testWidgets('days sit under their own weekday', (tester) async {
+    await pump(tester);
+
+    // 1 November 2026 is a Sunday, and 5 November a Thursday.
+    final sunday = tester.getCenter(find.text('Sun')).dx;
+    final thursday = tester.getCenter(find.text('Thu')).dx;
+    expect(tester.getCenter(day(1)).dx, moreOrLessEquals(sunday));
+    expect(tester.getCenter(day(5)).dx, moreOrLessEquals(thursday));
+    expect(tester.getCenter(day(8)).dx, moreOrLessEquals(sunday));
+    expect(
+      tester.getCenter(day(8)).dy,
+      greaterThan(tester.getCenter(day(1)).dy),
+    );
   });
 
   testWidgets('every day of the month is there', (tester) async {
@@ -208,7 +223,7 @@ void main() {
   });
 
   testWidgets('fits a compact phone at large text', (tester) async {
-    await pump(tester, textScale: 2);
+    await pump(tester, textScale: 2, height: 780);
 
     expect(tester.takeException(), isNull);
     await tapDay(tester, 3);

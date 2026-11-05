@@ -31,7 +31,7 @@ const List<String> _monthNames = [
 String formatMonth(DateTime month) =>
     '${_monthNames[month.month - 1]} ${month.year}';
 
-/// The days of one month in a strip that scrolls sideways, with arrows to move
+/// Every day of one month in a grid, Sunday to Saturday, with arrows to move
 /// between months. Days after [today] can't be chosen, because nothing has
 /// happened on them yet.
 class MonthCalendar extends StatelessWidget {
@@ -55,15 +55,33 @@ class MonthCalendar extends StatelessWidget {
   final VoidCallback? onNext;
   final ValueChanged<DateTime> onDayTap;
 
+  /// The month's days in weeks, with null for the days around them.
+  List<List<DateTime?>> _weeks() {
+    final count = DateTime(month.year, month.month + 1, 0).day;
+    final cells = <DateTime?>[
+      for (var blank = 0; blank < month.weekday % 7; blank++) null,
+      for (var number = 1; number <= count; number++)
+        DateTime(month.year, month.month, number),
+    ];
+    while (cells.length % 7 != 0) {
+      cells.add(null);
+    }
+    return [
+      for (var start = 0; start < cells.length; start += 7)
+        cells.sublist(start, start + 7),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           RangaSpacing.base,
           RangaSpacing.fine,
           RangaSpacing.base,
-          12,
+          RangaSpacing.base,
         ),
         child: Column(
           children: [
@@ -78,8 +96,9 @@ class MonthCalendar extends StatelessWidget {
                   child: Text(
                     formatMonth(month),
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
+                    style: text.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -89,93 +108,44 @@ class MonthCalendar extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: RangaSpacing.fine),
-            // A new month starts again from its own position.
-            _DayStrip(
-              key: ValueKey(month),
-              month: month,
-              today: today,
-              selectedDay: selectedDay,
-              onDayTap: onDayTap,
+            Row(
+              children: [
+                for (final name in _dayNames)
+                  Expanded(
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          style: text.bodySmall?.copyWith(
+                            color: RangaColors.secondaryText,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
+            const SizedBox(height: RangaSpacing.fine),
+            for (final week in _weeks())
+              Row(
+                children: [
+                  for (final day in week)
+                    Expanded(
+                      child: day == null
+                          ? const SizedBox.shrink()
+                          : _Day(
+                              day: day,
+                              today: today,
+                              selectedDay: selectedDay,
+                              onTap: onDayTap,
+                            ),
+                    ),
+                ],
+              ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _DayStrip extends StatefulWidget {
-  const _DayStrip({
-    super.key,
-    required this.month,
-    required this.today,
-    required this.selectedDay,
-    required this.onDayTap,
-  });
-
-  final DateTime month;
-  final DateTime today;
-  final DateTime? selectedDay;
-  final ValueChanged<DateTime> onDayTap;
-
-  @override
-  State<_DayStrip> createState() => _DayStripState();
-}
-
-class _DayStripState extends State<_DayStrip> {
-  // Narrow enough that a part of the next day shows, a hint to swipe.
-  static const double _dayWidth = 48;
-
-  final _scroll = ScrollController();
-
-  bool get _isThisMonth =>
-      widget.month.year == widget.today.year &&
-      widget.month.month == widget.today.month;
-
-  @override
-  void initState() {
-    super.initState();
-    // This month opens with today in the middle, and an older one at its start.
-    if (_isThisMonth) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!_scroll.hasClients) return;
-        final position = _scroll.position;
-        final middle =
-            (widget.today.day - 1) * _dayWidth -
-            (position.viewportDimension - _dayWidth) / 2;
-        _scroll.jumpTo(middle.clamp(0, position.maxScrollExtent));
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final month = widget.month;
-    final days = DateTime(month.year, month.month + 1, 0).day;
-    return SingleChildScrollView(
-      controller: _scroll,
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var number = 1; number <= days; number++)
-            SizedBox(
-              width: _dayWidth,
-              child: _Day(
-                day: DateTime(month.year, month.month, number),
-                today: widget.today,
-                selectedDay: widget.selectedDay,
-                onTap: widget.onDayTap,
-              ),
-            ),
-        ],
       ),
     );
   }
@@ -196,8 +166,6 @@ class _Day extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final name = _dayNames[day.weekday % 7];
     final isSelected = day == selectedDay;
     final isToday = day == today;
     final isFuture = day.isAfter(today);
@@ -210,61 +178,44 @@ class _Day extends StatelessWidget {
       button: true,
       enabled: !isFuture,
       selected: isSelected,
-      label: '$name ${day.day} ${_monthNames[day.month - 1]}',
+      label:
+          '${_dayNames[day.weekday % 7]} ${day.day} '
+          '${_monthNames[day.month - 1]}',
       excludeSemantics: true,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
-        child: Column(
-          children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                name,
-                maxLines: 1,
-                style: text.bodySmall?.copyWith(
-                  color: isSelected || isToday
-                      ? RangaColors.text
-                      : RangaColors.secondaryText,
-                  fontWeight: isSelected || isToday ? FontWeight.w700 : null,
-                ),
-              ),
-            ),
-            const SizedBox(height: RangaSpacing.fine),
-            Material(
-              color: isSelected
-                  ? RangaColors.darkEvergreen
-                  : isFuture
-                  ? Colors.transparent
-                  : RangaColors.iconTint,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(RangaSpacing.base + 2),
-                side: isToday && !isSelected
-                    ? const BorderSide(color: RangaColors.primary)
-                    : BorderSide.none,
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: isFuture ? null : () => onTap(day),
-                child: SizedBox(
-                  height: 44,
-                  width: double.infinity,
-                  child: Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '${day.day}',
-                        maxLines: 1,
-                        style: text.titleSmall?.copyWith(
-                          color: numberColor,
-                          fontWeight: isSelected ? FontWeight.w700 : null,
-                        ),
-                      ),
+        padding: const EdgeInsets.all(2),
+        child: Material(
+          color: isSelected
+              ? RangaColors.darkEvergreen
+              : isFuture
+              ? Colors.transparent
+              : RangaColors.iconTint,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(RangaSpacing.base + 2),
+            side: isToday && !isSelected
+                ? const BorderSide(color: RangaColors.primary)
+                : BorderSide.none,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: isFuture ? null : () => onTap(day),
+            child: SizedBox(
+              height: 40,
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '${day.day}',
+                    maxLines: 1,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: numberColor,
+                      fontWeight: isSelected ? FontWeight.w700 : null,
                     ),
                   ),
                 ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
