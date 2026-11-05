@@ -42,6 +42,11 @@ class Ledger {
        _newId = newId ?? const Uuid().v7,
        _newReference = makeReference ?? newReference;
 
+  /// Called inside the database transaction when a reversal leaves nothing of a
+  /// payment's transaction, wherever the reversal came from. It takes the
+  /// payment's id, so the payment can't go on saying it completed.
+  void Function(String paymentIntentId)? onPaymentReversed;
+
   final Database _db;
   final DateTime Function() _now;
   final String Function() _newId;
@@ -1069,6 +1074,7 @@ class Ledger {
     final entries = _entriesOf(transactionId);
     final reversed = _reversedSoFar(transactionId);
     final List<_NewEntry> corrections;
+    final bool clearsTheRest;
 
     if (entries.length == 2) {
       final total = entries.first.amountMinor.abs();
@@ -1086,6 +1092,7 @@ class Ledger {
           'Only $remaining of this transaction remains to reverse.',
         );
       }
+      clearsTheRest = amount == remaining;
       corrections = [
         for (final entry in entries)
           _NewEntry(
@@ -1108,6 +1115,7 @@ class Ledger {
           'This transaction has already been reversed.',
         );
       }
+      clearsTheRest = true;
       corrections = [
         for (final entry in entries)
           _NewEntry(
@@ -1119,7 +1127,7 @@ class Ledger {
       ];
     }
 
-    return _post(
+    final id = _post(
       type: type,
       occurredAt: occurredAt,
       note: note,
@@ -1127,6 +1135,12 @@ class Ledger {
       idempotencyKey: idempotencyKey,
       entries: corrections,
     );
+    final intentId = original['payment_intent_id'] as String?;
+    // A refund doesn't count: the payment did happen, and money came back.
+    if (type == TransactionType.reversal && clearsTheRest && intentId != null) {
+      onPaymentReversed?.call(intentId);
+    }
+    return id;
   });
 
   /// The positive amount already reversed, across all linked corrections.

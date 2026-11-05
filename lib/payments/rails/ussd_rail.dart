@@ -92,6 +92,17 @@ class UssdRail extends PaymentRail {
   );
 
   @override
+  int? feeFor(
+    PaymentRequest request, {
+    required String provider,
+    required String currency,
+  }) => _profileFor(provider)?.feeFor(
+    kind: request.destinationKind,
+    identifier: request.destinationIdentifier,
+    amount: request.amountMinor,
+  );
+
+  @override
   Future<SendResult> send(
     PaymentIntent intent, {
     required int attemptNumber,

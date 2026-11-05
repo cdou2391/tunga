@@ -369,6 +369,58 @@ void main() {
       expect(ledger.balanceOf(wallet), 100000);
     });
 
+    test(
+      'a wrong answer can be corrected, once, keeping the history',
+      () async {
+        for (final report in [
+          payments.reportFailed,
+          payments.reportCancelled,
+        ]) {
+          final before = ledger.balanceOf(wallet);
+          final intent = create();
+          await payments.send(intent.id);
+          report(intent.id);
+          expect(payments.didNotGo().map((p) => p.id), contains(intent.id));
+
+          final corrected = payments.reportCompleted(intent.id);
+
+          expect(corrected.status, PaymentStatus.userReportedCompleted);
+          expect(ledger.balanceOf(wallet), before - 5000);
+          expect(transactionsFor(intent.id), 1);
+          expect(posted(intent.id).evidence, TransactionEvidence.userReported);
+          expect(
+            payments.didNotGo().map((p) => p.id),
+            isNot(contains(intent.id)),
+          );
+          expect(history(intent.id).last, 'USER_REPORTED_COMPLETED');
+          expect(
+            history(intent.id),
+            anyOf(contains('FAILED'), contains('CANCELLED')),
+          );
+        }
+        expect(ledger.integrityProblems(), isEmpty);
+      },
+    );
+
+    test('a payment that never started can\'t be reported as paid', () async {
+      handoff.result = const SendResult(SendOutcome.failed);
+      final intent = create();
+      await payments.send(intent.id);
+
+      expect(
+        () => payments.reportCompleted(intent.id),
+        throwsA(
+          isA<PaymentException>().having(
+            (error) => error.code,
+            'code',
+            PaymentErrorCode.invalidChange,
+          ),
+        ),
+      );
+      expect(ledger.balanceOf(wallet), 100000);
+      expect(transactionsFor(intent.id), 0);
+    });
+
     test('paying your own account posts a transfer, not spending', () async {
       final savings = ledger.createAccount(
         name: 'Savings',
@@ -410,6 +462,98 @@ void main() {
       expect(ledger.balanceOf(wallet), 100000);
       expect(transactionsFor(intent.id), 1);
       expect(ledger.correctionsOf(posted(intent.id).id), hasLength(1));
+    });
+
+    test('reversing all of it from the receipt reverses the payment', () async {
+      final intent = create(from: request(fee: 100));
+      await payments.send(intent.id);
+      payments.reportCompleted(intent.id);
+
+      ledger.reverse(
+        transactionId: posted(intent.id).id,
+        idempotencyKey: 'receipt',
+      );
+
+      expect(payments.get(intent.id).status, PaymentStatus.reversed);
+      expect(history(intent.id).last, 'REVERSED');
+      expect(ledger.balanceOf(wallet), 100000);
+      expect(ledger.integrityProblems(), isEmpty);
+    });
+
+    test('a partial reversal only changes the status at the end', () async {
+      final intent = create();
+      await payments.send(intent.id);
+      payments.reportCompleted(intent.id);
+      final transaction = posted(intent.id).id;
+
+      ledger.reverse(
+        transactionId: transaction,
+        amountMinor: 2000,
+        idempotencyKey: 'part',
+      );
+      expect(
+        payments.get(intent.id).status,
+        PaymentStatus.userReportedCompleted,
+      );
+
+      ledger.reverse(transactionId: transaction, idempotencyKey: 'rest');
+      expect(payments.get(intent.id).status, PaymentStatus.reversed);
+    });
+
+    test('a refund leaves the payment as it was', () async {
+      final intent = create();
+      await payments.send(intent.id);
+      payments.reportCompleted(intent.id);
+
+      ledger.refund(
+        transactionId: posted(intent.id).id,
+        idempotencyKey: 'refund',
+      );
+
+      expect(
+        payments.get(intent.id).status,
+        PaymentStatus.userReportedCompleted,
+      );
+    });
+
+    test(
+      'a failure reported after a partial reversal reverses the rest',
+      () async {
+        final intent = create();
+        await payments.send(intent.id);
+        payments.reportCompleted(intent.id);
+        ledger.reverse(
+          transactionId: posted(intent.id).id,
+          amountMinor: 2000,
+          idempotencyKey: 'part',
+        );
+
+        payments.applyProviderUpdate(
+          intent.id,
+          const ProviderUpdate(ProviderState.failed),
+        );
+
+        expect(payments.get(intent.id).status, PaymentStatus.reversed);
+        expect(ledger.balanceOf(wallet), 100000);
+        // One move to REVERSED, not one from each side.
+        expect(history(intent.id).where((s) => s == 'REVERSED'), hasLength(1));
+      },
+    );
+
+    test('nothing else is left to overrule once it\'s reversed', () async {
+      final intent = create();
+      await payments.send(intent.id);
+      payments.reportCompleted(intent.id);
+      ledger.reverse(
+        transactionId: posted(intent.id).id,
+        idempotencyKey: 'receipt',
+      );
+
+      expect(
+        () => payments.reportCompleted(intent.id),
+        throwsA(isA<PaymentException>()),
+      );
+      expect(ledger.balanceOf(wallet), 100000);
     });
   });
 

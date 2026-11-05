@@ -153,6 +153,7 @@ class PaymentPreview {
     required this.currency,
     required this.method,
     this.action,
+    this.feeMinor,
   });
 
   final String provider;
@@ -163,6 +164,9 @@ class PaymentPreview {
 
   /// What the rail will do, such as the USSD code it will dial.
   final String? action;
+
+  /// What the provider will charge, or null if that isn't known.
+  final int? feeMinor;
 }
 
 /// One way of moving money, such as USSD or a provider's API.
@@ -188,6 +192,14 @@ abstract class PaymentRail {
 
   /// What this rail will do, in words a person can check before confirming.
   String? describeAction(
+    PaymentRequest request, {
+    required String provider,
+    required String currency,
+  }) => null;
+
+  /// What the provider will charge on top of the amount, or null if this rail
+  /// can't say. Zero means there's certainly no fee.
+  int? feeFor(
     PaymentRequest request, {
     required String provider,
     required String currency,

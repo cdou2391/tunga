@@ -253,7 +253,7 @@ void main() {
       await tapButton(tester, 'Confirm & continue');
       await tapButton(tester, 'Yes, it went through');
 
-      expect(ledger.balanceOf(second), 6000);
+      expect(ledger.balanceOf(second), 5980);
     });
 
     testWidgets('only offers accounts that can pay', (tester) async {
@@ -287,8 +287,7 @@ void main() {
 
       expect(find.text('Review payment'), findsOneWidget);
       expect(find.byType(BackButton), findsOneWidget);
-      // Once as the amount, and once as the total.
-      expect(find.text('RWF 5,000'), findsNWidgets(2));
+      expect(find.text('RWF 5,000'), findsOneWidget);
       expect(find.text('+250 728 123 456'), findsOneWidget);
       expect(find.text('Airtel Money'), findsOneWidget);
       expect(find.text('MoMo'), findsOneWidget);
@@ -297,12 +296,13 @@ void main() {
       expect(find.text('*182*1*2*0728123456*5000#'), findsOneWidget);
       expect(find.text('Uncategorized'), findsOneWidget);
       expect(find.text('Edit details'), findsOneWidget);
-      // Ranga can't see the provider's fee, so it never claims there's none.
-      expect(find.text('Not known'), findsOneWidget);
-      expect(find.text('RWF 0'), findsNothing);
-      expect(find.text('Total before fees'), findsOneWidget);
+      // MTN charges a flat 20 to send to another provider.
+      expect(find.text('RWF 20'), findsOneWidget);
+      expect(find.text('Total'), findsOneWidget);
+      expect(find.text('RWF 5,020'), findsOneWidget);
+      expect(find.text('Not known'), findsNothing);
       await tester.scrollUntilVisible(
-        find.textContaining('may charge a fee'),
+        find.textContaining('published prices'),
         100,
         scrollable: find.byType(Scrollable).last,
       );
@@ -403,7 +403,7 @@ void main() {
 
       expect(find.text('Payment recorded'), findsOneWidget);
       expect(find.text('Yes, it went through'), findsNothing);
-      expect(ledger.balanceOf(wallet), 95000);
+      expect(ledger.balanceOf(wallet), 94980);
       final item = ledger.activities(accountId: wallet).first;
       expect(item.evidence, TransactionEvidence.userReported);
       expect(item.origin, TransactionOrigin.initiated);
@@ -423,6 +423,40 @@ void main() {
       expect(find.text('Payment cancelled'), findsOneWidget);
       expect(ledger.balanceOf(wallet), 100000);
       expect(find.text('Dial again'), findsNothing);
+    });
+
+    testWidgets('a wrong answer can be corrected after asking', (tester) async {
+      await throughToResult(tester);
+      await tapButton(tester, 'No, it failed');
+      expect(ledger.balanceOf(wallet), 100000);
+
+      await tapButton(tester, 'It did go through');
+      expect(find.text('Record it as paid?'), findsOneWidget);
+      expect(find.textContaining('RWF 5,020'), findsOneWidget);
+      await tester.tap(find.text('Go back'));
+      await tester.pumpAndSettle();
+      expect(ledger.balanceOf(wallet), 100000);
+      expect(find.text('It didn\'t go through'), findsOneWidget);
+
+      await tapButton(tester, 'It did go through');
+      await tester.tap(find.text('Record it'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Payment recorded'), findsOneWidget);
+      expect(find.text('It did go through'), findsNothing);
+      expect(ledger.balanceOf(wallet), 94980);
+    });
+
+    testWidgets('a cancelled answer can be corrected too', (tester) async {
+      await throughToResult(tester);
+      await tapButton(tester, 'I cancelled it');
+
+      await tapButton(tester, 'It did go through');
+      await tester.tap(find.text('Record it'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Payment recorded'), findsOneWidget);
+      expect(ledger.balanceOf(wallet), 94980);
     });
 
     testWidgets('dialling again after a report warns about paying twice', (
@@ -489,7 +523,7 @@ void main() {
       await tapButton(tester, 'Done');
 
       expect(find.textContaining('needs your answer'), findsNothing);
-      expect(ledger.balanceOf(wallet), 95000);
+      expect(ledger.balanceOf(wallet), 94980);
     });
   });
 

@@ -29,7 +29,8 @@ enum PaymentStatus {
 
 /// Every allowed change. A later message or provider report can overrule a
 /// failed or cancelled payment, because it is stronger evidence that the money
-/// moved than the earlier result was that it didn't.
+/// moved than the earlier result was that it didn't. The person can overrule
+/// their own answer too, if they tapped the wrong one.
 const Map<PaymentStatus, Set<PaymentStatus>> _allowed = {
   PaymentStatus.initiationRequested: {
     PaymentStatus.submitted,
@@ -66,10 +67,12 @@ const Map<PaymentStatus, Set<PaymentStatus>> _allowed = {
   PaymentStatus.completed: {PaymentStatus.reversed},
   PaymentStatus.failed: {
     PaymentStatus.initiationRequested,
+    PaymentStatus.userReportedCompleted,
     PaymentStatus.confirmedByMessage,
     PaymentStatus.completed,
   },
   PaymentStatus.cancelled: {
+    PaymentStatus.userReportedCompleted,
     PaymentStatus.confirmedByMessage,
     PaymentStatus.completed,
   },

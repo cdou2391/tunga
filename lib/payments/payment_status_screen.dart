@@ -62,6 +62,38 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
 
+  /// Corrects an earlier answer. It changes the balance, so it asks first.
+  Future<void> _correctToCompleted() async {
+    final intent = _intent;
+    final total = formatMoney(
+      intent.amountMinor + (intent.knownFeeMinor ?? 0),
+      intent.currency,
+    );
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Record it as paid?'),
+        content: Text(
+          'This takes $total off your balance. Your earlier answer stays in '
+          'this payment\'s history.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Go back'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Record it'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      _report(widget.payments.reportCompleted);
+    }
+  }
+
   Future<void> _retry({required bool mayHaveGone}) async {
     if (_busy) return;
     if (mayHaveGone) {
@@ -161,6 +193,15 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                       label: 'Amount',
                       value: formatMoney(intent.amountMinor, intent.currency),
                     ),
+                    if (intent.knownFeeMinor != null)
+                      DetailRow(
+                        icon: Icons.receipt_long_outlined,
+                        label: 'Fee',
+                        value: formatMoney(
+                          intent.knownFeeMinor!,
+                          intent.currency,
+                        ),
+                      ),
                     if (intent.recipientName != null)
                       DetailRow(
                         icon: Icons.person_outline,
@@ -193,6 +234,10 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
       onPressed: () => Navigator.of(context).pop(),
       child: const Text('Done'),
     );
+    Widget didGo() => OutlinedButton(
+      onPressed: _correctToCompleted,
+      child: const Text('It did go through'),
+    );
     switch (intent.status) {
       case PaymentStatus.submitted:
       case PaymentStatus.awaitingConfirmation:
@@ -213,25 +258,24 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
           ),
         ];
       case PaymentStatus.failed:
+        final mayHaveGone = !widget.payments.lastAttemptCertainlyFailed(
+          intent.id,
+        );
         return [
           FilledButton(
-            onPressed: _busy
-                ? null
-                : () => _retry(
-                    mayHaveGone: !widget.payments.lastAttemptCertainlyFailed(
-                      intent.id,
-                    ),
-                  ),
+            onPressed: _busy ? null : () => _retry(mayHaveGone: mayHaveGone),
             child: const Text('Dial again'),
           ),
           gap,
+          if (mayHaveGone) ...[didGo(), gap],
           done(),
         ];
+      case PaymentStatus.cancelled:
+        return [didGo(), gap, done()];
       case PaymentStatus.initiationRequested:
       case PaymentStatus.userReportedCompleted:
       case PaymentStatus.confirmedByMessage:
       case PaymentStatus.completed:
-      case PaymentStatus.cancelled:
       case PaymentStatus.expired:
       case PaymentStatus.reversed:
         return [done()];

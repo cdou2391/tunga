@@ -202,13 +202,59 @@ void main() {
 
       expect(find.text('Waiting for your answer'), findsOneWidget);
       expect(find.text('Annette'), findsOneWidget);
-      expect(find.text('- RWF 5,000'), findsOneWidget);
+      expect(find.text('- RWF 5,100'), findsOneWidget);
       expect(find.text('RWF 5,000'), findsNothing);
 
       await tester.tap(find.text('Annette'));
       await tester.pumpAndSettle();
 
       expect(find.text('Did the payment go through?'), findsOneWidget);
+    });
+
+    testWidgets('a failed payment shows, moves no money, and can be fixed', (
+      tester,
+    ) async {
+      final payments = orchestrator();
+      await startPayment(tester, payments);
+      payments.reportFailed(payments.waiting().single.id);
+      await pump(tester, ActivitiesScreen(ledger: ledger, payments: payments));
+
+      expect(find.text('Failed'), findsOneWidget);
+      expect(find.text('Annette'), findsOneWidget);
+      expect(find.text('RWF 5,000'), findsOneWidget);
+      expect(find.text('- RWF 5,000'), findsNothing);
+      expect(ledger.balanceOf(wallet), 100000);
+
+      await tester.tap(find.text('Annette'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('It did go through'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Record it'));
+      await tester.pumpAndSettle();
+      expect(ledger.balanceOf(wallet), 94900);
+
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Failed'), findsNothing);
+      expect(find.text('- RWF 5,100'), findsWidgets);
+    });
+
+    testWidgets('a cancelled payment shows, and follows the filters', (
+      tester,
+    ) async {
+      final payments = orchestrator();
+      await startPayment(tester, payments);
+      payments.reportCancelled(payments.waiting().single.id);
+      await pump(tester, ActivitiesScreen(ledger: ledger, payments: payments));
+
+      expect(find.text('Cancelled'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Income'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Income'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cancelled'), findsNothing);
     });
 
     testWidgets('a waiting payment follows the filters', (tester) async {

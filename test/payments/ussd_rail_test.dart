@@ -69,6 +69,55 @@ void main() {
     });
   });
 
+  group('MTN MoMo fees', () {
+    int? fee(String identifier, int amount) => mtnMoMoProfile.feeFor(
+      kind: DestinationKind.phone,
+      identifier: identifier,
+      amount: amount,
+    );
+
+    test('to an MTN number follow the bands, at both edges of each', () {
+      const expected = {
+        1: 20,
+        1000: 20,
+        1001: 100,
+        10000: 100,
+        10001: 250,
+        150000: 250,
+        150001: 1500,
+        2000000: 1500,
+        2000001: 3000,
+        5000000: 3000,
+        5000001: 5000,
+        10000000: 5000,
+      };
+      expected.forEach((amount, value) {
+        expect(fee('250788123456', amount), value, reason: '$amount');
+      });
+    });
+
+    test('to another provider are 20 at any amount', () {
+      for (final amount in [1, 1001, 150001, 5000001, 10000000]) {
+        expect(fee('250728123456', amount), 20, reason: '$amount');
+      }
+    });
+
+    test('are unknown, not zero, where the prices stop or nothing can go', () {
+      expect(fee('250788123456', 10000001), isNull);
+      expect(fee('250728123456', 10000001), isNull);
+      expect(fee('250788123456', 0), isNull);
+      expect(fee('250758123456', 5000), isNull);
+      expect(
+        mtnMoMoProfile.feeFor(
+          kind: DestinationKind.merchantCode,
+          identifier: '12345',
+          amount: 5000,
+        ),
+        isNull,
+      );
+    });
+  });
+
   group('the rail', () {
     late _FakeDialer dialer;
     late UssdRail rail;
@@ -187,7 +236,63 @@ void main() {
       expect(ledger.balanceOf(wallet), 100000);
 
       payments.reportCompleted(intent.id);
-      expect(ledger.balanceOf(wallet), 95000);
+      expect(ledger.balanceOf(wallet), 94980);
+    });
+
+    test('the fee is previewed, saved, and posted as a fee', () async {
+      final request = PaymentRequest(
+        sourceAccountId: wallet,
+        destinationKind: DestinationKind.phone,
+        destinationIdentifier: '250788123456',
+        amountMinor: 5000,
+      );
+
+      expect(payments.preview(request).feeMinor, 100);
+
+      final intent = payments.create(request, clientKey: 'fee');
+      expect(intent.knownFeeMinor, 100);
+
+      await payments.send(intent.id);
+      payments.returnedFromRail(intent.id);
+      payments.reportCompleted(intent.id);
+
+      expect(ledger.balanceOf(wallet), 94900);
+      expect(
+        ledger
+            .activities()
+            .first
+            .lines
+            .where((line) => line.isFee)
+            .single
+            .amountMinor,
+        -100,
+      );
+      expect(ledger.integrityProblems(), isEmpty);
+    });
+
+    test('a fee someone already knows wins over the prices', () {
+      final request = PaymentRequest(
+        sourceAccountId: wallet,
+        destinationKind: DestinationKind.phone,
+        destinationIdentifier: '250788123456',
+        amountMinor: 5000,
+        knownFeeMinor: 0,
+      );
+
+      expect(payments.preview(request).feeMinor, 0);
+      expect(payments.create(request, clientKey: 'known').knownFeeMinor, 0);
+    });
+
+    test('an amount above the prices has an unknown fee', () {
+      final request = PaymentRequest(
+        sourceAccountId: wallet,
+        destinationKind: DestinationKind.phone,
+        destinationIdentifier: '250788123456',
+        amountMinor: 10000001,
+      );
+
+      expect(payments.preview(request).feeMinor, isNull);
+      expect(payments.create(request, clientKey: 'big').knownFeeMinor, isNull);
     });
 
     test('a dialer that can\'t open is a certain failure', () async {

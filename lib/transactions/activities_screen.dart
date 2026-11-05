@@ -8,6 +8,7 @@ import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/payment_rail.dart';
+import '../payments/payment_status.dart';
 import '../payments/payment_status_screen.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/detail_rows.dart';
@@ -32,7 +33,7 @@ const Map<String, Set<TransactionType>> _typeFilters = {
   },
 };
 
-/// One line in the list: a posted transaction, or a payment still waiting.
+/// One line in the list: a posted transaction, or a payment that hasn't posted.
 class _Entry {
   const _Entry(this.occurredAt, this.build);
 
@@ -40,7 +41,8 @@ class _Entry {
   final Widget Function() build;
 }
 
-/// The history of every transaction, and the payments waiting for an answer.
+/// The history of every transaction, and the payments that didn't post: those
+/// waiting for an answer, and those that failed or were cancelled.
 class ActivitiesScreen extends StatefulWidget {
   const ActivitiesScreen({
     super.key,
@@ -55,7 +57,7 @@ class ActivitiesScreen extends StatefulWidget {
 
   final Ledger ledger;
 
-  /// Lists payments waiting for an answer, when given.
+  /// Lists payments that didn't post, when given.
   final PaymentOrchestrator? payments;
 
   /// The account to start filtered to.
@@ -87,6 +89,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   AccountPeriod _period = AccountPeriod.allTime;
   List<ActivityItem> _items = const [];
   List<PaymentIntent> _waiting = const [];
+  List<PaymentIntent> _didNotGo = const [];
   Map<String, MoneyFlow> _summary = const {};
   bool _hasMore = false;
 
@@ -132,7 +135,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     );
   }
 
-  bool _waitingMatches(PaymentIntent payment) {
+  bool _paymentMatches(PaymentIntent payment) {
     final now = widget.now();
     final term = _search.text.trim().toLowerCase();
     if (_typeFilter != _all && _typeFilter != 'Payments') return false;
@@ -156,7 +159,10 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     _items = _fetch(0);
     _hasMore = _items.length == _pageSize;
     _waiting = (widget.payments?.waiting() ?? const <PaymentIntent>[])
-        .where(_waitingMatches)
+        .where(_paymentMatches)
+        .toList();
+    _didNotGo = (widget.payments?.didNotGo() ?? const <PaymentIntent>[])
+        .where(_paymentMatches)
         .toList();
     _summary = summarizeActivity(
       widget.ledger.activities(
@@ -289,7 +295,34 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
             subtitle: formatActivityWhen(payment.createdAt, now),
             status: 'Waiting for your answer',
             isWarning: true,
-            amount: '- ${formatMoney(payment.amountMinor, payment.currency)}',
+            // With the fee, as it will be once it posts.
+            amount:
+                '- ${formatMoney(payment.amountMinor + (payment.knownFeeMinor ?? 0), payment.currency)}',
+            isPositive: false,
+            onTap: () => _push(
+              PaymentStatusScreen(
+                payments: widget.payments!,
+                intentId: payment.id,
+              ),
+            ),
+          ),
+        ),
+      for (final payment in _didNotGo)
+        _Entry(
+          payment.createdAt,
+          () => ActivityTile(
+            icon: payment.status == PaymentStatus.failed
+                ? Icons.error_outline
+                : Icons.cancel_outlined,
+            title:
+                payment.recipientName ??
+                formatDestination(payment.destinationIdentifier),
+            subtitle: formatActivityWhen(payment.createdAt, now),
+            status: payment.status == PaymentStatus.failed
+                ? 'Failed'
+                : 'Cancelled',
+            // No sign, because no money moved.
+            amount: formatMoney(payment.amountMinor, payment.currency),
             isPositive: false,
             onTap: () => _push(
               PaymentStatusScreen(

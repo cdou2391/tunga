@@ -88,6 +88,10 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
     );
     const gap = SizedBox(height: RangaSpacing.base);
     final amount = formatMoney(request.amountMinor, preview.currency);
+    final fee = preview.feeMinor;
+    final feeNote = fee == null
+        ? '${preview.provider} may charge a fee.'
+        : 'The fee comes from ${preview.provider}\'s published prices.';
     return Scaffold(
       appBar: AppBar(
         leadingWidth: 64,
@@ -192,9 +196,20 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
               subtitle: preview.action,
             ),
             gap,
-            _ValueRow(label: 'Fees', value: 'Not known'),
+            _ValueRow(
+              label: 'Fees',
+              value: fee == null
+                  ? 'Not known'
+                  : formatMoney(fee, preview.currency),
+            ),
             gap,
-            _ValueRow(label: 'Total before fees', value: amount, isTotal: true),
+            _ValueRow(
+              label: fee == null ? 'Total before fees' : 'Total',
+              value: fee == null
+                  ? amount
+                  : formatMoney(request.amountMinor + fee, preview.currency),
+              isTotal: true,
+            ),
             gap,
             _ValueRow(label: 'Category', value: _categoryName()),
             const SizedBox(height: RangaSpacing.base + 4),
@@ -211,7 +226,7 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
                   child: Text(
                     'The payment will be initiated through USSD and final '
                     'completion depends on provider confirmation. '
-                    '${preview.provider} may charge a fee. You enter your PIN '
+                    '$feeNote You enter your PIN '
                     'in ${preview.provider}\'s prompt, and Ranga never sees it.',
                     style: text.bodySmall?.copyWith(
                       color: RangaColors.secondaryText,

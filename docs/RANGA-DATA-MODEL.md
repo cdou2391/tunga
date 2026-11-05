@@ -233,6 +233,7 @@ Amounts are signed. Internal accounts are in italics.
 **Corrections and fees**
 
 - **Reversals and refunds** are new transactions linked to the original, and both stay visible. Partial amounts are allowed, up to what remains unreversed.
+- **A fee known in advance** comes from the rail, such as the provider's published prices on a USSD profile. It's saved on the payment when it's confirmed and posts with it, so changing the prices later never rewrites an earlier payment. If the rail can't say, the fee stays unknown rather than zero.
 - **A fee learned after posting** becomes a separate `FEE` transaction with `related_transaction_id` set, because posted transactions are sealed.
 - **Changing a category** moves the internal entry and writes to `audit_log`. Tracked balances don't change.
 - **Changing a description, note, or date** updates the transaction and writes to `audit_log`.
@@ -371,10 +372,11 @@ END;
 | `SUBMITTED` or `AWAITING_CONFIRMATION` | `FAILED` or `CANCELLED` | User report, provider, or message | No |
 | `AWAITING_CONFIRMATION` or `FAILED` | `INITIATION_REQUESTED` | A retry, which becomes a new attempt | No |
 | `FAILED`, `CANCELLED`, or `EXPIRED` | `CONFIRMED_BY_MESSAGE` or `COMPLETED` | Stronger evidence that the money moved | **Yes** |
+| `FAILED` or `CANCELLED` | `USER_REPORTED_COMPLETED` | User corrects their answer; refused if the last attempt certainly failed | **Yes** |
 | `USER_REPORTED_COMPLETED` | `CONFIRMED_BY_MESSAGE` or `COMPLETED` | Stronger evidence arrives later | No; updates `evidence` only |
-| Any posted status | `REVERSED` | Reversal, or a message or provider shows it failed | Yes; a linked `REVERSAL` |
+| Any posted status | `REVERSED` | The whole transaction is reversed, from the payment or its receipt, or a message or provider shows it failed | Yes; a linked `REVERSAL` |
 
-Each change writes its status event, updates the intent, and posts any ledger entries in **one database transaction**. An intent can wait in `AWAITING_CONFIRMATION` indefinitely. `EXPIRED` is reserved for future provider integrations.
+A partial reversal or a refund leaves the status as it is, because the payment did happen. Each change writes its status event, updates the intent, and posts any ledger entries in **one database transaction**. An intent can wait in `AWAITING_CONFIRMATION` indefinitely. `EXPIRED` is reserved for future provider integrations.
 
 ### 5.3 Payment rules
 

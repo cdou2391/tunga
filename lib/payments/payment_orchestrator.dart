@@ -37,7 +37,9 @@ class PaymentOrchestrator {
     DateTime Function()? now,
     String Function()? newId,
   }) : _now = now ?? DateTime.now,
-       _newId = newId ?? const Uuid().v7;
+       _newId = newId ?? const Uuid().v7 {
+    _ledger.onPaymentReversed = _reversedInLedger;
+  }
 
   final Database _db;
   final Ledger _ledger;
@@ -61,6 +63,9 @@ class PaymentOrchestrator {
         provider: provider,
         currency: currency,
       ),
+      feeMinor:
+          request.knownFeeMinor ??
+          rail.feeFor(request, provider: provider, currency: currency),
     );
   }
 
@@ -95,7 +100,7 @@ class PaymentOrchestrator {
         );
         if (existing.isNotEmpty) return get(existing.first['id'] as String);
 
-        final (provider, currency, _) = _validated(request);
+        final (provider, currency, rail) = _validated(request);
 
         final id = _newId();
         final at = _timestamp();
@@ -121,7 +126,8 @@ class PaymentOrchestrator {
             request.destinationAccountId,
             request.amountMinor,
             currency,
-            request.knownFeeMinor,
+            request.knownFeeMinor ??
+                rail.feeFor(request, provider: provider, currency: currency),
             request.categoryId,
             request.note,
             clientKey,
@@ -159,6 +165,17 @@ class PaymentOrchestrator {
           PaymentStatus.submitted.wire,
           PaymentStatus.awaitingConfirmation.wire,
         ],
+      )
+      .map(_intentFrom)
+      .toList();
+
+  /// Payments that ended without moving money, newest first. The person may
+  /// still need them, to dial again or to correct their answer.
+  List<PaymentIntent> didNotGo() => _db
+      .select(
+        'SELECT * FROM payment_intents WHERE status IN (?, ?) '
+        'ORDER BY created_at DESC, id DESC',
+        [PaymentStatus.failed.wire, PaymentStatus.cancelled.wire],
       )
       .map(_intentFrom)
       .toList();
@@ -326,10 +343,20 @@ class PaymentOrchestrator {
       });
 
   /// The person says the money went. This posts to the ledger, labelled as
-  /// their report, dated when it was last sent unless they say otherwise.
+  /// their report, dated when it was last sent unless they say otherwise. It
+  /// also corrects an earlier answer that it failed or was cancelled, which
+  /// stays in the history. It's refused if the code never opened, because then
+  /// the money can't have gone.
   PaymentIntent reportCompleted(String id, {DateTime? occurredAt}) =>
       _ledger.atomically(() {
         final intent = get(id);
+        if (intent.status == PaymentStatus.failed &&
+            lastAttemptCertainlyFailed(id)) {
+          throw const PaymentException(
+            PaymentErrorCode.invalidChange,
+            'This payment never started, so no money moved.',
+          );
+        }
         _settleAsCompleted(
           intent,
           PaymentStatus.userReportedCompleted,
@@ -392,6 +419,18 @@ class PaymentOrchestrator {
         );
         return get(id);
       });
+
+  /// The ledger reversed all of this payment's transaction, as from its receipt.
+  /// When the reversal came through [_reverse], the status has already moved.
+  void _reversedInLedger(String id) {
+    if (!get(id).status.isPosted) return;
+    _move(
+      id,
+      PaymentStatus.reversed,
+      evidence: StatusEvidence.user,
+      attemptId: _lastAttempt(id)?.id,
+    );
+  }
 
   /// Applies a provider's message. It settles a payment only if it matches
   /// exactly one on amount, destination, and time. Otherwise the person decides.
