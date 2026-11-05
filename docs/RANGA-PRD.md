@@ -809,6 +809,8 @@ Authorized aggregation, automated categorization, sync, household views, cross-a
 | DEC-022 | Ways of paying | **Decided:** a payment orchestrator with swappable rails. USSD first, then APIs and other institutions. |
 | DEC-023 | References | **Decided:** every transaction and payment has a short reference, such as `RNG-7K3F9Q2M`, including manual ones |
 | DEC-024 | Expenses and payments | **Decided:** all spending is a Payment, and who was paid is required. Transactions already saved as expenses stay as they are and read as payments. |
+| DEC-025 | Balance wording | **Decided:** screens say "Balance", not "Tracked balance". Balances still come from the ledger, not from a provider. |
+| DEC-026 | App lock | **Decided:** an optional fingerprint lock in Settings, off by default. It locks on opening and after one minute away, and falls back to the phone's PIN or pattern. |
 
 ---
 

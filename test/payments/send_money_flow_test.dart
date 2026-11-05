@@ -134,7 +134,7 @@ void main() {
       expect(find.text('From account'), findsOneWidget);
       expect(find.text('Category'), findsOneWidget);
       expect(find.text('MoMo'), findsOneWidget);
-      expect(find.text('Tracked balance RWF 100,000'), findsOneWidget);
+      expect(find.text('Balance RWF 100,000'), findsOneWidget);
       for (var digit = 0; digit <= 9; digit++) {
         expect(find.byKey(ValueKey('keypad-$digit')), findsOneWidget);
       }
@@ -247,7 +247,7 @@ void main() {
       await tester.tap(find.text('Second').last);
       await tester.pumpAndSettle();
 
-      expect(find.text('Tracked balance RWF 7,000'), findsOneWidget);
+      expect(find.text('Balance RWF 7,000'), findsOneWidget);
 
       await fillIn(tester, amount: '1000');
       await tapButton(tester, 'Confirm & continue');
@@ -291,7 +291,7 @@ void main() {
       expect(find.text('+250 728 123 456'), findsOneWidget);
       expect(find.text('Airtel Money'), findsOneWidget);
       expect(find.text('MoMo'), findsOneWidget);
-      expect(find.text('Tracked balance RWF 100,000'), findsOneWidget);
+      expect(find.text('Balance RWF 100,000'), findsOneWidget);
       expect(find.text('MTN MoMo via USSD'), findsOneWidget);
       expect(find.text('*182*1*2*0728123456*5000#'), findsOneWidget);
       expect(find.text('Uncategorized'), findsOneWidget);

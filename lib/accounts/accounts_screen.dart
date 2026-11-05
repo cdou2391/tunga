@@ -339,7 +339,7 @@ class _FeaturedAccountCard extends StatelessWidget {
                 button: true,
                 label:
                     '${account.name}${account.isFavorite ? ', favorite' : ''}, '
-                    '$subtitle, tracked balance $balance',
+                    '$subtitle, balance $balance',
                 excludeSemantics: true,
                 child: InkWell(
                   onTap: onTap,
@@ -448,7 +448,7 @@ class _AccountTile extends StatelessWidget {
           button: true,
           label:
               '${account.name}, $subtitle, '
-              '${account.kind == LedgerAccountKind.liability ? 'tracked amount owed' : 'tracked balance'} '
+              '${account.kind == LedgerAccountKind.liability ? 'amount owed' : 'balance'} '
               '$balance${account.isArchived ? ', archived' : ''}',
           excludeSemantics: true,
           child: InkWell(

@@ -7,6 +7,7 @@ import 'package:ranga/payments/payment_orchestrator.dart';
 import 'package:ranga/payments/payment_rail.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 
+import '../support/fake_app_lock.dart';
 import '../support/test_database.dart';
 
 void main() {
@@ -42,6 +43,7 @@ void main() {
               ledger,
               const RailRegistry([]),
             ),
+            appLock: unlockedAppLock(),
           ),
         ),
       ),
@@ -135,13 +137,25 @@ void main() {
     expect(find.textContaining('RWF'), findsNothing);
   });
 
+  testWidgets('More opens Settings, with the fingerprint switch', (
+    tester,
+  ) async {
+    await pump(tester);
+    await openTab(tester, 'More');
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fingerprint'), findsOneWidget);
+  });
+
   testWidgets('More opens Accounts and marks the rest unavailable', (
     tester,
   ) async {
     await pump(tester);
     await openTab(tester, 'More');
 
-    for (final label in ['Categories', 'Data export', 'Settings']) {
+    for (final label in ['Categories', 'Data export']) {
       final row = tester.widget<ListTile>(
         find.ancestor(of: find.text(label), matching: find.byType(ListTile)),
       );

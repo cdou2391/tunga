@@ -348,7 +348,7 @@ void main() {
       expect(ledger.netWorth(), {'RWF': 420000});
 
       await tapText(tester, 'Visa');
-      expect(find.text('Tracked amount owed'), findsOneWidget);
+      expect(find.text('Amount owed'), findsOneWidget);
 
       await tapText(tester, 'Archive account');
       expect(
@@ -369,7 +369,7 @@ void main() {
       await tapText(tester, 'Visa');
       await tapText(tester, 'Adjust balance');
 
-      expect(find.text('Amount owed'), findsOneWidget);
+      expect(find.text('Amount owed'), findsWidgets);
       await tester.enterText(find.byType(TextFormField), '75,000');
       await tapText(tester, 'Save');
 
@@ -586,7 +586,7 @@ void main() {
       );
 
       await tapText(tester, 'Alpha');
-      expect(find.text('Tracked balance'), findsOneWidget);
+      expect(find.text('Balance'), findsOneWidget);
     });
 
     testWidgets('never draws a chart without trend data', (tester) async {
@@ -664,7 +664,7 @@ void main() {
       await pumpScreen(tester);
       await tapText(tester, 'Bank');
 
-      expect(find.text('Tracked balance'), findsOneWidget);
+      expect(find.text('Balance'), findsOneWidget);
       expect(find.text('Opening balance'), findsOneWidget);
       expect(find.text('+ RWF 500,000'), findsOneWidget);
     });

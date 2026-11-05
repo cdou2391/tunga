@@ -435,7 +435,7 @@ Every transaction and payment has a short reference that a person can read, such
 | Activities | `transactions`, plus intents that aren't posted yet. A posted intent appears only as its transaction, so nothing shows twice. |
 | Activities amount | The entries on tracked accounts. Internal entries supply only the category label. |
 | Spending by category (post-MVP) | Entries on `EXPENSE` accounts. Transfers, opening balances, and adjustments never touch those accounts, so they are excluded automatically. |
-| Balance source label | "Tracked balance" for all MVP balances, because all of them are derived from the ledger. |
+| Balance source label | None on screen: the app says "Balance". All MVP balances are still derived from the ledger, so they aren't verified by a provider. |
 
 Queries run in repositories, never in widget `build()` methods.
 

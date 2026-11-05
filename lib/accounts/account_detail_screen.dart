@@ -453,9 +453,7 @@ class _BalanceCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    account.type.isLiability
-                        ? 'Tracked amount owed'
-                        : 'Tracked balance',
+                    account.type.isLiability ? 'Amount owed' : 'Balance',
                     style: text.bodySmall?.copyWith(color: muted),
                   ),
                   Text(

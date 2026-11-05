@@ -190,7 +190,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
 
   /// Ranga only knows what it has tracked, not what the wallet really holds.
   String _balanceLine(TrackedAccount account) =>
-      'Tracked balance ${formatMoney(account.balanceMinor, account.currency)}';
+      'Balance ${formatMoney(account.balanceMinor, account.currency)}';
 
   Future<void> _continue() async {
     final beneficiary = _beneficiary;

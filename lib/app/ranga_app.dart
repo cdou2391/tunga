@@ -7,15 +7,24 @@ import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/payment_rail.dart';
 import '../payments/rails/ussd_rail.dart';
+import '../security/app_lock.dart';
+import '../security/app_lock_gate.dart';
 import '../theme/ranga_theme.dart';
 import 'app_shell.dart';
 
 /// Opens the encrypted database, then shows the app.
 class RangaApp extends StatefulWidget {
-  const RangaApp({super.key, this.openDatabase = openDeviceDatabase});
+  const RangaApp({
+    super.key,
+    this.openDatabase = openDeviceDatabase,
+    this.appLock,
+  });
 
   /// How the database is opened. Tests can provide their own.
   final Future<Database> Function() openDatabase;
+
+  /// The app's lock. Tests can provide their own.
+  final AppLock? appLock;
 
   @override
   State<RangaApp> createState() => _RangaAppState();
@@ -23,6 +32,9 @@ class RangaApp extends StatefulWidget {
 
 class _RangaAppState extends State<RangaApp> {
   late final Future<Database> _database = widget.openDatabase();
+  late final AppLock _appLock =
+      widget.appLock ??
+      AppLock(auth: LocalDeviceAuth(), store: const SecureAppLockStore());
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +42,8 @@ class _RangaAppState extends State<RangaApp> {
       title: 'Ranga',
       debugShowCheckedModeBanner: false,
       theme: buildRangaTheme(),
+      // Above the navigator, so the lock covers every screen.
+      builder: (context, child) => AppLockGate(lock: _appLock, child: child!),
       home: FutureBuilder<Database>(
         future: _database,
         builder: (context, snapshot) {
@@ -49,6 +63,7 @@ class _RangaAppState extends State<RangaApp> {
               ledger,
               const RailRegistry([UssdRail(AndroidUssdDialer())]),
             ),
+            appLock: _appLock,
           );
         },
       ),

@@ -4,6 +4,7 @@ import 'package:ranga/app/ranga_app.dart';
 import 'package:ranga/data/database/app_database.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import 'support/fake_app_lock.dart';
 import 'support/test_database.dart';
 
 void main() {
@@ -11,7 +12,12 @@ void main() {
     final database = TestDatabase();
     addTearDown(database.dispose);
 
-    await tester.pumpWidget(RangaApp(openDatabase: () async => database.db));
+    await tester.pumpWidget(
+      RangaApp(
+        openDatabase: () async => database.db,
+        appLock: unlockedAppLock(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Pay'), findsNWidgets(2));
@@ -23,6 +29,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       RangaApp(
+        appLock: unlockedAppLock(),
         openDatabase: () =>
             Future<Database>.error(const DatabaseKeyException('missing key')),
       ),
@@ -37,6 +44,7 @@ void main() {
   testWidgets('newer data asks the person to update', (tester) async {
     await tester.pumpWidget(
       RangaApp(
+        appLock: unlockedAppLock(),
         openDatabase: () =>
             Future<Database>.error(const DatabaseOpenException('newer')),
       ),

@@ -4,14 +4,22 @@ import '../accounts/accounts_screen.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
+import '../security/app_lock.dart';
 import '../theme/ranga_theme.dart';
+import 'settings_screen.dart';
 
 /// The directory of secondary features.
 class MoreScreen extends StatelessWidget {
-  const MoreScreen({super.key, required this.ledger, required this.payments});
+  const MoreScreen({
+    super.key,
+    required this.ledger,
+    required this.payments,
+    required this.appLock,
+  });
 
   final Ledger ledger;
   final PaymentOrchestrator payments;
+  final AppLock appLock;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +69,20 @@ class MoreScreen extends StatelessWidget {
                       ),
                     ),
                   ),
+                  const Divider(),
+                  ListTile(
+                    leading: const Icon(
+                      Icons.settings_outlined,
+                      color: RangaColors.primary,
+                    ),
+                    title: const Text('Settings'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => SettingsScreen(appLock: appLock),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -79,8 +101,6 @@ class MoreScreen extends StatelessWidget {
                   _UnavailableRow(Icons.category_outlined, 'Categories'),
                   Divider(),
                   _UnavailableRow(Icons.file_upload_outlined, 'Data export'),
-                  Divider(),
-                  _UnavailableRow(Icons.settings_outlined, 'Settings'),
                 ],
               ),
             ),

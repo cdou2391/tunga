@@ -198,7 +198,7 @@ void main() {
     ) async {
       await pumpDetail(tester);
 
-      expect(find.text('Tracked balance'), findsOneWidget);
+      expect(find.text('Balance'), findsOneWidget);
       expect(find.text('Test Bank'), findsOneWidget);
       expect(find.text('Recent activity'), findsOneWidget);
     });

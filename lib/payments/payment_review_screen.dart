@@ -181,7 +181,7 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
               isDark: true,
               title: source.name,
               subtitle:
-                  'Tracked balance '
+                  'Balance '
                   '${formatMoney(source.balanceMinor, source.currency)}',
             ),
             gap,

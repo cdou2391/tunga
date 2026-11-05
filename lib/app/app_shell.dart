@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/send_money_screen.dart';
+import '../security/app_lock.dart';
 import '../transactions/activities_screen.dart';
 import 'more_screen.dart';
 import 'placeholder_screen.dart';
@@ -12,10 +13,16 @@ import 'placeholder_screen.dart';
 /// Each tab keeps its place when another is open. The app opens on Pay. Home and
 /// Insights are placeholders until they're built.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.ledger, required this.payments});
+  const AppShell({
+    super.key,
+    required this.ledger,
+    required this.payments,
+    required this.appLock,
+  });
 
   final Ledger ledger;
   final PaymentOrchestrator payments;
+  final AppLock appLock;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -78,7 +85,11 @@ class _AppShellState extends State<AppShell> {
               payments: widget.payments,
               refreshCount: _refreshCount,
             ),
-            MoreScreen(ledger: widget.ledger, payments: widget.payments),
+            MoreScreen(
+              ledger: widget.ledger,
+              payments: widget.payments,
+              appLock: widget.appLock,
+            ),
           ],
         ),
         bottomNavigationBar: Column(
