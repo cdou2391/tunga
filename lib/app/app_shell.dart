@@ -81,6 +81,7 @@ class _AppShellState extends State<AppShell> {
               heading: 'Insights are coming',
             ),
             ActivitiesScreen(
+              showsCalendar: true,
               ledger: widget.ledger,
               payments: widget.payments,
               refreshCount: _refreshCount,

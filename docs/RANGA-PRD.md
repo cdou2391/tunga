@@ -811,6 +811,7 @@ Authorized aggregation, automated categorization, sync, household views, cross-a
 | DEC-024 | Expenses and payments | **Decided:** all spending is a Payment, and who was paid is required. Transactions already saved as expenses stay as they are and read as payments. |
 | DEC-025 | Balance wording | **Decided:** screens say "Balance", not "Tracked balance". Balances still come from the ledger, not from a provider. |
 | DEC-026 | App lock | **Decided:** an optional fingerprint lock in Settings, off by default. It locks on opening and after one minute away, and falls back to the phone's PIN or pattern. |
+| DEC-027 | Activities calendar | **Decided:** Activities shows one month at a time, with a sideways strip of its days. Tapping a day shows that day, and the totals stay on the whole month. Search looks through every date. |
 
 ---
 

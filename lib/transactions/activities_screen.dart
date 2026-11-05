@@ -16,6 +16,7 @@ import '../widgets/ranga_dropdown_field.dart';
 import 'activity_labels.dart';
 import 'activity_summary.dart';
 import 'activity_tile.dart';
+import 'month_calendar.dart';
 import 'transaction_detail_screen.dart';
 
 const String _all = 'all';
@@ -50,6 +51,7 @@ class ActivitiesScreen extends StatefulWidget {
     this.payments,
     this.accountId,
     this.beneficiaryId,
+    this.showsCalendar = false,
     this.title = 'Activities',
     this.refreshCount = 0,
     this.now = DateTime.now,
@@ -65,6 +67,9 @@ class ActivitiesScreen extends StatefulWidget {
 
   /// The beneficiary to show only payments to.
   final String? beneficiaryId;
+
+  /// Whether to show one month or day at a time, with a calendar to choose it.
+  final bool showsCalendar;
 
   final String title;
 
@@ -87,6 +92,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   late String _accountFilter = widget.accountId ?? _all;
   String _typeFilter = _all;
   AccountPeriod _period = AccountPeriod.allTime;
+  late DateTime _month = DateTime(widget.now().year, widget.now().month);
+  DateTime? _selectedDay;
   List<ActivityItem> _items = const [];
   List<PaymentIntent> _waiting = const [];
   List<PaymentIntent> _didNotGo = const [];
@@ -117,18 +124,43 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   AccountPeriod get _summaryPeriod =>
       _period == AccountPeriod.allTime ? AccountPeriod.thisMonth : _period;
 
+  /// Search looks through every date, so the calendar steps aside for it.
+  bool get _usesCalendar => widget.showsCalendar && !_isSearching;
+
+  DateTime get _today {
+    final now = widget.now();
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  DateTime? get _from {
+    if (!_usesCalendar) return _period.from(widget.now());
+    return _selectedDay ?? _month;
+  }
+
+  DateTime? get _until {
+    if (!_usesCalendar) return _period.until(widget.now());
+    final day = _selectedDay;
+    return day == null
+        ? DateTime(_month.year, _month.month + 1)
+        : DateTime(day.year, day.month, day.day + 1);
+  }
+
+  bool get _isThisMonth {
+    final now = widget.now();
+    return _month.year == now.year && _month.month == now.month;
+  }
+
   bool get _hasFilters =>
       _accountFilter != (widget.accountId ?? _all) ||
       _period != AccountPeriod.allTime;
 
   List<ActivityItem> _fetch(int offset) {
-    final now = widget.now();
     return widget.ledger.activities(
       accountId: _accountId,
       beneficiaryId: widget.beneficiaryId,
       types: _typeFilters[_typeFilter],
-      from: _period.from(now),
-      until: _period.until(now),
+      from: _from,
+      until: _until,
       search: _search.text,
       limit: _pageSize,
       offset: offset,
@@ -136,13 +168,18 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   }
 
   bool _paymentMatches(PaymentIntent payment) {
-    final now = widget.now();
     final term = _search.text.trim().toLowerCase();
     if (_typeFilter != _all && _typeFilter != 'Payments') return false;
     if (_accountId != null && payment.sourceAccountId != _accountId) {
       return false;
     }
-    if (!_period.contains(payment.createdAt, now)) return false;
+    final created = payment.createdAt.toLocal();
+    final from = _from;
+    final until = _until;
+    if ((from != null && created.isBefore(from)) ||
+        (until != null && !created.isBefore(until))) {
+      return false;
+    }
     if (widget.beneficiaryId != null &&
         payment.beneficiaryId != widget.beneficiaryId) {
       return false;
@@ -168,8 +205,11 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       widget.ledger.activities(
         accountId: _accountId,
         beneficiaryId: widget.beneficiaryId,
-        from: _summaryPeriod.from(now),
-        until: _summaryPeriod.until(now),
+        // The whole month shown, even when one of its days is chosen.
+        from: _usesCalendar ? _month : _summaryPeriod.from(now),
+        until: _usesCalendar
+            ? DateTime(_month.year, _month.month + 1)
+            : _summaryPeriod.until(now),
       ),
       accountId: _accountId,
     );
@@ -194,11 +234,20 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   void _toggleSearch() {
     setState(() {
       _isSearching = !_isSearching;
-      if (!_isSearching) {
-        _search.clear();
-        _load();
-      }
+      if (!_isSearching) _search.clear();
+      _load();
     });
+  }
+
+  void _moveMonth(int months) {
+    _month = DateTime(_month.year, _month.month + months);
+    _selectedDay = null;
+    _reload();
+  }
+
+  void _tapDay(DateTime day) {
+    _selectedDay = day == _selectedDay ? null : day;
+    _reload();
   }
 
   Future<void> _openFilters() async {
@@ -236,25 +285,27 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                       setSheetState(() {});
                     },
                   ),
-                  const SizedBox(height: RangaSpacing.screen),
-                  Text('Period', style: text.labelLarge),
-                  const SizedBox(height: RangaSpacing.base),
-                  Wrap(
-                    spacing: RangaSpacing.base,
-                    runSpacing: RangaSpacing.base,
-                    children: [
-                      for (final period in AccountPeriod.values)
-                        _FilterChip(
-                          label: period.label,
-                          isSelected: period == _period,
-                          onTap: () {
-                            _period = period;
-                            _reload();
-                            setSheetState(() {});
-                          },
-                        ),
-                    ],
-                  ),
+                  if (!widget.showsCalendar) ...[
+                    const SizedBox(height: RangaSpacing.screen),
+                    Text('Period', style: text.labelLarge),
+                    const SizedBox(height: RangaSpacing.base),
+                    Wrap(
+                      spacing: RangaSpacing.base,
+                      runSpacing: RangaSpacing.base,
+                      children: [
+                        for (final period in AccountPeriod.values)
+                          _FilterChip(
+                            label: period.label,
+                            isSelected: period == _period,
+                            onTap: () {
+                              _period = period;
+                              _reload();
+                              setSheetState(() {});
+                            },
+                          ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: RangaSpacing.screen),
                   FilledButton(
                     onPressed: () => Navigator.of(context).pop(),
@@ -406,6 +457,17 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
               ),
               const SizedBox(height: RangaSpacing.base),
             ],
+            if (_usesCalendar) ...[
+              MonthCalendar(
+                month: _month,
+                today: _today,
+                selectedDay: _selectedDay,
+                onPrevious: () => _moveMonth(-1),
+                onNext: _isThisMonth ? null : () => _moveMonth(1),
+                onDayTap: _tapDay,
+              ),
+              const SizedBox(height: RangaSpacing.base + 4),
+            ],
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -426,7 +488,9 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
             ),
             const SizedBox(height: RangaSpacing.base + 4),
             _SummaryCard(
-              periodLabel: _summaryPeriod.label,
+              periodLabel: _usesCalendar && !_isThisMonth
+                  ? formatMonth(_month)
+                  : _summaryPeriod.label,
               summary: _summary,
               fallbackCurrency: _accounts.firstOrNull?.currency ?? 'RWF',
             ),
@@ -434,7 +498,9 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
               Padding(
                 padding: const EdgeInsets.all(RangaSpacing.screen * 2),
                 child: Text(
-                  'No transactions match these filters.',
+                  _usesCalendar
+                      ? 'No transactions.'
+                      : 'No transactions match these filters.',
                   textAlign: TextAlign.center,
                   style: text.bodyMedium?.copyWith(
                     color: RangaColors.secondaryText,
@@ -447,12 +513,16 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                   (entry) => ActivityDay.of(entry.occurredAt, now) == day,
                 )) ...[
                   const SizedBox(height: RangaSpacing.screen),
-                  Text(
-                    day.label,
-                    style: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                  // The calendar already says which earlier day this is.
+                  if (!(_usesCalendar &&
+                      _selectedDay != null &&
+                      day == ActivityDay.earlier))
+                    Text(
+                      day.label,
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
                   for (final entry in entries)
                     if (ActivityDay.of(entry.occurredAt, now) == day)
                       Padding(
