@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../accounts/accounts_screen.dart';
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/send_money_screen.dart';
 import '../transactions/activities_screen.dart';
 import 'more_screen.dart';
+import 'placeholder_screen.dart';
 
 /// The app's main tabs, with the bottom navigation bar.
 ///
-/// Each tab keeps its place when another is open. Home shows the accounts
-/// until the payments-first Home is built.
+/// Each tab keeps its place when another is open. The app opens on Pay. Home and
+/// Insights are placeholders until they're built.
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.ledger, required this.payments});
 
@@ -22,9 +22,9 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  static const int _homeIndex = 0;
+  static const int _payIndex = 1;
 
-  int _index = _homeIndex;
+  int _index = _payIndex;
 
   /// Goes up on every tab change, so a tab shows what other tabs changed.
   int _refreshCount = 0;
@@ -47,10 +47,10 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      // Back returns to Home before it leaves the app.
-      canPop: _index == _homeIndex,
+      // Back returns to Pay before it leaves the app.
+      canPop: _index == _payIndex,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _select(_homeIndex);
+        if (!didPop) _select(_payIndex);
       },
       child: Scaffold(
         // Each tab has its own scaffold, which makes room for the keyboard.
@@ -58,11 +58,26 @@ class _AppShellState extends State<AppShell> {
         body: IndexedStack(
           index: _index,
           children: [
-            AccountsScreen(ledger: widget.ledger, refreshCount: _refreshCount),
+            const PlaceholderScreen(
+              title: 'Home',
+              icon: Icons.home_outlined,
+              heading: 'Home is coming',
+              message:
+                  'For now, send money from Pay, and find your accounts in '
+                  'More.',
+            ),
             SendMoneyScreen(
               ledger: widget.ledger,
               payments: widget.payments,
               refreshCount: _refreshCount,
+            ),
+            const PlaceholderScreen(
+              title: 'Insights',
+              icon: Icons.bar_chart,
+              heading: 'Insights are coming',
+              message:
+                  'Ranga will show your spending and income here once this is '
+                  'built.',
             ),
             ActivitiesScreen(
               ledger: widget.ledger,
@@ -88,6 +103,11 @@ class _AppShellState extends State<AppShell> {
                   icon: Icon(Icons.send_outlined),
                   selectedIcon: Icon(Icons.send),
                   label: 'Pay',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.bar_chart_outlined),
+                  selectedIcon: Icon(Icons.bar_chart),
+                  label: 'Insights',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.schedule_outlined),

@@ -293,22 +293,30 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final appBar = AppBar(
-      leadingWidth: 64,
-      leading: Center(
-        child: BackButton(
-          style: IconButton.styleFrom(
-            backgroundColor: RangaColors.darkEvergreen,
-            foregroundColor: Colors.white,
-          ),
-        ),
-      ),
-      titleSpacing: 0,
-      title: Text(
-        'Pay',
-        style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-      ),
-    );
+    // Pay is the first screen, so as a tab there's nothing to go back to.
+    final appBar = widget.beneficiary == null
+        ? AppBar(
+            title: Text(
+              'Pay',
+              style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          )
+        : AppBar(
+            leadingWidth: 64,
+            leading: Center(
+              child: BackButton(
+                style: IconButton.styleFrom(
+                  backgroundColor: RangaColors.darkEvergreen,
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ),
+            titleSpacing: 0,
+            title: Text(
+              'Pay',
+              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          );
     if (_sources.isEmpty) {
       return Scaffold(
         appBar: appBar,
@@ -429,7 +437,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       ),
     );
     // Opened from a beneficiary, Back would otherwise lose what was typed. As a
-    // tab, Back goes Home and everything typed is kept.
+    // tab, Back leaves the screen and everything typed is kept.
     return widget.beneficiary == null
         ? screen
         : MenuBackGuard(menus: [_categoryMenu], child: screen);
@@ -811,8 +819,8 @@ class _NoSource extends StatelessWidget {
             ),
             const SizedBox(height: RangaSpacing.base),
             const Text(
-              'Ranga sends money from an MTN MoMo wallet in RWF. Add one from '
-              'Home.',
+              'Ranga sends money from an MTN MoMo wallet in RWF. Add one in '
+              'More, under Accounts.',
               textAlign: TextAlign.center,
             ),
           ],

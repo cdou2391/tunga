@@ -127,7 +127,6 @@ void main() {
       await pump(tester);
 
       expect(find.text('Pay'), findsOneWidget);
-      expect(find.byType(BackButton), findsOneWidget);
       expect(find.text('Amount / RWF'), findsOneWidget);
       for (final chip in ['5,000', '10,000', '25,000', '50,000']) {
         expect(find.text(chip), findsOneWidget);

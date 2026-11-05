@@ -187,7 +187,7 @@ The long-term mobile application shall provide five primary navigation destinati
 
 The **More** tab shall use an upward-pointing arrow icon, consistent with the approved design direction. Navigation icons shall always have visible labels.
 
-**MVP navigation:** Insights will be implemented after MVP. The implementation plan proposes four working destinations during MVP, adding Insights as a fifth once functional; if five tabs are required from day one, Insights should be clearly marked as unavailable rather than acting as a misleading dashboard.
+**MVP navigation:** Insights will be implemented after MVP. Until then, its tab says plainly that it's coming, rather than acting as a misleading dashboard. The app opens on Pay.
 
 ### 5.2 Navigation Behavior
 
@@ -547,7 +547,7 @@ Animation communicates meaning, not decoration. Own it at the smallest appropria
 | Recipient name only | Recipient name and destination |
 | Scan QR, Pay bills, Airtime, and Request as active | A clear unavailable state for any action not supported |
 | Net-worth bars and monthly change | The net-worth figure only; trends arrive with Insights |
-| Five tabs including Insights | Four tabs until Insights launches |
+| Home as the payments-first dashboard | A placeholder for now. The app opens on Pay, and accounts are in More. |
 | Slight gradients on Send Money and the account card | Solid colors |
 | "/// Ranga" in the Home header | The lowercase wordmark from `assets/brand/` |
 | A loan as the upcoming payment | A manual planned payment; loans are not in MVP |
@@ -798,7 +798,7 @@ Authorized aggregation, automated categorization, sync, household views, cross-a
 | DEC-011 | Sync | Local-first, controlled |
 | DEC-012 | Fees | Verified estimates; otherwise disclose uncertainty |
 | DEC-013 | Payment connectivity | Licensed PSP/bank partners after legal review |
-| DEC-014 | MVP navigation | **Decided:** four working tabs until Insights launches |
+| DEC-014 | MVP navigation | **Decided:** five tabs, Home, Pay, Insights, Activities, and More. The app opens on Pay. Home and Insights say plainly that they're coming until they're built. |
 | DEC-015 | Codebase | **Decided:** standalone; Menya is a reference only |
 | DEC-016 | Ledger model | **Decided:** double-entry; beneficiaries are not ledger accounts |
 | DEC-017 | Matched provider message | **Decided:** posts the payment, labeled *Confirmed by message* |

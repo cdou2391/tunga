@@ -11,16 +11,9 @@ import 'amount_row.dart';
 
 /// The directory of tracked accounts, with the total balance.
 class AccountsScreen extends StatefulWidget {
-  const AccountsScreen({
-    super.key,
-    required this.ledger,
-    this.refreshCount = 0,
-  });
+  const AccountsScreen({super.key, required this.ledger});
 
   final Ledger ledger;
-
-  /// When this changes, the screen loads its data again.
-  final int refreshCount;
 
   @override
   State<AccountsScreen> createState() => _AccountsScreenState();
@@ -36,12 +29,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
   void initState() {
     super.initState();
     _load();
-  }
-
-  @override
-  void didUpdateWidget(AccountsScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.refreshCount != widget.refreshCount) _load();
   }
 
   void _load() {

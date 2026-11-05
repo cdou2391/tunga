@@ -61,29 +61,78 @@ void main() {
 
   String addWallet(String name) => ledger.createAccount(
     name: name,
-    type: TrackedAccountType.cash,
+    type: TrackedAccountType.mobileWallet,
+    institution: 'MTN MoMo',
+    fundingProvider: 'MTN MoMo',
     openingBalanceMinor: 1000,
   );
 
-  testWidgets('shows four labelled tabs and opens on the accounts', (
+  testWidgets('shows five labelled tabs, in order, and opens on Pay', (
     tester,
   ) async {
     await pump(tester);
 
-    expect(find.byType(NavigationDestination), findsNWidgets(4));
-    for (final label in ['Home', 'Pay', 'Activities', 'More']) {
-      expect(find.text(label), findsOneWidget);
-    }
-    expect(find.text('Insights'), findsNothing);
-    expect(find.text('Accounts'), findsOneWidget);
+    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    final labels = ['Home', 'Pay', 'Insights', 'Activities', 'More'];
+    final positions = [
+      for (final label in labels)
+        tester
+            .getCenter(
+              find.descendant(
+                of: find.byType(NavigationBar),
+                matching: find.text(label),
+              ),
+            )
+            .dx,
+    ];
+    expect(positions, orderedEquals([...positions]..sort()));
+
+    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    expect(bar.selectedIndex, 1);
+    expect(find.text('Add an MTN MoMo wallet first'), findsOneWidget);
   });
 
-  testWidgets('Pay asks for a wallet when there is none', (tester) async {
+  testWidgets('Pay has no back arrow when it is the first screen', (
+    tester,
+  ) async {
+    addWallet('MoMo');
     await pump(tester);
-    await openTab(tester, 'Pay');
 
-    expect(find.text('Add an MTN MoMo wallet first'), findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
+    expect(find.text('Continue'), findsOneWidget);
+  });
+
+  testWidgets('Pay says where to add a wallet when there is none', (
+    tester,
+  ) async {
+    await pump(tester);
+
+    expect(find.textContaining('in More, under Accounts'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
+  });
+
+  testWidgets('Home doesn\'t show the accounts', (tester) async {
+    addWallet('MoMo');
+    await pump(tester);
+
+    await openTab(tester, 'Home');
+
+    expect(find.text('Home is coming'), findsOneWidget);
+    expect(find.text('Total balance'), findsNothing);
+    expect(find.text('Your accounts'), findsNothing);
+    expect(find.text('MoMo'), findsNothing);
+  });
+
+  testWidgets('Insights is a placeholder with no made-up numbers', (
+    tester,
+  ) async {
+    addWallet('MoMo');
+    await pump(tester);
+
+    await openTab(tester, 'Insights');
+
+    expect(find.text('Insights are coming'), findsOneWidget);
+    expect(find.textContaining('RWF'), findsNothing);
   });
 
   testWidgets('More opens Accounts and marks the rest unavailable', (
@@ -120,32 +169,36 @@ void main() {
 
   testWidgets('a tab shows what changed while it was closed', (tester) async {
     await pump(tester);
+    expect(find.text('Add an MTN MoMo wallet first'), findsOneWidget);
     await openTab(tester, 'Activities');
-    expect(find.text('Wallet'), findsNothing);
+    expect(find.text('Opening balance'), findsNothing);
 
-    addWallet('Wallet');
-    await openTab(tester, 'Home');
-    expect(find.text('Wallet'), findsWidgets);
+    addWallet('MoMo');
+    await openTab(tester, 'Pay');
+    expect(find.text('Add an MTN MoMo wallet first'), findsNothing);
+    expect(find.text('MoMo'), findsOneWidget);
 
     await openTab(tester, 'Activities');
     expect(find.text('Opening balance'), findsOneWidget);
   });
 
-  testWidgets('back returns to Home before leaving the app', (tester) async {
+  testWidgets('back returns to Pay before leaving the app', (tester) async {
     await pump(tester);
-    await openTab(tester, 'Pay');
+    await openTab(tester, 'Insights');
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    expect(find.text('Add an MTN MoMo wallet first'), findsNothing);
-    expect(find.text('Accounts'), findsOneWidget);
+    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    expect(bar.selectedIndex, 1);
+    expect(find.text('Insights are coming'), findsNothing);
   });
 
   testWidgets('every tab fits a compact phone at large text', (tester) async {
+    addWallet('MoMo');
     await pump(tester, textScale: 2);
 
-    for (final label in ['Pay', 'Activities', 'More', 'Home']) {
+    for (final label in ['Activities', 'More', 'Home', 'Insights', 'Pay']) {
       await openTab(tester, label);
       expect(tester.takeException(), isNull);
     }

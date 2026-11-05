@@ -526,7 +526,7 @@ Long-term approved structure: **Home | Pay | Insights | Activities | More**, wit
 
 **MVP recommendation:** Use four active destinations: **Home | Pay | Activities | More**. Introduce Insights as the fifth tab upon release of actual analytics; alternatively show an explicitly unavailable placeholder if five tabs must be retained from MVP. Never present empty/fictional analytics as functional. **Decided:** four tabs for MVP.
 
-**Built ahead of Stage 5:** the navigation bar exists now. Until their stages are built, Home shows the accounts directory, Pay says Ranga can't send money yet, and More opens Accounts and lists the rest as coming later.
+**Decided later:** the bar has five tabs, with Insights as an explicitly unavailable placeholder, and the app opens on Pay. Home is also a placeholder until it is built, and accounts are in More.
 
 ### 9.7 Mockup
 

@@ -7,15 +7,15 @@ import 'package:sqlite3/sqlite3.dart';
 import 'support/test_database.dart';
 
 void main() {
-  testWidgets('opens the database, then shows accounts', (tester) async {
+  testWidgets('opens the database, then shows Pay', (tester) async {
     final database = TestDatabase();
     addTearDown(database.dispose);
 
     await tester.pumpWidget(RangaApp(openDatabase: () async => database.db));
     await tester.pumpAndSettle();
 
-    expect(find.text('Accounts'), findsOneWidget);
-    expect(find.text('Add your first account'), findsOneWidget);
+    expect(find.text('Pay'), findsNWidgets(2));
+    expect(find.text('Add an MTN MoMo wallet first'), findsOneWidget);
   });
 
   testWidgets('a key problem explains itself and offers no reset', (
