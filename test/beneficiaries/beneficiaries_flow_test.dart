@@ -275,6 +275,94 @@ void main() {
     });
   });
 
+  group('recent beneficiaries', () {
+    late String wallet;
+
+    setUp(() {
+      wallet = ledger.createAccount(
+        name: 'Wallet',
+        type: TrackedAccountType.cash,
+        openingBalanceMinor: 100000,
+      );
+    });
+
+    void pay(String id) => ledger.recordManualPayment(
+      accountId: wallet,
+      amountMinor: 100,
+      beneficiaryId: id,
+      idempotencyKey: 'pay-$id',
+    );
+
+    testWidgets('show as circles with initials, not cards', (tester) async {
+      pay(add('Annette Mukamana'));
+      await pump(tester, BeneficiariesScreen(ledger: ledger));
+
+      expect(find.byType(CircleAvatar), findsOneWidget);
+      expect(find.text('AM'), findsOneWidget);
+      // Once in the circle and once in the full list.
+      expect(find.text('Annette Mukamana'), findsNWidgets(2));
+      expect(find.text('MTN MoMo · +250 788 123 456'), findsOneWidget);
+    });
+
+    testWidgets('opening a circle edits that beneficiary', (tester) async {
+      pay(add('Annette'));
+      await pump(tester, BeneficiariesScreen(ledger: ledger));
+
+      await tester.tap(find.byType(CircleAvatar));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit beneficiary'), findsOneWidget);
+    });
+
+    testWidgets('choosing a circle returns that beneficiary', (tester) async {
+      final id = add('Annette');
+      pay(id);
+      Beneficiary? chosen;
+      await pump(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              chosen = await Navigator.of(context).push<Beneficiary>(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      BeneficiariesScreen(ledger: ledger, isPicking: true),
+                ),
+              );
+            },
+            child: const Text('Open'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CircleAvatar));
+      await tester.pumpAndSettle();
+
+      expect(chosen?.id, id);
+    });
+
+    testWidgets('search hides them', (tester) async {
+      pay(add('Annette'));
+      await pump(tester, BeneficiariesScreen(ledger: ledger));
+
+      await tester.enterText(find.byType(TextField).first, 'ann');
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CircleAvatar), findsNothing);
+    });
+
+    testWidgets('five long names fit at large text', (tester) async {
+      for (var i = 0; i < 5; i++) {
+        pay(add('A very long beneficiary name $i', identifier: '078800000$i'));
+      }
+      await pump(tester, BeneficiariesScreen(ledger: ledger), textScale: 2);
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SingleChildScrollView), findsOneWidget);
+    });
+  });
+
   testWidgets('fits a compact phone at large text', (tester) async {
     add('A beneficiary with a very long name indeed');
     add('Bosco', identifier: '0788000000');

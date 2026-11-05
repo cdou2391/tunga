@@ -111,7 +111,7 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
                     const SizedBox(height: RangaSpacing.screen),
                     Text('Recent', style: sectionStyle),
                     const SizedBox(height: RangaSpacing.base),
-                    _BeneficiaryCard(beneficiaries: _recent, onTap: _tap),
+                    _RecentRow(beneficiaries: _recent, onTap: _tap),
                   ],
                   const SizedBox(height: RangaSpacing.screen),
                   // Wraps onto two lines rather than overflowing at large text.
@@ -203,6 +203,70 @@ class _EmptyState extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Recent beneficiaries as circles with their initials, scrolling sideways.
+class _RecentRow extends StatelessWidget {
+  const _RecentRow({required this.beneficiaries, required this.onTap});
+
+  final List<Beneficiary> beneficiaries;
+  final ValueChanged<Beneficiary> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    // Grows with the text, so a name keeps its room at large sizes.
+    final width = MediaQuery.textScalerOf(context).scale(76);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final beneficiary in beneficiaries)
+            Semantics(
+              button: true,
+              label:
+                  '${beneficiary.displayName}, '
+                  '${beneficiary.destinationLabel}',
+              excludeSemantics: true,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+                onTap: () => onTap(beneficiary),
+                child: SizedBox(
+                  width: width,
+                  child: Padding(
+                    padding: const EdgeInsets.all(RangaSpacing.fine),
+                    child: Column(
+                      children: [
+                        CircleAvatar(
+                          radius: 28,
+                          backgroundColor: RangaColors.iconTint,
+                          child: Text(
+                            beneficiary.initials,
+                            style: text.titleMedium?.copyWith(
+                              color: RangaColors.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: RangaSpacing.fine),
+                        Text(
+                          beneficiary.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: text.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

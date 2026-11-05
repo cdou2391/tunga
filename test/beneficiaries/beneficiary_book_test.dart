@@ -78,6 +78,28 @@ void main() {
       expect(formatDestination('12345'), '12345');
     });
 
+    test('takes up to two initials from the name', () {
+      Beneficiary named(String name) => Beneficiary(
+        id: name,
+        displayName: name,
+        partyType: PartyType.person,
+        kind: DestinationKind.phone,
+        provider: 'MTN MoMo',
+        identifier: '250788123456',
+      );
+
+      expect(named('Annette').initials, 'A');
+      expect(named('annette   mukamana').initials, 'AM');
+      expect(named('Annette Mukamana Uwase').initials, 'AM');
+    });
+
+    test('a merchant code can be any length', () {
+      for (final code in ['1', '12345678901234567890']) {
+        expect(normalizeDestination(DestinationKind.merchantCode, code), code);
+      }
+      expect(normalizeDestination(DestinationKind.merchantCode, ''), isNull);
+    });
+
     test('a merchant code is digits', () {
       final id = add(
         'Shop',

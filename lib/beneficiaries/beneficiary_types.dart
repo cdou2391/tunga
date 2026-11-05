@@ -71,6 +71,14 @@ class Beneficiary {
   final String? note;
   final bool isArchived;
 
+  /// Up to two initials from the name, such as `AM` for `Annette Mukamana`.
+  String get initials => displayName
+      .trim()
+      .split(RegExp(r'\s+'))
+      .take(2)
+      .map((word) => String.fromCharCode(word.runes.first).toUpperCase())
+      .join();
+
   /// Where the money goes, such as `MTN MoMo · +250 788 123 456`.
   String get destinationLabel => '$provider · ${formatDestination(identifier)}';
 }
@@ -101,7 +109,7 @@ String? normalizeDestination(DestinationKind kind, String input) =>
     switch (kind) {
       DestinationKind.phone => normalizeRwandaPhone(input),
       DestinationKind.merchantCode =>
-        RegExp(r'^\d{3,12}$').hasMatch(input.trim()) ? input.trim() : null,
+        RegExp(r'^\d+$').hasMatch(input.trim()) ? input.trim() : null,
     };
 
 /// A stored destination for display. A stored Rwandan number reads as
