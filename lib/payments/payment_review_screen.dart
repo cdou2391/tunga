@@ -89,9 +89,6 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
     const gap = SizedBox(height: RangaSpacing.base);
     final amount = formatMoney(request.amountMinor, preview.currency);
     final fee = preview.feeMinor;
-    final feeNote = fee == null
-        ? '${preview.provider} may charge a fee.'
-        : 'The fee comes from ${preview.provider}\'s published prices.';
     return Scaffold(
       appBar: AppBar(
         leadingWidth: 64,
@@ -224,10 +221,7 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
                 const SizedBox(width: RangaSpacing.base),
                 Expanded(
                   child: Text(
-                    'The payment will be initiated through USSD and final '
-                    'completion depends on provider confirmation. '
-                    '$feeNote You enter your PIN '
-                    'in ${preview.provider}\'s prompt, and Ranga never sees it.',
+                    'Ranga never sees your PIN.',
                     style: text.bodySmall?.copyWith(
                       color: RangaColors.secondaryText,
                     ),

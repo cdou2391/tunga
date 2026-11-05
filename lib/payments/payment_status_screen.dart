@@ -73,10 +73,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Record it as paid?'),
-        content: Text(
-          'This takes $total off your balance. Your earlier answer stays in '
-          'this payment\'s history.',
-        ),
+        content: Text('$total will come off your balance.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -101,10 +98,8 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Dial again?'),
-          content: Text(
-            'The last attempt may have gone through. Check your '
-            '${_intent.provider} messages or balance first, or you could pay '
-            'twice.',
+          content: const Text(
+            'If the last attempt went through, you\'ll pay twice.',
           ),
           actions: [
             TextButton(
@@ -139,6 +134,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
     final text = Theme.of(context).textTheme;
     final intent = _intent;
     final state = _StatusText.of(intent.status);
+    final body = state.body?.call(intent.provider);
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -173,14 +169,16 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
               textAlign: TextAlign.center,
               style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
             ),
-            const SizedBox(height: RangaSpacing.base),
-            Text(
-              state.body(intent.provider),
-              textAlign: TextAlign.center,
-              style: text.bodyMedium?.copyWith(
-                color: RangaColors.secondaryText,
+            if (body != null) ...[
+              const SizedBox(height: RangaSpacing.base),
+              Text(
+                body,
+                textAlign: TextAlign.center,
+                style: text.bodyMedium?.copyWith(
+                  color: RangaColors.secondaryText,
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: RangaSpacing.screen),
             Card(
               child: Padding(
@@ -284,62 +282,48 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
 }
 
 class _StatusText {
-  const _StatusText(this.icon, this.title, this.body);
+  const _StatusText(this.icon, this.title, [this.body]);
 
   final IconData icon;
   final String title;
-  final String Function(String provider) body;
+  final String Function(String provider)? body;
 
   static _StatusText of(PaymentStatus status) => switch (status) {
-    PaymentStatus.initiationRequested => _StatusText(
+    PaymentStatus.initiationRequested => const _StatusText(
       Icons.hourglass_empty,
       'Not dialled yet',
-      (_) => 'This payment hasn\'t been sent.',
     ),
     PaymentStatus.submitted ||
     PaymentStatus.awaitingConfirmation => _StatusText(
       Icons.help_outline,
       'Did the payment go through?',
-      (provider) =>
-          'Check $provider\'s message. Your balance won\'t change until you '
-          'say.',
+      (provider) => 'Check $provider\'s message.',
     ),
-    PaymentStatus.userReportedCompleted => _StatusText(
+    PaymentStatus.userReportedCompleted => const _StatusText(
       Icons.check_circle_outline,
       'Payment recorded',
-      (_) => 'You said it went through, so it\'s in your activity.',
     ),
-    PaymentStatus.confirmedByMessage => _StatusText(
+    PaymentStatus.confirmedByMessage => const _StatusText(
       Icons.check_circle_outline,
       'Payment confirmed',
-      (provider) => 'A message from $provider confirmed it.',
     ),
-    PaymentStatus.completed => _StatusText(
+    PaymentStatus.completed => const _StatusText(
       Icons.check_circle_outline,
       'Payment confirmed',
-      (provider) => '$provider confirmed it.',
     ),
     PaymentStatus.failed => _StatusText(
       Icons.error_outline,
       'It didn\'t go through',
-      (_) =>
-          'Your balance hasn\'t changed. If Ranga couldn\'t dial, allow the '
-          'Phone permission for Ranga, then try again.',
+      (_) => 'If Ranga couldn\'t dial, allow the Phone permission.',
     ),
-    PaymentStatus.cancelled => _StatusText(
+    PaymentStatus.cancelled => const _StatusText(
       Icons.cancel_outlined,
       'Payment cancelled',
-      (_) => 'Your balance hasn\'t changed.',
     ),
-    PaymentStatus.expired => _StatusText(
+    PaymentStatus.expired => const _StatusText(
       Icons.schedule,
       'Payment expired',
-      (_) => 'Your balance hasn\'t changed.',
     ),
-    PaymentStatus.reversed => _StatusText(
-      Icons.undo,
-      'Payment reversed',
-      (_) => 'A linked reversal corrected your balance.',
-    ),
+    PaymentStatus.reversed => const _StatusText(Icons.undo, 'Payment reversed'),
   };
 }

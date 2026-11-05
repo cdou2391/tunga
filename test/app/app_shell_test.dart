@@ -107,7 +107,7 @@ void main() {
   ) async {
     await pump(tester);
 
-    expect(find.textContaining('in More, under Accounts'), findsOneWidget);
+    expect(find.text('In More, under Accounts.'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
   });
 

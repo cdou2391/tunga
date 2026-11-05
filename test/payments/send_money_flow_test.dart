@@ -302,12 +302,10 @@ void main() {
       expect(find.text('RWF 5,020'), findsOneWidget);
       expect(find.text('Not known'), findsNothing);
       await tester.scrollUntilVisible(
-        find.textContaining('published prices'),
+        find.text('Ranga never sees your PIN.'),
         100,
         scrollable: find.byType(Scrollable).last,
       );
-      expect(find.textContaining('provider confirmation'), findsOneWidget);
-      expect(find.textContaining('Ranga never sees it'), findsOneWidget);
       // Nothing is saved or dialled until the person confirms.
       expect(dialer.opened, isEmpty);
       expect(database.db.select('SELECT 1 FROM payment_intents'), isEmpty);

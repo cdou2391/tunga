@@ -9,13 +9,11 @@ class PlaceholderScreen extends StatelessWidget {
     required this.title,
     required this.icon,
     required this.heading,
-    required this.message,
   });
 
   final String title;
   final IconData icon;
   final String heading;
-  final String message;
 
   @override
   Widget build(BuildContext context) {
@@ -41,8 +39,6 @@ class PlaceholderScreen extends StatelessWidget {
                   style: text.titleLarge,
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: RangaSpacing.base),
-                Text(message, textAlign: TextAlign.center),
               ],
             ),
           ),

@@ -93,19 +93,15 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Archive this account?'),
-        content: Text(
-          balance == 0
-              ? 'It will move out of your active accounts. Its history stays, '
-                    'and you can unarchive it at any time.'
-              : _account.type.isLiability
-              ? '${formatMoney(balance, _account.currency)} will no longer '
-                    'show as money you owe, even though nothing has been '
-                    'paid. Its history stays, and you can unarchive it at any '
-                    'time.'
-              : '${formatMoney(balance, _account.currency)} will leave your '
-                    'total balance, even though no money has moved. Its history '
-                    'stays, and you can unarchive it at any time.',
-        ),
+        content: balance == 0
+            ? null
+            : Text(
+                _account.type.isLiability
+                    ? '${formatMoney(balance, _account.currency)} will no '
+                          'longer show as owed.'
+                    : '${formatMoney(balance, _account.currency)} will leave '
+                          'your total balance.',
+              ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -151,10 +147,9 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
 
   String get _paymentNote {
     if (_account.fundingProvider != null) {
-      return 'You can send money from this account in the Pay tab, through '
-          '${_account.fundingProvider}.';
+      return 'Pays through ${_account.fundingProvider}';
     }
-    return 'Tracking only. Ranga can\'t make payments from this account.';
+    return 'Tracking only';
   }
 
   /// Opens a screen, then refreshes in case it changed something.
@@ -234,11 +229,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                   borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
                 ),
                 child: Text(
-                  account.type.isLiability
-                      ? 'Archived. This debt doesn\'t show under your '
-                            'liabilities and can\'t take new transactions.'
-                      : 'Archived. This account isn\'t counted in your total '
-                            'balance and can\'t take new transactions.',
+                  'Archived',
                   style: text.bodyMedium?.copyWith(
                     color: RangaColors.warningText,
                   ),
@@ -672,34 +663,21 @@ class _AdjustBalanceDialogState extends State<_AdjustBalanceDialog> {
       title: const Text('Adjust balance'),
       content: Form(
         key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${isLiability ? 'Enter what you actually owe.' : 'Enter what this account actually holds.'} '
-              'Ranga records the difference as an adjustment, which doesn\'t '
-              'count as income or spending.',
-            ),
-            const SizedBox(height: RangaSpacing.screen),
-            TextFormField(
-              controller: _controller,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(
-                signed: true,
-                decimal: true,
-              ),
-              decoration: InputDecoration(
-                labelText: isLiability ? 'Amount owed' : 'Actual balance',
-                prefixText: '$currency ',
-              ),
-              validator: (value) =>
-                  parseAmount(value ?? '', currency, allowNegative: true) ==
-                      null
-                  ? 'Enter a valid amount in $currency.'
-                  : null,
-            ),
-          ],
+        child: TextFormField(
+          controller: _controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(
+            signed: true,
+            decimal: true,
+          ),
+          decoration: InputDecoration(
+            labelText: isLiability ? 'Amount owed' : 'Actual balance',
+            prefixText: '$currency ',
+          ),
+          validator: (value) =>
+              parseAmount(value ?? '', currency, allowNegative: true) == null
+              ? 'Enter a valid amount in $currency.'
+              : null,
         ),
       ),
       actions: [

@@ -110,8 +110,7 @@ class _TransferScreenState extends State<TransferScreen> {
                   child: Padding(
                     padding: EdgeInsets.all(RangaSpacing.screen),
                     child: Text(
-                      'A transfer needs at least two active accounts. Add '
-                      'another account first.',
+                      'Add another account first.',
                       textAlign: TextAlign.center,
                     ),
                   ),

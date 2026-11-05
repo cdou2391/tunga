@@ -351,7 +351,10 @@ void main() {
       expect(find.text('Tracked amount owed'), findsOneWidget);
 
       await tapText(tester, 'Archive account');
-      expect(find.textContaining('show as money you owe'), findsOneWidget);
+      expect(
+        find.textContaining('will no longer show as owed'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('adjusting a credit card sets what is owed', (tester) async {
@@ -592,7 +595,6 @@ void main() {
       await pumpScreen(tester);
 
       expect(find.text('Total balance'), findsOneWidget);
-      expect(find.text('From your tracked balances'), findsOneWidget);
       expect(find.textContaining('this month'), findsNothing);
     });
 
@@ -673,12 +675,7 @@ void main() {
       await pumpScreen(tester);
       await tapText(tester, 'Bank');
 
-      expect(
-        find.text(
-          'Tracking only. Ranga can\'t make payments from this account.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Tracking only'), findsOneWidget);
     });
 
     testWidgets('says a wallet can send money from Pay', (tester) async {
@@ -693,7 +690,7 @@ void main() {
       await pumpScreen(tester);
       await tapText(tester, 'MoMo');
 
-      expect(find.textContaining('in the Pay tab'), findsOneWidget);
+      expect(find.text('Pays through MTN MoMo'), findsOneWidget);
     });
 
     testWidgets('edits details without changing the balance', (tester) async {
@@ -760,10 +757,7 @@ void main() {
       await tapText(tester, 'Archive account');
 
       expect(
-        find.textContaining(
-          'RWF 500,000 will leave your total balance, even though no money has '
-          'moved.',
-        ),
+        find.text('RWF 500,000 will leave your total balance.'),
         findsOneWidget,
       );
     });
@@ -790,7 +784,7 @@ void main() {
       await tapText(tester, 'Archive account');
       await tapText(tester, 'Archive');
 
-      expect(find.textContaining('Archived. This account'), findsOneWidget);
+      expect(find.text('Archived'), findsWidgets);
       expect(find.text('Adjust balance'), findsNothing);
       expect(find.text('RWF 500,000'), findsOneWidget);
 

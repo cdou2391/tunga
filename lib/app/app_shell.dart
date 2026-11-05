@@ -62,9 +62,6 @@ class _AppShellState extends State<AppShell> {
               title: 'Home',
               icon: Icons.home_outlined,
               heading: 'Home is coming',
-              message:
-                  'For now, send money from Pay, and find your accounts in '
-                  'More.',
             ),
             SendMoneyScreen(
               ledger: widget.ledger,
@@ -75,9 +72,6 @@ class _AppShellState extends State<AppShell> {
               title: 'Insights',
               icon: Icons.bar_chart,
               heading: 'Insights are coming',
-              message:
-                  'Ranga will show your spending and income here once this is '
-                  'built.',
             ),
             ActivitiesScreen(
               ledger: widget.ledger,

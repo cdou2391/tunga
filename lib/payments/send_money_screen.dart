@@ -818,11 +818,7 @@ class _NoSource extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: RangaSpacing.base),
-            const Text(
-              'Ranga sends money from an MTN MoMo wallet in RWF. Add one in '
-              'More, under Accounts.',
-              textAlign: TextAlign.center,
-            ),
+            const Text('In More, under Accounts.', textAlign: TextAlign.center),
           ],
         ),
       ),

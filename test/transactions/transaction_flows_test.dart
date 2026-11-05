@@ -316,7 +316,7 @@ void main() {
       ledger.archiveAccount(bank);
       await pump(tester, TransferScreen(ledger: ledger, now: () => _now));
 
-      expect(find.textContaining('at least two active'), findsOneWidget);
+      expect(find.text('Add another account first.'), findsOneWidget);
     });
   });
 
@@ -517,6 +517,34 @@ void main() {
       final totalRight = tester.getTopRight(find.text('RWF 250')).dx;
       expect(amountRight, totalRight);
       expect(amountRight, greaterThan(280));
+    });
+
+    testWidgets('reversing a payment with a fee only asks to confirm', (
+      tester,
+    ) async {
+      final id = ledger.recordManualPayment(
+        accountId: wallet,
+        amountMinor: 50000,
+        feeMinor: 250,
+        counterpartyName: 'Annette',
+        idempotencyKey: 'whole',
+      );
+      await pump(tester, screen(id));
+
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reverse transaction'));
+      await tester.pumpAndSettle();
+
+      final dialog = find.byType(AlertDialog);
+      expect(tester.widget<AlertDialog>(dialog).content, isNull);
+
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text('Reverse')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(ledger.correctionsOf(id), hasLength(1));
     });
 
     testWidgets('never shows data Ranga does not save', (tester) async {

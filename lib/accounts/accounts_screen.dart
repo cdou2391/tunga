@@ -229,16 +229,7 @@ class _EmptyState extends StatelessWidget {
               style: text.titleLarge,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: RangaSpacing.base),
-            Text(
-              'Track a mobile wallet, bank account, cash, or savings. Your '
-              'data stays on this phone.',
-              style: text.bodyMedium?.copyWith(
-                color: RangaColors.secondaryText,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: RangaSpacing.screen * 1.5),
+            const SizedBox(height: RangaSpacing.screen),
             FilledButton(onPressed: onAdd, child: const Text('Add account')),
           ],
         ),
@@ -279,13 +270,6 @@ class _TotalBalanceCard extends StatelessWidget {
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-              const SizedBox(height: RangaSpacing.fine),
-              Text(
-                'From your tracked balances',
-                style: text.bodySmall?.copyWith(
-                  color: RangaColors.secondaryText,
-                ),
-              ),
             ],
           ),
         ),

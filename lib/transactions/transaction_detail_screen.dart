@@ -651,7 +651,7 @@ class _CorrectionDialogState extends State<_CorrectionDialog> {
   }
 
   void _save() {
-    if (!_formKey.currentState!.validate()) return;
+    if (_formKey.currentState?.validate() == false) return;
     final options = widget.options;
     final amount = options.allowsPartial
         ? parseAmount(_amount.text, options.currency)
@@ -683,22 +683,10 @@ class _CorrectionDialogState extends State<_CorrectionDialog> {
     final remaining = formatMoney(options.remainingMinor, options.currency);
     return AlertDialog(
       title: Text(widget.isRefund ? 'Record a refund' : 'Reverse transaction'),
-      content: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.isRefund
-                  ? 'Record money you got back. The original transaction stays '
-                        'in your history.'
-                  : 'This adds a new transaction that cancels the amount. The '
-                        'original stays in your history.',
-            ),
-            const SizedBox(height: RangaSpacing.screen),
-            if (options.allowsPartial)
-              TextFormField(
+      content: options.allowsPartial
+          ? Form(
+              key: _formKey,
+              child: TextFormField(
                 controller: _amount,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
@@ -706,7 +694,6 @@ class _CorrectionDialogState extends State<_CorrectionDialog> {
                 decoration: InputDecoration(
                   labelText: 'Amount',
                   prefixText: '${options.currency} ',
-                  helperText: 'Up to $remaining',
                 ),
                 validator: (value) {
                   final amount = parseAmount(value ?? '', options.currency);
@@ -717,12 +704,9 @@ class _CorrectionDialogState extends State<_CorrectionDialog> {
                       ? 'Enter no more than $remaining.'
                       : null;
                 },
-              )
-            else
-              const Text('The whole transaction will be reversed.'),
-          ],
-        ),
-      ),
+              ),
+            )
+          : null,
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),

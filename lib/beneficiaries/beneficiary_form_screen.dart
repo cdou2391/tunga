@@ -149,10 +149,6 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Archive ${beneficiary.displayName}?'),
-        content: const Text(
-          'They leave your list. Past payments still show who they went to, '
-          'and you can restore them later.',
-        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
