@@ -78,11 +78,15 @@ class DetailRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.logo,
   });
 
   final IconData icon;
   final String label;
   final String value;
+
+  /// Shown in place of the icon, such as a provider's logo.
+  final Widget? logo;
 
   @override
   Widget build(BuildContext context) {
@@ -92,6 +96,7 @@ class DetailRow extends StatelessWidget {
       style: text.bodyMedium?.copyWith(color: RangaColors.secondaryText),
     );
     final valueStyle = text.bodyMedium?.copyWith(fontWeight: FontWeight.w600);
+    final leading = logo ?? RowIcon(icon: icon);
     // Two columns can't hold a whole word at large text, so stack them.
     final isStacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     return Padding(
@@ -100,7 +105,7 @@ class DetailRow extends StatelessWidget {
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                RowIcon(icon: icon),
+                leading,
                 const SizedBox(height: RangaSpacing.fine),
                 labelText,
                 Text(value, style: valueStyle),
@@ -108,7 +113,7 @@ class DetailRow extends StatelessWidget {
             )
           : Row(
               children: [
-                RowIcon(icon: icon),
+                leading,
                 const SizedBox(width: 12),
                 Expanded(child: labelText),
                 const SizedBox(width: RangaSpacing.base),

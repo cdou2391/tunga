@@ -4,6 +4,7 @@ import '../accounts/account_labels.dart';
 import '../ledger/ledger.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/form_helpers.dart';
+import '../widgets/provider_logo.dart';
 import '../widgets/ranga_dropdown_field.dart';
 import 'beneficiary_types.dart';
 
@@ -254,6 +255,10 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
                     })
                       provider: provider,
                   },
+                  logos: providerLogos([
+                    ...mobileWalletProviders,
+                    ...bankProviders,
+                  ]),
                   onSelected: (value) {
                     if (value != null) _chooseProvider(value);
                   },

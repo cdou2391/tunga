@@ -5,6 +5,7 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../theme/ranga_theme.dart';
+import '../widgets/provider_logo.dart';
 import '../transactions/activities_screen.dart';
 import '../transactions/activity_labels.dart';
 import '../transactions/activity_tile.dart';
@@ -434,7 +435,10 @@ class _BalanceCard extends StatelessWidget {
       child: IntrinsicHeight(
         child: Row(
           children: [
-            _IconTile(icon: account.type.icon),
+            if (logoAssetFor(account.institution) != null)
+              ProviderLogo(provider: account.institution!)
+            else
+              _IconTile(icon: account.type.icon),
             VerticalDivider(
               width: RangaSpacing.screen * 2,
               color: Colors.white.withValues(alpha: 0.3),

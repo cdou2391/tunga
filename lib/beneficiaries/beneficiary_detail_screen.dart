@@ -6,6 +6,7 @@ import '../ledger/ledger_types.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/send_money_screen.dart';
 import '../theme/ranga_theme.dart';
+import '../widgets/provider_logo.dart';
 import '../transactions/activities_screen.dart';
 import '../transactions/activity_labels.dart';
 import '../transactions/activity_tile.dart';
@@ -191,6 +192,12 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                       icon: Icons.account_balance_wallet_outlined,
                       label: 'Provider',
                       value: beneficiary.provider,
+                      logo: logoAssetFor(beneficiary.provider) == null
+                          ? null
+                          : ProviderLogo(
+                              provider: beneficiary.provider,
+                              size: 36,
+                            ),
                     ),
                     if (nickname != null)
                       DetailRow(

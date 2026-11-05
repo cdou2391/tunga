@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/accounts/accounts_screen.dart';
+import 'package:ranga/accounts/account_labels.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/theme/ranga_theme.dart';
+import 'package:ranga/widgets/provider_logo.dart';
 import 'package:ranga/widgets/ranga_dropdown_field.dart';
 
 import '../support/test_database.dart';
@@ -317,6 +319,11 @@ void main() {
       await enter(tester, 'Opening balance', '1000');
       await tapText(tester, 'Add account');
 
+      expect(find.text('Choose a provider.'), findsOneWidget);
+      expect(ledger.accounts(), isEmpty);
+
+      await choose(tester, 'Provider', 'Other');
+      await tapText(tester, 'Add account');
       expect(find.text('Enter where this account is held.'), findsOneWidget);
       expect(ledger.accounts(), isEmpty);
 
@@ -325,6 +332,71 @@ void main() {
 
       expect(ledger.accounts().single.type, TrackedAccountType.savings);
       expect(ledger.accounts().single.institution, 'Test Bank');
+    });
+
+    testWidgets('a bank account chooses from the banks, with their logos', (
+      tester,
+    ) async {
+      await pumpScreen(tester);
+      await tapText(tester, 'Add account');
+      await choose(tester, 'Account type', 'Current bank account');
+
+      final field = dropdownField('Provider');
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(MenuItemButton, 'BPR Bank'), findsOneWidget);
+      expect(find.widgetWithText(MenuItemButton, 'MTN MoMo'), findsNothing);
+      expect(find.byType(ProviderLogo), findsNWidgets(3));
+      await tester.tap(find.widgetWithText(MenuItemButton, 'BPR Bank'));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(TextFormField, 'Institution'), findsNothing);
+      await enter(tester, 'Account name', 'Savings pot');
+      await enter(tester, 'Opening balance', '1000');
+      await tapText(tester, 'Add account');
+
+      final account = ledger.accounts().single;
+      expect(account.institution, 'BPR Bank');
+      expect(account.fundingProvider, isNull);
+      // The list shows the bank's logo instead of the type's icon.
+      expect(find.byType(ProviderLogo), findsOneWidget);
+      expect(find.byIcon(TrackedAccountType.bank.icon), findsNothing);
+
+      await tapText(tester, 'Savings pot');
+      expect(find.byType(ProviderLogo), findsOneWidget);
+    });
+
+    testWidgets('changing type drops a provider that no longer fits', (
+      tester,
+    ) async {
+      await pumpScreen(tester);
+      await tapText(tester, 'Add account');
+      await choose(tester, 'Provider', 'MTN MoMo');
+
+      await choose(tester, 'Account type', 'Savings bank account');
+
+      expect(find.text('MTN MoMo'), findsNothing);
+    });
+
+    testWidgets('a bank kept under a typed name can still be edited', (
+      tester,
+    ) async {
+      addAccountDirectly();
+      await pumpScreen(tester);
+      await tapText(tester, 'Bank');
+      await tapText(tester, 'Edit');
+
+      expect(find.widgetWithText(TextFormField, 'Institution'), findsOneWidget);
+      expect(find.text('Test Bank'), findsOneWidget);
+    });
+
+    testWidgets('an account with no logo keeps its icon', (tester) async {
+      addAccountDirectly();
+      await pumpScreen(tester);
+
+      expect(find.byType(ProviderLogo), findsNothing);
     });
 
     testWidgets('a credit card asks what is owed and lists it as a liability', (
@@ -338,6 +410,7 @@ void main() {
 
       expect(find.text('Opening balance'), findsNothing);
       await enter(tester, 'Account name', 'Visa');
+      await choose(tester, 'Provider', 'Other');
       await enter(tester, 'Institution', 'Test Bank');
       await enter(tester, 'Amount owed', '80,000');
       await tapText(tester, 'Add account');

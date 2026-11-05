@@ -4,6 +4,7 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../theme/ranga_theme.dart';
+import '../widgets/provider_logo.dart';
 import 'account_detail_screen.dart';
 import 'account_form_screen.dart';
 import 'account_labels.dart';
@@ -349,7 +350,7 @@ class _FeaturedAccountCard extends StatelessWidget {
                       details: Row(
                         children: [
                           _AccountIcon(
-                            type: account.type,
+                            account: account,
                             background: RangaColors.iconTint,
                           ),
                           const SizedBox(width: 12),
@@ -410,13 +411,17 @@ class _FeaturedAccountCard extends StatelessWidget {
 }
 
 class _AccountIcon extends StatelessWidget {
-  const _AccountIcon({required this.type, required this.background});
+  const _AccountIcon({required this.account, required this.background});
 
-  final TrackedAccountType type;
+  final TrackedAccount account;
   final Color background;
 
   @override
   Widget build(BuildContext context) {
+    final institution = account.institution;
+    if (logoAssetFor(institution) != null) {
+      return ProviderLogo(provider: institution!);
+    }
     return Container(
       width: 44,
       height: 44,
@@ -424,7 +429,7 @@ class _AccountIcon extends StatelessWidget {
         color: background,
         borderRadius: BorderRadius.circular(RangaSpacing.base + 2),
       ),
-      child: Icon(type.icon, color: RangaColors.primary),
+      child: Icon(account.type.icon, color: RangaColors.primary),
     );
   }
 }
@@ -459,7 +464,7 @@ class _AccountTile extends StatelessWidget {
                 details: Row(
                   children: [
                     _AccountIcon(
-                      type: account.type,
+                      account: account,
                       background: RangaColors.iconTint,
                     ),
                     const SizedBox(width: 12),

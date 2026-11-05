@@ -19,6 +19,9 @@ const List<String> bankProviders = [
   'Zigama CSS',
 ];
 
+/// The choice for a bank that isn't listed, which is then typed instead.
+const String otherProvider = 'Other';
+
 /// The wallet provider Ranga plans to support for payments first.
 const String supportedPaymentProvider = 'MTN MoMo';
 
@@ -53,6 +56,16 @@ extension TrackedAccountTypeLabels on TrackedAccountType {
       hasInstitution &&
       this != TrackedAccountType.investment &&
       this != TrackedAccountType.other;
+
+  /// Who can hold this account, or null if that's just typed.
+  List<String>? get providerChoices => switch (this) {
+    TrackedAccountType.mobileWallet => mobileWalletProviders,
+    TrackedAccountType.bank ||
+    TrackedAccountType.savings ||
+    TrackedAccountType.creditCard ||
+    TrackedAccountType.prepaidCard => const [...bankProviders, otherProvider],
+    _ => null,
+  };
 
   bool get hasIdentifier =>
       this != TrackedAccountType.cash && this != TrackedAccountType.other;

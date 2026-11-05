@@ -815,6 +815,7 @@ Authorized aggregation, automated categorization, sync, household views, cross-a
 | DEC-028 | Bank account beneficiaries | **Decided:** a beneficiary can be saved with a bank account at one of ten banks, listed under Provider with the wallets. A bank goes with a bank account, and a wallet with a phone number or merchant code. The same account number can be saved at two different banks. |
 | DEC-029 | Momo and eKash | **Decided:** Pay offers Momo, which reaches MTN numbers through `*182*1*1*`, and eKash, which reaches Airtel numbers and bank accounts through `*182*1*2*`. The destination decides which one a payment uses, so nothing extra is saved with it. |
 | DEC-030 | Merchant payments | **Decided:** the Pay screen offers Send money and Pay. Pay has a Merchant option, which pays a typed or saved MTN merchant code through `*182*8*1*`, code then amount. MTN's fee table doesn't cover merchants, so the fee stays unknown. |
+| DEC-031 | Provider logos | **Decided:** providers show their logo in a rounded white frame in the Provider choices, on accounts, and on beneficiary details. A provider without a logo keeps its icon. Bank, savings and card accounts choose from the listed banks or Other. The logos need trademark clearance before launch. |
 
 ---
 

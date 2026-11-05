@@ -5,6 +5,7 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../theme/ranga_theme.dart';
+import '../widgets/provider_logo.dart';
 import '../widgets/ranga_dropdown_field.dart';
 import 'account_labels.dart';
 
@@ -30,7 +31,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
 
   late TrackedAccountType _type;
   late String _currency;
-  String? _walletProvider;
+  String? _provider;
   bool _saving = false;
 
   final MenuController _typeMenu = MenuController();
@@ -61,8 +62,8 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
     _name = TextEditingController(text: account?.name);
     _identifier = TextEditingController(text: account?.maskedIdentifier);
     _institution = TextEditingController(text: account?.institution);
-    if (mobileWalletProviders.contains(account?.institution)) {
-      _walletProvider = account?.institution;
+    if (_type.providerChoices?.contains(account?.institution) ?? false) {
+      _provider = account?.institution;
     }
   }
 
@@ -75,13 +76,18 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
     super.dispose();
   }
 
+  /// An account already saved with a typed name keeps it, so editing it doesn't
+  /// ask for something that was never chosen.
   bool get _usesProviderList =>
-      _type == TrackedAccountType.mobileWallet &&
-      (!_isEditing || _walletProvider != null || _institution.text.isEmpty);
+      _type.providerChoices != null &&
+      (!_isEditing || _provider != null || _institution.text.isEmpty);
+
+  bool get _typesInstitution =>
+      !_usesProviderList || _provider == otherProvider;
 
   String? _currentInstitution() {
     if (!_type.hasInstitution) return null;
-    final value = _usesProviderList ? _walletProvider : _institution.text;
+    final value = _typesInstitution ? _institution.text : _provider;
     final clean = value?.trim();
     return clean == null || clean.isEmpty ? null : clean;
   }
@@ -166,7 +172,15 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                         type: type.icon,
                     },
                     onSelected: (value) {
-                      if (value != null) setState(() => _type = value);
+                      if (value == null) return;
+                      setState(() {
+                        _type = value;
+                        // A wallet's provider can't also be a bank's.
+                        if (!(value.providerChoices?.contains(_provider) ??
+                            false)) {
+                          _provider = null;
+                        }
+                      });
                     },
                   ),
                 gap,
@@ -185,17 +199,18 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                     RangaDropdownField<String>(
                       label: 'Provider',
                       menuController: _providerMenu,
-                      value: _walletProvider,
+                      value: _provider,
                       entries: {
-                        for (final provider in mobileWalletProviders)
+                        for (final provider in _type.providerChoices!)
                           provider: provider,
                       },
-                      onSelected: (value) =>
-                          setState(() => _walletProvider = value),
+                      logos: providerLogos(_type.providerChoices!),
+                      onSelected: (value) => setState(() => _provider = value),
                       validator: (value) =>
                           value == null ? 'Choose a provider.' : null,
-                    )
-                  else
+                    ),
+                  if (_usesProviderList && _typesInstitution) gap,
+                  if (_typesInstitution)
                     TextFormField(
                       controller: _institution,
                       textCapitalization: TextCapitalization.words,
