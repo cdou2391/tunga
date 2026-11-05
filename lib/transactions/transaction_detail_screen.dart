@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../accounts/account_labels.dart';
+import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
@@ -336,7 +337,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                       _DetailRow(
                         icon: Icons.tag,
                         label: 'Destination',
-                        value: item.counterpartyIdentifier!,
+                        value: formatDestination(item.counterpartyIdentifier!),
                       ),
                     if (description.isNotEmpty && description != title)
                       _DetailRow(

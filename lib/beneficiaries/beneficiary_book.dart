@@ -1,0 +1,366 @@
+import 'package:sqlite3/sqlite3.dart';
+import 'package:uuid/uuid.dart';
+
+import 'beneficiary_types.dart';
+
+const String _select = '''
+  SELECT b.id, b.display_name, b.party_type, b.nickname, b.note, b.archived_at,
+         d.kind, d.provider, d.identifier
+  FROM beneficiaries b
+  JOIN beneficiary_destinations d ON d.id = (
+    SELECT id FROM beneficiary_destinations
+    WHERE beneficiary_id = b.id
+    ORDER BY archived_at IS NOT NULL, created_at DESC, id DESC
+    LIMIT 1
+  )
+''';
+
+/// Saves the people and businesses the person pays.
+///
+/// Nothing here touches past transactions: they keep their own copy of the
+/// recipient's name and destination. A beneficiary is archived, never deleted,
+/// and a changed destination archives the old one.
+class BeneficiaryBook {
+  BeneficiaryBook(
+    this._db, {
+    DateTime Function()? now,
+    String Function()? newId,
+  }) : _now = now ?? DateTime.now,
+       _newId = newId ?? const Uuid().v7;
+
+  final Database _db;
+  final DateTime Function() _now;
+  final String Function() _newId;
+
+  /// Active beneficiaries by name, narrowed by [search] if given.
+  ///
+  /// A search matches the name, the nickname, or the destination. A number
+  /// matches however it starts, such as `0788` or `788`.
+  List<Beneficiary> active({String search = ''}) {
+    final term = search.trim();
+    final parameters = <Object?>[];
+    var filter = '';
+    if (term.isNotEmpty) {
+      String like(String text) =>
+          '%${text.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_')}%';
+      final digits = term.replaceAll(RegExp(r'[\s\-().+]'), '');
+      final isNumber = RegExp(r'^\d+$').hasMatch(digits);
+      filter = '''
+        AND (b.display_name LIKE ? ESCAPE '\\'
+             OR b.nickname LIKE ? ESCAPE '\\'
+             OR d.identifier LIKE ? ESCAPE '\\')
+      ''';
+      parameters.addAll([
+        like(term),
+        like(term),
+        like(isNumber ? digits.replaceFirst(RegExp('^0+'), '') : term),
+      ]);
+    }
+    return _db
+        .select(
+          '$_select WHERE b.archived_at IS NULL $filter '
+          'ORDER BY b.display_name COLLATE NOCASE, b.id',
+          parameters,
+        )
+        .map(_fromRow)
+        .toList();
+  }
+
+  List<Beneficiary> archived() => _db
+      .select(
+        '$_select WHERE b.archived_at IS NOT NULL '
+        'ORDER BY b.display_name COLLATE NOCASE, b.id',
+      )
+      .map(_fromRow)
+      .toList();
+
+  /// The active beneficiaries paid most recently.
+  List<Beneficiary> recent({int limit = 5}) => _db
+      .select(
+        '''
+        $_select
+        JOIN (SELECT beneficiary_id, MAX(occurred_at) AS last_paid
+              FROM transactions
+              WHERE beneficiary_id IS NOT NULL
+              GROUP BY beneficiary_id) p ON p.beneficiary_id = b.id
+        WHERE b.archived_at IS NULL
+        ORDER BY p.last_paid DESC, b.id
+        LIMIT ?
+        ''',
+        [limit],
+      )
+      .map(_fromRow)
+      .toList();
+
+  Beneficiary byId(String id) {
+    final rows = _db.select('$_select WHERE b.id = ?', [id]);
+    if (rows.isEmpty) {
+      throw const BeneficiaryException(
+        BeneficiaryErrorCode.notFound,
+        'This beneficiary no longer exists.',
+      );
+    }
+    return _fromRow(rows.first);
+  }
+
+  /// Saved beneficiaries that may be this same one: the same name, or an
+  /// archived beneficiary with the same destination. An active beneficiary with
+  /// the same destination can't be saved twice, so saving reports that instead.
+  List<Beneficiary> likelyDuplicates({
+    required String name,
+    required DestinationKind kind,
+    required String identifier,
+    String? exceptId,
+  }) {
+    String key(String text) =>
+        text.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    final destination = normalizeDestination(kind, identifier);
+    return [
+      for (final other in [...active(), ...archived()])
+        if (other.id != exceptId &&
+            (key(other.displayName) == key(name) ||
+                (other.isArchived && other.identifier == destination)))
+          other,
+    ];
+  }
+
+  /// Saves a new beneficiary. Throws [BeneficiaryException] if the name or
+  /// destination isn't valid, or the destination is already saved.
+  String add({
+    required String name,
+    required PartyType partyType,
+    required DestinationKind kind,
+    required String provider,
+    required String identifier,
+    String? nickname,
+    String? note,
+  }) {
+    final cleanName = _requireName(name);
+    final destination = _requireDestination(kind, identifier);
+    return _inTransaction(() {
+      _requireFree(kind, destination);
+      final id = _newId();
+      final at = _timestamp();
+      _db.execute(
+        'INSERT INTO beneficiaries (id, display_name, party_type, nickname, '
+        'note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [id, cleanName, partyType.wire, _clean(nickname), _clean(note), at, at],
+      );
+      _insertDestination(id, kind, provider, destination, at);
+      return id;
+    });
+  }
+
+  /// Changes a beneficiary for future payments, keeping an audit trail.
+  void update({
+    required String id,
+    required String name,
+    required PartyType partyType,
+    required DestinationKind kind,
+    required String provider,
+    required String identifier,
+    String? nickname,
+    String? note,
+  }) {
+    final cleanName = _requireName(name);
+    final destination = _requireDestination(kind, identifier);
+    _inTransaction(() {
+      final current = byId(id);
+      final cleanNickname = _clean(nickname);
+      final cleanNote = _clean(note);
+      final at = _timestamp();
+      void audit(String field, String? before, String? after) {
+        if (before != after) _audit(id, field, before, after, at);
+      }
+
+      audit('display_name', current.displayName, cleanName);
+      audit('party_type', current.partyType.wire, partyType.wire);
+      audit('nickname', current.nickname, cleanNickname);
+      audit('note', current.note, cleanNote);
+      _db.execute(
+        'UPDATE beneficiaries SET display_name = ?, party_type = ?, '
+        'nickname = ?, note = ?, updated_at = ? WHERE id = ?',
+        [cleanName, partyType.wire, cleanNickname, cleanNote, at, id],
+      );
+
+      final isSameDestination =
+          current.kind == kind &&
+          current.provider == provider &&
+          current.identifier == destination;
+      if (!isSameDestination) {
+        _requireFree(kind, destination, exceptId: id);
+        _db.execute(
+          'UPDATE beneficiary_destinations SET archived_at = ?, updated_at = ? '
+          'WHERE beneficiary_id = ? AND archived_at IS NULL',
+          [at, at, id],
+        );
+        _insertDestination(id, kind, provider, destination, at);
+        audit(
+          'destination',
+          '${current.provider}:${current.identifier}',
+          '$provider:$destination',
+        );
+      }
+    });
+  }
+
+  /// Removes a beneficiary from active lists. Past payments are unaffected.
+  void archive(String id) {
+    _inTransaction(() {
+      if (byId(id).isArchived) {
+        throw const BeneficiaryException(
+          BeneficiaryErrorCode.alreadyArchived,
+          'This beneficiary is already archived.',
+        );
+      }
+      final at = _timestamp();
+      _db.execute(
+        'UPDATE beneficiaries SET archived_at = ?, updated_at = ? WHERE id = ?',
+        [at, at, id],
+      );
+      _db.execute(
+        'UPDATE beneficiary_destinations SET archived_at = ?, updated_at = ? '
+        'WHERE beneficiary_id = ? AND archived_at IS NULL',
+        [at, at, id],
+      );
+      _audit(id, 'archived_at', null, at, at);
+    });
+  }
+
+  /// Returns an archived beneficiary to active lists, with its last destination.
+  void restore(String id) {
+    _inTransaction(() {
+      final current = byId(id);
+      if (!current.isArchived) {
+        throw const BeneficiaryException(
+          BeneficiaryErrorCode.notArchived,
+          'This beneficiary isn\'t archived.',
+        );
+      }
+      _requireFree(current.kind, current.identifier, exceptId: id);
+      final at = _timestamp();
+      _db.execute(
+        'UPDATE beneficiaries SET archived_at = NULL, updated_at = ? '
+        'WHERE id = ?',
+        [at, id],
+      );
+      _db.execute(
+        '''
+        UPDATE beneficiary_destinations SET archived_at = NULL, updated_at = ?
+        WHERE id = (SELECT id FROM beneficiary_destinations
+                    WHERE beneficiary_id = ?
+                    ORDER BY created_at DESC, id DESC LIMIT 1)
+        ''',
+        [at, id],
+      );
+      _audit(id, 'archived_at', 'set', null, at);
+    });
+  }
+
+  void _insertDestination(
+    String beneficiaryId,
+    DestinationKind kind,
+    String provider,
+    String identifier,
+    String at,
+  ) {
+    _db.execute(
+      'INSERT INTO beneficiary_destinations (id, beneficiary_id, kind, '
+      'provider, identifier, created_at, updated_at) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [_newId(), beneficiaryId, kind.wire, provider, identifier, at, at],
+    );
+  }
+
+  /// A number belongs to one person, whichever provider it was saved under.
+  void _requireFree(
+    DestinationKind kind,
+    String identifier, {
+    String? exceptId,
+  }) {
+    final rows = _db.select(
+      '''
+      SELECT b.display_name FROM beneficiary_destinations d
+      JOIN beneficiaries b ON b.id = d.beneficiary_id
+      WHERE d.archived_at IS NULL AND d.kind = ? AND d.identifier = ?
+        AND d.beneficiary_id IS NOT ?
+      ''',
+      [kind.wire, identifier, exceptId],
+    );
+    if (rows.isNotEmpty) {
+      throw BeneficiaryException(
+        BeneficiaryErrorCode.duplicateDestination,
+        'This ${kind.label.toLowerCase()} is already saved for '
+        '${rows.first['display_name']}.',
+      );
+    }
+  }
+
+  String _requireName(String name) {
+    final clean = name.trim();
+    if (clean.isEmpty) {
+      throw const BeneficiaryException(
+        BeneficiaryErrorCode.invalidName,
+        'Enter a name for this beneficiary.',
+      );
+    }
+    return clean;
+  }
+
+  String _requireDestination(DestinationKind kind, String identifier) {
+    final destination = normalizeDestination(kind, identifier);
+    if (destination == null) {
+      throw BeneficiaryException(
+        BeneficiaryErrorCode.invalidDestination,
+        'Enter a valid ${kind.label.toLowerCase()}.',
+      );
+    }
+    return destination;
+  }
+
+  String? _clean(String? value) {
+    final text = value?.trim();
+    return text == null || text.isEmpty ? null : text;
+  }
+
+  Beneficiary _fromRow(Row row) => Beneficiary(
+    id: row['id'] as String,
+    displayName: row['display_name'] as String,
+    partyType: PartyType.fromWire(row['party_type'] as String),
+    kind: DestinationKind.fromWire(row['kind'] as String),
+    provider: row['provider'] as String,
+    identifier: row['identifier'] as String,
+    nickname: row['nickname'] as String?,
+    note: row['note'] as String?,
+    isArchived: row['archived_at'] != null,
+  );
+
+  void _audit(
+    String id,
+    String field,
+    String? oldValue,
+    String? newValue,
+    String at,
+  ) {
+    _db.execute(
+      'INSERT INTO audit_log (id, entity_type, entity_id, field, old_value, '
+      'new_value, changed_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [_newId(), 'beneficiary', id, field, oldValue, newValue, at],
+    );
+  }
+
+  String _timestamp() => _now().toUtc().toIso8601String();
+
+  T _inTransaction<T>(T Function() action) {
+    if (!_db.autocommit) return action();
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      final result = action();
+      _db.execute('COMMIT');
+      return result;
+    } catch (_) {
+      if (!_db.autocommit) _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+}

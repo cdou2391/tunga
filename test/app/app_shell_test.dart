@@ -83,7 +83,7 @@ void main() {
     await pump(tester);
     await openTab(tester, 'More');
 
-    for (final label in ['Beneficiaries', 'Categories', 'Settings']) {
+    for (final label in ['Categories', 'Data export', 'Settings']) {
       final row = tester.widget<ListTile>(
         find.ancestor(of: find.text(label), matching: find.byType(ListTile)),
       );

@@ -1,6 +1,7 @@
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 
+import '../beneficiaries/beneficiary_book.dart';
 import 'ledger_types.dart';
 
 const String _openingBalances = 'system:opening_balances';
@@ -38,6 +39,14 @@ class Ledger {
   final Database _db;
   final DateTime Function() _now;
   final String Function() _newId;
+
+  /// The saved recipients. They aren't ledger accounts: a payment only copies
+  /// their details.
+  late final BeneficiaryBook beneficiaries = BeneficiaryBook(
+    _db,
+    now: _now,
+    newId: _newId,
+  );
 
   // ---------------------------------------------------------------- Accounts
 

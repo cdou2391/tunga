@@ -1,0 +1,114 @@
+enum PartyType {
+  person('PERSON', 'Person'),
+  business('BUSINESS', 'Business');
+
+  const PartyType(this.wire, this.label);
+
+  final String wire;
+  final String label;
+
+  static PartyType fromWire(String wire) =>
+      values.firstWhere((type) => type.wire == wire);
+}
+
+/// How a beneficiary can be paid. The database also allows bank accounts, which
+/// Ranga can't pay yet.
+enum DestinationKind {
+  phone('PHONE', 'Phone number'),
+  merchantCode('MERCHANT_CODE', 'Merchant code');
+
+  const DestinationKind(this.wire, this.label);
+
+  final String wire;
+  final String label;
+
+  static DestinationKind fromWire(String wire) =>
+      values.firstWhere((kind) => kind.wire == wire);
+}
+
+enum BeneficiaryErrorCode {
+  invalidName,
+  invalidDestination,
+  duplicateDestination,
+  notFound,
+  alreadyArchived,
+  notArchived,
+}
+
+class BeneficiaryException implements Exception {
+  const BeneficiaryException(this.code, this.message);
+
+  final BeneficiaryErrorCode code;
+  final String message;
+
+  @override
+  String toString() => 'BeneficiaryException(${code.name}): $message';
+}
+
+/// Someone the person pays, with where to pay them.
+class Beneficiary {
+  const Beneficiary({
+    required this.id,
+    required this.displayName,
+    required this.partyType,
+    required this.kind,
+    required this.provider,
+    required this.identifier,
+    this.nickname,
+    this.note,
+    this.isArchived = false,
+  });
+
+  final String id;
+  final String displayName;
+  final PartyType partyType;
+  final DestinationKind kind;
+  final String provider;
+
+  /// The destination in its stored form. See [formatDestination] for display.
+  final String identifier;
+  final String? nickname;
+  final String? note;
+  final bool isArchived;
+
+  /// Where the money goes, such as `MTN MoMo · +250 788 123 456`.
+  String get destinationLabel => '$provider · ${formatDestination(identifier)}';
+}
+
+/// A Rwandan mobile number as `2507XXXXXXXX`, or null if it isn't one.
+///
+/// Accepts the ways people write it, such as `0788 123 456` or
+/// `+250 788-123-456`.
+String? normalizeRwandaPhone(String input) {
+  final digits = input.replaceAll(RegExp(r'[\s\-().+]'), '');
+  final match = RegExp(r'^(?:00250|250|0)?(7[2389]\d{7})$').firstMatch(digits);
+  return match == null ? null : '250${match.group(1)}';
+}
+
+/// The provider a stored Rwandan number's prefix belongs to, or null if it
+/// isn't a stored Rwandan number.
+String? providerForPhone(String normalizedPhone) {
+  if (!RegExp(r'^2507\d{8}$').hasMatch(normalizedPhone)) return null;
+  return switch (normalizedPhone[4]) {
+    '8' || '9' => 'MTN MoMo',
+    '2' || '3' => 'Airtel Money',
+    _ => null,
+  };
+}
+
+/// [input] in its stored form, or null if it isn't valid for [kind].
+String? normalizeDestination(DestinationKind kind, String input) =>
+    switch (kind) {
+      DestinationKind.phone => normalizeRwandaPhone(input),
+      DestinationKind.merchantCode =>
+        RegExp(r'^\d{3,12}$').hasMatch(input.trim()) ? input.trim() : null,
+    };
+
+/// A stored destination for display. A stored Rwandan number reads as
+/// `+250 788 123 456`, and anything else stays as it is.
+String formatDestination(String identifier) {
+  final phone = RegExp(r'^250(\d{3})(\d{3})(\d{3})$').firstMatch(identifier);
+  return phone == null
+      ? identifier
+      : '+250 ${phone.group(1)} ${phone.group(2)} ${phone.group(3)}';
+}

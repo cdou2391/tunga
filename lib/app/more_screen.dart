@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../accounts/accounts_screen.dart';
+import '../beneficiaries/beneficiaries_screen.dart';
 import '../ledger/ledger.dart';
 import '../theme/ranga_theme.dart';
 
@@ -26,18 +27,36 @@ class MoreScreen extends StatelessWidget {
           children: [
             Card(
               clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                leading: const Icon(
-                  Icons.account_balance_wallet_outlined,
-                  color: RangaColors.primary,
-                ),
-                title: const Text('Accounts'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) => AccountsScreen(ledger: ledger),
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(
+                      Icons.account_balance_wallet_outlined,
+                      color: RangaColors.primary,
+                    ),
+                    title: const Text('Accounts'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => AccountsScreen(ledger: ledger),
+                      ),
+                    ),
                   ),
-                ),
+                  const Divider(),
+                  ListTile(
+                    leading: const Icon(
+                      Icons.people_outline,
+                      color: RangaColors.primary,
+                    ),
+                    title: const Text('Beneficiaries'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => BeneficiariesScreen(ledger: ledger),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: RangaSpacing.screen),
@@ -52,8 +71,6 @@ class MoreScreen extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
-                  _UnavailableRow(Icons.people_outline, 'Beneficiaries'),
-                  Divider(),
                   _UnavailableRow(Icons.category_outlined, 'Categories'),
                   Divider(),
                   _UnavailableRow(Icons.file_upload_outlined, 'Data export'),

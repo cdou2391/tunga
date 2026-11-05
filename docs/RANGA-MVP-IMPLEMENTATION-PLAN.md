@@ -354,14 +354,14 @@ Separate beneficiary identity from destination details to allow multiple future 
 
 ### 7.2 Tasks
 
-- [ ] Add beneficiary.
-- [ ] Edit name, destination identifier, and eligible provider.
-- [ ] Archive/delete from active lists.
-- [ ] Search and choose from Pay.
-- [ ] Show recent beneficiaries.
-- [ ] Detect likely duplicates.
-- [ ] Preserve historical associations and recipient snapshots.
-- [ ] Permit a payment to an unsaved recipient.
+- [x] Add beneficiary.
+- [x] Edit name, destination identifier, and eligible provider.
+- [x] Archive from active lists.
+- [ ] Search and choose from Pay. Search and choosing work when recording a manual payment; Pay comes with Stage 4.
+- [x] Show recent beneficiaries.
+- [x] Detect likely duplicates.
+- [x] Preserve historical associations and recipient snapshots.
+- [ ] Permit a payment to an unsaved recipient. Works for manual payments; Pay comes with Stage 4.
 
 ### 7.3 Integrity Rules
 

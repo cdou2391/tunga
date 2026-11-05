@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../accounts/account_labels.dart';
+import '../beneficiaries/beneficiaries_screen.dart';
+import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
@@ -60,6 +62,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   late DateTime _date = widget.now();
   _Kind _kind = _Kind.expense;
   String? _categoryId;
+  Beneficiary? _beneficiary;
   bool _saving = false;
 
   String _defaultAccountId() =>
@@ -76,6 +79,22 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     _recipient.dispose();
     _description.dispose();
     super.dispose();
+  }
+
+  Future<void> _chooseBeneficiary() async {
+    // Otherwise the keyboard comes back over the form on return.
+    FocusManager.instance.primaryFocus?.unfocus();
+    final chosen = await Navigator.of(context).push<Beneficiary>(
+      MaterialPageRoute(
+        builder: (_) =>
+            BeneficiariesScreen(ledger: widget.ledger, isPicking: true),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    setState(() {
+      _beneficiary = chosen;
+      _recipient.text = chosen.displayName;
+    });
   }
 
   void _save() {
@@ -113,7 +132,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             feeMinor: fee.isEmpty ? 0 : parseAmount(fee, currency)!,
             idempotencyKey: _idempotencyKey,
             categoryId: _categoryId,
+            beneficiaryId: _beneficiary?.id,
             counterpartyName: _recipient.text.trim(),
+            counterpartyIdentifier: _beneficiary?.identifier,
             occurredAt: occurredAt,
             description: description.isEmpty ? null : description,
           );
@@ -192,7 +213,22 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   TextFormField(
                     controller: _recipient,
                     textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(labelText: 'Paid to'),
+                    decoration: InputDecoration(
+                      labelText: 'Paid to',
+                      helperText: _beneficiary?.destinationLabel,
+                      suffixIcon: IconButton(
+                        tooltip: 'Choose a saved beneficiary',
+                        icon: const Icon(Icons.people_outline),
+                        onPressed: _chooseBeneficiary,
+                      ),
+                    ),
+                    // A typed name is no longer the chosen beneficiary.
+                    onChanged: (value) {
+                      if (_beneficiary != null &&
+                          value.trim() != _beneficiary!.displayName) {
+                        setState(() => _beneficiary = null);
+                      }
+                    },
                     validator: (value) => value == null || value.trim().isEmpty
                         ? 'Enter who you paid.'
                         : null,
