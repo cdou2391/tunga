@@ -8,6 +8,7 @@ import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/detail_rows.dart';
+import '../widgets/provider_logo.dart';
 import 'payment_orchestrator.dart';
 import 'payment_rail.dart';
 import 'payment_status.dart';
@@ -179,6 +180,7 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
             _IconCard(
               icon: source.type.icon,
               isDark: true,
+              logoProvider: source.institution,
               title: source.name,
               subtitle:
                   'Balance '
@@ -317,12 +319,16 @@ class _IconCard extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.isDark = false,
+    this.logoProvider,
   });
 
   final IconData icon;
   final String title;
   final String? subtitle;
   final bool isDark;
+
+  /// Shows this provider's logo in place of the icon, if it has one.
+  final String? logoProvider;
 
   @override
   Widget build(BuildContext context) {
@@ -333,7 +339,9 @@ class _IconCard extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            isDark
+            logoAssetFor(logoProvider) != null
+                ? ProviderLogo(provider: logoProvider!)
+                : isDark
                 ? Container(
                     width: 44,
                     height: 44,

@@ -11,6 +11,7 @@ import 'package:ranga/payments/rails/ussd_rail.dart';
 import 'package:ranga/payments/send_channel.dart';
 import 'package:ranga/payments/send_money_screen.dart';
 import 'package:ranga/theme/ranga_theme.dart';
+import 'package:ranga/widgets/provider_logo.dart';
 import 'package:ranga/transactions/activity_labels.dart';
 
 import '../support/test_database.dart';
@@ -88,6 +89,7 @@ void main() {
   }
 
   const payType = ValueKey('payment-type-Pay');
+  const comingSoon = 'Paying from this account is coming soon.';
 
   Future<void> tapButton(WidgetTester tester, String label) async {
     await tester.ensureVisible(find.text(label));
@@ -277,18 +279,6 @@ void main() {
       expect(ledger.balanceOf(second), 5980);
     });
 
-    testWidgets('only offers accounts that can pay', (tester) async {
-      ledger.createAccount(
-        name: 'Bank',
-        type: TrackedAccountType.bank,
-        institution: 'BK',
-        openingBalanceMinor: 0,
-      );
-      await pump(tester);
-
-      expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
-    });
-
     testWidgets('fits a compact phone', (tester) async {
       await pump(tester, height: 780);
 
@@ -297,6 +287,92 @@ void main() {
         tester.getBottomLeft(find.text('Continue')).dy,
         lessThanOrEqualTo(780),
       );
+    });
+  });
+
+  group('an account that can\'t pay', () {
+    late String bank;
+
+    setUp(() {
+      bank = ledger.createAccount(
+        name: 'Salary',
+        type: TrackedAccountType.bank,
+        institution: 'BPR Bank',
+        openingBalanceMinor: 7000,
+      );
+    });
+
+    Future<void> chooseSalary(WidgetTester tester) async {
+      await tapButton(tester, 'MoMo');
+      await tester.tap(find.text('Salary').last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('can be chosen, but Pay starts on one that can', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      expect(find.text('MoMo'), findsOneWidget);
+      expect(find.text('Salary'), findsNothing);
+      expect(find.text(comingSoon), findsNothing);
+
+      await chooseSalary(tester);
+
+      expect(find.text('Salary'), findsOneWidget);
+      expect(find.text('Balance RWF 7,000'), findsOneWidget);
+      expect(find.text(comingSoon), findsOneWidget);
+    });
+
+    testWidgets('blocks everything but choosing another account', (
+      tester,
+    ) async {
+      await pump(tester);
+      await press(tester, '0728');
+      await chooseSalary(tester);
+
+      await tester.tap(
+        find.byKey(const ValueKey('keypad-1')),
+        warnIfMissed: false,
+      );
+      await tester.tap(find.byKey(payType), warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      expect(find.text('0728'), findsOneWidget);
+      expect(selectedChannel(tester), 'Momo');
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Continue'),
+      );
+      expect(button.onPressed, isNull);
+
+      await tapButton(tester, 'Salary');
+      await tester.tap(find.text('MoMo').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text(comingSoon), findsNothing);
+      await press(tester, '1');
+      expect(find.text('0728 1'), findsOneWidget);
+    });
+
+    testWidgets('with only such accounts, Pay still opens, blocked', (
+      tester,
+    ) async {
+      database.db.execute(
+        'UPDATE tracked_accounts SET archived_at = ? '
+        'WHERE ledger_account_id = ?',
+        ['2026-11-05T00:00:00.000Z', wallet],
+      );
+      await pump(tester);
+
+      expect(find.text('Salary'), findsOneWidget);
+      expect(find.text(comingSoon), findsOneWidget);
+      expect(ledger.accounts(), hasLength(1));
+      expect(ledger.accounts().single.id, bank);
+    });
+
+    testWidgets('shows its logo', (tester) async {
+      await pump(tester);
+      expect(find.byType(ProviderLogo), findsOneWidget);
     });
   });
 
