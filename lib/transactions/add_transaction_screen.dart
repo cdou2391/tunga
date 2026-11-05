@@ -12,9 +12,8 @@ import '../widgets/form_helpers.dart';
 import '../widgets/ranga_dropdown_field.dart';
 
 enum _Kind {
-  expense('Expense'),
-  income('Income'),
-  payment('Payment');
+  payment('Payment'),
+  income('Income');
 
   const _Kind(this.label);
 
@@ -24,7 +23,7 @@ enum _Kind {
       this == income ? LedgerAccountKind.income : LedgerAccountKind.expense;
 }
 
-/// Records income, an expense, or a payment made outside the app.
+/// Records a payment made outside the app, or income.
 class AddTransactionScreen extends StatefulWidget {
   const AddTransactionScreen({
     super.key,
@@ -60,7 +59,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   late final List<TrackedAccount> _accounts = widget.ledger.accounts();
   late String _accountId = widget.accountId ?? _defaultAccountId();
   late DateTime _date = widget.now();
-  _Kind _kind = _Kind.expense;
+  _Kind _kind = _Kind.payment;
   String? _categoryId;
   Beneficiary? _beneficiary;
   bool _saving = false;
@@ -108,15 +107,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       switch (_kind) {
         case _Kind.income:
           widget.ledger.recordIncome(
-            accountId: _accountId,
-            amountMinor: amount,
-            idempotencyKey: _idempotencyKey,
-            categoryId: _categoryId,
-            occurredAt: occurredAt,
-            description: description.isEmpty ? null : description,
-          );
-        case _Kind.expense:
-          widget.ledger.recordExpense(
             accountId: _accountId,
             amountMinor: amount,
             idempotencyKey: _idempotencyKey,

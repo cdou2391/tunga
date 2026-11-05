@@ -165,7 +165,7 @@ void main() {
   List<String> history(String id) => [
     for (final row in db().select(
       'SELECT to_status FROM payment_status_events WHERE intent_id = ? '
-      'ORDER BY recorded_at, id',
+      'ORDER BY rowid',
       [id],
     ))
       row['to_status'] as String,

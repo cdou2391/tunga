@@ -15,8 +15,7 @@ const String _all = 'all';
 /// Which transactions the type filter can show.
 const Map<String, Set<TransactionType>> _typeFilters = {
   'Income': {TransactionType.income},
-  'Expenses': {TransactionType.expense},
-  'Payments': {TransactionType.payment},
+  'Payments': {TransactionType.expense, TransactionType.payment},
   'Transfers': {TransactionType.transfer},
   'Refunds and reversals': {TransactionType.refund, TransactionType.reversal},
   'Fees': {TransactionType.fee},

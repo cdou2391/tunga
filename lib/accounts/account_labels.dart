@@ -46,7 +46,8 @@ extension TrackedAccountTypeLabels on TrackedAccountType {
 extension TransactionTypeLabels on TransactionType {
   String get label => switch (this) {
     TransactionType.income => 'Income',
-    TransactionType.expense => 'Expense',
+    // Older transactions were recorded as expenses. They're payments now.
+    TransactionType.expense => 'Payment',
     TransactionType.payment => 'Payment',
     TransactionType.transfer => 'Transfer',
     TransactionType.openingBalance => 'Opening balance',
@@ -58,7 +59,7 @@ extension TransactionTypeLabels on TransactionType {
 
   IconData get icon => switch (this) {
     TransactionType.income => Icons.file_download_outlined,
-    TransactionType.expense => Icons.shopping_cart_outlined,
+    TransactionType.expense => Icons.send_outlined,
     TransactionType.payment => Icons.send_outlined,
     TransactionType.transfer => Icons.swap_horiz,
     TransactionType.openingBalance => Icons.flag_outlined,

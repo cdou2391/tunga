@@ -290,7 +290,7 @@ class Ledger {
              (SELECT ev.provider_reference FROM payment_status_events ev
               WHERE ev.intent_id = t.payment_intent_id
                 AND ev.provider_reference IS NOT NULL
-              ORDER BY ev.recorded_at DESC, ev.id DESC
+              ORDER BY ev.rowid DESC
               LIMIT 1) AS provider_reference
       FROM transactions t
       $where
@@ -672,6 +672,8 @@ class Ledger {
     String? description,
     String? note,
   }) => _postOutgoing(
+    // The app no longer records these: spending is always a payment, with who
+    // it went to. Transactions already saved as expenses stay as they are.
     type: TransactionType.expense,
     accountId: accountId,
     amountMinor: amountMinor,

@@ -808,6 +808,7 @@ Authorized aggregation, automated categorization, sync, household views, cross-a
 | DEC-021 | Pay forward action | **Decided:** The keypad has a forward key, as in the Pay mockup, alongside Continue. It moves from the number to the amount, then continues. |
 | DEC-022 | Ways of paying | **Decided:** a payment orchestrator with swappable rails. USSD first, then APIs and other institutions. |
 | DEC-023 | References | **Decided:** every transaction and payment has a short reference, such as `RNG-7K3F9Q2M`, including manual ones |
+| DEC-024 | Expenses and payments | **Decided:** all spending is a Payment, and who was paid is required. Transactions already saved as expenses stay as they are and read as payments. |
 
 ---
 

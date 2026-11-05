@@ -102,16 +102,28 @@ void main() {
       now: () => _now,
     );
 
-    testWidgets('records an expense with its category', (tester) async {
+    testWidgets('offers Payment and Income, starting on Payment', (
+      tester,
+    ) async {
+      await pump(tester, screen());
+
+      expect(find.text('Expense'), findsNothing);
+      expect(find.text('Income'), findsOneWidget);
+      expect(field('Paid to'), findsOneWidget);
+    });
+
+    testWidgets('records a payment with its category', (tester) async {
       await pump(tester, screen());
 
       await tester.enterText(field('Amount'), '5,000');
+      await tester.enterText(field('Paid to'), 'Moto driver');
       await choose(tester, 'Category', 'Transport');
       await tester.enterText(field('Description (optional)'), 'Moto');
       await tapButton(tester, 'Save transaction');
 
       expect(ledger.balanceOf(wallet), 95000);
-      final item = ledger.activities(types: {TransactionType.expense}).single;
+      final item = ledger.activities(types: {TransactionType.payment}).single;
+      expect(item.counterpartyName, 'Moto driver');
       expect(item.categoryName, 'Transport');
       expect(item.description, 'Moto');
       expect(item.evidence, TransactionEvidence.userRecorded);
@@ -200,6 +212,7 @@ void main() {
       );
 
       await tester.enterText(field('Amount'), '500');
+      await tester.enterText(field('Paid to'), 'Shop');
       await tapButton(tester, 'Save transaction');
 
       expect(ledger.balanceOf(card), 1500);
@@ -210,6 +223,7 @@ void main() {
       await pump(tester, AddTransactionScreen(ledger: ledger, now: () => _now));
 
       await tester.enterText(field('Amount'), '100');
+      await tester.enterText(field('Paid to'), 'Shop');
       await tapButton(tester, 'Save transaction');
 
       expect(ledger.balanceOf(bank), 499900);
@@ -337,7 +351,8 @@ void main() {
       expect(find.text('Transport'), findsOneWidget);
       expect(find.text('Wallet'), findsOneWidget);
       expect(find.textContaining('10 Nov 2026, '), findsOneWidget);
-      expect(find.text('Expense details'), findsOneWidget);
+      // Saved as an expense, it now reads as a payment.
+      expect(find.text('Payment details'), findsOneWidget);
       expect(find.text('Recorded by you'), findsOneWidget);
     });
 
@@ -645,6 +660,27 @@ void main() {
       expect(find.text('Pay'), findsNothing);
     });
 
+    testWidgets('payments and older expenses share one filter', (tester) async {
+      ledger.recordManualPayment(
+        accountId: wallet,
+        amountMinor: 111,
+        counterpartyName: 'Annette',
+        idempotencyKey: 'filter-payment',
+      );
+      ledger.recordExpense(
+        accountId: wallet,
+        amountMinor: 222,
+        description: 'Old expense',
+        idempotencyKey: 'filter-expense',
+      );
+      await pump(tester, screen());
+
+      await choose(tester, 'Type', 'Payments');
+
+      expect(find.text('Annette'), findsOneWidget);
+      expect(find.text('Old expense'), findsOneWidget);
+    });
+
     testWidgets('account filter can widen to all accounts', (tester) async {
       await pump(tester, screen(accountId: wallet));
       expect(find.text('Pay'), findsNothing);
@@ -710,6 +746,7 @@ void main() {
 
       await tapButton(tester, 'Add transaction');
       await tester.enterText(field('Amount'), '5,000');
+      await tester.enterText(field('Paid to'), 'Shop');
       await tapButton(tester, 'Save transaction');
 
       expect(find.text('RWF 95,000'), findsOneWidget);

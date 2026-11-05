@@ -284,7 +284,7 @@ void main() {
       expect(book.byId(id).identifier, '250788000000');
       final destinations = database.db.select(
         'SELECT identifier, archived_at FROM beneficiary_destinations '
-        'WHERE beneficiary_id = ? ORDER BY created_at, id',
+        'WHERE beneficiary_id = ? ORDER BY rowid',
         [id],
       );
       expect(destinations, hasLength(2));
