@@ -55,6 +55,7 @@ class PaymentOrchestrator {
     return PaymentPreview(
       provider: provider,
       currency: currency,
+      method: rail.describeMethod(provider),
       action: rail.describeAction(
         request,
         provider: provider,

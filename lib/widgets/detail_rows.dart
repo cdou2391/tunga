@@ -70,15 +70,11 @@ class DetailRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
-    this.isLong = false,
   });
 
   final IconData icon;
   final String label;
   final String value;
-
-  /// Keeps a long value on one line, shrinking it a little if it must.
-  final bool isLong;
 
   @override
   Widget build(BuildContext context) {
@@ -90,11 +86,6 @@ class DetailRow extends StatelessWidget {
     final valueStyle = text.bodyMedium?.copyWith(fontWeight: FontWeight.w600);
     // Two columns can't hold a whole word at large text, so stack them.
     final isStacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-    final oneLineValue = FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: isStacked ? Alignment.centerLeft : Alignment.centerRight,
-      child: Text(value, maxLines: 1, style: valueStyle),
-    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: RangaSpacing.fine + 2),
       child: isStacked
@@ -104,23 +95,21 @@ class DetailRow extends StatelessWidget {
                 RowIcon(icon: icon),
                 const SizedBox(height: RangaSpacing.fine),
                 labelText,
-                if (isLong) oneLineValue else Text(value, style: valueStyle),
+                Text(value, style: valueStyle),
               ],
             )
           : Row(
               children: [
                 RowIcon(icon: icon),
                 const SizedBox(width: 12),
-                if (isLong) labelText else Expanded(child: labelText),
+                Expanded(child: labelText),
                 const SizedBox(width: RangaSpacing.base),
                 Expanded(
-                  child: isLong
-                      ? oneLineValue
-                      : Text(
-                          value,
-                          textAlign: TextAlign.end,
-                          style: valueStyle,
-                        ),
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.end,
+                    style: valueStyle,
+                  ),
                 ),
               ],
             ),

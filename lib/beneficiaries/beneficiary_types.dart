@@ -74,16 +74,19 @@ class Beneficiary {
   final bool isArchived;
 
   /// Up to two initials from the name, such as `AM` for `Annette Mukamana`.
-  String get initials => displayName
-      .trim()
-      .split(RegExp(r'\s+'))
-      .take(2)
-      .map((word) => String.fromCharCode(word.runes.first).toUpperCase())
-      .join();
+  String get initials => initialsOf(displayName);
 
   /// Where the money goes, such as `MTN MoMo · +250 788 123 456`.
   String get destinationLabel => '$provider · ${formatDestination(identifier)}';
 }
+
+/// Up to two initials from a name, such as `AM` for `Annette Mukamana`.
+String initialsOf(String name) => name
+    .trim()
+    .split(RegExp(r'\s+'))
+    .take(2)
+    .map((word) => String.fromCharCode(word.runes.first).toUpperCase())
+    .join();
 
 /// A Rwandan mobile number as `2507XXXXXXXX`, or null if it isn't one.
 ///

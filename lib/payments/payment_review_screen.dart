@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import '../accounts/account_labels.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
@@ -12,7 +13,7 @@ import 'payment_rail.dart';
 import 'payment_status.dart';
 import 'payment_status_screen.dart';
 
-/// The last step before dialling: what will be paid, and what will be dialled.
+/// The last step before dialling: what will be paid, and how.
 class PaymentReviewScreen extends StatefulWidget {
   const PaymentReviewScreen({
     super.key,
@@ -20,7 +21,7 @@ class PaymentReviewScreen extends StatefulWidget {
     required this.payments,
     required this.request,
     required this.preview,
-    required this.sourceName,
+    required this.source,
     required this.onSubmitted,
   });
 
@@ -28,7 +29,7 @@ class PaymentReviewScreen extends StatefulWidget {
   final PaymentOrchestrator payments;
   final PaymentRequest request;
   final PaymentPreview preview;
-  final String sourceName;
+  final TrackedAccount source;
 
   /// Called once the payment is saved, so the form can start afresh.
   final VoidCallback onSubmitted;
@@ -81,9 +82,24 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
     final text = Theme.of(context).textTheme;
     final request = widget.request;
     final preview = widget.preview;
-    final action = preview.action;
+    final source = widget.source;
+    final labelStyle = text.labelLarge?.copyWith(
+      color: RangaColors.secondaryText,
+    );
+    const gap = SizedBox(height: RangaSpacing.base);
+    final amount = formatMoney(request.amountMinor, preview.currency);
     return Scaffold(
       appBar: AppBar(
+        leadingWidth: 64,
+        leading: Center(
+          child: BackButton(
+            style: IconButton.styleFrom(
+              backgroundColor: RangaColors.darkEvergreen,
+              foregroundColor: Colors.white,
+            ),
+          ),
+        ),
+        titleSpacing: 0,
         title: Text(
           'Review payment',
           style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
@@ -97,71 +113,305 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
             RangaSpacing.screen,
             RangaSpacing.base,
           ),
-          child: FilledButton.icon(
-            onPressed: _sending ? null : _confirm,
-            icon: const Icon(Icons.dialpad),
-            label: const Text('Confirm and dial'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FilledButton(
+                onPressed: _sending ? null : _confirm,
+                style: FilledButton.styleFrom(
+                  backgroundColor: RangaColors.darkEvergreen,
+                ),
+                child: const Text('Confirm & continue'),
+              ),
+              gap,
+              OutlinedButton(
+                onPressed: _sending ? null : () => Navigator.of(context).pop(),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: RangaColors.primary,
+                  side: const BorderSide(color: RangaColors.primary),
+                ),
+                child: const Text('Edit details'),
+              ),
+            ],
           ),
         ),
       ),
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.all(RangaSpacing.screen),
+          padding: const EdgeInsets.fromLTRB(
+            RangaSpacing.screen,
+            RangaSpacing.fine,
+            RangaSpacing.screen,
+            RangaSpacing.base,
+          ),
           children: [
-            Text(
-              formatMoney(request.amountMinor, preview.currency),
-              textAlign: TextAlign.center,
-              style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: RangaSpacing.screen),
+            _RecipientCard(request: request, provider: preview.provider),
+            gap,
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(RangaSpacing.screen),
+                padding: const EdgeInsets.all(12),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (request.recipientName != null)
-                      DetailRow(
-                        icon: Icons.person_outline,
-                        label: 'Paid to',
-                        value: request.recipientName!,
+                    Text('Amount', style: labelStyle),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          amount,
+                          style: text.displaySmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
-                    DetailRow(
-                      icon: Icons.phone_outlined,
-                      label: 'Destination number',
-                      value: formatDestination(request.destinationIdentifier),
                     ),
-                    DetailRow(
-                      icon: Icons.account_balance_wallet_outlined,
-                      label: 'From',
-                      value: '${widget.sourceName} · ${preview.provider}',
-                    ),
-                    DetailRow(
-                      icon: Icons.category_outlined,
-                      label: 'Category',
-                      value: _categoryName(),
-                    ),
-                    if (action != null)
-                      DetailRow(
-                        icon: Icons.dialpad,
-                        label: 'Will dial',
-                        value: action,
-                        isLong: true,
-                      ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: RangaSpacing.screen),
-            Text(
-              'Ranga can\'t see ${preview.provider}\'s fee, so your wallet may '
-              'be charged more than this amount. You enter your PIN in '
-              '${preview.provider}\'s prompt, and Ranga never sees it.',
-              style: text.bodySmall?.copyWith(color: RangaColors.secondaryText),
+            gap,
+            Text('From account', style: labelStyle),
+            const SizedBox(height: RangaSpacing.fine),
+            _IconCard(
+              icon: source.type.icon,
+              isDark: true,
+              title: source.name,
+              subtitle:
+                  'Tracked balance '
+                  '${formatMoney(source.balanceMinor, source.currency)}',
+            ),
+            gap,
+            Text('Payment method', style: labelStyle),
+            const SizedBox(height: RangaSpacing.fine),
+            _IconCard(
+              icon: Icons.smartphone_outlined,
+              title: preview.method,
+              subtitle: preview.action,
+            ),
+            gap,
+            _ValueRow(label: 'Fees', value: 'Not known'),
+            gap,
+            _ValueRow(label: 'Total before fees', value: amount, isTotal: true),
+            gap,
+            _ValueRow(label: 'Category', value: _categoryName()),
+            const SizedBox(height: RangaSpacing.base + 4),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.info_outline,
+                  size: 20,
+                  color: RangaColors.primary,
+                ),
+                const SizedBox(width: RangaSpacing.base),
+                Expanded(
+                  child: Text(
+                    'The payment will be initiated through USSD and final '
+                    'completion depends on provider confirmation. '
+                    '${preview.provider} may charge a fee. You enter your PIN '
+                    'in ${preview.provider}\'s prompt, and Ranga never sees it.',
+                    style: text.bodySmall?.copyWith(
+                      color: RangaColors.secondaryText,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _RecipientCard extends StatelessWidget {
+  const _RecipientCard({required this.request, required this.provider});
+
+  final PaymentRequest request;
+
+  /// The provider of the source wallet, for a destination with no known one.
+  final String provider;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final name = request.recipientName;
+    final destination = formatDestination(request.destinationIdentifier);
+    final destinationProvider =
+        providerForPhone(request.destinationIdentifier) ?? provider;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: IntrinsicHeight(
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: RangaColors.iconTint,
+                child: name == null
+                    ? const Icon(
+                        Icons.phone_outlined,
+                        color: RangaColors.primary,
+                      )
+                    : Text(
+                        initialsOf(name),
+                        style: text.titleMedium?.copyWith(
+                          color: RangaColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+              ),
+              const VerticalDivider(width: RangaSpacing.screen * 1.5),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      name ?? destination,
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      name == null
+                          ? destinationProvider
+                          : '$destinationProvider • $destination',
+                      style: text.bodySmall?.copyWith(
+                        color: RangaColors.secondaryText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _IconCard extends StatelessWidget {
+  const _IconCard({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.isDark = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final detail = subtitle;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            isDark
+                ? Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: RangaColors.darkEvergreen,
+                      borderRadius: BorderRadius.circular(
+                        RangaSpacing.base + 2,
+                      ),
+                    ),
+                    child: Icon(icon, color: Colors.white),
+                  )
+                : RowIcon(icon: icon, size: 44),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: text.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (detail != null)
+                    // Keeps a code whole rather than breaking it.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        detail,
+                        maxLines: 1,
+                        style: text.bodySmall?.copyWith(
+                          color: RangaColors.secondaryText,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ValueRow extends StatelessWidget {
+  const _ValueRow({
+    required this.label,
+    required this.value,
+    this.isTotal = false,
+  });
+
+  final String label;
+  final String value;
+  final bool isTotal;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final color = isTotal ? RangaColors.primary : RangaColors.text;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: RangaSpacing.base + 2,
+      ),
+      decoration: BoxDecoration(
+        color: isTotal ? RangaColors.iconTint : RangaColors.surface,
+        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+        border: Border.all(
+          color: isTotal ? RangaColors.stackBack : RangaColors.border,
+        ),
+      ),
+      // Wraps onto two lines rather than breaking a word at large text.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: RangaSpacing.base,
+        children: [
+          Text(
+            label,
+            style: text.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: isTotal ? RangaColors.primary : RangaColors.secondaryText,
+            ),
+          ),
+          Text(
+            value,
+            style: (isTotal ? text.titleMedium : text.bodyMedium)?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
       ),
     );
   }

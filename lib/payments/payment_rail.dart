@@ -151,11 +151,15 @@ class PaymentPreview {
   const PaymentPreview({
     required this.provider,
     required this.currency,
+    required this.method,
     this.action,
   });
 
   final String provider;
   final String currency;
+
+  /// How the money moves, such as `MTN MoMo via USSD`.
+  final String method;
 
   /// What the rail will do, such as the USSD code it will dial.
   final String? action;
@@ -178,6 +182,9 @@ abstract class PaymentRail {
     required String provider,
     required String currency,
   });
+
+  /// How this rail moves the money, in words a person understands.
+  String describeMethod(String provider) => provider;
 
   /// What this rail will do, in words a person can check before confirming.
   String? describeAction(

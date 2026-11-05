@@ -105,7 +105,7 @@ void main() {
   Future<void> throughToResult(WidgetTester tester) async {
     await pump(tester);
     await fillIn(tester);
-    await tapButton(tester, 'Confirm and dial');
+    await tapButton(tester, 'Confirm & continue');
   }
 
   group('the Pay screen', () {
@@ -251,7 +251,7 @@ void main() {
       expect(find.text('Tracked balance RWF 7,000'), findsOneWidget);
 
       await fillIn(tester, amount: '1000');
-      await tapButton(tester, 'Confirm and dial');
+      await tapButton(tester, 'Confirm & continue');
       await tapButton(tester, 'Yes, it went through');
 
       expect(ledger.balanceOf(second), 6000);
@@ -287,22 +287,63 @@ void main() {
       await fillIn(tester);
 
       expect(find.text('Review payment'), findsOneWidget);
-      expect(find.text('RWF 5,000'), findsOneWidget);
+      expect(find.byType(BackButton), findsOneWidget);
+      // Once as the amount, and once as the total.
+      expect(find.text('RWF 5,000'), findsNWidgets(2));
       expect(find.text('+250 728 123 456'), findsOneWidget);
-      expect(find.text('MoMo · MTN MoMo'), findsOneWidget);
-      expect(find.text('Will dial'), findsOneWidget);
+      expect(find.text('Airtel Money'), findsOneWidget);
+      expect(find.text('MoMo'), findsOneWidget);
+      expect(find.text('Tracked balance RWF 100,000'), findsOneWidget);
+      expect(find.text('MTN MoMo via USSD'), findsOneWidget);
       expect(find.text('*182*1*2*0728123456*5000#'), findsOneWidget);
-      expect(find.textContaining('may be charged more'), findsOneWidget);
       expect(find.text('Uncategorized'), findsOneWidget);
-      // The label and the code share a line with the icon.
-      final iconCenter = tester.getCenter(find.byIcon(Icons.dialpad).first).dy;
-      expect(tester.getCenter(find.text('Will dial')).dy, iconCenter);
-      expect(
-        tester.getCenter(find.text('*182*1*2*0728123456*5000#')).dy,
-        iconCenter,
+      expect(find.text('Edit details'), findsOneWidget);
+      // Ranga can't see the provider's fee, so it never claims there's none.
+      expect(find.text('Not known'), findsOneWidget);
+      expect(find.text('RWF 0'), findsNothing);
+      expect(find.text('Total before fees'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('may charge a fee'),
+        100,
+        scrollable: find.byType(Scrollable).last,
       );
+      expect(find.textContaining('provider confirmation'), findsOneWidget);
+      expect(find.textContaining('Ranga never sees it'), findsOneWidget);
       // Nothing is saved or dialled until the person confirms.
       expect(dialer.opened, isEmpty);
+      expect(database.db.select('SELECT 1 FROM payment_intents'), isEmpty);
+    });
+
+    testWidgets('a saved beneficiary shows with their initials', (
+      tester,
+    ) async {
+      ledger.beneficiaries.add(
+        name: 'Annette Mukamana',
+        partyType: PartyType.person,
+        kind: DestinationKind.phone,
+        provider: 'MTN MoMo',
+        identifier: '0788123456',
+      );
+      await pump(tester);
+      await tapButton(tester, 'Saved');
+      await tester.tap(find.text('Annette Mukamana'));
+      await tester.pumpAndSettle();
+      await press(tester, '5000');
+      await tapButton(tester, 'Continue');
+
+      expect(find.text('AM'), findsOneWidget);
+      expect(find.text('Annette Mukamana'), findsOneWidget);
+      expect(find.text('MTN MoMo • +250 788 123 456'), findsOneWidget);
+    });
+
+    testWidgets('edit details goes back with everything kept', (tester) async {
+      await pump(tester);
+      await fillIn(tester);
+
+      await tapButton(tester, 'Edit details');
+
+      expect(find.text('Pay'), findsOneWidget);
+      expect(find.text('0728 123 456'), findsOneWidget);
       expect(database.db.select('SELECT 1 FROM payment_intents'), isEmpty);
     });
 
@@ -334,7 +375,7 @@ void main() {
 
       // The review shows it, with no way to change it there.
       expect(find.text('Transport'), findsOneWidget);
-      await tapButton(tester, 'Confirm and dial');
+      await tapButton(tester, 'Confirm & continue');
       await tapButton(tester, 'Yes, it went through');
 
       expect(
@@ -487,7 +528,7 @@ void main() {
       await press(tester, '2000');
       await tapButton(tester, 'Continue');
       expect(find.text('*182*1*1*0788123456*2000#'), findsOneWidget);
-      await tapButton(tester, 'Confirm and dial');
+      await tapButton(tester, 'Confirm & continue');
       await tapButton(tester, 'Yes, it went through');
 
       expect(ledger.beneficiaries.recent().single.id, annette);
@@ -597,7 +638,7 @@ void main() {
     await fillIn(tester);
     expect(tester.takeException(), isNull);
 
-    await tapButton(tester, 'Confirm and dial');
+    await tapButton(tester, 'Confirm & continue');
     expect(tester.takeException(), isNull);
 
     await tapButton(tester, 'Yes, it went through');

@@ -233,7 +233,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
           payments: widget.payments,
           request: request,
           preview: preview,
-          sourceName: source.name,
+          source: source,
           onSubmitted: _clear,
         ),
       ),

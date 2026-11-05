@@ -78,6 +78,9 @@ class UssdRail extends PaymentRail {
   }
 
   @override
+  String describeMethod(String provider) => '$provider via USSD';
+
+  @override
   String? describeAction(
     PaymentRequest request, {
     required String provider,
