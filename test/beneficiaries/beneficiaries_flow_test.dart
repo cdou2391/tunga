@@ -142,10 +142,17 @@ void main() {
 
     await tester.tap(find.text('Annette'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit beneficiary'));
+    await tester.pumpAndSettle();
     expect(find.text('+250 788 123 456'), findsOneWidget);
     await tester.enterText(field('Name'), 'Annette M');
     await tapSave(tester, 'Save changes');
 
+    // The details show the change, and so does the list behind them.
+    expect(find.text('Annette M'), findsOneWidget);
+    expect(find.text('Beneficiary details'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     expect(find.text('Annette M'), findsOneWidget);
   });
 
@@ -155,9 +162,15 @@ void main() {
 
     await tester.tap(find.text('Annette'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit beneficiary'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Archive beneficiary'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Archive'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Archived'), findsOneWidget);
+    await tester.pageBack();
     await tester.pumpAndSettle();
 
     expect(find.text('Annette'), findsNothing);
@@ -304,14 +317,14 @@ void main() {
       expect(find.text('MTN MoMo · +250 788 123 456'), findsOneWidget);
     });
 
-    testWidgets('opening a circle edits that beneficiary', (tester) async {
+    testWidgets('opening a circle shows that beneficiary', (tester) async {
       pay(add('Annette'));
       await pump(tester, BeneficiariesScreen(ledger: ledger));
 
       await tester.tap(find.byType(CircleAvatar));
       await tester.pumpAndSettle();
 
-      expect(find.text('Edit beneficiary'), findsOneWidget);
+      expect(find.text('Beneficiary details'), findsOneWidget);
     });
 
     testWidgets('choosing a circle returns that beneficiary', (tester) async {

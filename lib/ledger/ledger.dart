@@ -195,6 +195,7 @@ class Ledger {
     String? transactionId,
     String? correctsTransactionId,
     String? accountId,
+    String? beneficiaryId,
     Set<TransactionType>? types,
     DateTime? from,
     DateTime? until,
@@ -227,6 +228,10 @@ class Ledger {
         'fe.transaction_id = t.id AND fe.ledger_account_id = ?)',
       );
       parameters.add(accountId);
+    }
+    if (beneficiaryId != null) {
+      conditions.add('t.beneficiary_id = ?');
+      parameters.add(beneficiaryId);
     }
     if (types != null) {
       final marks = List.filled(types.length, '?').join(', ');

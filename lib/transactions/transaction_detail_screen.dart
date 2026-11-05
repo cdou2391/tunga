@@ -7,6 +7,7 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../theme/ranga_theme.dart';
+import '../widgets/detail_rows.dart';
 import '../widgets/form_helpers.dart';
 import 'activity_labels.dart';
 import 'activity_tile.dart';
@@ -146,12 +147,12 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
       final from = lines.firstWhere((line) => line.amountMinor < 0);
       final to = lines.firstWhere((line) => line.amountMinor > 0);
       return [
-        _DetailRow(
+        DetailRow(
           icon: Icons.north_east,
           label: 'From account',
           value: _accountValue(from.accountId, from.accountName),
         ),
-        _DetailRow(
+        DetailRow(
           icon: Icons.south_west,
           label: 'To account',
           value: _accountValue(to.accountId, to.accountName),
@@ -167,7 +168,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     };
     return [
       for (final line in lines)
-        _DetailRow(
+        DetailRow(
           icon: Icons.account_balance_wallet_outlined,
           label: label,
           value: _accountValue(line.accountId, line.accountName),
@@ -271,7 +272,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                     IntrinsicHeight(
                       child: Row(
                         children: [
-                          _RowIcon(icon: item.type.icon, size: 56),
+                          RowIcon(icon: item.type.icon, size: 56),
                           const VerticalDivider(
                             width: RangaSpacing.screen * 1.5,
                           ),
@@ -315,38 +316,38 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
-                        _SourceChip(label: item.evidence.label),
+                        StatusChip(label: item.evidence.label),
                       ],
                     ),
                     const SizedBox(height: RangaSpacing.base),
                     const Divider(),
                     const SizedBox(height: RangaSpacing.fine),
-                    _DetailRow(
+                    DetailRow(
                       icon: Icons.calendar_today_outlined,
                       label: 'Date and time',
                       value: formatDateTime(item.occurredAt),
                     ),
                     ..._accountRows(item),
                     if (item.counterpartyName != null)
-                      _DetailRow(
+                      DetailRow(
                         icon: Icons.person_outline,
                         label: 'Paid to',
                         value: item.counterpartyName!,
                       ),
                     if (item.counterpartyIdentifier != null)
-                      _DetailRow(
+                      DetailRow(
                         icon: Icons.tag,
                         label: 'Destination',
                         value: formatDestination(item.counterpartyIdentifier!),
                       ),
                     if (description.isNotEmpty && description != title)
-                      _DetailRow(
+                      DetailRow(
                         icon: Icons.description_outlined,
                         label: 'Description',
                         value: description,
                       ),
                     if (item.reversedMinor > 0)
-                      _DetailRow(
+                      DetailRow(
                         icon: Icons.undo,
                         label: 'Corrected',
                         value: formatMoney(item.reversedMinor, currency),
@@ -487,116 +488,6 @@ class _ReceiptPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ReceiptPainter oldDelegate) => false;
-}
-
-class _RowIcon extends StatelessWidget {
-  const _RowIcon({required this.icon, this.size = 36});
-
-  final IconData icon;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: RangaColors.iconTint,
-        borderRadius: BorderRadius.circular(RangaSpacing.base + 2),
-      ),
-      child: Icon(icon, color: RangaColors.primary, size: size * 0.55),
-    );
-  }
-}
-
-class _SourceChip extends StatelessWidget {
-  const _SourceChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: RangaSpacing.fine,
-      ),
-      decoration: BoxDecoration(
-        color: RangaColors.iconTint,
-        borderRadius: BorderRadius.circular(100),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.check_circle_outline,
-            size: 16,
-            color: RangaColors.primary,
-          ),
-          const SizedBox(width: RangaSpacing.fine),
-          Flexible(
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: RangaColors.primary),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final labelText = Text(
-      label,
-      style: text.bodyMedium?.copyWith(color: RangaColors.secondaryText),
-    );
-    final valueStyle = text.bodyMedium?.copyWith(fontWeight: FontWeight.w600);
-    // Two columns can't hold a whole word at large text, so stack them.
-    final isStacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: RangaSpacing.fine + 2),
-      child: isStacked
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _RowIcon(icon: icon),
-                const SizedBox(height: RangaSpacing.fine),
-                labelText,
-                Text(value, style: valueStyle),
-              ],
-            )
-          : Row(
-              children: [
-                _RowIcon(icon: icon),
-                const SizedBox(width: 12),
-                Expanded(child: labelText),
-                const SizedBox(width: RangaSpacing.base),
-                Expanded(
-                  child: Text(
-                    value,
-                    textAlign: TextAlign.end,
-                    style: valueStyle,
-                  ),
-                ),
-              ],
-            ),
-    );
-  }
 }
 
 class _AmountLine extends StatelessWidget {

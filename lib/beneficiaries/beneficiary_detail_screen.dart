@@ -1,0 +1,350 @@
+import 'package:flutter/material.dart';
+
+import '../accounts/account_labels.dart';
+import '../ledger/ledger.dart';
+import '../ledger/ledger_types.dart';
+import '../theme/ranga_theme.dart';
+import '../transactions/activities_screen.dart';
+import '../transactions/activity_labels.dart';
+import '../transactions/activity_tile.dart';
+import '../transactions/transaction_detail_screen.dart';
+import '../widgets/detail_rows.dart';
+import 'beneficiary_form_screen.dart';
+import 'beneficiary_types.dart';
+
+/// A beneficiary's details and the payments recorded to them.
+class BeneficiaryDetailScreen extends StatefulWidget {
+  const BeneficiaryDetailScreen({
+    super.key,
+    required this.ledger,
+    required this.beneficiaryId,
+  });
+
+  final Ledger ledger;
+  final String beneficiaryId;
+
+  @override
+  State<BeneficiaryDetailScreen> createState() =>
+      _BeneficiaryDetailScreenState();
+}
+
+class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
+  static const int _recentCount = 4;
+
+  late Beneficiary _beneficiary;
+  List<ActivityItem> _activity = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    _beneficiary = widget.ledger.beneficiaries.byId(widget.beneficiaryId);
+    // One more than is shown, to know whether there are others to see.
+    _activity = widget.ledger.activities(
+      beneficiaryId: widget.beneficiaryId,
+      limit: _recentCount + 1,
+    );
+  }
+
+  Future<void> _push(Widget screen) async {
+    await Navigator.of(context)
+        .push<Object?>(MaterialPageRoute(builder: (_) => screen));
+    if (mounted) setState(_load);
+  }
+
+  void _restore() {
+    try {
+      widget.ledger.beneficiaries.restore(_beneficiary.id);
+      setState(_load);
+    } on BeneficiaryException catch (error) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  Widget _bottomActions() {
+    if (_beneficiary.isArchived) {
+      return FilledButton.icon(
+        onPressed: _restore,
+        icon: const Icon(Icons.unarchive_outlined),
+        label: const Text('Restore beneficiary'),
+      );
+    }
+    final buttonPadding = ButtonStyle(
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: RangaSpacing.base),
+      ),
+    );
+    // Ranga can't send money yet, so this looks unavailable until it can.
+    final send = FilledButton.icon(
+      style: buttonPadding,
+      onPressed: null,
+      icon: const Icon(Icons.send_outlined),
+      label: const Text('Send money'),
+    );
+    final edit = OutlinedButton.icon(
+      style: buttonPadding,
+      onPressed: () => _push(
+        BeneficiaryFormScreen(ledger: widget.ledger, beneficiary: _beneficiary),
+      ),
+      icon: const Icon(Icons.edit_outlined, color: RangaColors.primary),
+      label: const Text('Edit beneficiary'),
+    );
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          send,
+          const SizedBox(height: RangaSpacing.base),
+          edit,
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: send),
+        const SizedBox(width: RangaSpacing.base),
+        Expanded(child: edit),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final beneficiary = _beneficiary;
+    final note = beneficiary.note;
+    final nickname = beneficiary.nickname;
+    return Scaffold(
+      appBar: AppBar(
+        leadingWidth: 64,
+        leading: Center(
+          child: BackButton(
+            style: IconButton.styleFrom(
+              backgroundColor: RangaColors.darkEvergreen,
+              foregroundColor: Colors.white,
+            ),
+          ),
+        ),
+        titleSpacing: 0,
+        title: Text(
+          'Beneficiary details',
+          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            RangaSpacing.screen,
+            RangaSpacing.base,
+            RangaSpacing.screen,
+            RangaSpacing.base,
+          ),
+          child: _bottomActions(),
+        ),
+      ),
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.all(RangaSpacing.screen),
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(RangaSpacing.screen),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _Header(beneficiary: beneficiary),
+                    const SizedBox(height: RangaSpacing.base),
+                    DetailRow(
+                      icon: beneficiary.kind == DestinationKind.phone
+                          ? Icons.phone_outlined
+                          : Icons.storefront_outlined,
+                      label: beneficiary.kind.label,
+                      value: formatDestination(beneficiary.identifier),
+                    ),
+                    DetailRow(
+                      icon: Icons.account_balance_wallet_outlined,
+                      label: 'Provider',
+                      value: beneficiary.provider,
+                    ),
+                    if (nickname != null)
+                      DetailRow(
+                        icon: Icons.person_outline,
+                        label: 'Nickname',
+                        value: nickname,
+                      ),
+                    DetailRow(
+                      icon: Icons.calendar_today_outlined,
+                      label: 'Saved on',
+                      value: formatDate(beneficiary.createdAt),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: RangaSpacing.screen),
+            // Wraps onto two lines rather than overflowing at large text.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'Recent activity',
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (_activity.length > _recentCount)
+                  TextButton.icon(
+                    iconAlignment: IconAlignment.end,
+                    icon: const Icon(Icons.chevron_right),
+                    label: const Text('See all'),
+                    onPressed: () => _push(
+                      ActivitiesScreen(
+                        ledger: widget.ledger,
+                        beneficiaryId: beneficiary.id,
+                        title: 'Paid to ${beneficiary.displayName}',
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: RangaSpacing.base),
+            if (_activity.isEmpty)
+              Text(
+                'No payments recorded yet.',
+                style: text.bodyMedium?.copyWith(
+                  color: RangaColors.secondaryText,
+                ),
+              )
+            else
+              Card(
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    for (final (index, item)
+                        in _activity.take(_recentCount).indexed) ...[
+                      if (index > 0) const Divider(),
+                      ActivityTile(
+                        icon: item.type.icon,
+                        // The whole screen is about who it went to.
+                        title: item.description?.trim().isNotEmpty == true
+                            ? item.description!.trim()
+                            : item.type.label,
+                        subtitle: formatDate(item.occurredAt),
+                        amount: itemAmount(item),
+                        isPositive: itemIsPositive(item),
+                        onTap: () => _push(
+                          TransactionDetailScreen(
+                            ledger: widget.ledger,
+                            transactionId: item.id,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            if (note != null) ...[
+              const SizedBox(height: RangaSpacing.screen),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(RangaSpacing.screen),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const RowIcon(icon: Icons.description_outlined),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Note',
+                              style: text.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              note,
+                              style: text.bodyMedium?.copyWith(
+                                color: RangaColors.secondaryText,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.beneficiary});
+
+  final Beneficiary beneficiary;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final chip = beneficiary.isArchived
+        ? const StatusChip(label: 'Archived', icon: Icons.archive_outlined)
+        : const StatusChip(label: 'Active');
+    final identity = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          beneficiary.displayName,
+          style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        Text(
+          beneficiary.partyType.label,
+          style: text.bodyMedium?.copyWith(color: RangaColors.secondaryText),
+        ),
+      ],
+    );
+    final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 28,
+                backgroundColor: RangaColors.darkEvergreen,
+                child: Text(
+                  beneficiary.initials,
+                  style: text.titleMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const VerticalDivider(width: RangaSpacing.screen * 1.5),
+              Expanded(child: identity),
+              if (!isLargeText) ...[
+                const SizedBox(width: RangaSpacing.base),
+                Center(child: chip),
+              ],
+            ],
+          ),
+        ),
+        if (isLargeText) ...[const SizedBox(height: RangaSpacing.base), chip],
+      ],
+    );
+  }
+}

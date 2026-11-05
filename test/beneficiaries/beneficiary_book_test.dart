@@ -86,6 +86,7 @@ void main() {
         kind: DestinationKind.phone,
         provider: 'MTN MoMo',
         identifier: '250788123456',
+        createdAt: DateTime(2026),
       );
 
       expect(named('Annette').initials, 'A');

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../ledger/ledger.dart';
 import '../theme/ranga_theme.dart';
+import 'beneficiary_detail_screen.dart';
 import 'beneficiary_form_screen.dart';
 import 'beneficiary_types.dart';
 
@@ -53,23 +54,24 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
 
   void _reload() => setState(_load);
 
-  Future<void> _openForm([Beneficiary? beneficiary]) async {
-    await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => BeneficiaryFormScreen(
-          ledger: widget.ledger,
-          beneficiary: beneficiary,
-        ),
-      ),
-    );
+  Future<void> _push(Widget screen) async {
+    await Navigator.of(context)
+        .push<Object?>(MaterialPageRoute(builder: (_) => screen));
     if (mounted) _reload();
   }
+
+  void _openForm() => _push(BeneficiaryFormScreen(ledger: widget.ledger));
 
   void _tap(Beneficiary beneficiary) {
     if (widget.isPicking) {
       Navigator.of(context).pop(beneficiary);
     } else {
-      _openForm(beneficiary);
+      _push(
+        BeneficiaryDetailScreen(
+          ledger: widget.ledger,
+          beneficiaryId: beneficiary.id,
+        ),
+      );
     }
   }
 
@@ -162,6 +164,7 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
                     if (_showArchived)
                       _BeneficiaryCard(
                         beneficiaries: _archived,
+                        onTap: _tap,
                         onRestore: _restore,
                       ),
                   ],

@@ -32,6 +32,8 @@ class ActivitiesScreen extends StatefulWidget {
     super.key,
     required this.ledger,
     this.accountId,
+    this.beneficiaryId,
+    this.title = 'Activities',
     this.refreshCount = 0,
     this.now = DateTime.now,
   });
@@ -40,6 +42,11 @@ class ActivitiesScreen extends StatefulWidget {
 
   /// The account to start filtered to.
   final String? accountId;
+
+  /// The beneficiary to show only payments to.
+  final String? beneficiaryId;
+
+  final String title;
 
   /// When this changes, the screen loads its data again.
   final int refreshCount;
@@ -86,6 +93,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     final now = widget.now();
     return widget.ledger.activities(
       accountId: _accountId,
+      beneficiaryId: widget.beneficiaryId,
       types: _typeFilters[_typeFilter],
       from: _period.from(now),
       until: _period.until(now),
@@ -131,7 +139,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'Activities',
+          widget.title,
           style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
         ),
       ),

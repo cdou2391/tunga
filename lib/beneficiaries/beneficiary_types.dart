@@ -54,6 +54,7 @@ class Beneficiary {
     required this.kind,
     required this.provider,
     required this.identifier,
+    required this.createdAt,
     this.nickname,
     this.note,
     this.isArchived = false,
@@ -67,6 +68,7 @@ class Beneficiary {
 
   /// The destination in its stored form. See [formatDestination] for display.
   final String identifier;
+  final DateTime createdAt;
   final String? nickname;
   final String? note;
   final bool isArchived;

@@ -5,6 +5,7 @@ import 'beneficiary_types.dart';
 
 const String _select = '''
   SELECT b.id, b.display_name, b.party_type, b.nickname, b.note, b.archived_at,
+         b.created_at,
          d.kind, d.provider, d.identifier
   FROM beneficiaries b
   JOIN beneficiary_destinations d ON d.id = (
@@ -330,6 +331,7 @@ class BeneficiaryBook {
     kind: DestinationKind.fromWire(row['kind'] as String),
     provider: row['provider'] as String,
     identifier: row['identifier'] as String,
+    createdAt: DateTime.parse(row['created_at'] as String),
     nickname: row['nickname'] as String?,
     note: row['note'] as String?,
     isArchived: row['archived_at'] != null,
