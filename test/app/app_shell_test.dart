@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/app/app_shell.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
+import 'package:ranga/payments/payment_orchestrator.dart';
+import 'package:ranga/payments/payment_rail.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 
 import '../support/test_database.dart';
@@ -33,7 +35,14 @@ void main() {
         home: MediaQuery.withClampedTextScaling(
           minScaleFactor: textScale,
           maxScaleFactor: textScale,
-          child: AppShell(ledger: ledger),
+          child: AppShell(
+            ledger: ledger,
+            payments: PaymentOrchestrator(
+              database.db,
+              ledger,
+              const RailRegistry([]),
+            ),
+          ),
         ),
       ),
     );
@@ -69,11 +78,11 @@ void main() {
     expect(find.text('Accounts'), findsOneWidget);
   });
 
-  testWidgets('Pay says that it can\'t send money yet', (tester) async {
+  testWidgets('Pay asks for a wallet when there is none', (tester) async {
     await pump(tester);
     await openTab(tester, 'Pay');
 
-    expect(find.text('Ranga can\'t send money yet'), findsOneWidget);
+    expect(find.text('Add an MTN MoMo wallet first'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
   });
 
@@ -129,7 +138,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    expect(find.text('Ranga can\'t send money yet'), findsNothing);
+    expect(find.text('Add an MTN MoMo wallet first'), findsNothing);
     expect(find.text('Accounts'), findsOneWidget);
   });
 

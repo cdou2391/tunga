@@ -151,8 +151,8 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
 
   String get _paymentNote {
     if (_account.fundingProvider != null) {
-      return 'Payments through ${_account.fundingProvider} aren\'t available '
-          'yet. For now, Ranga only tracks this account.';
+      return 'You can send money from this account in the Pay tab, through '
+          '${_account.fundingProvider}.';
     }
     return 'Tracking only. Ranga can\'t make payments from this account.';
   }
@@ -390,6 +390,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                           type: item.type,
                           description: item.description,
                           counterpartyName: item.counterpartyName,
+                          counterpartyIdentifier: item.counterpartyIdentifier,
                           categoryName: item.categoryName,
                           transferTitle: item.otherAccountName == null
                               ? null

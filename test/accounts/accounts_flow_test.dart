@@ -681,7 +681,7 @@ void main() {
       );
     });
 
-    testWidgets('never claims a wallet can pay yet', (tester) async {
+    testWidgets('says a wallet can send money from Pay', (tester) async {
       await useCompactPhone(tester);
       ledger.createAccount(
         openingBalanceMinor: 0,
@@ -693,7 +693,7 @@ void main() {
       await pumpScreen(tester);
       await tapText(tester, 'MoMo');
 
-      expect(find.textContaining('aren\'t available yet'), findsOneWidget);
+      expect(find.textContaining('in the Pay tab'), findsOneWidget);
     });
 
     testWidgets('edits details without changing the balance', (tester) async {

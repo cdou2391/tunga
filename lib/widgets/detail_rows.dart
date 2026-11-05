@@ -70,11 +70,15 @@ class DetailRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.isLong = false,
   });
 
   final IconData icon;
   final String label;
   final String value;
+
+  /// Keeps a long value whole by giving it the row's full width.
+  final bool isLong;
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +89,7 @@ class DetailRow extends StatelessWidget {
     );
     final valueStyle = text.bodyMedium?.copyWith(fontWeight: FontWeight.w600);
     // Two columns can't hold a whole word at large text, so stack them.
-    final isStacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    final isStacked = isLong || MediaQuery.textScalerOf(context).scale(1) > 1.5;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: RangaSpacing.fine + 2),
       child: isStacked

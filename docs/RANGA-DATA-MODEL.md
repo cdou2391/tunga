@@ -110,6 +110,7 @@ CREATE TABLE categories (
 
 CREATE TABLE transactions (
   id                      TEXT NOT NULL PRIMARY KEY,
+  reference               TEXT NOT NULL UNIQUE,  -- enforced by an index and triggers
   type                    TEXT NOT NULL CHECK (type IN ('INCOME','EXPENSE','PAYMENT','TRANSFER',
                             'OPENING_BALANCE','ADJUSTMENT','REFUND','REVERSAL','FEE')),
   occurred_at             TEXT NOT NULL,
@@ -293,10 +294,10 @@ CREATE TABLE funding_sources (
 
 CREATE TABLE payment_intents (
   id                     TEXT NOT NULL PRIMARY KEY,
-  status                 TEXT NOT NULL CHECK (status IN ('INITIATION_REQUESTED','HANDOFF_STARTED',
+  reference              TEXT NOT NULL UNIQUE,
+  status                 TEXT NOT NULL CHECK (status IN ('INITIATION_REQUESTED','SUBMITTED',
                            'AWAITING_CONFIRMATION','USER_REPORTED_COMPLETED','CONFIRMED_BY_MESSAGE',
                            'COMPLETED','FAILED','CANCELLED','EXPIRED','REVERSED')),
-  payment_kind           TEXT NOT NULL,
   provider               TEXT NOT NULL,
   source_account_id      TEXT NOT NULL REFERENCES funding_sources(ledger_account_id),
   beneficiary_id         TEXT REFERENCES beneficiaries(id),
@@ -317,12 +318,14 @@ CREATE TABLE payment_intents (
 CREATE INDEX ix_intents_status ON payment_intents (status);
 
 CREATE TABLE payment_attempts (
-  id             TEXT NOT NULL PRIMARY KEY,
-  intent_id      TEXT NOT NULL REFERENCES payment_intents(id),
-  attempt_number INTEGER NOT NULL CHECK (attempt_number >= 1),
-  adapter        TEXT NOT NULL,
-  handoff_result TEXT CHECK (handoff_result IN ('STARTED','FAILED')),
-  started_at     TEXT NOT NULL,
+  id                 TEXT NOT NULL PRIMARY KEY,
+  intent_id          TEXT NOT NULL REFERENCES payment_intents(id),
+  attempt_number     INTEGER NOT NULL CHECK (attempt_number >= 1),
+  rail               TEXT NOT NULL,
+  outcome            TEXT CHECK (outcome IN ('STARTED','ACCEPTED','FAILED','UNKNOWN')),
+  provider_reference TEXT,
+  details            TEXT,  -- anything else a rail keeps; never a secret
+  started_at         TEXT NOT NULL,
   UNIQUE (intent_id, attempt_number)
 ) STRICT;
 
@@ -358,16 +361,20 @@ END;
 | From | To | Trigger | Posts to ledger? |
 |---|---|---|---|
 | (new) | `INITIATION_REQUESTED` | User confirms the review | No |
-| `INITIATION_REQUESTED` | `HANDOFF_STARTED` | USSD launched | No |
-| `INITIATION_REQUESTED` | `FAILED` | USSD couldn't launch | No |
-| `HANDOFF_STARTED` | `AWAITING_CONFIRMATION` | App regains focus or restarts | No |
-| `AWAITING_CONFIRMATION` | `USER_REPORTED_COMPLETED` | User says it went through | **Yes** |
-| `AWAITING_CONFIRMATION` | `CONFIRMED_BY_MESSAGE` | A provider message matches | **Yes** |
-| `AWAITING_CONFIRMATION` | `FAILED` or `CANCELLED` | User report or provider message | No |
-| `USER_REPORTED_COMPLETED` | `CONFIRMED_BY_MESSAGE` | A message matches later | No; updates `evidence` only |
-| Any posted status | `REVERSED` | Reversal, or a message shows it failed | Yes; a linked `REVERSAL` |
+| `INITIATION_REQUESTED` | `SUBMITTED` | The rail started it, or the provider accepted it | No |
+| `INITIATION_REQUESTED` | `FAILED` | The rail is certain it didn't go | No |
+| `INITIATION_REQUESTED` | `AWAITING_CONFIRMATION` | The rail's result is unknown, or the app stopped mid-attempt | No |
+| `SUBMITTED` | `AWAITING_CONFIRMATION` | App regains focus or restarts, on a rail that can't report results | No |
+| `SUBMITTED` or `AWAITING_CONFIRMATION` | `USER_REPORTED_COMPLETED` | User says it went through | **Yes** |
+| `SUBMITTED` or `AWAITING_CONFIRMATION` | `CONFIRMED_BY_MESSAGE` | A provider message matches | **Yes** |
+| `SUBMITTED` or `AWAITING_CONFIRMATION` | `COMPLETED` | The provider confirms it | **Yes** |
+| `SUBMITTED` or `AWAITING_CONFIRMATION` | `FAILED` or `CANCELLED` | User report, provider, or message | No |
+| `AWAITING_CONFIRMATION` or `FAILED` | `INITIATION_REQUESTED` | A retry, which becomes a new attempt | No |
+| `FAILED`, `CANCELLED`, or `EXPIRED` | `CONFIRMED_BY_MESSAGE` or `COMPLETED` | Stronger evidence that the money moved | **Yes** |
+| `USER_REPORTED_COMPLETED` | `CONFIRMED_BY_MESSAGE` or `COMPLETED` | Stronger evidence arrives later | No; updates `evidence` only |
+| Any posted status | `REVERSED` | Reversal, or a message or provider shows it failed | Yes; a linked `REVERSAL` |
 
-Each change writes its status event, updates the intent, and posts any ledger entries in **one database transaction**. An intent can wait in `AWAITING_CONFIRMATION` indefinitely. `COMPLETED` and `EXPIRED` are reserved for future provider integrations.
+Each change writes its status event, updates the intent, and posts any ledger entries in **one database transaction**. An intent can wait in `AWAITING_CONFIRMATION` indefinitely. `EXPIRED` is reserved for future provider integrations.
 
 ### 5.3 Payment rules
 
@@ -376,6 +383,44 @@ Each change writes its status event, updates the intent, and posts any ledger en
 - **A retry warns first.** The earlier attempt may have succeeded, so the app asks the user to check before dialling again. If both attempts really went through, the second is recorded as its own payment.
 - **Message matching can't guess.** A message posts automatically only if its amount, destination, and time window match exactly one waiting intent. Otherwise, the app asks the user. The rules are specified with RAN-031.
 - **Raw messages aren't stored.** Only the provider reference and the matched facts are kept, which limits what a stolen device or backup can reveal.
+
+### 5.4 Payment orchestrator
+
+Every payment separates **what to pay** from **how the money moves**. The orchestrator (`lib/payments/payment_orchestrator.dart`) owns the first and is the same for every way of paying. A **rail** owns the second, and adding a way of paying means adding a rail.
+
+| The orchestrator owns | A rail answers |
+|---|---|
+| Saving the payment before anything is sent | Can you make this payment? |
+| Double tap and one-attempt-at-a-time protection | Can you send it, and what happened? |
+| Statuses, their history, and retries | Do you know the result yet? (optional) |
+| Recovery after the app stops | What does this provider message say? (optional) |
+| Posting to the ledger, exactly once | |
+
+Rails never touch the ledger or the database, so a new rail can't break the accounting rules. `RailRegistry` lists the rails in order of preference, and the first that can make a payment is used.
+
+A rail reports one of four results. **Unknown is not failed**, because the money may have moved.
+
+| Result | Meaning | Status | Retry |
+|---|---|---|---|
+| `STARTED` | It began, and only something later can say how it ended, as with USSD | `SUBMITTED` | Asks the person to check first |
+| `ACCEPTED` | The provider took it and gave a reference | `SUBMITTED` | Asks the person to check first |
+| `FAILED` | It certainly didn't go | `FAILED` | Allowed |
+| `UNKNOWN` | It may have gone, as with a timeout or a crash | `AWAITING_CONFIRMATION` | Asks the person to check first |
+
+Only evidence posts to the ledger: the person's report, a matching message, or the provider's confirmation. Each is labelled by source.
+
+Adding another USSD provider should only need a new provider profile. A provider's API needs a new rail and probably a Ranga server, because API keys can't safely live on a phone. A method with its own approval step would add a screen and a status. `funding_sources` allows one provider per account, so it must widen when an account first has two ways of paying.
+
+Tests prove the fit with a fake API-style rail, which runs the whole lifecycle without changing the orchestrator.
+
+### 5.5 References
+
+Every transaction and payment has a short reference that a person can read, such as `RNG-7K3F9Q2M`. It's random, so it doesn't reveal how many transactions someone has, and it leaves out `0`, `O`, `1`, and `I`.
+
+- A payment gets its reference when the person confirms it, and every attempt keeps it. Its transaction takes the same reference when it posts.
+- Manual transactions, transfers, opening balances, and adjustments get their own. So do refunds and reversals, which stay linked to the original. A fee shares its payment's.
+- The database requires a reference on every transaction and rejects any change to one. Activities search finds them.
+- `provider_reference` is the provider's own reference, and is shown only once a provider has given one.
 
 ## 6. Reading the data
 
@@ -477,4 +522,7 @@ Menya was read as a reference. No code or schema is shared.
 | DM-6 | Account types | Current bank, savings bank, cash, mobile money wallet, credit card, prepaid card, investment, and other. Only a credit card is a liability. |
 | DM-7 | Favorite account | One active account holding money. It is the featured card on the Accounts screen, or the first account when none is chosen. A unique index allows only one. |
 | DM-8 | Beneficiary destinations in MVP | One per beneficiary in the app: a Rwandan mobile number or a merchant code. Numbers are stored as `2507XXXXXXXX`. Bank accounts wait until Ranga can pay them. A merchant code is digits of any length. MTN numbers start 078 or 079, and Airtel numbers 072 or 073. A number that doesn't match its provider's prefix asks for confirmation rather than being refused. |
+| DM-9 | Payment orchestrator | One lifecycle with swappable rails, starting with USSD. See section 5.4. |
+| DM-10 | References | Every transaction and payment has a permanent short reference, including manual ones. See section 5.5. |
+| DM-11 | MTN MoMo USSD | To an MTN number: `*182*1*1*{number}*{amount}#`. To Airtel or other institutions: `*182*1*2*{number}*{amount}#`. The menu is chosen by the number's prefix. The USSD session then asks for the PIN, so Ranga never sees it. The code is dialled directly, so the person only sees the PIN prompt. This needs the Phone permission, which Android asks for on the first payment. Merchant codes and bank destinations wait for their menu paths. |
 | DM-5 | Database encryption | SQLCipher from the first release, with the key in Android Keystore, because adding it later needs a data migration |

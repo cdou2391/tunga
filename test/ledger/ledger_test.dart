@@ -86,9 +86,9 @@ void main() {
         );
       }
       db().execute(
-        "INSERT INTO transactions (id, type, occurred_at, origin, evidence, "
+        "INSERT INTO transactions (id, reference, type, occurred_at, origin, evidence, "
         "idempotency_key, created_at, updated_at) VALUES "
-        "(?, 'EXPENSE', 'now', 'MANUAL', 'USER_RECORDED', ?, 'now', 'now')",
+        "(?, hex(randomblob(8)), 'EXPENSE', 'now', 'MANUAL', 'USER_RECORDED', ?, 'now', 'now')",
         [transactionId, key()],
       );
       db().execute('COMMIT');
@@ -1019,10 +1019,10 @@ void main() {
       final id = key();
       db().execute(
         '''
-        INSERT INTO payment_intents (id, status, payment_kind, provider,
+        INSERT INTO payment_intents (id, reference, status, provider,
           source_account_id, destination_kind, destination_identifier,
           amount_minor, currency, client_key, created_at, updated_at)
-        VALUES (?, 'AWAITING_CONFIRMATION', 'PHONE', 'MTN', ?, 'PHONE',
+        VALUES (?, hex(randomblob(8)), 'AWAITING_CONFIRMATION', 'MTN', ?, 'PHONE',
           '0780000000', 5000, 'RWF', ?, 'now', 'now')
         ''',
         [id, wallet, clientKey],
@@ -1045,9 +1045,9 @@ void main() {
           [key(), transactionId, _uncategorizedExpense],
         );
         db().execute(
-          "INSERT INTO transactions (id, type, occurred_at, origin, evidence, "
+          "INSERT INTO transactions (id, reference, type, occurred_at, origin, evidence, "
           "payment_intent_id, idempotency_key, created_at, updated_at) VALUES "
-          "(?, 'PAYMENT', 'now', 'INITIATED', 'USER_REPORTED', ?, ?, 'now', 'now')",
+          "(?, hex(randomblob(8)), 'PAYMENT', 'now', 'INITIATED', 'USER_REPORTED', ?, ?, 'now', 'now')",
           [transactionId, intentId, key()],
         );
         db().execute('COMMIT');
@@ -1118,7 +1118,7 @@ void main() {
 
     test('a retry is a new attempt, with a unique number', () {
       void attempt(int number) => db().execute(
-        "INSERT INTO payment_attempts (id, intent_id, attempt_number, adapter, "
+        "INSERT INTO payment_attempts (id, intent_id, attempt_number, rail, "
         "started_at) VALUES (?, ?, ?, 'ussd', 'now')",
         [key(), intent, number],
       );

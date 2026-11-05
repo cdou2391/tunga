@@ -4,6 +4,9 @@ import 'package:sqlite3/sqlite3.dart';
 import '../data/database/app_database.dart';
 import '../data/database/database_key.dart';
 import '../ledger/ledger.dart';
+import '../payments/payment_orchestrator.dart';
+import '../payments/payment_rail.dart';
+import '../payments/rails/ussd_rail.dart';
 import '../theme/ranga_theme.dart';
 import 'app_shell.dart';
 
@@ -38,7 +41,15 @@ class _RangaAppState extends State<RangaApp> {
               body: Center(child: CircularProgressIndicator()),
             );
           }
-          return AppShell(ledger: Ledger(snapshot.data!));
+          final ledger = Ledger(snapshot.data!);
+          return AppShell(
+            ledger: ledger,
+            payments: PaymentOrchestrator(
+              snapshot.data!,
+              ledger,
+              const RailRegistry([UssdRail(AndroidUssdDialer())]),
+            ),
+          );
         },
       ),
     );

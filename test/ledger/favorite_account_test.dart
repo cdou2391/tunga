@@ -10,6 +10,7 @@ import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../support/legacy_data.dart';
 import '../support/test_database.dart';
 
 void main() {
@@ -144,7 +145,8 @@ void main() {
       keyHex: testKey,
       migrations: const [schemaV1, schemaV2],
     );
-    final id = Ledger(old).createAccount(
+    final id = legacyAccount(
+      old,
       name: 'Kept',
       type: TrackedAccountType.bank,
       openingBalanceMinor: 500,

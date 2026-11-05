@@ -1,0 +1,725 @@
+import 'package:sqlite3/sqlite3.dart';
+import 'package:uuid/uuid.dart';
+
+import '../beneficiaries/beneficiary_types.dart';
+import '../ledger/ledger.dart';
+import '../ledger/ledger_types.dart';
+import 'payment_rail.dart';
+import 'payment_status.dart';
+
+/// What happened to a provider's message.
+enum MessageResult {
+  /// No rail recognized it as a provider's message.
+  notRecognized,
+
+  /// It was already counted.
+  duplicate,
+
+  /// It matched no waiting payment, or more than one, so the person must decide.
+  needsPerson,
+
+  /// It settled one payment.
+  applied,
+}
+
+/// Runs every payment, whichever rail moves the money.
+///
+/// This owns the rules: a payment is saved before anything is sent, a repeated
+/// tap can't send it twice, and every status change, its history, and any ledger
+/// posting happen in one database transaction. Only evidence posts to the
+/// ledger: a rail starting or accepting a payment never does.
+class PaymentOrchestrator {
+  PaymentOrchestrator(
+    this._db,
+    this._ledger,
+    this._rails, {
+    this.messageWindow = const Duration(hours: 24),
+    DateTime Function()? now,
+    String Function()? newId,
+  }) : _now = now ?? DateTime.now,
+       _newId = newId ?? const Uuid().v7;
+
+  final Database _db;
+  final Ledger _ledger;
+  final RailRegistry _rails;
+  final DateTime Function() _now;
+  final String Function() _newId;
+
+  /// How long after an attempt a provider's message can match it.
+  final Duration messageWindow;
+
+  /// Checks a payment and says what it would do, saving nothing. It throws the
+  /// same errors as [create].
+  PaymentPreview preview(PaymentRequest request) {
+    final (provider, currency, rail) = _validated(request);
+    return PaymentPreview(
+      provider: provider,
+      currency: currency,
+      action: rail.describeAction(
+        request,
+        provider: provider,
+        currency: currency,
+      ),
+    );
+  }
+
+  (String, String, PaymentRail) _validated(PaymentRequest request) {
+    if (request.amountMinor <= 0 || (request.knownFeeMinor ?? 0) < 0) {
+      throw const PaymentException(
+        PaymentErrorCode.invalidAmount,
+        'Enter an amount above zero.',
+      );
+    }
+    if (request.destinationAccountId == request.sourceAccountId) {
+      throw const PaymentException(
+        PaymentErrorCode.sameAccount,
+        'A payment needs two different accounts.',
+      );
+    }
+    final (provider, currency) = _source(request.sourceAccountId);
+    return (
+      provider,
+      currency,
+      _rails.choose(request, provider: provider, currency: currency),
+    );
+  }
+
+  /// Saves a confirmed payment without sending it. Create [clientKey] when the
+  /// review screen opens, so a repeated tap finds the same payment.
+  PaymentIntent create(PaymentRequest request, {required String clientKey}) =>
+      _ledger.atomically(() {
+        final existing = _db.select(
+          'SELECT id FROM payment_intents WHERE client_key = ?',
+          [clientKey],
+        );
+        if (existing.isNotEmpty) return get(existing.first['id'] as String);
+
+        final (provider, currency, _) = _validated(request);
+
+        final id = _newId();
+        final at = _timestamp();
+        _db.execute(
+          '''
+          INSERT INTO payment_intents (id, reference, status, provider,
+            source_account_id, beneficiary_id, recipient_name, destination_kind,
+            destination_identifier, destination_account_id, amount_minor,
+            currency, known_fee_minor, category_id, note, client_key,
+            created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ''',
+          [
+            id,
+            _ledger.newUniqueReference(),
+            PaymentStatus.initiationRequested.wire,
+            provider,
+            request.sourceAccountId,
+            request.beneficiaryId,
+            request.recipientName,
+            request.destinationKind.wire,
+            request.destinationIdentifier,
+            request.destinationAccountId,
+            request.amountMinor,
+            currency,
+            request.knownFeeMinor,
+            request.categoryId,
+            request.note,
+            clientKey,
+            at,
+            at,
+          ],
+        );
+        _recordEvent(
+          id,
+          from: null,
+          to: PaymentStatus.initiationRequested,
+          evidence: StatusEvidence.system,
+        );
+        return get(id);
+      });
+
+  PaymentIntent get(String id) {
+    final rows = _db.select('SELECT * FROM payment_intents WHERE id = ?', [id]);
+    if (rows.isEmpty) {
+      throw const PaymentException(
+        PaymentErrorCode.notFound,
+        'This payment no longer exists.',
+      );
+    }
+    return _intentFrom(rows.first);
+  }
+
+  /// Payments still waiting for an outcome, newest first.
+  List<PaymentIntent> waiting() => _db
+      .select(
+        'SELECT * FROM payment_intents WHERE status IN (?, ?, ?) '
+        'ORDER BY created_at DESC, id DESC',
+        [
+          PaymentStatus.initiationRequested.wire,
+          PaymentStatus.submitted.wire,
+          PaymentStatus.awaitingConfirmation.wire,
+        ],
+      )
+      .map(_intentFrom)
+      .toList();
+
+  /// Sends a saved payment through the preferred rail. A repeated call while an
+  /// attempt is running, or after one has finished, sends nothing more.
+  Future<PaymentIntent> send(String id) async {
+    final prepared = _ledger.atomically(() {
+      final intent = get(id);
+      if (intent.status != PaymentStatus.initiationRequested) return null;
+      final last = _lastAttempt(id);
+      if (last != null && last.outcome == null) return null;
+      final rail = _rails.choose(
+        _requestFrom(intent),
+        provider: intent.provider,
+        currency: intent.currency,
+      );
+      final number = (last?.number ?? 0) + 1;
+      final attemptId = _newId();
+      _db.execute(
+        'INSERT INTO payment_attempts (id, intent_id, attempt_number, rail, '
+        'started_at) VALUES (?, ?, ?, ?, ?)',
+        [attemptId, id, number, rail.id, _timestamp()],
+      );
+      return (intent: intent, rail: rail, attemptId: attemptId, number: number);
+    });
+    if (prepared == null) return get(id);
+
+    SendResult result;
+    try {
+      result = await prepared.rail.send(
+        prepared.intent,
+        attemptNumber: prepared.number,
+      );
+    } catch (_) {
+      result = const SendResult(SendOutcome.unknown);
+    }
+
+    return _ledger.atomically(() {
+      _db.execute(
+        'UPDATE payment_attempts SET outcome = ?, provider_reference = ?, '
+        'details = ? WHERE id = ?',
+        [
+          result.outcome.wire,
+          result.providerReference,
+          result.details,
+          prepared.attemptId,
+        ],
+      );
+      final next = switch (result.outcome) {
+        SendOutcome.started || SendOutcome.accepted => PaymentStatus.submitted,
+        SendOutcome.failed => PaymentStatus.failed,
+        SendOutcome.unknown => PaymentStatus.awaitingConfirmation,
+      };
+      _move(
+        id,
+        next,
+        evidence: StatusEvidence.system,
+        attemptId: prepared.attemptId,
+        providerReference: result.providerReference,
+      );
+      return get(id);
+    });
+  }
+
+  /// Whether the last attempt certainly didn't move any money.
+  bool lastAttemptCertainlyFailed(String id) =>
+      _lastAttempt(id)?.outcome == SendOutcome.failed;
+
+  /// Call when the person comes back from another app, as after USSD. A rail
+  /// that can't report results now waits for the person or a message.
+  PaymentIntent returnedFromRail(String id) => _ledger.atomically(() {
+    final intent = get(id);
+    if (intent.status == PaymentStatus.submitted && !_canCheck(id)) {
+      _move(
+        id,
+        PaymentStatus.awaitingConfirmation,
+        evidence: StatusEvidence.system,
+        attemptId: _lastAttempt(id)?.id,
+      );
+    }
+    return get(id);
+  });
+
+  /// Call when the app starts. An attempt that never finished may have sent the
+  /// money before the app stopped, so its result is unknown, not failed.
+  List<PaymentIntent> recover() => _ledger.atomically(() {
+    for (final intent in waiting()) {
+      final last = _lastAttempt(intent.id);
+      if (intent.status == PaymentStatus.initiationRequested &&
+          last != null &&
+          last.outcome == null) {
+        _db.execute('UPDATE payment_attempts SET outcome = ? WHERE id = ?', [
+          SendOutcome.unknown.wire,
+          last.id,
+        ]);
+        _move(
+          intent.id,
+          PaymentStatus.awaitingConfirmation,
+          evidence: StatusEvidence.system,
+          attemptId: last.id,
+        );
+      } else if (intent.status == PaymentStatus.submitted &&
+          !_canCheck(intent.id)) {
+        _move(
+          intent.id,
+          PaymentStatus.awaitingConfirmation,
+          evidence: StatusEvidence.system,
+          attemptId: last?.id,
+        );
+      }
+    }
+    return waiting();
+  });
+
+  /// Asks the provider how the payment is going, if its rail can say. If the
+  /// provider can't be reached, nothing changes.
+  Future<PaymentIntent> refresh(String id) async {
+    final intent = get(id);
+    final last = _lastAttempt(id);
+    final rail = last == null ? null : _rails.byId(last.rail);
+    if (rail == null || !rail.canCheckStatus) return intent;
+    final ProviderUpdate? update;
+    try {
+      update = await rail.checkStatus(
+        intent,
+        providerReference: last!.providerReference,
+      );
+    } catch (_) {
+      return get(id);
+    }
+    if (update == null) return get(id);
+    return applyProviderUpdate(id, update);
+  }
+
+  /// Applies what a provider says, whether asked for or sent by it.
+  PaymentIntent applyProviderUpdate(String id, ProviderUpdate update) =>
+      _ledger.atomically(() {
+        final intent = get(id);
+        final attemptId = _lastAttempt(id)?.id;
+        switch (update.state) {
+          case ProviderState.pending:
+            break;
+          case ProviderState.completed:
+            if (intent.status != PaymentStatus.completed) {
+              _settleAsCompleted(
+                intent,
+                PaymentStatus.completed,
+                evidence: StatusEvidence.provider,
+                ledgerEvidence: TransactionEvidence.providerConfirmed,
+                occurredAt: update.occurredAt,
+                attemptId: attemptId,
+                providerReference: update.providerReference,
+              );
+            }
+          case ProviderState.failed:
+            _settleAsFailed(
+              intent,
+              evidence: StatusEvidence.provider,
+              attemptId: attemptId,
+              providerReference: update.providerReference,
+            );
+        }
+        return get(id);
+      });
+
+  /// The person says the money went. This posts to the ledger, labelled as
+  /// their report, dated when it was last sent unless they say otherwise.
+  PaymentIntent reportCompleted(String id, {DateTime? occurredAt}) =>
+      _ledger.atomically(() {
+        final intent = get(id);
+        _settleAsCompleted(
+          intent,
+          PaymentStatus.userReportedCompleted,
+          evidence: StatusEvidence.user,
+          ledgerEvidence: TransactionEvidence.userReported,
+          occurredAt: occurredAt,
+          attemptId: _lastAttempt(id)?.id,
+        );
+        return get(id);
+      });
+
+  /// The person says it failed. Nothing posts.
+  PaymentIntent reportFailed(String id) =>
+      _reportUnposted(id, PaymentStatus.failed);
+
+  /// The person says they cancelled it. Nothing posts.
+  PaymentIntent reportCancelled(String id) =>
+      _reportUnposted(id, PaymentStatus.cancelled);
+
+  PaymentIntent _reportUnposted(String id, PaymentStatus status) =>
+      _ledger.atomically(() {
+        _move(
+          id,
+          status,
+          evidence: StatusEvidence.user,
+          attemptId: _lastAttempt(id)?.id,
+        );
+        return get(id);
+      });
+
+  /// Sends the payment again on a new attempt. Unless the last attempt certainly
+  /// failed, the person must first have checked that it didn't go through,
+  /// because the earlier attempt may have moved the money.
+  Future<PaymentIntent> retry(String id, {required bool personChecked}) async {
+    _ledger.atomically(() {
+      final last = _lastAttempt(id);
+      if (last?.outcome != SendOutcome.failed && !personChecked) {
+        throw const PaymentException(
+          PaymentErrorCode.retryNeedsCheck,
+          'Check that the last attempt didn\'t go through first.',
+        );
+      }
+      _move(
+        id,
+        PaymentStatus.initiationRequested,
+        evidence: StatusEvidence.user,
+        attemptId: last?.id,
+      );
+    });
+    return send(id);
+  }
+
+  /// Reverses a posted payment with a linked ledger reversal.
+  PaymentIntent reverse(String id, {StatusEvidence? evidence}) =>
+      _ledger.atomically(() {
+        _reverse(
+          get(id),
+          evidence: evidence ?? StatusEvidence.user,
+          attemptId: _lastAttempt(id)?.id,
+        );
+        return get(id);
+      });
+
+  /// Applies a provider's message. It settles a payment only if it matches
+  /// exactly one on amount, destination, and time. Otherwise the person decides.
+  MessageResult receiveMessage(String message) {
+    for (final rail in _rails.rails) {
+      final facts = rail.readMessage(message);
+      if (facts != null) return _applyMessage(rail, facts);
+    }
+    return MessageResult.notRecognized;
+  }
+
+  MessageResult _applyMessage(PaymentRail rail, RailMessage facts) =>
+      _ledger.atomically(() {
+        final reference = facts.providerReference;
+        if (reference != null &&
+            _db.select(
+              'SELECT 1 FROM payment_status_events WHERE evidence_kind = ? '
+              'AND provider_reference = ?',
+              [StatusEvidence.message.wire, reference],
+            ).isNotEmpty) {
+          return MessageResult.duplicate;
+        }
+
+        final matches = _db
+            .select(
+              '''
+              SELECT i.*, a.id AS attempt_id, a.started_at AS attempt_started_at
+              FROM payment_intents i
+              JOIN payment_attempts a ON a.id = (
+                SELECT id FROM payment_attempts
+                WHERE intent_id = i.id
+                ORDER BY attempt_number DESC LIMIT 1
+              )
+              WHERE a.rail = ?
+                AND a.outcome IS NOT ?
+                AND i.amount_minor = ?
+                AND i.destination_identifier = ?
+                AND i.status IN (?, ?, ?, ?, ?, ?)
+              ''',
+              [
+                rail.id,
+                SendOutcome.failed.wire,
+                facts.amountMinor,
+                facts.destinationIdentifier,
+                PaymentStatus.submitted.wire,
+                PaymentStatus.awaitingConfirmation.wire,
+                PaymentStatus.userReportedCompleted.wire,
+                PaymentStatus.failed.wire,
+                PaymentStatus.cancelled.wire,
+                PaymentStatus.expired.wire,
+              ],
+            )
+            .where((row) {
+              final started = DateTime.parse(
+                row['attempt_started_at'] as String,
+              );
+              return !facts.occurredAt.isBefore(started) &&
+                  !facts.occurredAt.isAfter(started.add(messageWindow));
+            })
+            .toList();
+        if (matches.length != 1) return MessageResult.needsPerson;
+
+        final intent = _intentFrom(matches.single);
+        final attemptId = matches.single['attempt_id'] as String;
+        if (facts.state == ProviderState.completed) {
+          _settleAsCompleted(
+            intent,
+            PaymentStatus.confirmedByMessage,
+            evidence: StatusEvidence.message,
+            ledgerEvidence: TransactionEvidence.confirmedByMessage,
+            occurredAt: facts.occurredAt,
+            attemptId: attemptId,
+            providerReference: reference,
+          );
+        } else if (facts.state == ProviderState.failed) {
+          _settleAsFailed(
+            intent,
+            evidence: StatusEvidence.message,
+            attemptId: attemptId,
+            providerReference: reference,
+          );
+        }
+        return MessageResult.applied;
+      });
+
+  /// Posts once. If it's already posted, stronger evidence only changes the
+  /// label on the existing transaction.
+  void _settleAsCompleted(
+    PaymentIntent intent,
+    PaymentStatus status, {
+    required StatusEvidence evidence,
+    required TransactionEvidence ledgerEvidence,
+    DateTime? occurredAt,
+    String? attemptId,
+    String? providerReference,
+  }) {
+    final wasPosted = intent.status.isPosted;
+    _move(
+      intent.id,
+      status,
+      evidence: evidence,
+      attemptId: attemptId,
+      providerReference: providerReference,
+      occurredAt: occurredAt,
+    );
+    if (wasPosted) {
+      _ledger.updateEvidence(_transactionIdOf(intent.id)!, ledgerEvidence);
+      return;
+    }
+    _ledger.postInitiatedPayment(
+      intentId: intent.id,
+      reference: intent.reference,
+      accountId: intent.sourceAccountId,
+      amountMinor: intent.amountMinor,
+      feeMinor: intent.knownFeeMinor ?? 0,
+      categoryId: intent.categoryId,
+      beneficiaryId: intent.beneficiaryId,
+      counterpartyName: intent.recipientName,
+      counterpartyIdentifier: intent.destinationIdentifier,
+      destinationAccountId: intent.destinationAccountId,
+      evidence: ledgerEvidence,
+      occurredAt: occurredAt ?? _lastAttempt(intent.id)?.startedAt,
+      note: intent.note,
+    );
+  }
+
+  /// A failure after posting undoes the posting with a linked reversal.
+  void _settleAsFailed(
+    PaymentIntent intent, {
+    required StatusEvidence evidence,
+    String? attemptId,
+    String? providerReference,
+  }) {
+    if (intent.status.isPosted) {
+      _reverse(
+        intent,
+        evidence: evidence,
+        attemptId: attemptId,
+        providerReference: providerReference,
+      );
+    } else if (intent.status != PaymentStatus.failed) {
+      _move(
+        intent.id,
+        PaymentStatus.failed,
+        evidence: evidence,
+        attemptId: attemptId,
+        providerReference: providerReference,
+      );
+    }
+  }
+
+  void _reverse(
+    PaymentIntent intent, {
+    required StatusEvidence evidence,
+    String? attemptId,
+    String? providerReference,
+  }) {
+    _move(
+      intent.id,
+      PaymentStatus.reversed,
+      evidence: evidence,
+      attemptId: attemptId,
+      providerReference: providerReference,
+    );
+    _ledger.reverse(
+      transactionId: _transactionIdOf(intent.id)!,
+      idempotencyKey: 'intent-reversal:${intent.id}',
+    );
+  }
+
+  void _move(
+    String id,
+    PaymentStatus next, {
+    required StatusEvidence evidence,
+    String? attemptId,
+    String? providerReference,
+    DateTime? occurredAt,
+  }) {
+    final current = get(id).status;
+    if (!current.canMoveTo(next)) {
+      throw PaymentException(
+        PaymentErrorCode.invalidChange,
+        'A payment can\'t go from ${current.wire} to ${next.wire}.',
+      );
+    }
+    _db.execute(
+      'UPDATE payment_intents SET status = ?, updated_at = ? WHERE id = ?',
+      [next.wire, _timestamp(), id],
+    );
+    _recordEvent(
+      id,
+      from: current,
+      to: next,
+      evidence: evidence,
+      attemptId: attemptId,
+      providerReference: providerReference,
+      occurredAt: occurredAt,
+    );
+  }
+
+  void _recordEvent(
+    String id, {
+    required PaymentStatus? from,
+    required PaymentStatus to,
+    required StatusEvidence evidence,
+    String? attemptId,
+    String? providerReference,
+    DateTime? occurredAt,
+  }) {
+    final at = _timestamp();
+    _db.execute(
+      'INSERT INTO payment_status_events (id, intent_id, attempt_id, '
+      'from_status, to_status, evidence_kind, provider_reference, occurred_at, '
+      'recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        _newId(),
+        id,
+        attemptId,
+        from?.wire,
+        to.wire,
+        evidence.wire,
+        providerReference,
+        occurredAt?.toUtc().toIso8601String() ?? at,
+        at,
+      ],
+    );
+  }
+
+  (String, String) _source(String accountId) {
+    final rows = _db.select(
+      '''
+      SELECT f.provider, a.currency FROM funding_sources f
+      JOIN tracked_accounts t ON t.ledger_account_id = f.ledger_account_id
+      JOIN ledger_accounts a ON a.id = f.ledger_account_id
+      WHERE f.ledger_account_id = ? AND f.enabled = 1 AND t.archived_at IS NULL
+      ''',
+      [accountId],
+    );
+    if (rows.isEmpty) {
+      throw const PaymentException(
+        PaymentErrorCode.sourceNotEligible,
+        'Ranga can\'t make payments from this account.',
+      );
+    }
+    return (rows.first['provider'] as String, rows.first['currency'] as String);
+  }
+
+  bool _canCheck(String id) {
+    final last = _lastAttempt(id);
+    return last != null && (_rails.byId(last.rail)?.canCheckStatus ?? false);
+  }
+
+  _Attempt? _lastAttempt(String id) {
+    final rows = _db.select(
+      'SELECT * FROM payment_attempts WHERE intent_id = ? '
+      'ORDER BY attempt_number DESC LIMIT 1',
+      [id],
+    );
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    return _Attempt(
+      id: row['id'] as String,
+      number: row['attempt_number'] as int,
+      rail: row['rail'] as String,
+      outcome: SendOutcome.fromWire(row['outcome'] as String?),
+      providerReference: row['provider_reference'] as String?,
+      startedAt: DateTime.parse(row['started_at'] as String),
+    );
+  }
+
+  String? _transactionIdOf(String intentId) {
+    final rows = _db.select(
+      'SELECT id FROM transactions WHERE payment_intent_id = ?',
+      [intentId],
+    );
+    return rows.isEmpty ? null : rows.first['id'] as String;
+  }
+
+  PaymentRequest _requestFrom(PaymentIntent intent) => PaymentRequest(
+    sourceAccountId: intent.sourceAccountId,
+    destinationKind: intent.destinationKind,
+    destinationIdentifier: intent.destinationIdentifier,
+    amountMinor: intent.amountMinor,
+    beneficiaryId: intent.beneficiaryId,
+    recipientName: intent.recipientName,
+    destinationAccountId: intent.destinationAccountId,
+    knownFeeMinor: intent.knownFeeMinor,
+    categoryId: intent.categoryId,
+    note: intent.note,
+  );
+
+  PaymentIntent _intentFrom(Row row) => PaymentIntent(
+    id: row['id'] as String,
+    reference: row['reference'] as String,
+    status: PaymentStatus.fromWire(row['status'] as String),
+    provider: row['provider'] as String,
+    sourceAccountId: row['source_account_id'] as String,
+    destinationKind: DestinationKind.fromWire(
+      row['destination_kind'] as String,
+    ),
+    destinationIdentifier: row['destination_identifier'] as String,
+    amountMinor: row['amount_minor'] as int,
+    currency: row['currency'] as String,
+    createdAt: DateTime.parse(row['created_at'] as String),
+    beneficiaryId: row['beneficiary_id'] as String?,
+    recipientName: row['recipient_name'] as String?,
+    destinationAccountId: row['destination_account_id'] as String?,
+    knownFeeMinor: row['known_fee_minor'] as int?,
+    categoryId: row['category_id'] as String?,
+    note: row['note'] as String?,
+  );
+
+  String _timestamp() => _now().toUtc().toIso8601String();
+}
+
+class _Attempt {
+  const _Attempt({
+    required this.id,
+    required this.number,
+    required this.rail,
+    required this.outcome,
+    required this.providerReference,
+    required this.startedAt,
+  });
+
+  final String id;
+  final int number;
+  final String rail;
+  final SendOutcome? outcome;
+  final String? providerReference;
+  final DateTime startedAt;
+}

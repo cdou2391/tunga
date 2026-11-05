@@ -346,6 +346,17 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                         label: 'Description',
                         value: description,
                       ),
+                    DetailRow(
+                      icon: Icons.confirmation_number_outlined,
+                      label: 'Ranga reference',
+                      value: item.reference,
+                    ),
+                    if (item.providerReference != null)
+                      DetailRow(
+                        icon: Icons.verified_outlined,
+                        label: 'Provider reference',
+                        value: item.providerReference!,
+                      ),
                     if (item.reversedMinor > 0)
                       DetailRow(
                         icon: Icons.undo,

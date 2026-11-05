@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import '../beneficiaries/beneficiary_book.dart';
 import 'ledger_types.dart';
+import 'reference.dart';
 
 const String _openingBalances = 'system:opening_balances';
 const String _balanceAdjustments = 'system:balance_adjustments';
@@ -32,13 +33,19 @@ class _NewEntry {
 /// transaction and posts nothing new. Create the key when a form opens, so a
 /// double tap or a retry can't post twice.
 class Ledger {
-  Ledger(this._db, {DateTime Function()? now, String Function()? newId})
-    : _now = now ?? DateTime.now,
-      _newId = newId ?? const Uuid().v7;
+  Ledger(
+    this._db, {
+    DateTime Function()? now,
+    String Function()? newId,
+    String Function()? makeReference,
+  }) : _now = now ?? DateTime.now,
+       _newId = newId ?? const Uuid().v7,
+       _newReference = makeReference ?? newReference;
 
   final Database _db;
   final DateTime Function() _now;
   final String Function() _newId;
+  final String Function() _newReference;
 
   /// The saved recipients. They aren't ledger accounts: a payment only copies
   /// their details.
@@ -178,6 +185,7 @@ class Ledger {
           description: item.description,
           note: item.note,
           counterpartyName: item.counterpartyName,
+          counterpartyIdentifier: item.counterpartyIdentifier,
           categoryName: item.categoryName,
           otherAccountName: item.lines
               .where((line) => line.accountId != accountId)
@@ -254,6 +262,7 @@ class Ledger {
         (t.description LIKE ? ESCAPE '\\'
          OR t.note LIKE ? ESCAPE '\\'
          OR t.counterparty_name LIKE ? ESCAPE '\\'
+         OR t.reference LIKE ? ESCAPE '\\'
          OR ${category.replaceFirst('%s', 'ca.name')} LIKE ? ESCAPE '\\'
          OR EXISTS (SELECT 1 FROM ledger_entries se
                     JOIN tracked_accounts st
@@ -262,7 +271,7 @@ class Ledger {
                     WHERE se.transaction_id = t.id
                       AND sa.name LIKE ? ESCAPE '\\'))
       ''');
-      parameters.addAll(List.filled(5, like));
+      parameters.addAll(List.filled(6, like));
     }
 
     final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')}';
@@ -277,7 +286,12 @@ class Ledger {
               FROM ledger_entries re
               JOIN transactions r ON r.id = re.transaction_id
               WHERE r.reverses_transaction_id = t.id
-                AND re.amount_minor > 0) AS reversed_minor
+                AND re.amount_minor > 0) AS reversed_minor,
+             (SELECT ev.provider_reference FROM payment_status_events ev
+              WHERE ev.intent_id = t.payment_intent_id
+                AND ev.provider_reference IS NOT NULL
+              ORDER BY ev.recorded_at DESC, ev.id DESC
+              LIMIT 1) AS provider_reference
       FROM transactions t
       $where
       ORDER BY t.occurred_at DESC, t.id DESC
@@ -384,6 +398,8 @@ class Ledger {
     final id = row['id'] as String;
     return ActivityItem(
       id: id,
+      reference: row['reference'] as String,
+      providerReference: row['provider_reference'] as String?,
       type: TransactionType.fromWire(row['type'] as String),
       occurredAt: DateTime.parse(row['occurred_at'] as String),
       origin: TransactionOrigin.fromWire(row['origin'] as String),
@@ -746,6 +762,115 @@ class Ledger {
       ],
     );
   });
+
+  /// Posts a payment made through Ranga, once, with the payment's reference.
+  ///
+  /// Only the payment orchestrator calls this. Paying the person's own account
+  /// is a transfer, so it doesn't count as spending. It works on a source that
+  /// has since been archived, because the money has already moved.
+  String postInitiatedPayment({
+    required String intentId,
+    required String reference,
+    required String accountId,
+    required int amountMinor,
+    required TransactionEvidence evidence,
+    int feeMinor = 0,
+    String? categoryId,
+    String? beneficiaryId,
+    String? counterpartyName,
+    String? counterpartyIdentifier,
+    String? destinationAccountId,
+    DateTime? occurredAt,
+    String? note,
+  }) => _inTransaction(() {
+    final idempotencyKey = 'intent:$intentId';
+    final existing = _existing(idempotencyKey);
+    if (existing != null) return existing;
+    _requirePositive(amountMinor);
+    final currency =
+        _db.select('SELECT currency FROM ledger_accounts WHERE id = ?', [
+              accountId,
+            ]).first['currency']
+            as String;
+    final String otherSide;
+    if (destinationAccountId == null) {
+      otherSide = _categoryAccount(
+        categoryId,
+        LedgerAccountKind.expense,
+        _uncategorizedExpense,
+      );
+    } else {
+      if (_requireActiveAccount(destinationAccountId) != currency) {
+        throw const LedgerException(
+          LedgerErrorCode.currencyMismatch,
+          'A payment can only reach an account in the same currency.',
+        );
+      }
+      otherSide = destinationAccountId;
+    }
+    return _post(
+      type: destinationAccountId == null
+          ? TransactionType.payment
+          : TransactionType.transfer,
+      occurredAt: occurredAt,
+      note: note,
+      beneficiaryId: beneficiaryId,
+      counterpartyName: counterpartyName,
+      counterpartyIdentifier: counterpartyIdentifier,
+      idempotencyKey: idempotencyKey,
+      reference: reference,
+      paymentIntentId: intentId,
+      origin: TransactionOrigin.initiated,
+      evidence: evidence,
+      entries: [
+        _NewEntry(accountId, -amountMinor, currency),
+        _NewEntry(otherSide, amountMinor, currency),
+        if (feeMinor > 0) ...[
+          _NewEntry(accountId, -feeMinor, currency, isFee: true),
+          _NewEntry(_fees, feeMinor, currency, isFee: true),
+        ],
+      ],
+    );
+  });
+
+  /// Changes what supports a posted transaction, keeping an audit trail. The
+  /// money doesn't change.
+  void updateEvidence(String transactionId, TransactionEvidence evidence) {
+    _inTransaction(() {
+      final row = _requireTransaction(transactionId);
+      final at = _timestamp();
+      final current = row['evidence'] as String;
+      if (current == evidence.wire) return;
+      _db.execute(
+        'UPDATE transactions SET evidence = ?, updated_at = ? WHERE id = ?',
+        [evidence.wire, at, transactionId],
+      );
+      _audit(
+        'transaction',
+        transactionId,
+        'evidence',
+        current,
+        evidence.wire,
+        at,
+      );
+    });
+  }
+
+  /// A reference that no transaction or payment has yet.
+  String newUniqueReference() {
+    while (true) {
+      final reference = _newReference();
+      final taken = _db.select(
+        'SELECT 1 FROM transactions WHERE reference = ? '
+        'UNION ALL SELECT 1 FROM payment_intents WHERE reference = ?',
+        [reference, reference],
+      );
+      if (taken.isEmpty) return reference;
+    }
+  }
+
+  /// Runs [action] in one database transaction, joining any already running.
+  T atomically<T>(T Function() action) => _inTransaction(action);
 
   /// Moves money between two of the user's own accounts.
   ///
@@ -1114,6 +1239,7 @@ class Ledger {
     final row = _requireTransaction(transactionId);
     return PostedTransaction(
       id: row['id'] as String,
+      reference: row['reference'] as String,
       type: TransactionType.fromWire(row['type'] as String),
       occurredAt: DateTime.parse(row['occurred_at'] as String),
       origin: TransactionOrigin.fromWire(row['origin'] as String),
@@ -1180,6 +1306,10 @@ class Ledger {
     String? counterpartyIdentifier,
     String? reversesTransactionId,
     String? relatedTransactionId,
+    String? reference,
+    String? paymentIntentId,
+    TransactionOrigin origin = TransactionOrigin.manual,
+    TransactionEvidence evidence = TransactionEvidence.userRecorded,
   }) => _inTransaction(() {
     final existing = _existing(idempotencyKey);
     if (existing != null) return existing;
@@ -1202,23 +1332,26 @@ class Ledger {
     }
     _db.execute(
       '''
-          INSERT INTO transactions (id, type, occurred_at, description, note,
-            origin, evidence, beneficiary_id, counterparty_name,
-            counterparty_identifier, reverses_transaction_id,
-            related_transaction_id, idempotency_key, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO transactions (id, reference, type, occurred_at,
+            description, note, origin, evidence, beneficiary_id,
+            counterparty_name, counterparty_identifier, payment_intent_id,
+            reverses_transaction_id, related_transaction_id, idempotency_key,
+            created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ''',
       [
         id,
+        reference ?? newUniqueReference(),
         type.wire,
         occurredAt?.toUtc().toIso8601String() ?? at,
         description,
         note,
-        TransactionOrigin.manual.wire,
-        TransactionEvidence.userRecorded.wire,
+        origin.wire,
+        evidence.wire,
         beneficiaryId,
         counterpartyName,
         counterpartyIdentifier,
+        paymentIntentId,
         reversesTransactionId,
         relatedTransactionId,
         idempotencyKey,

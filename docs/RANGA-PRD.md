@@ -807,6 +807,8 @@ Authorized aggregation, automated categorization, sync, household views, cross-a
 | DEC-019 | Menya users and data | No migration in MVP; the two apps can be installed side by side |
 | DEC-020 | Airtime in MVP | Shown as unavailable unless added to MVP scope |
 | DEC-021 | Pay forward action | **Decided:** Continue only; no forward key on the keypad |
+| DEC-022 | Ways of paying | **Decided:** a payment orchestrator with swappable rails. USSD first, then APIs and other institutions. |
+| DEC-023 | References | **Decided:** every transaction and payment has a short reference, such as `RNG-7K3F9Q2M`, including manual ones |
 
 ---
 

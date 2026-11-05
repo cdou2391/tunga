@@ -2,18 +2,20 @@ import 'package:flutter/material.dart';
 
 import '../accounts/accounts_screen.dart';
 import '../ledger/ledger.dart';
+import '../payments/payment_orchestrator.dart';
+import '../payments/send_money_screen.dart';
 import '../transactions/activities_screen.dart';
 import 'more_screen.dart';
-import 'pay_screen.dart';
 
 /// The app's main tabs, with the bottom navigation bar.
 ///
 /// Each tab keeps its place when another is open. Home shows the accounts
 /// until the payments-first Home is built.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.ledger});
+  const AppShell({super.key, required this.ledger, required this.payments});
 
   final Ledger ledger;
+  final PaymentOrchestrator payments;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -26,6 +28,13 @@ class _AppShellState extends State<AppShell> {
 
   /// Goes up on every tab change, so a tab shows what other tabs changed.
   int _refreshCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // A payment may have been interrupted when the app last stopped.
+    widget.payments.recover();
+  }
 
   void _select(int index) {
     if (index == _index) return;
@@ -50,12 +59,16 @@ class _AppShellState extends State<AppShell> {
           index: _index,
           children: [
             AccountsScreen(ledger: widget.ledger, refreshCount: _refreshCount),
-            const PayScreen(),
+            SendMoneyScreen(
+              ledger: widget.ledger,
+              payments: widget.payments,
+              refreshCount: _refreshCount,
+            ),
             ActivitiesScreen(
               ledger: widget.ledger,
               refreshCount: _refreshCount,
             ),
-            MoreScreen(ledger: widget.ledger),
+            MoreScreen(ledger: widget.ledger, payments: widget.payments),
           ],
         ),
         bottomNavigationBar: Column(

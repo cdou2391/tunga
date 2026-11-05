@@ -168,6 +168,7 @@ class AccountActivity {
     this.description,
     this.note,
     this.counterpartyName,
+    this.counterpartyIdentifier,
     this.categoryName,
     this.otherAccountName,
   });
@@ -182,6 +183,7 @@ class AccountActivity {
   final String? description;
   final String? note;
   final String? counterpartyName;
+  final String? counterpartyIdentifier;
   final String? categoryName;
 
   /// The other account's name, for a transfer.
@@ -224,12 +226,14 @@ class ActivityLine {
 class ActivityItem {
   const ActivityItem({
     required this.id,
+    required this.reference,
     required this.type,
     required this.occurredAt,
     required this.origin,
     required this.evidence,
     required this.lines,
     required this.reversedMinor,
+    this.providerReference,
     this.description,
     this.note,
     this.counterpartyName,
@@ -241,6 +245,12 @@ class ActivityItem {
   });
 
   final String id;
+
+  /// The short reference a person sees.
+  final String reference;
+
+  /// The provider's own reference, once one has given it.
+  final String? providerReference;
   final TransactionType type;
   final DateTime occurredAt;
   final TransactionOrigin origin;
@@ -305,6 +315,7 @@ class LedgerEntry {
 class PostedTransaction {
   const PostedTransaction({
     required this.id,
+    required this.reference,
     required this.type,
     required this.occurredAt,
     required this.origin,
@@ -321,6 +332,7 @@ class PostedTransaction {
   });
 
   final String id;
+  final String reference;
   final TransactionType type;
   final DateTime occurredAt;
   final TransactionOrigin origin;

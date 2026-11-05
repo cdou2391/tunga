@@ -1,4 +1,5 @@
 import '../accounts/account_labels.dart';
+import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger_types.dart';
 
@@ -12,10 +13,14 @@ String activityTitle({
   required TransactionType type,
   String? description,
   String? counterpartyName,
+  String? counterpartyIdentifier,
   String? categoryName,
   String? transferTitle,
 }) =>
     _clean(counterpartyName) ??
+    (_clean(counterpartyIdentifier) == null
+        ? null
+        : formatDestination(counterpartyIdentifier!)) ??
     _clean(description) ??
     (type == TransactionType.transfer ? transferTitle : null) ??
     ((type == TransactionType.income ||
@@ -32,6 +37,7 @@ String itemTitle(ActivityItem item) {
     type: item.type,
     description: item.description,
     counterpartyName: item.counterpartyName,
+    counterpartyIdentifier: item.counterpartyIdentifier,
     categoryName: item.categoryName,
     transferTitle: from != null && to != null
         ? '${from.accountName} to ${to.accountName}'

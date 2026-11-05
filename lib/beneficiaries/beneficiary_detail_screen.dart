@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../accounts/account_labels.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../payments/payment_orchestrator.dart';
+import '../payments/send_money_screen.dart';
 import '../theme/ranga_theme.dart';
 import '../transactions/activities_screen.dart';
 import '../transactions/activity_labels.dart';
@@ -18,10 +20,14 @@ class BeneficiaryDetailScreen extends StatefulWidget {
     super.key,
     required this.ledger,
     required this.beneficiaryId,
+    this.payments,
   });
 
   final Ledger ledger;
   final String beneficiaryId;
+
+  /// Sends money to this beneficiary. Without it, Send money looks unavailable.
+  final PaymentOrchestrator? payments;
 
   @override
   State<BeneficiaryDetailScreen> createState() =>
@@ -73,15 +79,23 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
         label: const Text('Restore beneficiary'),
       );
     }
+    final payments = widget.payments;
     final buttonPadding = ButtonStyle(
       padding: const WidgetStatePropertyAll(
         EdgeInsets.symmetric(horizontal: RangaSpacing.base),
       ),
     );
-    // Ranga can't send money yet, so this looks unavailable until it can.
     final send = FilledButton.icon(
       style: buttonPadding,
-      onPressed: null,
+      onPressed: payments == null
+          ? null
+          : () => _push(
+              SendMoneyScreen(
+                ledger: widget.ledger,
+                payments: payments,
+                beneficiary: _beneficiary,
+              ),
+            ),
       icon: const Icon(Icons.send_outlined),
       label: const Text('Send money'),
     );

@@ -436,17 +436,18 @@ Unconfirmed initiation shall **never** automatically become a completed ledger m
 
 ### 8.3 Tasks
 
-- [ ] Build the USSD handoff adapter.
+- [x] Build the payment orchestrator and rail contract, tested with a fake API-style rail. See section 5.4 of the data model.
+- [x] Give every transaction and payment a short reference.
+- [x] Build the USSD rail for MTN MoMo phone numbers. Not yet tried with a real SIM, and merchant codes need their menu path.
 - [ ] Support known eligible wallet providers.
-- [ ] Funding source selection.
-- [ ] Saved/unsaved recipients.
-- [ ] Suggestions, centered amount, persistent keypad.
-- [ ] Payment review.
-- [ ] Persist attempts and status transitions.
-- [ ] Handoff errors, cancellation, failure, unknown result.
-- [ ] App restart/recovery.
-- [ ] Guard against duplicate attempts.
-- [ ] Link results to financial ledger exactly once.
+- [x] Funding source selection.
+- [x] Saved/unsaved recipients.
+- [x] Payment review.
+- [x] Persist attempts and status transitions.
+- [x] Handoff errors, cancellation, failure, unknown result. The rules are done; the screens come with Pay.
+- [x] App restart/recovery. The rules are done; the app doesn't call them until Pay exists.
+- [x] Guard against duplicate attempts.
+- [x] Link results to financial ledger exactly once.
 
 ### 8.4 Edge Cases
 
@@ -530,7 +531,7 @@ Long-term approved structure: **Home | Pay | Insights | Activities | More**, wit
 
 The [Home and Pay mockup](./Ranga%20Fintech%20App%20UI%20Mockup.png) sets the visual direction for those screens, with the MVP adjustments listed in PRD section 13.8. The most important: Pay shows an eligible mobile money wallet as the source rather than a bank account, shows the recipient's destination, and labels balances by provenance. Unsupported quick actions look unavailable, and Home shows the net-worth figure without trends.
 
-Payment review, awaiting-confirmation and outcome states, and Activities still need designs (RAN-033).
+Pay is a form, as the person chose: destination number, amount, and category, then a review showing what will be dialled, then a direct dial to the PIN prompt. The keypad and suggested amounts from the mockup aren't used.
 
 ---
 

@@ -1,0 +1,301 @@
+import 'package:flutter/material.dart';
+
+import '../beneficiaries/beneficiary_types.dart';
+import '../ledger/currency.dart';
+import '../theme/ranga_theme.dart';
+import '../widgets/detail_rows.dart';
+import 'payment_orchestrator.dart';
+import 'payment_rail.dart';
+import 'payment_status.dart';
+
+/// Where a payment stands after dialling. Opening USSD doesn't mean the money
+/// moved, so this asks the person what happened.
+class PaymentStatusScreen extends StatefulWidget {
+  const PaymentStatusScreen({
+    super.key,
+    required this.payments,
+    required this.intentId,
+  });
+
+  final PaymentOrchestrator payments;
+  final String intentId;
+
+  @override
+  State<PaymentStatusScreen> createState() => _PaymentStatusScreenState();
+}
+
+class _PaymentStatusScreenState extends State<PaymentStatusScreen>
+    with WidgetsBindingObserver {
+  late PaymentIntent _intent = widget.payments.get(widget.intentId);
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      setState(
+        () => _intent = widget.payments.returnedFromRail(widget.intentId),
+      );
+    }
+  }
+
+  void _report(PaymentIntent Function(String id) report) {
+    try {
+      setState(() => _intent = report(widget.intentId));
+    } on PaymentException catch (error) {
+      _showError(error.message);
+    }
+  }
+
+  void _showError(String message) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+
+  Future<void> _retry({required bool mayHaveGone}) async {
+    if (_busy) return;
+    if (mayHaveGone) {
+      final checked = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Dial again?'),
+          content: Text(
+            'The last attempt may have gone through. Check your '
+            '${_intent.provider} messages or balance first, or you could pay '
+            'twice.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Go back'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('It didn\'t go, dial again'),
+            ),
+          ],
+        ),
+      );
+      if (checked != true || !mounted) return;
+    }
+    setState(() => _busy = true);
+    try {
+      final intent = await widget.payments.retry(
+        widget.intentId,
+        personChecked: mayHaveGone,
+      );
+      if (mounted) setState(() => _intent = intent);
+    } on PaymentException catch (error) {
+      if (mounted) _showError(error.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final intent = _intent;
+    final state = _StatusText.of(intent.status);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          'Payment',
+          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            RangaSpacing.screen,
+            RangaSpacing.base,
+            RangaSpacing.screen,
+            RangaSpacing.base,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _actions(intent),
+          ),
+        ),
+      ),
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.all(RangaSpacing.screen),
+          children: [
+            Icon(state.icon, size: 48, color: RangaColors.primary),
+            const SizedBox(height: RangaSpacing.screen),
+            Text(
+              state.title,
+              textAlign: TextAlign.center,
+              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: RangaSpacing.base),
+            Text(
+              state.body(intent.provider),
+              textAlign: TextAlign.center,
+              style: text.bodyMedium?.copyWith(
+                color: RangaColors.secondaryText,
+              ),
+            ),
+            const SizedBox(height: RangaSpacing.screen),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(RangaSpacing.screen),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DetailRow(
+                      icon: Icons.payments_outlined,
+                      label: 'Amount',
+                      value: formatMoney(intent.amountMinor, intent.currency),
+                    ),
+                    if (intent.recipientName != null)
+                      DetailRow(
+                        icon: Icons.person_outline,
+                        label: 'Paid to',
+                        value: intent.recipientName!,
+                      ),
+                    DetailRow(
+                      icon: Icons.phone_outlined,
+                      label: 'Destination number',
+                      value: formatDestination(intent.destinationIdentifier),
+                    ),
+                    DetailRow(
+                      icon: Icons.confirmation_number_outlined,
+                      label: 'Ranga reference',
+                      value: intent.reference,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _actions(PaymentIntent intent) {
+    const gap = SizedBox(height: RangaSpacing.base);
+    Widget done() => OutlinedButton(
+      onPressed: () => Navigator.of(context).pop(),
+      child: const Text('Done'),
+    );
+    switch (intent.status) {
+      case PaymentStatus.submitted:
+      case PaymentStatus.awaitingConfirmation:
+        return [
+          FilledButton(
+            onPressed: () => _report(widget.payments.reportCompleted),
+            child: const Text('Yes, it went through'),
+          ),
+          gap,
+          OutlinedButton(
+            onPressed: () => _report(widget.payments.reportFailed),
+            child: const Text('No, it failed'),
+          ),
+          gap,
+          OutlinedButton(
+            onPressed: () => _report(widget.payments.reportCancelled),
+            child: const Text('I cancelled it'),
+          ),
+        ];
+      case PaymentStatus.failed:
+        return [
+          FilledButton(
+            onPressed: _busy
+                ? null
+                : () => _retry(
+                    mayHaveGone: !widget.payments.lastAttemptCertainlyFailed(
+                      intent.id,
+                    ),
+                  ),
+            child: const Text('Dial again'),
+          ),
+          gap,
+          done(),
+        ];
+      case PaymentStatus.initiationRequested:
+      case PaymentStatus.userReportedCompleted:
+      case PaymentStatus.confirmedByMessage:
+      case PaymentStatus.completed:
+      case PaymentStatus.cancelled:
+      case PaymentStatus.expired:
+      case PaymentStatus.reversed:
+        return [done()];
+    }
+  }
+}
+
+class _StatusText {
+  const _StatusText(this.icon, this.title, this.body);
+
+  final IconData icon;
+  final String title;
+  final String Function(String provider) body;
+
+  static _StatusText of(PaymentStatus status) => switch (status) {
+    PaymentStatus.initiationRequested => _StatusText(
+      Icons.hourglass_empty,
+      'Not dialled yet',
+      (_) => 'This payment hasn\'t been sent.',
+    ),
+    PaymentStatus.submitted ||
+    PaymentStatus.awaitingConfirmation => _StatusText(
+      Icons.help_outline,
+      'Did the payment go through?',
+      (provider) =>
+          'Check $provider\'s message. Your balance won\'t change until you '
+          'say.',
+    ),
+    PaymentStatus.userReportedCompleted => _StatusText(
+      Icons.check_circle_outline,
+      'Payment recorded',
+      (_) => 'You said it went through, so it\'s in your activity.',
+    ),
+    PaymentStatus.confirmedByMessage => _StatusText(
+      Icons.check_circle_outline,
+      'Payment confirmed',
+      (provider) => 'A message from $provider confirmed it.',
+    ),
+    PaymentStatus.completed => _StatusText(
+      Icons.check_circle_outline,
+      'Payment confirmed',
+      (provider) => '$provider confirmed it.',
+    ),
+    PaymentStatus.failed => _StatusText(
+      Icons.error_outline,
+      'It didn\'t go through',
+      (_) =>
+          'Your balance hasn\'t changed. If Ranga couldn\'t dial, allow the '
+          'Phone permission for Ranga, then try again.',
+    ),
+    PaymentStatus.cancelled => _StatusText(
+      Icons.cancel_outlined,
+      'Payment cancelled',
+      (_) => 'Your balance hasn\'t changed.',
+    ),
+    PaymentStatus.expired => _StatusText(
+      Icons.schedule,
+      'Payment expired',
+      (_) => 'Your balance hasn\'t changed.',
+    ),
+    PaymentStatus.reversed => _StatusText(
+      Icons.undo,
+      'Payment reversed',
+      (_) => 'A linked reversal corrected your balance.',
+    ),
+  };
+}

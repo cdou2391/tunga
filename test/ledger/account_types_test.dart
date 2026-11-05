@@ -8,6 +8,7 @@ import 'package:ranga/data/database/schema_v1.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 
+import '../support/legacy_data.dart';
 import '../support/test_database.dart';
 
 void main() {
@@ -157,8 +158,8 @@ void main() {
         keyHex: testKey,
         migrations: const [schemaV1],
       );
-      final oldLedger = Ledger(old);
-      final wallet = oldLedger.createAccount(
+      final wallet = legacyAccount(
+        old,
         name: 'MoMo',
         type: TrackedAccountType.mobileWallet,
         institution: 'MTN MoMo',
@@ -166,21 +167,23 @@ void main() {
         fundingProvider: 'MTN MoMo',
         openingBalanceMinor: 200000,
       );
-      final archived = oldLedger.createAccount(
+      final archived = legacyAccount(
+        old,
         name: 'Old savings',
         type: TrackedAccountType.savings,
         openingBalanceMinor: 900,
       );
-      // Written directly, because today's archiving code expects newer columns.
       old.execute(
         'UPDATE tracked_accounts SET archived_at = ? '
         'WHERE ledger_account_id = ?',
         ['2026-01-01T00:00:00.000Z', archived],
       );
-      oldLedger.recordExpense(
-        accountId: wallet,
+      legacyTransaction(
+        old,
+        type: 'EXPENSE',
+        from: wallet,
+        to: 'system:uncategorized_expense',
         amountMinor: 3000,
-        idempotencyKey: 'a',
       );
       old.close();
 

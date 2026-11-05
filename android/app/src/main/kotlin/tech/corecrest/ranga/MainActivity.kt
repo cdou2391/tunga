@@ -1,5 +1,67 @@
 package tech.corecrest.ranga
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    private var waitingForPermission: Pair<String, MethodChannel.Result>? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "tech.corecrest.ranga/ussd",
+        ).setMethodCallHandler { call, result ->
+            val code = call.argument<String>("code")
+            when {
+                call.method != "open" -> result.notImplemented()
+                code == null -> result.success(false)
+                checkSelfPermission(Manifest.permission.CALL_PHONE) ==
+                    PackageManager.PERMISSION_GRANTED -> result.success(dial(code))
+                else -> {
+                    // A request still waiting can't have dialled anything.
+                    waitingForPermission?.second?.success(false)
+                    waitingForPermission = code to result
+                    requestPermissions(
+                        arrayOf(Manifest.permission.CALL_PHONE),
+                        CALL_PERMISSION_REQUEST,
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != CALL_PERMISSION_REQUEST) return
+        val (code, result) = waitingForPermission ?: return
+        waitingForPermission = null
+        val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        result.success(granted && dial(code))
+    }
+
+    /** Dials directly, so the person only sees the provider's PIN prompt. */
+    private fun dial(code: String): Boolean =
+        try {
+            startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:${Uri.encode(code)}")))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+
+    private companion object {
+        const val CALL_PERMISSION_REQUEST = 4101
+    }
+}

@@ -3,13 +3,15 @@ import 'package:flutter/material.dart';
 import '../accounts/accounts_screen.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
 import '../ledger/ledger.dart';
+import '../payments/payment_orchestrator.dart';
 import '../theme/ranga_theme.dart';
 
 /// The directory of secondary features.
 class MoreScreen extends StatelessWidget {
-  const MoreScreen({super.key, required this.ledger});
+  const MoreScreen({super.key, required this.ledger, required this.payments});
 
   final Ledger ledger;
+  final PaymentOrchestrator payments;
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +54,10 @@ class MoreScreen extends StatelessWidget {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push<void>(
                       MaterialPageRoute(
-                        builder: (_) => BeneficiariesScreen(ledger: ledger),
+                        builder: (_) => BeneficiariesScreen(
+                          ledger: ledger,
+                          payments: payments,
+                        ),
                       ),
                     ),
                   ),

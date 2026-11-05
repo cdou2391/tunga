@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../ledger/ledger.dart';
+import '../payments/payment_orchestrator.dart';
 import '../theme/ranga_theme.dart';
 import 'beneficiary_detail_screen.dart';
 import 'beneficiary_form_screen.dart';
@@ -14,10 +15,14 @@ class BeneficiariesScreen extends StatefulWidget {
     super.key,
     required this.ledger,
     this.isPicking = false,
+    this.payments,
   });
 
   final Ledger ledger;
   final bool isPicking;
+
+  /// Lets a beneficiary's details send money.
+  final PaymentOrchestrator? payments;
 
   @override
   State<BeneficiariesScreen> createState() => _BeneficiariesScreenState();
@@ -70,6 +75,7 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
         BeneficiaryDetailScreen(
           ledger: widget.ledger,
           beneficiaryId: beneficiary.id,
+          payments: widget.payments,
         ),
       );
     }
