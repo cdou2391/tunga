@@ -133,6 +133,7 @@ void main() {
         expect(find.text(chip), findsOneWidget);
       }
       expect(find.text('From account'), findsOneWidget);
+      expect(find.text('Category'), findsOneWidget);
       expect(find.text('MoMo'), findsOneWidget);
       expect(find.text('Tracked balance RWF 100,000'), findsOneWidget);
       for (var digit = 0; digit <= 9; digit++) {
@@ -292,10 +293,13 @@ void main() {
       expect(find.text('Will dial'), findsOneWidget);
       expect(find.text('*182*1*2*0728123456*5000#'), findsOneWidget);
       expect(find.textContaining('may be charged more'), findsOneWidget);
-      // The code gets the row's full width, so it isn't split across columns.
+      expect(find.text('Uncategorized'), findsOneWidget);
+      // The label and the code share a line with the icon.
+      final iconCenter = tester.getCenter(find.byIcon(Icons.dialpad).first).dy;
+      expect(tester.getCenter(find.text('Will dial')).dy, iconCenter);
       expect(
-        tester.getTopLeft(find.text('*182*1*2*0728123456*5000#')).dy,
-        greaterThanOrEqualTo(tester.getBottomLeft(find.text('Will dial')).dy),
+        tester.getCenter(find.text('*182*1*2*0728123456*5000#')).dy,
+        iconCenter,
       );
       // Nothing is saved or dialled until the person confirms.
       expect(dialer.opened, isEmpty);
@@ -319,12 +323,17 @@ void main() {
 
     testWidgets('the chosen category is what gets recorded', (tester) async {
       await pump(tester);
-      await fillIn(tester);
 
+      await tester.ensureVisible(find.text('Category'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Category'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Transport').last);
       await tester.pumpAndSettle();
+      await fillIn(tester);
+
+      // The review shows it, with no way to change it there.
+      expect(find.text('Transport'), findsOneWidget);
       await tapButton(tester, 'Confirm and dial');
       await tapButton(tester, 'Yes, it went through');
 
@@ -484,6 +493,44 @@ void main() {
       expect(ledger.beneficiaries.recent().single.id, annette);
       final item = ledger.activities(accountId: wallet).first;
       expect(item.counterpartyName, 'Annette Mukamana');
+    });
+
+    testWidgets('back closes an open menu before leaving', (tester) async {
+      await pump(
+        tester,
+        screen: BeneficiaryDetailScreen(
+          ledger: ledger,
+          beneficiaryId: annette,
+          payments: payments,
+        ),
+      );
+      await tapButton(tester, 'Send money');
+      await press(tester, '2000');
+      await tester.scrollUntilVisible(
+        find.text('Category'),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(SendMoneyScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Category'));
+      await tester.pumpAndSettle();
+      expect(find.text('Transport'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Transport'), findsNothing);
+      expect(find.text('2,000'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Beneficiary details'), findsOneWidget);
     });
 
     testWidgets('choosing one fills in, and tapping the card types instead', (

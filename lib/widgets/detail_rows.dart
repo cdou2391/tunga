@@ -77,7 +77,7 @@ class DetailRow extends StatelessWidget {
   final String label;
   final String value;
 
-  /// Keeps a long value whole by giving it the row's full width.
+  /// Keeps a long value on one line, shrinking it a little if it must.
   final bool isLong;
 
   @override
@@ -89,7 +89,12 @@ class DetailRow extends StatelessWidget {
     );
     final valueStyle = text.bodyMedium?.copyWith(fontWeight: FontWeight.w600);
     // Two columns can't hold a whole word at large text, so stack them.
-    final isStacked = isLong || MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    final isStacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    final oneLineValue = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: isStacked ? Alignment.centerLeft : Alignment.centerRight,
+      child: Text(value, maxLines: 1, style: valueStyle),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: RangaSpacing.fine + 2),
       child: isStacked
@@ -99,21 +104,23 @@ class DetailRow extends StatelessWidget {
                 RowIcon(icon: icon),
                 const SizedBox(height: RangaSpacing.fine),
                 labelText,
-                Text(value, style: valueStyle),
+                if (isLong) oneLineValue else Text(value, style: valueStyle),
               ],
             )
           : Row(
               children: [
                 RowIcon(icon: icon),
                 const SizedBox(width: 12),
-                Expanded(child: labelText),
+                if (isLong) labelText else Expanded(child: labelText),
                 const SizedBox(width: RangaSpacing.base),
                 Expanded(
-                  child: Text(
-                    value,
-                    textAlign: TextAlign.end,
-                    style: valueStyle,
-                  ),
+                  child: isLong
+                      ? oneLineValue
+                      : Text(
+                          value,
+                          textAlign: TextAlign.end,
+                          style: valueStyle,
+                        ),
                 ),
               ],
             ),

@@ -7,6 +7,8 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../theme/ranga_theme.dart';
+import '../widgets/form_helpers.dart';
+import '../widgets/ranga_dropdown_field.dart';
 import 'payment_keypad.dart';
 import 'payment_orchestrator.dart';
 import 'payment_rail.dart';
@@ -55,6 +57,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   _Target _target = _Target.number;
   Beneficiary? _beneficiary;
   String? _sourceId;
+  String? _categoryId;
+  final _categoryMenu = MenuController();
   String? _recipientError;
   String? _amountError;
   List<TrackedAccount> _sources = const [];
@@ -71,7 +75,11 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   @override
   void didUpdateWidget(SendMoneyScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.refreshCount != widget.refreshCount) _load();
+    if (oldWidget.refreshCount != widget.refreshCount) {
+      // A menu left open would otherwise stay over the next tab.
+      _categoryMenu.close();
+      _load();
+    }
   }
 
   void _load() {
@@ -208,6 +216,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       amountMinor: amount,
       beneficiaryId: beneficiary?.id,
       recipientName: beneficiary?.displayName,
+      categoryId: _categoryId,
     );
     final PaymentPreview preview;
     try {
@@ -233,6 +242,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   }
 
   void _clear() {
+    _categoryId = null;
     _number = '';
     _amount = '';
     _beneficiary = null;
@@ -306,8 +316,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       );
     }
     final source = _source;
+    final categories = widget.ledger.categories(LedgerAccountKind.expense);
     const gap = SizedBox(height: RangaSpacing.base);
-    return Scaffold(
+    final screen = Scaffold(
       appBar: appBar,
       body: SafeArea(
         child: Column(
@@ -373,6 +384,17 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                     balance: _balanceLine(source),
                     onTap: _sources.length > 1 ? _chooseSource : null,
                   ),
+                  const SizedBox(height: RangaSpacing.base + 4),
+                  RangaDropdownField<String>(
+                    label: 'Category',
+                    menuController: _categoryMenu,
+                    value: _categoryId ?? categories.last.id,
+                    entries: {
+                      for (final category in categories)
+                        category.id: category.name,
+                    },
+                    onSelected: (value) => setState(() => _categoryId = value),
+                  ),
                 ],
               ),
             ),
@@ -406,6 +428,11 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         ),
       ),
     );
+    // Opened from a beneficiary, Back would otherwise lose what was typed. As a
+    // tab, Back goes Home and everything typed is kept.
+    return widget.beneficiary == null
+        ? screen
+        : MenuBackGuard(menus: [_categoryMenu], child: screen);
   }
 }
 
