@@ -485,7 +485,7 @@ Use upward arrow icon. Choose a clear, accessible dedicated directory or expanda
 
 ### 13.1 Approved Direction
 
-**Flat Material-inspired, light-first, solid surfaces:** warm cream/off-white canvas, deep evergreen, restrained lighter green, dark ink text, minimal borders, clear typography, no excessive decoration.
+**Flat Material-inspired, light-first, solid surfaces:** pure white canvas and surfaces with barely visible borders, deep evergreen, restrained lighter green, dark ink text, minimal borders, clear typography, no excessive decoration.
 
 ### 13.2 Avoid
 
@@ -503,7 +503,7 @@ Use upward arrow icon. Choose a clear, accessible dedicated directory or expanda
 |---|---|
 | Primary evergreen | `#006747` |
 | Dark evergreen | `#073D2C` |
-| Main background | `#FAF8F3` |
+| Main background | `#FFFFFF` |
 | Surface | `#FFFFFF` |
 | Main text | `#14241D` |
 | Secondary text | `#66736B` |

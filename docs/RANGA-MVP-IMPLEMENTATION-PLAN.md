@@ -479,7 +479,7 @@ Unconfirmed initiation shall **never** automatically become a completed ledger m
 
 ### 9.1 Design System
 
-- Warm off-white canvas.
+- Pure white canvas and surfaces, with barely visible borders.
 - Dark evergreen accents.
 - Solid Material surfaces.
 - Minimal decorative elements.

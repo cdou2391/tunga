@@ -8,12 +8,12 @@ abstract final class RangaColors {
   static const Color stackBack = Color(0xFFB9D6C7);
   static const Color iconTint = Color(0xFFE6F2EC);
   static const Color favoriteStar = Color(0xFFE0A526);
-  static const Color background = Color(0xFFFAF8F3);
+  static const Color background = Color(0xFFFFFFFF);
   static const Color surface = Color(0xFFFFFFFF);
   static const Color text = Color(0xFF14241D);
   static const Color secondaryText = Color(0xFF66736B);
   static const Color positive = Color(0xFF137B51);
-  static const Color border = Color(0xFFE4E1D8);
+  static const Color border = Color(0xFFF0F0F0);
   static const Color error = Color(0xFFA3312A);
   static const Color warningSurface = Color(0xFFFBF1DC);
   static const Color warningText = Color(0xFF6B4A0B);
@@ -35,9 +35,16 @@ ThemeData buildRangaTheme() {
     surface: RangaColors.surface,
     onSurface: RangaColors.text,
     onSurfaceVariant: RangaColors.secondaryText,
-    outline: RangaColors.border,
+    // Controls such as an off switch draw with this, so it has to stay visible.
+    outline: RangaColors.secondaryText,
     outlineVariant: RangaColors.border,
     error: RangaColors.error,
+    // Menus and pickers would otherwise get a tint from the seed colour.
+    surfaceTint: Colors.transparent,
+    surfaceContainerLowest: RangaColors.surface,
+    surfaceContainerLow: RangaColors.surface,
+    surfaceContainer: RangaColors.surface,
+    surfaceContainerHigh: RangaColors.surface,
   );
 
   final shape = RoundedRectangleBorder(
