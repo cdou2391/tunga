@@ -318,7 +318,7 @@ Recipient, amount, and source may be completed in different orders. Valid inform
 
 - Anchored within Pay amount-entry interface.
 - Accessible, sufficiently large targets.
-- Digits 0–9 and backspace. **Continue** is the only forward action on the Pay screen.
+- Digits 0–9 and backspace. A forward key moves from the number to the amount, then continues, as **Continue** does.
 - Visual and accessibility feedback.
 - Supports font scaling and compact screens without clipping.
 - Supports hardware keyboard input where available.
@@ -548,7 +548,6 @@ Animation communicates meaning, not decoration. Own it at the smallest appropria
 | Scan QR, Pay bills, Airtime, and Request as active | A clear unavailable state for any action not supported |
 | Net-worth bars and monthly change | The net-worth figure only; trends arrive with Insights |
 | Five tabs including Insights | Four tabs until Insights launches |
-| Forward arrow on the keypad as well as Continue | Continue only |
 | Slight gradients on Send Money and the account card | Solid colors |
 | "/// Ranga" in the Home header | The lowercase wordmark from `assets/brand/` |
 | A loan as the upcoming payment | A manual planned payment; loans are not in MVP |
@@ -806,7 +805,7 @@ Authorized aggregation, automated categorization, sync, household views, cross-a
 | DEC-018 | Source of Home "Coming up" | Manual planned payments, with no automation (P1) |
 | DEC-019 | Menya users and data | No migration in MVP; the two apps can be installed side by side |
 | DEC-020 | Airtime in MVP | Shown as unavailable unless added to MVP scope |
-| DEC-021 | Pay forward action | **Decided:** Continue only; no forward key on the keypad |
+| DEC-021 | Pay forward action | **Decided:** The keypad has a forward key, as in the Pay mockup, alongside Continue. It moves from the number to the amount, then continues. |
 | DEC-022 | Ways of paying | **Decided:** a payment orchestrator with swappable rails. USSD first, then APIs and other institutions. |
 | DEC-023 | References | **Decided:** every transaction and payment has a short reference, such as `RNG-7K3F9Q2M`, including manual ones |
 

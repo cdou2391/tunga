@@ -442,6 +442,7 @@ Unconfirmed initiation shall **never** automatically become a completed ledger m
 - [ ] Support known eligible wallet providers.
 - [x] Funding source selection.
 - [x] Saved/unsaved recipients.
+- [x] Suggestions, centered amount, persistent keypad.
 - [x] Payment review.
 - [x] Persist attempts and status transitions.
 - [x] Handoff errors, cancellation, failure, unknown result. The rules are done; the screens come with Pay.
@@ -531,7 +532,7 @@ Long-term approved structure: **Home | Pay | Insights | Activities | More**, wit
 
 The [Home and Pay mockup](./Ranga%20Fintech%20App%20UI%20Mockup.png) sets the visual direction for those screens, with the MVP adjustments listed in PRD section 13.8. The most important: Pay shows an eligible mobile money wallet as the source rather than a bank account, shows the recipient's destination, and labels balances by provenance. Unsupported quick actions look unavailable, and Home shows the net-worth figure without trends.
 
-Pay is a form, as the person chose: destination number, amount, and category, then a review showing what will be dialled, then a direct dial to the PIN prompt. The keypad and suggested amounts from the mockup aren't used.
+Pay follows its mockup, with Ranga's own keypad, so the phone's keyboard never opens. The keypad types the destination number, then the amount. The category is chosen on the review screen, which also shows what will be dialled, and confirming dials straight to the PIN prompt.
 
 ---
 

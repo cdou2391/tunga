@@ -73,7 +73,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder field(String label) => find.widgetWithText(TextFormField, label);
+  Future<void> press(WidgetTester tester, String digits) async {
+    for (final digit in digits.split('')) {
+      await tester.tap(find.byKey(ValueKey('keypad-$digit')));
+      await tester.pump();
+    }
+  }
+
+  Future<void> pressKey(WidgetTester tester, String key) async {
+    await tester.tap(find.byKey(ValueKey('keypad-$key')));
+    await tester.pumpAndSettle();
+  }
 
   Future<void> tapButton(WidgetTester tester, String label) async {
     await tester.ensureVisible(find.text(label));
@@ -84,11 +94,11 @@ void main() {
 
   Future<void> fillIn(
     WidgetTester tester, {
-    String number = '0728 123 456',
+    String number = '0728123456',
     String amount = '5000',
   }) async {
-    await tester.enterText(field('Destination number'), number);
-    await tester.enterText(field('Amount'), amount);
+    await press(tester, number);
+    await press(tester, amount);
     await tapButton(tester, 'Continue');
   }
 
@@ -98,211 +108,340 @@ void main() {
     await tapButton(tester, 'Confirm and dial');
   }
 
-  testWidgets('asks only for the number, amount, and category', (tester) async {
-    await pump(tester);
+  group('the Pay screen', () {
+    testWidgets('never opens the phone\'s keyboard', (tester) async {
+      await pump(tester);
 
-    expect(find.text('Send money'), findsOneWidget);
-    expect(find.text('Destination number'), findsOneWidget);
-    expect(find.text('Amount'), findsOneWidget);
-    expect(find.text('Category'), findsOneWidget);
-    // One wallet needs no choosing.
-    expect(find.text('From'), findsNothing);
+      expect(find.byType(EditableText), findsNothing);
+      expect(tester.testTextInput.isVisible, isFalse);
+
+      await press(tester, '0788');
+      await tester.tap(find.byKey(const ValueKey('recipient-body')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EditableText), findsNothing);
+      expect(tester.testTextInput.isVisible, isFalse);
+    });
+
+    testWidgets('has the mockup\'s parts', (tester) async {
+      await pump(tester);
+
+      expect(find.text('Pay'), findsOneWidget);
+      expect(find.byType(BackButton), findsOneWidget);
+      expect(find.text('Amount / RWF'), findsOneWidget);
+      for (final chip in ['5,000', '10,000', '25,000', '50,000']) {
+        expect(find.text(chip), findsOneWidget);
+      }
+      expect(find.text('From account'), findsOneWidget);
+      expect(find.text('MoMo'), findsOneWidget);
+      expect(find.text('Tracked balance RWF 100,000'), findsOneWidget);
+      for (var digit = 0; digit <= 9; digit++) {
+        expect(find.byKey(ValueKey('keypad-$digit')), findsOneWidget);
+      }
+      expect(find.byKey(const ValueKey('keypad-delete')), findsOneWidget);
+      expect(find.byKey(const ValueKey('keypad-next')), findsOneWidget);
+      expect(find.text('Continue'), findsOneWidget);
+    });
+
+    testWidgets('the keypad types the number, then the amount', (tester) async {
+      await pump(tester);
+
+      await press(tester, '0728123');
+      expect(find.text('0728 123'), findsOneWidget);
+
+      await press(tester, '456');
+      expect(find.text('0728 123 456'), findsOneWidget);
+
+      // A complete number moves on by itself.
+      await press(tester, '1500');
+      expect(find.text('0728 123 456'), findsOneWidget);
+      expect(find.text('1,500'), findsOneWidget);
+    });
+
+    testWidgets('delete goes back through the amount to the number', (
+      tester,
+    ) async {
+      await pump(tester);
+      await press(tester, '0728123456');
+      await press(tester, '15');
+
+      for (var i = 0; i < 4; i++) {
+        await pressKey(tester, 'delete');
+      }
+
+      expect(find.text('0728 123 45'), findsOneWidget);
+    });
+
+    testWidgets('an amount can\'t start with zero or grow without end', (
+      tester,
+    ) async {
+      await pump(tester);
+      await press(tester, '0728123456');
+
+      await press(tester, '005');
+      await press(tester, '1234567890123');
+
+      expect(find.text('512,345,678'), findsOneWidget);
+    });
+
+    testWidgets('a suggested amount fills in and highlights', (tester) async {
+      await pump(tester);
+      await press(tester, '0728123456');
+
+      await tester.tap(find.text('25,000'));
+      await tester.pumpAndSettle();
+
+      // Once on the chip, and once as the amount.
+      expect(find.text('25,000'), findsNWidgets(2));
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is Semantics && widget.properties.selected == true,
+        ),
+        findsOneWidget,
+      );
+
+      await tapButton(tester, 'Continue');
+      expect(find.text('*182*1*2*0728123456*25000#'), findsOneWidget);
+    });
+
+    testWidgets('next moves from the number to the amount, then continues', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      await press(tester, '0728');
+      await pressKey(tester, 'next');
+      expect(find.textContaining('Rwandan mobile number'), findsOneWidget);
+
+      await press(tester, '123456');
+      expect(find.textContaining('Rwandan mobile number'), findsNothing);
+      await press(tester, '5000');
+      await pressKey(tester, 'next');
+
+      expect(find.text('Review payment'), findsOneWidget);
+    });
+
+    testWidgets('refuses an invalid number or no amount', (tester) async {
+      await pump(tester);
+
+      await press(tester, '12345');
+      await tapButton(tester, 'Continue');
+
+      expect(find.textContaining('Rwandan mobile number'), findsOneWidget);
+      expect(find.text('Enter an amount above zero.'), findsOneWidget);
+      expect(find.text('Review payment'), findsNothing);
+    });
+
+    testWidgets('choosing between wallets uses the one chosen', (tester) async {
+      final second = ledger.createAccount(
+        name: 'Second',
+        type: TrackedAccountType.mobileWallet,
+        institution: 'MTN MoMo',
+        fundingProvider: 'MTN MoMo',
+        openingBalanceMinor: 7000,
+      );
+      await pump(tester);
+
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Second').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tracked balance RWF 7,000'), findsOneWidget);
+
+      await fillIn(tester, amount: '1000');
+      await tapButton(tester, 'Confirm and dial');
+      await tapButton(tester, 'Yes, it went through');
+
+      expect(ledger.balanceOf(second), 6000);
+    });
+
+    testWidgets('only offers accounts that can pay', (tester) async {
+      ledger.createAccount(
+        name: 'Bank',
+        type: TrackedAccountType.bank,
+        institution: 'BK',
+        openingBalanceMinor: 0,
+      );
+      await pump(tester);
+
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+    });
+
+    testWidgets('fits a compact phone', (tester) async {
+      await pump(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getBottomLeft(find.text('Continue')).dy,
+        lessThanOrEqualTo(780),
+      );
+    });
   });
 
-  testWidgets('refuses an invalid number or amount', (tester) async {
-    await pump(tester);
+  group('the review screen', () {
+    testWidgets('shows the details and what will be dialled', (tester) async {
+      await pump(tester);
 
-    await fillIn(tester, number: '12345', amount: '0');
+      await fillIn(tester);
 
-    expect(find.textContaining('Rwandan mobile number'), findsOneWidget);
-    expect(find.text('Enter an amount above zero.'), findsOneWidget);
-    expect(find.text('Review payment'), findsNothing);
+      expect(find.text('Review payment'), findsOneWidget);
+      expect(find.text('RWF 5,000'), findsOneWidget);
+      expect(find.text('+250 728 123 456'), findsOneWidget);
+      expect(find.text('MoMo · MTN MoMo'), findsOneWidget);
+      expect(find.text('Will dial'), findsOneWidget);
+      expect(find.text('*182*1*2*0728123456*5000#'), findsOneWidget);
+      expect(find.textContaining('may be charged more'), findsOneWidget);
+      // The code gets the row's full width, so it isn't split across columns.
+      expect(
+        tester.getTopLeft(find.text('*182*1*2*0728123456*5000#')).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(find.text('Will dial')).dy),
+      );
+      // Nothing is saved or dialled until the person confirms.
+      expect(dialer.opened, isEmpty);
+      expect(database.db.select('SELECT 1 FROM payment_intents'), isEmpty);
+    });
+
+    testWidgets('going back keeps what was typed and saves nothing', (
+      tester,
+    ) async {
+      await pump(tester);
+      await fillIn(tester);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.text('0728 123 456'), findsOneWidget);
+      // Once on the chip, and once as the amount.
+      expect(find.text('5,000'), findsNWidgets(2));
+      expect(database.db.select('SELECT 1 FROM payment_intents'), isEmpty);
+    });
+
+    testWidgets('the chosen category is what gets recorded', (tester) async {
+      await pump(tester);
+      await fillIn(tester);
+
+      await tester.tap(find.text('Category'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Transport').last);
+      await tester.pumpAndSettle();
+      await tapButton(tester, 'Confirm and dial');
+      await tapButton(tester, 'Yes, it went through');
+
+      expect(
+        ledger.activities(accountId: wallet).first.categoryName,
+        'Transport',
+      );
+    });
   });
 
-  testWidgets('review shows the details and what will be dialled', (
-    tester,
-  ) async {
-    await pump(tester);
+  group('after dialling', () {
+    testWidgets('confirming dials once and doesn\'t claim success', (
+      tester,
+    ) async {
+      await throughToResult(tester);
 
-    await fillIn(tester);
+      expect(dialer.opened, ['*182*1*2*0728123456*5000#']);
+      expect(find.text('Did the payment go through?'), findsOneWidget);
+      expect(find.textContaining('RNG-'), findsOneWidget);
+      expect(ledger.balanceOf(wallet), 100000);
+    });
 
-    expect(find.text('Review payment'), findsOneWidget);
-    expect(find.text('RWF 5,000'), findsOneWidget);
-    expect(find.text('+250 728 123 456'), findsOneWidget);
-    expect(find.text('MoMo · MTN MoMo'), findsOneWidget);
-    expect(find.text('Uncategorized'), findsOneWidget);
-    expect(find.text('Will dial'), findsOneWidget);
-    expect(find.text('*182*1*2*0728123456*5000#'), findsOneWidget);
-    expect(find.textContaining('may be charged more'), findsOneWidget);
-    // The code gets the row's full width, so it isn't split across columns.
-    expect(
-      tester.getTopLeft(find.text('*182*1*2*0728123456*5000#')).dy,
-      greaterThanOrEqualTo(tester.getBottomLeft(find.text('Will dial')).dy),
+    testWidgets('saying it went through records it once', (tester) async {
+      await throughToResult(tester);
+
+      await tapButton(tester, 'Yes, it went through');
+
+      expect(find.text('Payment recorded'), findsOneWidget);
+      expect(find.text('Yes, it went through'), findsNothing);
+      expect(ledger.balanceOf(wallet), 95000);
+      final item = ledger.activities(accountId: wallet).first;
+      expect(item.evidence, TransactionEvidence.userReported);
+      expect(item.origin, TransactionOrigin.initiated);
+      expect(item.counterpartyIdentifier, '250728123456');
+      // With no saved name, the number is what identifies the payment.
+      expect(itemTitle(item), '+250 728 123 456');
+      expect(find.text(item.reference), findsOneWidget);
+    });
+
+    testWidgets('saying it failed or was cancelled changes nothing', (
+      tester,
+    ) async {
+      await throughToResult(tester);
+
+      await tapButton(tester, 'I cancelled it');
+
+      expect(find.text('Payment cancelled'), findsOneWidget);
+      expect(ledger.balanceOf(wallet), 100000);
+      expect(find.text('Dial again'), findsNothing);
+    });
+
+    testWidgets('dialling again after a report warns about paying twice', (
+      tester,
+    ) async {
+      await throughToResult(tester);
+      await tapButton(tester, 'No, it failed');
+      expect(find.text('It didn\'t go through'), findsOneWidget);
+
+      await tapButton(tester, 'Dial again');
+      expect(find.textContaining('pay twice'), findsOneWidget);
+      await tapButton(tester, 'Go back');
+      expect(dialer.opened, hasLength(1));
+
+      await tapButton(tester, 'Dial again');
+      await tapButton(tester, 'It didn\'t go, dial again');
+      expect(dialer.opened, hasLength(2));
+      expect(find.text('Did the payment go through?'), findsOneWidget);
+    });
+
+    testWidgets(
+      'when the code can\'t open, it can dial again without warning',
+      (tester) async {
+        dialer.opens = false;
+        await throughToResult(tester);
+
+        expect(find.text('It didn\'t go through'), findsOneWidget);
+        expect(find.textContaining('Phone permission'), findsOneWidget);
+
+        dialer.opens = true;
+        await tapButton(tester, 'Dial again');
+
+        expect(find.textContaining('pay twice'), findsNothing);
+        expect(find.text('Did the payment go through?'), findsOneWidget);
+      },
     );
-    // Nothing is saved or dialled until the person confirms.
-    expect(dialer.opened, isEmpty);
-    expect(database.db.select('SELECT 1 FROM payment_intents'), isEmpty);
-  });
 
-  testWidgets('going back from review saves nothing', (tester) async {
-    await pump(tester);
-    await fillIn(tester);
+    testWidgets('coming back to the app waits for the person', (tester) async {
+      await throughToResult(tester);
 
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
 
-    expect(field('Amount'), findsOneWidget);
-    expect(find.text('5000'), findsOneWidget);
-    expect(database.db.select('SELECT 1 FROM payment_intents'), isEmpty);
-  });
+      expect(
+        payments.waiting().single.status,
+        PaymentStatus.awaitingConfirmation,
+      );
+      expect(find.text('Did the payment go through?'), findsOneWidget);
+    });
 
-  testWidgets('confirming dials once and doesn\'t claim success', (
-    tester,
-  ) async {
-    await throughToResult(tester);
+    testWidgets('a waiting payment can be reopened, and the form is clear', (
+      tester,
+    ) async {
+      await throughToResult(tester);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
 
-    expect(dialer.opened, ['*182*1*2*0728123456*5000#']);
-    expect(find.text('Did the payment go through?'), findsOneWidget);
-    expect(find.textContaining('RNG-'), findsOneWidget);
-    expect(ledger.balanceOf(wallet), 100000);
-  });
+      expect(find.text('1 payment needs your answer'), findsOneWidget);
+      expect(find.text('0728 123 456'), findsNothing);
 
-  testWidgets('saying it went through records it once', (tester) async {
-    await throughToResult(tester);
+      await tester.tap(find.text('1 payment needs your answer'));
+      await tester.pumpAndSettle();
+      await tapButton(tester, 'Yes, it went through');
+      await tapButton(tester, 'Done');
 
-    await tapButton(tester, 'Yes, it went through');
-
-    expect(find.text('Payment recorded'), findsOneWidget);
-    expect(find.text('Yes, it went through'), findsNothing);
-    expect(ledger.balanceOf(wallet), 95000);
-    final item = ledger.activities(accountId: wallet).first;
-    expect(item.evidence, TransactionEvidence.userReported);
-    expect(item.origin, TransactionOrigin.initiated);
-    expect(item.counterpartyIdentifier, '250728123456');
-    // With no saved name, the number is what identifies the payment.
-    expect(itemTitle(item), '+250 728 123 456');
-    expect(find.text(item.reference), findsOneWidget);
-  });
-
-  testWidgets('saying it failed or was cancelled changes nothing', (
-    tester,
-  ) async {
-    await throughToResult(tester);
-
-    await tapButton(tester, 'I cancelled it');
-
-    expect(find.text('Payment cancelled'), findsOneWidget);
-    expect(ledger.balanceOf(wallet), 100000);
-    expect(find.text('Dial again'), findsNothing);
-  });
-
-  testWidgets('dialling again after a report warns about paying twice', (
-    tester,
-  ) async {
-    await throughToResult(tester);
-    await tapButton(tester, 'No, it failed');
-    expect(find.text('It didn\'t go through'), findsOneWidget);
-
-    await tapButton(tester, 'Dial again');
-    expect(find.textContaining('pay twice'), findsOneWidget);
-    await tapButton(tester, 'Go back');
-    expect(dialer.opened, hasLength(1));
-
-    await tapButton(tester, 'Dial again');
-    await tapButton(tester, 'It didn\'t go, dial again');
-    expect(dialer.opened, hasLength(2));
-    expect(find.text('Did the payment go through?'), findsOneWidget);
-  });
-
-  testWidgets('when the code can\'t open, it can dial again without warning', (
-    tester,
-  ) async {
-    dialer.opens = false;
-    await throughToResult(tester);
-
-    expect(find.text('It didn\'t go through'), findsOneWidget);
-    expect(find.textContaining('Phone permission'), findsOneWidget);
-
-    dialer.opens = true;
-    await tapButton(tester, 'Dial again');
-
-    expect(find.textContaining('pay twice'), findsNothing);
-    expect(find.text('Did the payment go through?'), findsOneWidget);
-  });
-
-  testWidgets('coming back to the app waits for the person', (tester) async {
-    await throughToResult(tester);
-
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
-
-    expect(
-      payments.waiting().single.status,
-      PaymentStatus.awaitingConfirmation,
-    );
-    expect(find.text('Did the payment go through?'), findsOneWidget);
-  });
-
-  testWidgets('a waiting payment can be reopened, and the form is clear', (
-    tester,
-  ) async {
-    await throughToResult(tester);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('Waiting: RWF 5,000'), findsOneWidget);
-    expect(find.text('5000'), findsNothing);
-
-    await tester.tap(find.textContaining('Waiting: RWF 5,000'));
-    await tester.pumpAndSettle();
-    await tapButton(tester, 'Yes, it went through');
-    await tapButton(tester, 'Done');
-
-    expect(find.textContaining('Waiting:'), findsNothing);
-    expect(ledger.balanceOf(wallet), 95000);
-  });
-
-  testWidgets('the chosen category is what gets recorded', (tester) async {
-    await pump(tester);
-    await tester.tap(find.text('Category'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Transport').last);
-    await tester.pumpAndSettle();
-    await fillIn(tester);
-
-    expect(find.text('Transport'), findsOneWidget);
-    await tapButton(tester, 'Confirm and dial');
-    await tapButton(tester, 'Yes, it went through');
-
-    expect(
-      ledger.activities(accountId: wallet).first.categoryName,
-      'Transport',
-    );
-  });
-
-  testWidgets('with several wallets, it asks which', (tester) async {
-    ledger.createAccount(
-      name: 'Second',
-      type: TrackedAccountType.mobileWallet,
-      institution: 'MTN MoMo',
-      fundingProvider: 'MTN MoMo',
-      openingBalanceMinor: 0,
-    );
-    await pump(tester);
-
-    expect(find.text('From'), findsOneWidget);
-  });
-
-  testWidgets('only offers accounts that can pay', (tester) async {
-    ledger.createAccount(
-      name: 'Bank',
-      type: TrackedAccountType.bank,
-      institution: 'BK',
-      openingBalanceMinor: 0,
-    );
-    await pump(tester);
-
-    expect(find.text('From'), findsNothing);
+      expect(find.textContaining('needs your answer'), findsNothing);
+      expect(ledger.balanceOf(wallet), 95000);
+    });
   });
 
   group('from a beneficiary', () {
@@ -310,7 +449,7 @@ void main() {
 
     setUp(() {
       annette = ledger.beneficiaries.add(
-        name: 'Annette',
+        name: 'Annette Mukamana',
         partyType: PartyType.person,
         kind: DestinationKind.phone,
         provider: 'MTN MoMo',
@@ -329,9 +468,14 @@ void main() {
       );
 
       await tapButton(tester, 'Send money');
-      expect(find.text('+250 788 123 456'), findsOneWidget);
+      expect(find.text('Pay'), findsOneWidget);
+      expect(find.text('AM'), findsOneWidget);
+      expect(find.text('Annette Mukamana'), findsOneWidget);
+      expect(find.text('MTN MoMo • +250 788 123 456'), findsOneWidget);
+      expect(find.text('Change'), findsOneWidget);
 
-      await tester.enterText(field('Amount'), '2000');
+      // The keypad starts on the amount.
+      await press(tester, '2000');
       await tapButton(tester, 'Continue');
       expect(find.text('*182*1*1*0788123456*2000#'), findsOneWidget);
       await tapButton(tester, 'Confirm and dial');
@@ -339,25 +483,27 @@ void main() {
 
       expect(ledger.beneficiaries.recent().single.id, annette);
       final item = ledger.activities(accountId: wallet).first;
-      expect(item.counterpartyName, 'Annette');
+      expect(item.counterpartyName, 'Annette Mukamana');
     });
 
-    testWidgets('choosing one fills the number in, and typing drops it', (
+    testWidgets('choosing one fills in, and tapping the card types instead', (
       tester,
     ) async {
       await pump(tester);
 
-      await tester.tap(find.byTooltip('Choose a saved beneficiary'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Annette'));
+      await tapButton(tester, 'Saved');
+      await tester.tap(find.text('Annette Mukamana'));
       await tester.pumpAndSettle();
 
-      expect(find.text('+250 788 123 456'), findsOneWidget);
-      expect(find.text('Annette'), findsOneWidget);
+      expect(find.text('MTN MoMo • +250 788 123 456'), findsOneWidget);
 
-      await tester.enterText(field('Destination number'), '0728123456');
+      await tester.tap(find.byKey(const ValueKey('recipient-body')));
       await tester.pumpAndSettle();
-      expect(find.text('Annette'), findsNothing);
+
+      expect(find.text('Annette Mukamana'), findsNothing);
+      expect(find.text('Destination number'), findsOneWidget);
+      await press(tester, '0728');
+      expect(find.text('0728'), findsOneWidget);
     });
 
     testWidgets('a merchant says it can\'t be paid yet', (tester) async {
@@ -377,7 +523,7 @@ void main() {
         ),
       );
 
-      await tester.enterText(field('Amount'), '2000');
+      await press(tester, '2000');
       await tapButton(tester, 'Continue');
 
       expect(find.textContaining('merchant codes'), findsOneWidget);

@@ -31,6 +31,20 @@ class PaymentRequest {
   final int? knownFeeMinor;
   final String? categoryId;
   final String? note;
+
+  /// This request with the category chosen on the review screen.
+  PaymentRequest withCategory(String? category) => PaymentRequest(
+    sourceAccountId: sourceAccountId,
+    destinationKind: destinationKind,
+    destinationIdentifier: destinationIdentifier,
+    amountMinor: amountMinor,
+    beneficiaryId: beneficiaryId,
+    recipientName: recipientName,
+    destinationAccountId: destinationAccountId,
+    knownFeeMinor: knownFeeMinor,
+    categoryId: category,
+    note: note,
+  );
 }
 
 /// A payment someone has confirmed.
