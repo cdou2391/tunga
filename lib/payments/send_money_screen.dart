@@ -7,6 +7,7 @@ import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../profile/user_profile.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/person_avatar.dart';
 import '../widgets/provider_logo.dart';
@@ -45,6 +46,7 @@ class SendMoneyScreen extends StatefulWidget {
     this.isPaying = false,
     this.startBeneficiary,
     this.startsAirtime = false,
+    this.profileStore = const SecureProfileStore(),
     this.startCount = 0,
   });
 
@@ -64,6 +66,9 @@ class SendMoneyScreen extends StatefulWidget {
 
   /// Whether [startCount] changing opens on buying airtime.
   final bool startsAirtime;
+
+  /// Where the person's own number comes from, to show for their airtime.
+  final ProfileStore profileStore;
   final int startCount;
 
   @override
@@ -83,6 +88,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   bool _isPaying = false;
   bool _isAirtime = false;
   bool _isAirtimeForSelf = true;
+
+  /// As it's normally typed, or null if there's no profile.
+  String? _ownNumber;
   List<TrackedAccount> _sources = const [];
   List<PaymentIntent> _waiting = const [];
 
@@ -90,6 +98,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   void initState() {
     super.initState();
     _load();
+    _loadOwnNumber();
     _beneficiary = widget.beneficiary;
     if (_beneficiary != null) {
       _target = _Target.amount;
@@ -114,14 +123,27 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
 
   bool get _isMerchant => _isPaying && !_isAirtime;
 
-  /// Where the keypad types a number, or nowhere for airtime for yourself.
+  /// Whether there's a number for the keypad to type. Airtime for yourself goes
+  /// to your own.
   bool get _hasRecipient => !(_isAirtime && _isAirtimeForSelf);
+
+  Future<void> _loadOwnNumber() async {
+    String? number;
+    try {
+      final phone = (await widget.profileStore.read())?.phone;
+      if (phone != null) number = '0${phone.substring(3)}';
+    } on Exception {
+      // The field says it's their number, without showing it.
+    }
+    if (mounted && number != _ownNumber) setState(() => _ownNumber = number);
+  }
 
   void _chooseAirtime(bool isAirtime) =>
       setState(() => _switchToAirtime(isAirtime));
 
   void _switchToAirtime(bool isAirtime) {
     if (isAirtime == _isAirtime) return;
+    if (isAirtime) _loadOwnNumber();
     _isAirtime = isAirtime;
     _isAirtimeForSelf = true;
     _beneficiary = null;
@@ -611,18 +633,18 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                             isForSelf: _isAirtimeForSelf,
                             onChanged: _chooseAirtimeForSelf,
                           ),
-                          if (_hasRecipient) gap,
+                          gap,
                         ],
-                        if (_hasRecipient)
-                          _RecipientCard(
-                            beneficiary: _beneficiary,
-                            isPaying: _isMerchant,
-                            number: _number,
-                            isActive: _target == _Target.number,
-                            onTapBody: _typeNumber,
-                            onLongPressBody: _offerPaste,
-                            onChoose: _chooseBeneficiary,
-                          ),
+                        _RecipientCard(
+                          isReadOnly: !_hasRecipient,
+                          beneficiary: _beneficiary,
+                          isPaying: _isMerchant,
+                          number: _hasRecipient ? _number : _ownNumber ?? '',
+                          isActive: _target == _Target.number,
+                          onTapBody: _typeNumber,
+                          onLongPressBody: _offerPaste,
+                          onChoose: _chooseBeneficiary,
+                        ),
                         if (_recipientError != null && _hasRecipient)
                           _ErrorLine(_recipientError!),
                         const SizedBox(height: RangaSpacing.base + 4),
@@ -952,6 +974,7 @@ class _RecipientCard extends StatelessWidget {
     required this.onTapBody,
     required this.onLongPressBody,
     required this.onChoose,
+    this.isReadOnly = false,
   });
 
   final Beneficiary? beneficiary;
@@ -961,6 +984,9 @@ class _RecipientCard extends StatelessWidget {
   final VoidCallback onTapBody;
   final ValueChanged<BuildContext> onLongPressBody;
   final VoidCallback onChoose;
+
+  /// Whether this only shows the person's own number.
+  final bool isReadOnly;
 
   /// A number as it's typed, such as `0788 123 456`.
   String get _typed {
@@ -993,8 +1019,8 @@ class _RecipientCard extends StatelessWidget {
               type: MaterialType.transparency,
               child: InkWell(
                 key: const ValueKey('recipient-body'),
-                onTap: onTapBody,
-                onLongPress: () => onLongPressBody(context),
+                onTap: isReadOnly ? null : onTapBody,
+                onLongPress: isReadOnly ? null : () => onLongPressBody(context),
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Row(
@@ -1029,6 +1055,8 @@ class _RecipientCard extends StatelessWidget {
                               Text(
                                 isPaying
                                     ? 'Merchant code'
+                                    : isReadOnly
+                                    ? 'Your number'
                                     : 'Destination number',
                                 style: text.bodySmall?.copyWith(
                                   color: RangaColors.secondaryText,
@@ -1038,6 +1066,8 @@ class _RecipientCard extends StatelessWidget {
                                 number.isEmpty
                                     ? isPaying
                                           ? 'Enter code'
+                                          : isReadOnly
+                                          ? 'Not added yet'
                                           : '07X XXX XXXX'
                                     : _typed,
                                 style: titleStyle?.copyWith(
@@ -1056,7 +1086,9 @@ class _RecipientCard extends StatelessWidget {
               ),
             ),
           ),
-          if (saved == null)
+          if (isReadOnly)
+            const SizedBox.shrink()
+          else if (saved == null)
             IconButton(
               onPressed: onChoose,
               tooltip: 'Saved beneficiaries',

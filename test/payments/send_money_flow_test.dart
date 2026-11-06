@@ -11,10 +11,12 @@ import 'package:ranga/payments/payment_status.dart';
 import 'package:ranga/payments/rails/ussd_rail.dart';
 import 'package:ranga/payments/send_channel.dart';
 import 'package:ranga/payments/send_money_screen.dart';
+import 'package:ranga/profile/user_profile.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 import 'package:ranga/widgets/provider_logo.dart';
 import 'package:ranga/transactions/activity_labels.dart';
 
+import '../support/fake_profile_store.dart';
 import '../support/test_database.dart';
 
 class _FakeDialer implements UssdDialer {
@@ -697,7 +699,8 @@ void main() {
       tester,
     ) async {
       await openAirtime(tester);
-      expect(find.text('Destination number'), findsNothing);
+      expect(find.text('Your number'), findsOneWidget);
+      expect(find.text('Not added yet'), findsOneWidget);
       expect(find.text('500'), findsOneWidget);
 
       await press(tester, '1000');
@@ -706,6 +709,99 @@ void main() {
       await tapButton(tester, 'Confirm & continue');
 
       expect(dialer.opened.single, '*182*2*1*1*1*1000#');
+    });
+
+    group('your number for your own airtime', () {
+      late FakeProfileStore profiles;
+
+      Future<void> open(WidgetTester tester) async {
+        await pump(
+          tester,
+          screen: SendMoneyScreen(
+            ledger: ledger,
+            payments: payments,
+            profileStore: profiles,
+          ),
+        );
+        await tester.tap(find.byKey(payType));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Airtime'));
+        await tester.pumpAndSettle();
+      }
+
+      setUp(() {
+        profiles = FakeProfileStore()
+          ..profile = const UserProfile(
+            name: 'Test Person',
+            phone: '250788123456',
+          );
+      });
+
+      testWidgets('is filled in from the profile', (tester) async {
+        await open(tester);
+
+        expect(find.text('Your number'), findsOneWidget);
+        expect(find.text('0788 123 456'), findsOneWidget);
+      });
+
+      testWidgets('can\'t be changed, and the keypad types the amount', (
+        tester,
+      ) async {
+        await open(tester);
+
+        await tester.tap(find.byKey(const ValueKey('recipient-body')));
+        await tester.pumpAndSettle();
+        await press(tester, '1000');
+
+        expect(find.text('0788 123 456'), findsOneWidget);
+        expect(find.text('1,000'), findsWidgets);
+        expect(find.byTooltip('Saved beneficiaries'), findsNothing);
+      });
+
+      testWidgets('still dials the code for your own number', (tester) async {
+        await open(tester);
+
+        await press(tester, '1000');
+        await tapButton(tester, 'Continue');
+        await tapButton(tester, 'Confirm & continue');
+
+        expect(dialer.opened.single, '*182*2*1*1*1*1000#');
+      });
+
+      testWidgets('someone else starts empty, and back shows yours again', (
+        tester,
+      ) async {
+        await open(tester);
+
+        await tester.tap(find.text('Someone else'));
+        await tester.pumpAndSettle();
+        expect(find.text('Destination number'), findsOneWidget);
+        expect(find.text('07X XXX XXXX'), findsOneWidget);
+
+        await tester.tap(find.text('For me'));
+        await tester.pumpAndSettle();
+        expect(find.text('0788 123 456'), findsOneWidget);
+      });
+
+      testWidgets('with no profile, it still works', (tester) async {
+        profiles.profile = null;
+        await open(tester);
+
+        expect(find.text('Not added yet'), findsOneWidget);
+
+        await press(tester, '1000');
+        await tapButton(tester, 'Continue');
+        await tapButton(tester, 'Confirm & continue');
+
+        expect(dialer.opened.single, '*182*2*1*1*1*1000#');
+      });
+
+      testWidgets('a problem reading the profile still works', (tester) async {
+        profiles.failsToRead = true;
+        await open(tester);
+
+        expect(find.text('Not added yet'), findsOneWidget);
+      });
     });
 
     testWidgets('for someone else asks for their number', (tester) async {

@@ -134,6 +134,7 @@ class _AppShellState extends State<AppShell> {
               isPaying: _payIsPaying,
               startBeneficiary: _payBeneficiary,
               startsAirtime: _payIsAirtime,
+              profileStore: widget.profileStore,
               startCount: _payStartCount,
             ),
             const PlaceholderScreen(
