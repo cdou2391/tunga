@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../beneficiaries/beneficiary_types.dart';
 import '../payment_rail.dart';
 import '../send_channel.dart';
+import 'mtn_messages.dart';
 import 'ussd_profiles.dart';
 
 /// Opens a USSD code on the phone.
@@ -106,6 +107,16 @@ class UssdRail extends PaymentRail {
     identifier: request.destinationIdentifier,
     amount: request.amountMinor,
   );
+
+  @override
+  RailMessage? readMessage(String message) => readMtnMessage(message);
+
+  /// So far, the messages for money sent to a MoMo number or a bank account.
+  @override
+  bool readsMessageAbout(PaymentIntent intent) =>
+      intent.destinationKind == DestinationKind.bankAccount ||
+      SendChannel.of(intent.destinationKind, intent.destinationIdentifier) ==
+          SendChannel.momo;
 
   @override
   Future<SendResult> send(

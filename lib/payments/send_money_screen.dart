@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../accounts/account_labels.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
@@ -216,6 +217,61 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     _recipientError = null;
     _target = _Target.number;
   });
+
+  /// Offers Paste over the recipient card, and only reads the clipboard if
+  /// that's chosen.
+  Future<void> _offerPaste(BuildContext card) async {
+    final box = card.findRenderObject()! as RenderBox;
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final choice = await showMenu<bool>(
+      context: context,
+      position: RelativeRect.fromRect(
+        box.localToGlobal(Offset.zero, ancestor: overlay) & box.size,
+        Offset.zero & overlay.size,
+      ),
+      items: const [PopupMenuItem(value: true, child: Text('Paste'))],
+    );
+    if (choice != true) return;
+    final pasted = await Clipboard.getData(Clipboard.kTextPlain);
+    if (!mounted) return;
+    _paste(pasted?.text ?? '');
+  }
+
+  void _paste(String text) {
+    setState(() {
+      final destination = _destinationFromPaste(text);
+      if (destination == null) {
+        _recipientError = _destinationHint;
+        return;
+      }
+      _beneficiary = null;
+      _recipientError = null;
+      _number = destination;
+      if (_isPaying) {
+        _target = _Target.number;
+      } else {
+        _target = _Target.amount;
+        final phone = normalizeRwandaPhone(destination)!;
+        _channel = SendChannel.of(DestinationKind.phone, phone) ?? _channel;
+      }
+    });
+  }
+
+  /// [text] in the form the keypad types it, or null if it isn't a destination
+  /// of the current kind. Spaces, dashes, and a country code are all fine.
+  String? _destinationFromPaste(String text) {
+    if (_isPaying) {
+      final digits = text.replaceAll(RegExp(r'[\s\-]'), '');
+      final isCode =
+          RegExp(r'^\d+$').hasMatch(digits) &&
+          digits.length <= _merchantCodeLength;
+      return isCode ? digits : null;
+    }
+    final phone = normalizeRwandaPhone(text);
+    // A stored number starts with 250, where a typed one starts with 0.
+    return phone == null ? null : '0${phone.substring(3)}';
+  }
 
   Future<void> _chooseBeneficiary() async {
     final chosen = await Navigator.of(context).push<Beneficiary>(
@@ -464,6 +520,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                           number: _number,
                           isActive: _target == _Target.number,
                           onTapBody: _typeNumber,
+                          onLongPressBody: _offerPaste,
                           onChoose: _chooseBeneficiary,
                         ),
                         if (_recipientError != null)
@@ -764,6 +821,7 @@ class _RecipientCard extends StatelessWidget {
     required this.number,
     required this.isActive,
     required this.onTapBody,
+    required this.onLongPressBody,
     required this.onChoose,
   });
 
@@ -772,6 +830,7 @@ class _RecipientCard extends StatelessWidget {
   final String number;
   final bool isActive;
   final VoidCallback onTapBody;
+  final ValueChanged<BuildContext> onLongPressBody;
   final VoidCallback onChoose;
 
   /// A number as it's typed, such as `0788 123 456`.
@@ -806,6 +865,7 @@ class _RecipientCard extends StatelessWidget {
               child: InkWell(
                 key: const ValueKey('recipient-body'),
                 onTap: onTapBody,
+                onLongPress: () => onLongPressBody(context),
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Row(
@@ -867,12 +927,20 @@ class _RecipientCard extends StatelessWidget {
               ),
             ),
           ),
-          TextButton.icon(
-            onPressed: onChoose,
-            iconAlignment: IconAlignment.end,
-            icon: Icon(saved == null ? Icons.people_outline : Icons.north_east),
-            label: Text(saved == null ? 'Saved' : 'Change'),
-          ),
+          if (saved == null)
+            IconButton(
+              onPressed: onChoose,
+              tooltip: 'Saved beneficiaries',
+              color: RangaColors.primary,
+              icon: const Icon(Icons.people_outline),
+            )
+          else
+            TextButton.icon(
+              onPressed: onChoose,
+              iconAlignment: IconAlignment.end,
+              icon: const Icon(Icons.north_east),
+              label: const Text('Change'),
+            ),
         ],
       ),
     );

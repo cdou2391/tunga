@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../beneficiaries/beneficiary_types.dart';
@@ -7,6 +9,7 @@ import '../widgets/detail_rows.dart';
 import 'payment_orchestrator.dart';
 import 'payment_rail.dart';
 import 'payment_status.dart';
+import 'provider_messages.dart';
 
 /// Where a payment stands after dialling. Opening USSD doesn't mean the money
 /// moved, so this asks the person what happened.
@@ -15,10 +18,17 @@ class PaymentStatusScreen extends StatefulWidget {
     super.key,
     required this.payments,
     required this.intentId,
+    this.messages = const AndroidProviderMessages(),
+    this.messageWait = const Duration(seconds: 90),
   });
 
   final PaymentOrchestrator payments;
   final String intentId;
+  final ProviderMessages messages;
+
+  /// How long to wait for the provider's message, from when the person last
+  /// came back, before asking them instead.
+  final Duration messageWait;
 
   @override
   State<PaymentStatusScreen> createState() => _PaymentStatusScreenState();
@@ -28,18 +38,59 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
     with WidgetsBindingObserver {
   late PaymentIntent _intent = widget.payments.get(widget.intentId);
   bool _busy = false;
+  bool _readsMessages = false;
+  bool _stoppedWaiting = false;
+  Timer? _waitTimer;
+
+  /// Whether a message is expected to settle this payment by itself.
+  bool get _isWaitingForMessage =>
+      _readsMessages &&
+      !_stoppedWaiting &&
+      (_intent.status == PaymentStatus.submitted ||
+          _intent.status == PaymentStatus.awaitingConfirmation) &&
+      widget.payments.canSettleByMessage(_intent.id);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.payments.settledByMessage.addListener(_reload);
+    _startWaiting();
+  }
+
+  Future<void> _startWaiting() async {
+    bool isEnabled;
+    try {
+      isEnabled = await widget.messages.isEnabled();
+    } on Exception {
+      isEnabled = false;
+    }
+    if (!mounted) return;
+    setState(() => _readsMessages = isEnabled);
+    _restartWaitTimer();
+  }
+
+  void _restartWaitTimer() {
+    _waitTimer?.cancel();
+    if (!_readsMessages || _stoppedWaiting) return;
+    _waitTimer = Timer(widget.messageWait, _stopWaiting);
+  }
+
+  void _stopWaiting() {
+    _waitTimer?.cancel();
+    if (mounted) setState(() => _stoppedWaiting = true);
   }
 
   @override
   void dispose() {
+    _waitTimer?.cancel();
+    widget.payments.settledByMessage.removeListener(_reload);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
+
+  void _reload() =>
+      setState(() => _intent = widget.payments.get(widget.intentId));
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -47,6 +98,8 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
       setState(
         () => _intent = widget.payments.returnedFromRail(widget.intentId),
       );
+      // The person may only just have finished with the PIN prompt.
+      _restartWaitTimer();
     }
   }
 
@@ -133,8 +186,12 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final intent = _intent;
+    final isWaiting = _isWaitingForMessage;
     final state = _StatusText.of(intent.status);
-    final body = state.body?.call(intent.provider);
+    final body = isWaiting ? null : state.body?.call(intent.provider);
+    final title = isWaiting
+        ? 'Waiting for ${intent.provider}\'s message'
+        : state.title;
     final kind = intent.destinationKind;
     return Scaffold(
       appBar: AppBar(
@@ -154,7 +211,14 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: _actions(intent),
+            children: isWaiting
+                ? [
+                    OutlinedButton(
+                      onPressed: _stopWaiting,
+                      child: const Text('Answer myself'),
+                    ),
+                  ]
+                : _actions(intent),
           ),
         ),
       ),
@@ -163,10 +227,36 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
         child: ListView(
           padding: const EdgeInsets.all(RangaSpacing.screen),
           children: [
-            Icon(state.icon, size: 48, color: RangaColors.primary),
+            AnimatedSwitcher(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 300),
+              transitionBuilder: (child, animation) => ScaleTransition(
+                scale: animation,
+                child: FadeTransition(opacity: animation, child: child),
+              ),
+              child: isWaiting
+                  ? SizedBox.square(
+                      key: const ValueKey('message-loader'),
+                      dimension: 48,
+                      child: Padding(
+                        padding: const EdgeInsets.all(RangaSpacing.fine),
+                        child: CircularProgressIndicator(
+                          color: RangaColors.primary,
+                          semanticsLabel: title,
+                        ),
+                      ),
+                    )
+                  : Icon(
+                      state.icon,
+                      key: ValueKey(state.icon),
+                      size: 48,
+                      color: RangaColors.primary,
+                    ),
+            ),
             const SizedBox(height: RangaSpacing.screen),
             Text(
-              state.title,
+              title,
               textAlign: TextAlign.center,
               style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
             ),

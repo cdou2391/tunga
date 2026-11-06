@@ -1,0 +1,437 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/beneficiaries/beneficiary_types.dart';
+import 'package:ranga/ledger/ledger.dart';
+import 'package:ranga/ledger/ledger_types.dart';
+import 'package:ranga/payments/payment_orchestrator.dart';
+import 'package:ranga/payments/payment_rail.dart';
+import 'package:ranga/payments/payment_status.dart';
+import 'package:ranga/payments/rails/mtn_messages.dart';
+import 'package:ranga/payments/rails/ussd_rail.dart';
+
+import '../support/test_database.dart';
+
+// All made up, in the format of the real messages.
+String received({
+  int amount = 10000,
+  String id = '30000000001',
+  String at = '2026-11-06 15:19:27',
+  String sender =
+      'Sender:TEST PERSON,AcctId:100000005678,FSPId:040,FSP:Bank of Kigali',
+}) =>
+    'You have received $amount RWF from TEST PERSON (*********915) at $at. '
+    'Message from sender: $sender. Balance:42210 RWF. FT Id: $id.';
+
+String receivedFromSomeone({int amount = 5000, String id = '30000000002'}) =>
+    'You have received $amount RWF from SOME ONE (*********111) at '
+    '2026-11-06 15:19:27. Message from sender: Thanks. Balance:42210 RWF. '
+    'FT Id: $id.';
+
+String bankToMoMo({
+  String event = 'FT000000001',
+  String credited = '0788123783',
+  String debited = '100000005678',
+  int fee = 20,
+}) =>
+    'TRANSFER - EKASH Beneficiary: Test PERSON Credited account: $credited '
+    'Debited account: $debited Amount:RWF 10000.00 Transaction Charge:RWF $fee '
+    'Event #:$event Status: COMPLETED Date: 2026-11-06 15:19:25.764 '
+    'Channel:MOBILE Available Balance:RWF 155,266 For enquiry call BK:0000/0000';
+
+String moMoToBank() =>
+    'TRANSFER - EKASH Sender Test PERSON Beneficiary: TEST PERSON '
+    'Credited account: 100000005678 Debited account: 250788123783 '
+    'Amount: 10000.00 Event #: FT000000002Status: COMPLETED '
+    'Date: 2026-11-06T15:19:26+02:00';
+
+String mtnToBank() =>
+    'TransactionId: 40000000001 Your payment of 10000 RWF to TEST PERSON at '
+    'BANK OF KIGALI with token and ET Id:  SUCCESSFUL at '
+    '2026-11-06T15:19:26.066+02:00.Fee:20 RWF. Balance 32210 RWF.';
+
+String mtnToMoMo() =>
+    '*165*S*500 RWF transferred to Test PERSON (250788999999) at '
+    '2026-11-06 15:19:27 .Fee: 20RWF.Balance: 42230RWF.Dial *182*1*3#';
+
+class _Dialer implements UssdDialer {
+  @override
+  Future<bool> open(String code) async => true;
+}
+
+void main() {
+  late TestDatabase database;
+  late Ledger ledger;
+  late PaymentOrchestrator payments;
+  late DateTime now;
+
+  setUp(() {
+    now = DateTime.parse('2026-11-06T15:00:00+02:00');
+    database = TestDatabase();
+    ledger = Ledger(database.db, now: () => now);
+    payments = PaymentOrchestrator(
+      database.db,
+      ledger,
+      RailRegistry([UssdRail(_Dialer())]),
+      now: () => now,
+    );
+  });
+
+  tearDown(() => database.dispose());
+
+  String addWallet({String? digits = '3783'}) => ledger.createAccount(
+    name: 'MoMo',
+    type: TrackedAccountType.mobileWallet,
+    institution: 'MTN MoMo',
+    fundingProvider: 'MTN MoMo',
+    maskedIdentifier: digits,
+    openingBalanceMinor: 50000,
+  );
+
+  String addBank({String? digits = '5678'}) => ledger.createAccount(
+    name: 'BK',
+    type: TrackedAccountType.bank,
+    institution: 'Bank of Kigali',
+    maskedIdentifier: digits,
+    openingBalanceMinor: 200000,
+  );
+
+  group('reading', () {
+    test('money received, with the bank it came from', () {
+      final movement = readMoneyMovement(received())!;
+
+      expect(movement.isOutgoing, isFalse);
+      expect(movement.isFromBank, isFalse);
+      expect(movement.amount, 10000);
+      expect(movement.fee, 0);
+      expect(movement.reference, '30000000001');
+      expect(movement.counterpartyName, 'TEST PERSON');
+      expect(movement.counterpartyNumber, '100000005678');
+      expect(movement.counterpartyBank, 'Bank of Kigali');
+      expect(
+        movement.occurredAt.toUtc(),
+        DateTime.utc(2026, 11, 6, 13, 19, 27),
+      );
+    });
+
+    test('money received from someone with no bank details', () {
+      final movement = readMoneyMovement(receivedFromSomeone())!;
+
+      expect(movement.counterpartyName, 'SOME ONE');
+      expect(movement.counterpartyNumber, isNull);
+    });
+
+    test('the bank\'s message about money leaving', () {
+      final movement = readMoneyMovement(bankToMoMo())!;
+
+      expect(movement.isOutgoing, isTrue);
+      expect(movement.isFromBank, isTrue);
+      expect(movement.amount, 10000);
+      expect(movement.fee, 20);
+      expect(movement.ownNumber, '100000005678');
+      expect(movement.counterpartyNumber, '0788123783');
+      expect(movement.reference, 'FT000000001');
+      expect(
+        movement.occurredAt.toUtc(),
+        DateTime.utc(2026, 11, 6, 13, 19, 25, 764),
+      );
+    });
+
+    test('the bank\'s message about money arriving', () {
+      final movement = readMoneyMovement(moMoToBank())!;
+
+      expect(movement.isOutgoing, isFalse);
+      expect(movement.isFromBank, isTrue);
+      expect(movement.ownNumber, '100000005678');
+      expect(movement.counterpartyNumber, '250788123783');
+      expect(movement.fee, 0);
+    });
+
+    test('MTN\'s messages about money leaving', () {
+      final toBank = readMoneyMovement(mtnToBank())!;
+      expect(toBank.isOutgoing, isTrue);
+      expect(toBank.fee, 20);
+      expect(toBank.counterpartyNumber, isNull);
+
+      final toMoMo = readMoneyMovement(mtnToMoMo())!;
+      expect(toMoMo.isOutgoing, isTrue);
+      expect(toMoMo.amount, 500);
+      expect(toMoMo.counterpartyNumber, '250788999999');
+    });
+
+    test('ignores anything else', () {
+      expect(readMoneyMovement('Your bundle expires tomorrow'), isNull);
+      expect(
+        readMoneyMovement(bankToMoMo().replaceFirst('COMPLETED', 'PENDING')),
+        isNull,
+      );
+    });
+  });
+
+  group('money received', () {
+    test('adds to the wallet, with who sent it', () {
+      final wallet = addWallet();
+
+      expect(
+        payments.receiveMessage(receivedFromSomeone()),
+        MessageResult.recorded,
+      );
+
+      expect(ledger.balanceOf(wallet), 55000);
+      final item = ledger.activities().first;
+      expect(item.type, TransactionType.income);
+      expect(item.counterpartyName, 'SOME ONE');
+      expect(item.evidence, TransactionEvidence.confirmedByMessage);
+    });
+
+    test('tells the screens', () {
+      addWallet();
+      final before = payments.settledByMessage.value;
+
+      payments.receiveMessage(receivedFromSomeone());
+
+      expect(payments.settledByMessage.value, before + 1);
+    });
+
+    test('reading it again doesn\'t count it twice', () {
+      final wallet = addWallet();
+
+      payments.receiveMessage(receivedFromSomeone());
+      expect(
+        payments.receiveMessage(receivedFromSomeone()),
+        MessageResult.duplicate,
+      );
+
+      expect(ledger.balanceOf(wallet), 55000);
+    });
+
+    test('two people sending the same amount both count', () {
+      final wallet = addWallet();
+
+      payments.receiveMessage(receivedFromSomeone());
+      payments.receiveMessage(receivedFromSomeone(id: '30000000009'));
+
+      expect(ledger.balanceOf(wallet), 60000);
+    });
+
+    test('with no wallet in Ranga, nothing happens', () {
+      final bank = addBank();
+
+      expect(
+        payments.receiveMessage(receivedFromSomeone()),
+        MessageResult.needsPerson,
+      );
+      expect(ledger.balanceOf(bank), 200000);
+    });
+
+    test('before the account was added, it\'s already in the balance', () {
+      now = DateTime.parse('2026-11-06T16:00:00+02:00');
+      final wallet = addWallet();
+
+      expect(
+        payments.receiveMessage(receivedFromSomeone()),
+        MessageResult.needsPerson,
+      );
+      expect(ledger.balanceOf(wallet), 50000);
+    });
+
+    test('the same amount entered by hand isn\'t counted again', () {
+      final wallet = addWallet();
+      ledger.recordIncome(
+        accountId: wallet,
+        amountMinor: 5000,
+        idempotencyKey: 'by-hand',
+        occurredAt: DateTime.parse('2026-11-06T15:18:00+02:00'),
+      );
+
+      expect(
+        payments.receiveMessage(receivedFromSomeone()),
+        MessageResult.duplicate,
+      );
+      expect(ledger.balanceOf(wallet), 55000);
+    });
+  });
+
+  group('from your bank to your MoMo', () {
+    test('the bank\'s message, then M-Money\'s, make one transfer', () {
+      final wallet = addWallet();
+      final bank = addBank();
+
+      expect(payments.receiveMessage(bankToMoMo()), MessageResult.recorded);
+      expect(ledger.balanceOf(bank), 200000 - 10020);
+      expect(ledger.balanceOf(wallet), 60000);
+
+      expect(payments.receiveMessage(received()), MessageResult.duplicate);
+      expect(ledger.balanceOf(bank), 200000 - 10020);
+      expect(ledger.balanceOf(wallet), 60000);
+      expect(ledger.activities().first.type, TransactionType.transfer);
+    });
+
+    test('M-Money\'s, then the bank\'s, end up the same', () {
+      final wallet = addWallet();
+      final bank = addBank();
+
+      payments.receiveMessage(received());
+      expect(ledger.balanceOf(bank), 190000);
+      expect(ledger.balanceOf(wallet), 60000);
+
+      expect(payments.receiveMessage(bankToMoMo()), MessageResult.recorded);
+      expect(ledger.balanceOf(bank), 200000 - 10020);
+      expect(ledger.balanceOf(wallet), 60000);
+    });
+
+    test('net worth only drops by the bank\'s charge', () {
+      addWallet();
+      addBank();
+      final before = ledger.netWorth()['RWF']!;
+
+      payments.receiveMessage(bankToMoMo());
+      payments.receiveMessage(received());
+
+      expect(ledger.netWorth()['RWF'], before - 20);
+    });
+
+    test('with only the wallet in Ranga, it\'s money received', () {
+      final wallet = addWallet();
+
+      expect(payments.receiveMessage(bankToMoMo()), MessageResult.needsPerson);
+      expect(payments.receiveMessage(received()), MessageResult.recorded);
+
+      expect(ledger.balanceOf(wallet), 60000);
+    });
+
+    test('with only the bank in Ranga, it\'s money sent', () {
+      final bank = addBank();
+
+      payments.receiveMessage(bankToMoMo());
+      expect(payments.receiveMessage(received()), MessageResult.needsPerson);
+
+      expect(ledger.balanceOf(bank), 200000 - 10020);
+    });
+
+    test('a wallet with no number saved still ends up right', () {
+      final wallet = addWallet(digits: null);
+      final bank = addBank();
+
+      payments.receiveMessage(bankToMoMo());
+      payments.receiveMessage(received());
+
+      expect(ledger.balanceOf(bank), 200000 - 10020);
+      expect(ledger.balanceOf(wallet), 60000);
+    });
+
+    test('a bank account with another number isn\'t touched', () {
+      final bank = addBank(digits: '9999');
+
+      expect(payments.receiveMessage(bankToMoMo()), MessageResult.needsPerson);
+
+      expect(ledger.balanceOf(bank), 200000);
+    });
+  });
+
+  group('from your MoMo to your bank, outside Ranga', () {
+    test('the bank\'s message, then MTN\'s, make one transfer', () {
+      final wallet = addWallet();
+      final bank = addBank();
+
+      payments.receiveMessage(moMoToBank());
+      expect(ledger.balanceOf(bank), 210000);
+      expect(ledger.balanceOf(wallet), 40000);
+
+      payments.receiveMessage(mtnToBank());
+      expect(ledger.balanceOf(bank), 210000);
+      expect(ledger.balanceOf(wallet), 40000 - 20);
+    });
+
+    test('MTN\'s, then the bank\'s, end up the same', () {
+      final wallet = addWallet();
+      final bank = addBank();
+
+      payments.receiveMessage(mtnToBank());
+      expect(ledger.balanceOf(wallet), 40000 - 20);
+      expect(ledger.balanceOf(bank), 200000);
+
+      payments.receiveMessage(moMoToBank());
+      expect(ledger.balanceOf(wallet), 40000 - 20);
+      expect(ledger.balanceOf(bank), 210000);
+    });
+  });
+
+  group('money sent outside Ranga', () {
+    test('comes off the wallet with its fee, and who it went to', () {
+      final wallet = addWallet();
+
+      expect(payments.receiveMessage(mtnToMoMo()), MessageResult.recorded);
+
+      expect(ledger.balanceOf(wallet), 50000 - 520);
+      expect(ledger.activities().first.counterpartyName, 'Test PERSON');
+    });
+  });
+
+  group('alongside a payment in Ranga', () {
+    Future<PaymentIntent> pay(String wallet, {String? number}) async {
+      final intent = payments.create(
+        PaymentRequest(
+          sourceAccountId: wallet,
+          destinationKind: DestinationKind.phone,
+          destinationIdentifier: number ?? '250788999999',
+          amountMinor: 500,
+          knownFeeMinor: 20,
+        ),
+        clientKey: 'alongside-$number',
+      );
+      return payments.send(intent.id);
+    }
+
+    test('its message settles it, and isn\'t recorded separately', () async {
+      final wallet = addWallet();
+      final intent = await pay(wallet);
+
+      expect(payments.receiveMessage(mtnToMoMo()), MessageResult.applied);
+
+      expect(payments.get(intent.id).status, PaymentStatus.confirmedByMessage);
+      expect(ledger.balanceOf(wallet), 50000 - 520);
+    });
+
+    test('after you answered yourself, it isn\'t counted again', () async {
+      final wallet = addWallet();
+      final intent = await pay(wallet);
+      payments.reportCompleted(intent.id);
+
+      payments.receiveMessage(mtnToMoMo());
+
+      expect(ledger.balanceOf(wallet), 50000 - 520);
+    });
+
+    test('a message that could be two payments waits for you', () async {
+      final wallet = addWallet();
+      final first = await pay(wallet);
+      now = now.add(const Duration(seconds: 5));
+      final second = await pay(wallet, number: '250788999999');
+      final third = payments.create(
+        PaymentRequest(
+          sourceAccountId: wallet,
+          destinationKind: DestinationKind.phone,
+          destinationIdentifier: '250788999999',
+          amountMinor: 500,
+        ),
+        clientKey: 'third',
+      );
+      await payments.send(third.id);
+
+      expect(payments.receiveMessage(mtnToMoMo()), MessageResult.needsPerson);
+
+      expect(ledger.balanceOf(wallet), 50000);
+      expect(payments.get(first.id).status.isPosted, isFalse);
+      expect(payments.get(second.id).status.isPosted, isFalse);
+    });
+
+    test('rereading a settled payment\'s message does nothing', () async {
+      final wallet = addWallet();
+      await pay(wallet);
+
+      payments.receiveMessage(mtnToMoMo());
+      expect(payments.receiveMessage(mtnToMoMo()), MessageResult.duplicate);
+
+      expect(ledger.balanceOf(wallet), 50000 - 520);
+    });
+  });
+}

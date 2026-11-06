@@ -57,7 +57,16 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     // A payment may have been interrupted when the app last stopped.
     widget.payments.recover();
+    widget.payments.settledByMessage.addListener(_refreshTabs);
   }
+
+  @override
+  void dispose() {
+    widget.payments.settledByMessage.removeListener(_refreshTabs);
+    super.dispose();
+  }
+
+  void _refreshTabs() => setState(() => _refreshCount++);
 
   void _select(int index) {
     if (index == _index) return;

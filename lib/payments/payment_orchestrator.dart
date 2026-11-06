@@ -1,11 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 
 import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import 'message_capture.dart';
 import 'payment_rail.dart';
 import 'payment_status.dart';
+import 'rails/mtn_messages.dart';
 
 /// What happened to a provider's message.
 enum MessageResult {
@@ -20,6 +23,10 @@ enum MessageResult {
 
   /// It settled one payment.
   applied,
+
+  /// It's about money that moved without a payment in Ranga, and updated an
+  /// account.
+  recorded,
 }
 
 /// Runs every payment, whichever rail moves the money.
@@ -34,6 +41,7 @@ class PaymentOrchestrator {
     this._ledger,
     this._rails, {
     this.messageWindow = const Duration(hours: 24),
+    this.messageClockSlack = const Duration(minutes: 2),
     DateTime Function()? now,
     String Function()? newId,
   }) : _now = now ?? DateTime.now,
@@ -49,6 +57,18 @@ class PaymentOrchestrator {
 
   /// How long after an attempt a provider's message can match it.
   final Duration messageWindow;
+
+  /// Fewer digits than this could be anyone's account.
+  static const int _minimumOwnAccountDigits = 4;
+
+  /// How far the provider's clock can be behind the phone's.
+  final Duration messageClockSlack;
+
+  final ValueNotifier<int> _settledByMessage = ValueNotifier(0);
+
+  /// Changes when a provider's message settles a payment, so that screens can
+  /// show it.
+  ValueListenable<int> get settledByMessage => _settledByMessage;
 
   /// Checks a payment and says what it would do, saving nothing. It throws the
   /// same errors as [create].
@@ -101,6 +121,8 @@ class PaymentOrchestrator {
         if (existing.isNotEmpty) return get(existing.first['id'] as String);
 
         final (provider, currency, rail) = _validated(request);
+        final ownAccount =
+            request.destinationAccountId ?? _ownAccountFor(request, currency);
 
         final id = _newId();
         final at = _timestamp();
@@ -123,7 +145,7 @@ class PaymentOrchestrator {
             request.recipientName,
             request.destinationKind.wire,
             request.destinationIdentifier,
-            request.destinationAccountId,
+            ownAccount,
             request.amountMinor,
             currency,
             request.knownFeeMinor ??
@@ -242,6 +264,13 @@ class PaymentOrchestrator {
   }
 
   /// Whether the last attempt certainly didn't move any money.
+  /// Whether a provider's message could settle this payment by itself.
+  bool canSettleByMessage(String id) {
+    final last = _lastAttempt(id);
+    if (last == null) return false;
+    return _rails.byId(last.rail)?.readsMessageAbout(get(id)) ?? false;
+  }
+
   bool lastAttemptCertainlyFailed(String id) =>
       _lastAttempt(id)?.outcome == SendOutcome.failed;
 
@@ -433,16 +462,103 @@ class PaymentOrchestrator {
   }
 
   /// Applies a provider's message. It settles a payment only if it matches
-  /// exactly one on amount, destination, and time. Otherwise the person decides.
+  /// exactly one on amount, destination, and time. If it could be several, the
+  /// person decides. If it's none, it updates the account it's about, in case
+  /// the money moved outside Ranga.
   MessageResult receiveMessage(String message) {
+    var result = MessageResult.notRecognized;
     for (final rail in _rails.rails) {
       final facts = rail.readMessage(message);
-      if (facts != null) return _applyMessage(rail, facts);
+      if (facts != null) {
+        result = _applyMessage(rail, facts) ?? MessageResult.needsPerson;
+        if (result != MessageResult.needsPerson ||
+            _couldBeSeveral(rail, facts)) {
+          _tellIfChanged(result);
+          return result;
+        }
+        break;
+      }
     }
-    return MessageResult.notRecognized;
+    final movement = readMoneyMovement(message);
+    if (movement == null) return result;
+    final captured = _ledger.atomically(
+      () => MessageCapture(_ledger).record(movement),
+    );
+    result = switch (captured) {
+      CaptureResult.recorded => MessageResult.recorded,
+      CaptureResult.duplicate => MessageResult.duplicate,
+      null => MessageResult.needsPerson,
+    };
+    _tellIfChanged(result);
+    return result;
   }
 
-  MessageResult _applyMessage(PaymentRail rail, RailMessage facts) =>
+  void _tellIfChanged(MessageResult result) {
+    if (result == MessageResult.applied || result == MessageResult.recorded) {
+      _settledByMessage.value++;
+    }
+  }
+
+  bool _couldBeSeveral(PaymentRail rail, RailMessage facts) =>
+      _waitingMatches(rail, facts).length > 1;
+
+  /// The payments on [rail] a message's facts fit, in any status.
+  List<Row> _messageCandidates(PaymentRail rail, RailMessage facts) => _db
+      .select(
+        '''
+        SELECT i.*, a.id AS attempt_id, a.started_at AS attempt_started_at,
+          (SELECT provider FROM beneficiary_destinations d
+           WHERE d.beneficiary_id = i.beneficiary_id
+             AND d.identifier = i.destination_identifier
+           ORDER BY d.archived_at IS NOT NULL LIMIT 1) AS destination_bank
+        FROM payment_intents i
+        JOIN payment_attempts a ON a.id = (
+          SELECT id FROM payment_attempts
+          WHERE intent_id = i.id
+          ORDER BY attempt_number DESC LIMIT 1
+        )
+        WHERE a.rail = ?
+          AND a.outcome IS NOT ?
+          AND i.amount_minor = ?
+          AND (? IS NULL OR i.destination_identifier = ?)
+        ''',
+        [
+          rail.id,
+          SendOutcome.failed.wire,
+          facts.amountMinor,
+          facts.destinationIdentifier,
+          facts.destinationIdentifier,
+        ],
+      )
+      .where((row) => _matchesBank(row, facts))
+      .where((row) {
+        final started = DateTime.parse(row['attempt_started_at'] as String);
+        return !facts.occurredAt.isBefore(
+              started.subtract(messageClockSlack),
+            ) &&
+            !facts.occurredAt.isAfter(started.add(messageWindow));
+      })
+      .toList();
+
+  List<Row> _waitingMatches(PaymentRail rail, RailMessage facts) {
+    const waiting = {
+      PaymentStatus.submitted,
+      PaymentStatus.awaitingConfirmation,
+      PaymentStatus.userReportedCompleted,
+      PaymentStatus.failed,
+      PaymentStatus.cancelled,
+      PaymentStatus.expired,
+    };
+    return _messageCandidates(rail, facts)
+        .where(
+          (row) =>
+              waiting.contains(PaymentStatus.fromWire(row['status'] as String)),
+        )
+        .toList();
+  }
+
+  /// The result, or null if no payment fits this message at all.
+  MessageResult? _applyMessage(PaymentRail rail, RailMessage facts) =>
       _ledger.atomically(() {
         final reference = facts.providerReference;
         if (reference != null &&
@@ -454,47 +570,28 @@ class PaymentOrchestrator {
           return MessageResult.duplicate;
         }
 
-        final matches = _db
-            .select(
-              '''
-              SELECT i.*, a.id AS attempt_id, a.started_at AS attempt_started_at
-              FROM payment_intents i
-              JOIN payment_attempts a ON a.id = (
-                SELECT id FROM payment_attempts
-                WHERE intent_id = i.id
-                ORDER BY attempt_number DESC LIMIT 1
-              )
-              WHERE a.rail = ?
-                AND a.outcome IS NOT ?
-                AND i.amount_minor = ?
-                AND i.destination_identifier = ?
-                AND i.status IN (?, ?, ?, ?, ?, ?)
-              ''',
-              [
-                rail.id,
-                SendOutcome.failed.wire,
-                facts.amountMinor,
-                facts.destinationIdentifier,
-                PaymentStatus.submitted.wire,
-                PaymentStatus.awaitingConfirmation.wire,
-                PaymentStatus.userReportedCompleted.wire,
-                PaymentStatus.failed.wire,
-                PaymentStatus.cancelled.wire,
-                PaymentStatus.expired.wire,
-              ],
-            )
-            .where((row) {
-              final started = DateTime.parse(
-                row['attempt_started_at'] as String,
-              );
-              return !facts.occurredAt.isBefore(started) &&
-                  !facts.occurredAt.isAfter(started.add(messageWindow));
-            })
-            .toList();
+        final matches = _waitingMatches(rail, facts);
+        if (matches.isEmpty) {
+          // One already settled means this message is about money already
+          // recorded.
+          return _messageCandidates(rail, facts).isEmpty
+              ? null
+              : MessageResult.duplicate;
+        }
         if (matches.length != 1) return MessageResult.needsPerson;
 
-        final intent = _intentFrom(matches.single);
+        final matched = _intentFrom(matches.single);
         final attemptId = matches.single['attempt_id'] as String;
+        final fee = facts.feeMinor;
+        // Records what the provider charged, not what Ranga expected. If it's
+        // already posted, the person has seen that amount, so it stays.
+        if (fee != null && !matched.status.isPosted) {
+          _db.execute(
+            'UPDATE payment_intents SET known_fee_minor = ? WHERE id = ?',
+            [fee, matched.id],
+          );
+        }
+        final intent = get(matched.id);
         if (facts.state == ProviderState.completed) {
           _settleAsCompleted(
             intent,
@@ -515,6 +612,53 @@ class PaymentOrchestrator {
         }
         return MessageResult.applied;
       });
+
+  /// The person's own account that [request] pays into, if it's clear which.
+  /// It has to be at the same bank, and the number saved on the account (often
+  /// only its last digits) has to be how the account number being paid ends.
+  String? _ownAccountFor(PaymentRequest request, String currency) {
+    final bank = request.destinationProvider;
+    if (request.destinationKind != DestinationKind.bankAccount ||
+        bank == null) {
+      return null;
+    }
+    final matches = _ledger.accounts().where((account) {
+      final saved = (account.maskedIdentifier ?? '').replaceAll(
+        RegExp(r'\D'),
+        '',
+      );
+      return account.id != request.sourceAccountId &&
+          account.currency == currency &&
+          account.institution != null &&
+          _plain(account.institution!) == _plain(bank) &&
+          saved.length >= _minimumOwnAccountDigits &&
+          request.destinationIdentifier.endsWith(saved);
+    }).toList();
+    return matches.length == 1 ? matches.single.id : null;
+  }
+
+  /// A message about a bank payment has no account number, so it has to name
+  /// the same bank and share a word with the name the person saved.
+  bool _matchesBank(Row row, RailMessage facts) {
+    final bank = facts.destinationBank;
+    if (bank == null) return true;
+    if (row['destination_kind'] != DestinationKind.bankAccount.wire) {
+      return false;
+    }
+    final saved = row['destination_bank'] as String?;
+    if (saved == null || _plain(saved) != _plain(bank)) return false;
+    final name = _words(facts.recipientName ?? '');
+    return _words(row['recipient_name'] as String? ?? '').any(name.contains);
+  }
+
+  String _plain(String text) =>
+      text.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+
+  Set<String> _words(String name) => name
+      .toLowerCase()
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .toSet();
 
   /// Posts once. If it's already posted, stronger evidence only changes the
   /// label on the existing transaction.

@@ -840,6 +840,146 @@ class Ledger {
     );
   });
 
+  /// Records money a provider's message says moved outside Ranga. With both
+  /// accounts it's a transfer, and with one it's money received or spent.
+  String recordFromMessage({
+    required int amountMinor,
+    required String idempotencyKey,
+    required String feeAccountId,
+    String? fromAccountId,
+    String? toAccountId,
+    int feeMinor = 0,
+    DateTime? occurredAt,
+    String? counterpartyName,
+    String? counterpartyIdentifier,
+  }) => _inTransaction(() {
+    final existing = _existing(idempotencyKey);
+    if (existing != null) return existing;
+    _requirePositive(amountMinor);
+    final currency = _requireActiveAccount(fromAccountId ?? toAccountId!);
+    return _post(
+      type: fromAccountId == null
+          ? TransactionType.income
+          : toAccountId == null
+          ? TransactionType.payment
+          : TransactionType.transfer,
+      occurredAt: occurredAt,
+      counterpartyName: counterpartyName,
+      counterpartyIdentifier: counterpartyIdentifier,
+      idempotencyKey: idempotencyKey,
+      reference: newUniqueReference(),
+      origin: TransactionOrigin.imported,
+      evidence: TransactionEvidence.confirmedByMessage,
+      entries: [
+        _NewEntry(
+          fromAccountId ??
+              _categoryAccount(
+                null,
+                LedgerAccountKind.income,
+                _uncategorizedIncome,
+              ),
+          -amountMinor,
+          currency,
+        ),
+        _NewEntry(
+          toAccountId ??
+              _categoryAccount(
+                null,
+                LedgerAccountKind.expense,
+                _uncategorizedExpense,
+              ),
+          amountMinor,
+          currency,
+        ),
+        if (feeMinor > 0) ...[
+          _NewEntry(feeAccountId, -feeMinor, currency, isFee: true),
+          _NewEntry(_fees, feeMinor, currency, isFee: true),
+        ],
+      ],
+    );
+  });
+
+  /// Records a charge from a provider's message about money already recorded.
+  String recordFeeFromMessage({
+    required String accountId,
+    required int feeMinor,
+    required String idempotencyKey,
+    DateTime? occurredAt,
+  }) => _inTransaction(() {
+    final existing = _existing(idempotencyKey);
+    if (existing != null) return existing;
+    _requirePositive(feeMinor);
+    final currency = _requireActiveAccount(accountId);
+    return _post(
+      type: TransactionType.fee,
+      occurredAt: occurredAt,
+      idempotencyKey: idempotencyKey,
+      reference: newUniqueReference(),
+      origin: TransactionOrigin.imported,
+      evidence: TransactionEvidence.confirmedByMessage,
+      entries: [
+        _NewEntry(accountId, -feeMinor, currency, isFee: true),
+        _NewEntry(_fees, feeMinor, currency, isFee: true),
+      ],
+    );
+  });
+
+  /// When [accountId] was added.
+  DateTime accountOpenedAt(String accountId) => DateTime.parse(
+    _db.select('SELECT created_at FROM ledger_accounts WHERE id = ?', [
+          accountId,
+        ]).first['created_at']
+        as String,
+  );
+
+  bool hasTransactionWithKey(String idempotencyKey) =>
+      _existing(idempotencyKey) != null;
+
+  /// Whether [amountMinor] (negative for money out) already moved on
+  /// [accountId] within [within] of [around]. Opening balances, adjustments,
+  /// and anything reversed don't count.
+  ///
+  /// With [enteredByHandOrTransferOnly], something a provider's message
+  /// recorded as money received or spent doesn't count either.
+  bool hasRecentMovement({
+    required String accountId,
+    required int amountMinor,
+    required DateTime around,
+    required Duration within,
+    bool enteredByHandOrTransferOnly = false,
+  }) => _db
+      .select(
+        '''
+    SELECT 1 FROM ledger_entries e
+    JOIN transactions t ON t.id = e.transaction_id
+    WHERE e.ledger_account_id = ?
+      AND e.amount_minor = ?
+      AND e.line = 'PRINCIPAL'
+      AND t.type IN (?, ?, ?, ?)
+      AND t.occurred_at >= ?
+      AND t.occurred_at <= ?
+      AND NOT EXISTS (
+        SELECT 1 FROM transactions r WHERE r.reverses_transaction_id = t.id
+      )
+      AND (? = 0 OR t.origin <> ? OR t.type = ?)
+    LIMIT 1
+    ''',
+        [
+          accountId,
+          amountMinor,
+          TransactionType.income.wire,
+          TransactionType.expense.wire,
+          TransactionType.payment.wire,
+          TransactionType.transfer.wire,
+          around.subtract(within).toUtc().toIso8601String(),
+          around.add(within).toUtc().toIso8601String(),
+          if (enteredByHandOrTransferOnly) 1 else 0,
+          TransactionOrigin.imported.wire,
+          TransactionType.transfer.wire,
+        ],
+      )
+      .isNotEmpty;
+
   /// Changes what supports a posted transaction, keeping an audit trail. The
   /// money doesn't change.
   void updateEvidence(String transactionId, TransactionEvidence evidence) {

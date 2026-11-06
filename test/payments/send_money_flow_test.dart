@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/beneficiaries/beneficiary_detail_screen.dart';
 import 'package:ranga/beneficiaries/beneficiary_types.dart';
@@ -140,6 +141,16 @@ void main() {
 
       expect(find.byType(EditableText), findsNothing);
       expect(tester.testTextInput.isVisible, isFalse);
+    });
+
+    testWidgets('the saved beneficiaries button is only an icon', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      expect(find.text('Saved'), findsNothing);
+      expect(find.byTooltip('Saved beneficiaries'), findsOneWidget);
+      expect(find.byIcon(Icons.people_outline), findsOneWidget);
     });
 
     testWidgets('has the mockup\'s parts', (tester) async {
@@ -490,6 +501,172 @@ void main() {
     });
   });
 
+  group('pasting into the recipient', () {
+    const body = ValueKey('recipient-body');
+    late int clipboardReads;
+
+    void setClipboard(WidgetTester tester, String? text) {
+      clipboardReads = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method != 'Clipboard.getData') return null;
+          clipboardReads++;
+          return text == null ? null : {'text': text};
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+    }
+
+    Future<void> paste(WidgetTester tester) async {
+      await tester.longPress(find.byKey(body));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Paste'));
+      await tester.pumpAndSettle();
+    }
+
+    for (final (label, pasted) in [
+      ('as typed', '0788123456'),
+      ('with spaces', '0788 123 456'),
+      ('with a country code', '+250 788 123 456'),
+      ('with dashes and space around it', ' 250-788-123-456\n'),
+    ]) {
+      testWidgets('a number $label fills in and moves to the amount', (
+        tester,
+      ) async {
+        setClipboard(tester, pasted);
+        await pump(tester);
+
+        await paste(tester);
+
+        expect(find.text('0788 123 456'), findsOneWidget);
+        await press(tester, '5000');
+        expect(find.text('5,000'), findsWidgets);
+      });
+    }
+
+    testWidgets('it picks the channel that reaches the number', (tester) async {
+      setClipboard(tester, '0728123456');
+      await pump(tester);
+
+      await paste(tester);
+
+      expect(selectedChannel(tester), 'eKash');
+    });
+
+    testWidgets('a pasted number pays like a typed one', (tester) async {
+      setClipboard(tester, '+250788123456');
+      await pump(tester);
+      await paste(tester);
+
+      await press(tester, '5000');
+      await tapButton(tester, 'Continue');
+      await tapButton(tester, 'Confirm & continue');
+
+      expect(dialer.opened.single, contains('0788123456'));
+    });
+
+    testWidgets('anything else explains itself and changes nothing', (
+      tester,
+    ) async {
+      setClipboard(tester, 'not a number');
+      await pump(tester);
+      await press(tester, '0788');
+
+      await paste(tester);
+
+      expect(
+        find.text('Enter a Rwandan mobile number, such as 0788 123 456.'),
+        findsOneWidget,
+      );
+      expect(find.text('0788'), findsOneWidget);
+    });
+
+    testWidgets('an empty clipboard explains itself too', (tester) async {
+      setClipboard(tester, null);
+      await pump(tester);
+
+      await paste(tester);
+
+      expect(
+        find.text('Enter a Rwandan mobile number, such as 0788 123 456.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('it takes a merchant code under Pay', (tester) async {
+      setClipboard(tester, '12 34-56');
+      await pump(tester);
+      await tester.tap(find.byKey(payType));
+      await tester.pumpAndSettle();
+
+      await paste(tester);
+
+      expect(find.text('123456'), findsOneWidget);
+    });
+
+    testWidgets('Pay refuses what isn\'t a merchant code', (tester) async {
+      setClipboard(tester, 'ABC123');
+      await pump(tester);
+      await tester.tap(find.byKey(payType));
+      await tester.pumpAndSettle();
+
+      await paste(tester);
+
+      expect(
+        find.text('Enter the merchant code, using digits only.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('it replaces a chosen beneficiary', (tester) async {
+      final annette = ledger.beneficiaries.add(
+        name: 'Annette Mukamana',
+        partyType: PartyType.person,
+        kind: DestinationKind.phone,
+        provider: 'MTN MoMo',
+        identifier: '0788999999',
+      );
+      setClipboard(tester, '0788123456');
+      await pump(
+        tester,
+        screen: SendMoneyScreen(
+          ledger: ledger,
+          payments: payments,
+          beneficiary: ledger.beneficiaries.byId(annette),
+        ),
+      );
+      expect(find.text('Annette Mukamana'), findsOneWidget);
+
+      await paste(tester);
+
+      expect(find.text('Annette Mukamana'), findsNothing);
+      expect(find.text('0788 123 456'), findsOneWidget);
+    });
+
+    testWidgets('the clipboard isn\'t read until Paste is chosen', (
+      tester,
+    ) async {
+      setClipboard(tester, '0788123456');
+      await pump(tester);
+
+      await tester.longPress(find.byKey(body));
+      await tester.pumpAndSettle();
+      expect(clipboardReads, 0);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      expect(clipboardReads, 0);
+      expect(find.text('0788 123 456'), findsNothing);
+    });
+  });
+
   group('the review screen', () {
     testWidgets('shows the details and what will be dialled', (tester) async {
       await pump(tester);
@@ -533,7 +710,8 @@ void main() {
         identifier: '0788123456',
       );
       await pump(tester);
-      await tapButton(tester, 'Saved');
+      await tester.tap(find.byTooltip('Saved beneficiaries'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Annette Mukamana'));
       await tester.pumpAndSettle();
       await press(tester, '5000');
@@ -821,7 +999,8 @@ void main() {
     ) async {
       await pump(tester);
 
-      await tapButton(tester, 'Saved');
+      await tester.tap(find.byTooltip('Saved beneficiaries'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Annette Mukamana'));
       await tester.pumpAndSettle();
 
@@ -845,7 +1024,8 @@ void main() {
         identifier: '4012345678',
       );
       await pump(tester);
-      await tapButton(tester, 'Saved');
+      await tester.tap(find.byTooltip('Saved beneficiaries'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Annette'));
       await tester.pumpAndSettle();
       expect(selectedChannel(tester), 'eKash');

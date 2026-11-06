@@ -1,0 +1,680 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/beneficiaries/beneficiary_types.dart';
+import 'package:ranga/ledger/ledger.dart';
+import 'package:ranga/ledger/ledger_types.dart';
+import 'package:ranga/payments/payment_orchestrator.dart';
+import 'package:ranga/payments/payment_rail.dart';
+import 'package:ranga/payments/payment_status.dart';
+import 'package:ranga/payments/payment_status_screen.dart';
+import 'package:ranga/payments/provider_messages.dart';
+import 'package:ranga/payments/rails/mtn_messages.dart';
+import 'package:ranga/payments/rails/ussd_rail.dart';
+import 'package:ranga/theme/ranga_theme.dart';
+
+import '../support/test_database.dart';
+
+// Made up, in the format of MTN's real message.
+String sentMessage({
+  String amount = '500',
+  String number = '250788123456',
+  String at = '2026-11-05 18:47:49',
+  String fee = '20',
+}) =>
+    '*165*S*$amount RWF transferred to Test PERSON ($number) at $at .'
+    'Fee: ${fee}RWF.Balance: 42230RWF.Dial *182*1*3# and send money abroad *EN#';
+
+// Made up, in the format of MTN's real message about a bank payment.
+String bankMessage({
+  String amount = '10000',
+  String name = 'TEST PERSON',
+  String bank = 'BANK OF KIGALI',
+  String id = '10000000001',
+  String at = '2026-11-05T18:52:31.066+02:00',
+  String fee = '20',
+}) =>
+    'TransactionId: $id Your payment of $amount RWF to $name at $bank with '
+    'token and ET Id:  SUCCESSFUL at $at.Fee:$fee RWF. Balance 32210 RWF.';
+
+// Made up, in the format of the bank's real message.
+String reachedBankMessage({
+  String account = '00012345678',
+  String amount = '10000.00',
+  String event = 'FT000000000',
+  String status = 'COMPLETED',
+  String at = '2026-11-05T18:52:31+02:00',
+}) =>
+    'TRANSFER - EKASH Sender Test PERSON Beneficiary: TEST PERSON '
+    'Credited account: $account Debited account: 250788123456 '
+    'Amount: $amount Event #: ${event}Status: $status Date: $at';
+
+class _Dialer implements UssdDialer {
+  @override
+  Future<bool> open(String code) async => true;
+}
+
+class _FakeMessages implements ProviderMessages {
+  List<String> showing = const [];
+  bool failsToRead = false;
+  bool enabled = true;
+  final controller = StreamController<String>.broadcast();
+
+  @override
+  Future<bool> isEnabled() async => enabled;
+
+  @override
+  Future<void> openSettings() async {}
+
+  @override
+  Future<List<String>> active() async {
+    if (failsToRead) throw Exception('no access');
+    return showing;
+  }
+
+  @override
+  Stream<String> get incoming => controller.stream;
+}
+
+void main() {
+  group('reading the message', () {
+    test('reads the amount, number, time and fee', () {
+      final facts = readMtnMessage(sentMessage())!;
+
+      expect(facts.state, ProviderState.completed);
+      expect(facts.amountMinor, 500);
+      expect(facts.destinationIdentifier, '250788123456');
+      expect(facts.feeMinor, 20);
+      expect(facts.occurredAt.toUtc(), DateTime.utc(2026, 11, 5, 16, 47, 49));
+    });
+
+    test('reads a bank payment\'s amount, bank, name, time and fee', () {
+      final facts = readMtnMessage(bankMessage())!;
+
+      expect(facts.state, ProviderState.completed);
+      expect(facts.amountMinor, 10000);
+      expect(facts.destinationIdentifier, isNull);
+      expect(facts.destinationBank, 'BANK OF KIGALI');
+      expect(facts.recipientName, 'TEST PERSON');
+      expect(facts.feeMinor, 20);
+      expect(facts.providerReference, 'mtn-10000000001');
+      expect(
+        facts.occurredAt.toUtc(),
+        DateTime.utc(2026, 11, 5, 16, 52, 31, 66),
+      );
+    });
+
+    test('a bank payment that didn\'t succeed isn\'t read as paid', () {
+      expect(
+        readMtnMessage(bankMessage().replaceFirst('SUCCESSFUL', 'FAILED')),
+        isNull,
+      );
+    });
+
+    test('reads the bank\'s message about money arriving', () {
+      final facts = readMtnMessage(reachedBankMessage())!;
+
+      expect(facts.state, ProviderState.completed);
+      expect(facts.amountMinor, 10000);
+      expect(facts.destinationIdentifier, '00012345678');
+      expect(facts.providerReference, 'bank-FT000000000');
+      expect(facts.occurredAt.toUtc(), DateTime.utc(2026, 11, 5, 16, 52, 31));
+    });
+
+    test('the bank\'s message must say it completed', () {
+      expect(readMtnMessage(reachedBankMessage(status: 'PENDING')), isNull);
+    });
+
+    test('reads amounts with commas', () {
+      final facts = readMtnMessage(sentMessage(amount: '1,500,000'))!;
+
+      expect(facts.amountMinor, 1500000);
+    });
+
+    test('the same message always gets the same reference', () {
+      expect(
+        readMtnMessage(sentMessage())!.providerReference,
+        readMtnMessage(sentMessage())!.providerReference,
+      );
+      expect(
+        readMtnMessage(sentMessage())!.providerReference,
+        isNot(readMtnMessage(sentMessage(amount: '600'))!.providerReference),
+      );
+    });
+
+    for (final (label, message) in [
+      ('an unrelated message', 'Your bundle expires tomorrow'),
+      ('a different MTN message', '*165*R*You received 500 RWF from someone'),
+      ('text that only mentions the format', 'Hi ${sentMessage()}'),
+      ('a number that is not Rwandan', sentMessage(number: '254712345678')),
+    ]) {
+      test('ignores $label', () {
+        expect(readMtnMessage(message), isNull);
+      });
+    }
+  });
+
+  group('confirming a payment', () {
+    late TestDatabase database;
+    late Ledger ledger;
+    late String wallet;
+    late PaymentOrchestrator payments;
+    late DateTime now;
+
+    setUp(() {
+      now = DateTime.parse('2026-11-05T18:47:00+02:00');
+      database = TestDatabase();
+      // Opened after every message here, so only a waiting payment can use one.
+      ledger = Ledger(database.db, now: () => DateTime(2030));
+      wallet = ledger.createAccount(
+        name: 'MoMo',
+        type: TrackedAccountType.mobileWallet,
+        institution: 'MTN MoMo',
+        fundingProvider: 'MTN MoMo',
+        openingBalanceMinor: 100000,
+      );
+      payments = PaymentOrchestrator(
+        database.db,
+        ledger,
+        RailRegistry([UssdRail(_Dialer())]),
+        now: () => now,
+      );
+    });
+
+    tearDown(() => database.dispose());
+
+    var payCount = 0;
+
+    Future<PaymentIntent> pay({int amount = 500}) async {
+      final intent = payments.create(
+        PaymentRequest(
+          sourceAccountId: wallet,
+          destinationKind: DestinationKind.phone,
+          destinationIdentifier: '250788123456',
+          amountMinor: amount,
+        ),
+        clientKey: 'test-${payCount++}',
+      );
+      return payments.send(intent.id);
+    }
+
+    test('a matching message confirms and records it once', () async {
+      final intent = await pay();
+      final before = ledger.balanceOf(wallet);
+
+      expect(payments.receiveMessage(sentMessage()), MessageResult.applied);
+      expect(payments.get(intent.id).status, PaymentStatus.confirmedByMessage);
+      expect(ledger.balanceOf(wallet), before - 520);
+
+      expect(payments.receiveMessage(sentMessage()), MessageResult.duplicate);
+      expect(ledger.balanceOf(wallet), before - 520);
+    });
+
+    test('the fee recorded is the one MTN charged', () async {
+      final intent = await pay();
+      final before = ledger.balanceOf(wallet);
+
+      payments.receiveMessage(sentMessage(fee: '35'));
+
+      expect(ledger.balanceOf(wallet), before - 535);
+      expect(payments.get(intent.id).knownFeeMinor, 35);
+    });
+
+    test('a small difference in clocks still matches', () async {
+      now = DateTime.parse('2026-11-05T18:48:30+02:00');
+      await pay();
+
+      expect(payments.receiveMessage(sentMessage()), MessageResult.applied);
+    });
+
+    test('a message from well before the payment doesn\'t match', () async {
+      now = DateTime.parse('2026-11-05T19:30:00+02:00');
+      final intent = await pay();
+
+      expect(payments.receiveMessage(sentMessage()), MessageResult.needsPerson);
+      expect(payments.get(intent.id).status.isPosted, isFalse);
+    });
+
+    test('a different amount doesn\'t match', () async {
+      final intent = await pay(amount: 600);
+
+      expect(payments.receiveMessage(sentMessage()), MessageResult.needsPerson);
+      expect(payments.get(intent.id).status.isPosted, isFalse);
+    });
+
+    test('two payments it could be leave it to the person', () async {
+      final first = await pay();
+      now = now.add(const Duration(seconds: 5));
+      final second = await pay();
+
+      expect(payments.receiveMessage(sentMessage()), MessageResult.needsPerson);
+      expect(payments.get(first.id).status.isPosted, isFalse);
+      expect(payments.get(second.id).status.isPosted, isFalse);
+    });
+
+    test('it stays correct after the person already said yes', () async {
+      final intent = await pay();
+      payments.reportCompleted(intent.id);
+      final before = ledger.balanceOf(wallet);
+
+      expect(payments.receiveMessage(sentMessage()), MessageResult.applied);
+
+      expect(payments.get(intent.id).status, PaymentStatus.confirmedByMessage);
+      expect(ledger.balanceOf(wallet), before);
+    });
+
+    group('a payment to your own bank account', () {
+      late String bk;
+
+      Future<PaymentIntent> payOwn({
+        String account = '00012345678',
+        String bank = 'Bank of Kigali',
+      }) async {
+        final beneficiary = ledger.beneficiaries.add(
+          name: 'Test Person',
+          partyType: PartyType.person,
+          kind: DestinationKind.bankAccount,
+          provider: bank,
+          identifier: account,
+        );
+        final intent = payments.create(
+          PaymentRequest(
+            sourceAccountId: wallet,
+            destinationKind: DestinationKind.bankAccount,
+            destinationIdentifier: account,
+            amountMinor: 10000,
+            beneficiaryId: beneficiary,
+            recipientName: 'Test Person',
+            destinationProvider: bank,
+            knownFeeMinor: 20,
+          ),
+          clientKey: 'own-$account',
+        );
+        return payments.send(intent.id);
+      }
+
+      String addBank({String? digits = '5678', String name = 'BK'}) =>
+          bk = ledger.createAccount(
+            name: name,
+            type: TrackedAccountType.bank,
+            institution: 'Bank of Kigali',
+            maskedIdentifier: digits,
+            openingBalanceMinor: 1000,
+          );
+
+      test(
+        'MTN\'s message moves the money across, without counting it twice',
+        () async {
+          addBank();
+          final intent = await payOwn();
+          final walletBefore = ledger.balanceOf(wallet);
+
+          expect(payments.receiveMessage(bankMessage()), MessageResult.applied);
+
+          expect(payments.get(intent.id).destinationAccountId, bk);
+          expect(ledger.balanceOf(bk), 11000);
+          expect(ledger.balanceOf(wallet), walletBefore - 10020);
+
+          // The bank's message then arrives. It changes nothing more.
+          payments.receiveMessage(reachedBankMessage());
+
+          expect(ledger.balanceOf(bk), 11000);
+          expect(ledger.balanceOf(wallet), walletBefore - 10020);
+        },
+      );
+
+      test(
+        'the bank\'s message alone confirms it and updates the balance',
+        () async {
+          addBank();
+          final intent = await payOwn();
+
+          expect(
+            payments.receiveMessage(reachedBankMessage()),
+            MessageResult.applied,
+          );
+
+          expect(
+            payments.get(intent.id).status,
+            PaymentStatus.confirmedByMessage,
+          );
+          expect(ledger.balanceOf(bk), 11000);
+
+          // MTN's message then arrives, and changes nothing more.
+          payments.receiveMessage(bankMessage());
+          expect(ledger.balanceOf(bk), 11000);
+        },
+      );
+
+      test('answering yourself updates the balance too', () async {
+        addBank();
+        final intent = await payOwn();
+
+        payments.reportCompleted(intent.id);
+
+        expect(ledger.balanceOf(bk), 11000);
+      });
+
+      test('the balance doesn\'t move until there\'s evidence', () async {
+        addBank();
+        final intent = await payOwn();
+
+        expect(ledger.balanceOf(bk), 1000);
+
+        payments.reportFailed(intent.id);
+        expect(ledger.balanceOf(bk), 1000);
+      });
+
+      test('net worth only drops by the fee', () async {
+        addBank();
+        final before = ledger.netWorth()['RWF']!;
+        await payOwn();
+
+        payments.receiveMessage(bankMessage());
+
+        expect(ledger.netWorth()['RWF'], before - 20);
+      });
+
+      test(
+        'the whole account number works as well as its last digits',
+        () async {
+          addBank(digits: '00012345678');
+          final intent = await payOwn();
+
+          expect(payments.get(intent.id).destinationAccountId, bk);
+        },
+      );
+
+      for (final (label, digits) in [
+        ('no number saved', null),
+        ('another number', '9999'),
+        ('too few digits to be sure', '78'),
+      ]) {
+        test('an account with $label isn\'t assumed to be yours', () async {
+          addBank(digits: digits);
+          final intent = await payOwn();
+
+          expect(payments.get(intent.id).destinationAccountId, isNull);
+        });
+      }
+
+      test('the same digits at another bank aren\'t yours', () async {
+        addBank();
+        final intent = await payOwn(bank: 'BPR Bank');
+
+        expect(payments.get(intent.id).destinationAccountId, isNull);
+      });
+
+      test('two accounts it could be aren\'t assumed', () async {
+        addBank();
+        addBank(name: 'BK 2');
+        final intent = await payOwn();
+
+        expect(payments.get(intent.id).destinationAccountId, isNull);
+      });
+
+      test('the bank\'s message for another account changes nothing', () async {
+        addBank();
+        final intent = await payOwn();
+
+        expect(
+          payments.receiveMessage(reachedBankMessage(account: '00099999999')),
+          MessageResult.needsPerson,
+        );
+        expect(payments.get(intent.id).status.isPosted, isFalse);
+      });
+    });
+
+    group('a bank payment', () {
+      Future<PaymentIntent> payBank({
+        int amount = 10000,
+        String name = 'Test Person',
+        String bank = 'Bank of Kigali',
+        String account = '00012345678',
+      }) async {
+        final beneficiary = ledger.beneficiaries.add(
+          name: name,
+          partyType: PartyType.person,
+          kind: DestinationKind.bankAccount,
+          provider: bank,
+          identifier: account,
+        );
+        final intent = payments.create(
+          PaymentRequest(
+            sourceAccountId: wallet,
+            destinationKind: DestinationKind.bankAccount,
+            destinationIdentifier: account,
+            amountMinor: amount,
+            beneficiaryId: beneficiary,
+            recipientName: name,
+            destinationProvider: bank,
+          ),
+          clientKey: 'bank-$account',
+        );
+        return payments.send(intent.id);
+      }
+
+      test('a matching message confirms it, with MTN\'s fee', () async {
+        final intent = await payBank();
+        final before = ledger.balanceOf(wallet);
+
+        expect(payments.receiveMessage(bankMessage()), MessageResult.applied);
+
+        expect(
+          payments.get(intent.id).status,
+          PaymentStatus.confirmedByMessage,
+        );
+        expect(ledger.balanceOf(wallet), before - 10020);
+        expect(payments.get(intent.id).knownFeeMinor, 20);
+        expect(payments.receiveMessage(bankMessage()), MessageResult.duplicate);
+      });
+
+      test('part of the name is enough, whatever the capitals', () async {
+        await payBank(name: 'test');
+
+        expect(payments.receiveMessage(bankMessage()), MessageResult.applied);
+      });
+
+      for (final (label, message) in [
+        ('another bank', bankMessage(bank: 'BPR BANK')),
+        ('someone else', bankMessage(name: 'OTHER HOLDER')),
+        ('another amount', bankMessage(amount: '9000')),
+      ]) {
+        test('$label doesn\'t match', () async {
+          final intent = await payBank();
+
+          expect(payments.receiveMessage(message), MessageResult.needsPerson);
+          expect(payments.get(intent.id).status.isPosted, isFalse);
+        });
+      }
+
+      test('two it could be leave it to the person', () async {
+        final first = await payBank();
+        final second = await payBank(account: '00012345679');
+
+        expect(
+          payments.receiveMessage(bankMessage()),
+          MessageResult.needsPerson,
+        );
+        expect(payments.get(first.id).status.isPosted, isFalse);
+        expect(payments.get(second.id).status.isPosted, isFalse);
+      });
+
+      test('it can\'t settle a payment to a phone number', () async {
+        final intent = await pay(amount: 10000);
+
+        expect(
+          payments.receiveMessage(bankMessage()),
+          MessageResult.needsPerson,
+        );
+        expect(payments.get(intent.id).status.isPosted, isFalse);
+      });
+
+      test('the payment screen knows to wait for it', () async {
+        final intent = await payBank();
+
+        expect(payments.canSettleByMessage(intent.id), isTrue);
+      });
+    });
+
+    test('the watcher reads what\'s showing and what arrives', () async {
+      final messages = _FakeMessages();
+      final watcher = MessageWatcher(messages, payments);
+      final first = await pay();
+      messages.showing = [sentMessage()];
+
+      await watcher.check();
+      expect(payments.get(first.id).status, PaymentStatus.confirmedByMessage);
+    });
+
+    test('no notification access does nothing', () async {
+      final messages = _FakeMessages()..failsToRead = true;
+      final intent = await pay();
+
+      await MessageWatcher(messages, payments).check();
+
+      expect(payments.get(intent.id).status.isPosted, isFalse);
+    });
+
+    group('waiting on the status screen', () {
+      Future<String> open(
+        WidgetTester tester, {
+        bool enabled = true,
+        String number = '250788123456',
+        Duration wait = const Duration(seconds: 90),
+      }) async {
+        final messages = _FakeMessages()..enabled = enabled;
+        final intent = await tester.runAsync(() async {
+          final created = payments.create(
+            PaymentRequest(
+              sourceAccountId: wallet,
+              destinationKind: DestinationKind.phone,
+              destinationIdentifier: number,
+              amountMinor: 500,
+            ),
+            clientKey: 'screen-$number',
+          );
+          return payments.send(created.id);
+        });
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildRangaTheme(),
+            home: PaymentStatusScreen(
+              payments: payments,
+              intentId: intent!.id,
+              messages: messages,
+              messageWait: wait,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        return intent.id;
+      }
+
+      final loader = find.byType(CircularProgressIndicator);
+      const waiting = 'Waiting for MTN MoMo\'s message';
+      const question = 'Did the payment go through?';
+
+      testWidgets('it shows a loader, then Payment confirmed', (tester) async {
+        final id = await open(tester);
+
+        expect(loader, findsOneWidget);
+        expect(find.text(waiting), findsOneWidget);
+        expect(find.text('Yes, it went through'), findsNothing);
+
+        payments.receiveMessage(sentMessage());
+        await tester.pumpAndSettle();
+
+        expect(loader, findsNothing);
+        expect(find.text('Payment confirmed'), findsOneWidget);
+        expect(find.text('Done'), findsOneWidget);
+        expect(payments.get(id).status, PaymentStatus.confirmedByMessage);
+      });
+
+      testWidgets('with no notification access it just asks', (tester) async {
+        await open(tester, enabled: false);
+
+        expect(loader, findsNothing);
+        expect(find.text(question), findsOneWidget);
+      });
+
+      testWidgets('a message Ranga can\'t read yet just asks', (tester) async {
+        await open(tester, number: '250728123456');
+
+        expect(loader, findsNothing);
+        expect(find.text(question), findsOneWidget);
+      });
+
+      testWidgets('with no message in time, it asks', (tester) async {
+        await open(tester);
+
+        await tester.pump(const Duration(seconds: 89));
+        expect(loader, findsOneWidget);
+
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+
+        expect(loader, findsNothing);
+        expect(find.text(question), findsOneWidget);
+        expect(find.text('Yes, it went through'), findsOneWidget);
+      });
+
+      testWidgets('coming back starts the wait again', (tester) async {
+        await open(tester);
+
+        await tester.pump(const Duration(seconds: 80));
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump(const Duration(seconds: 80));
+
+        expect(loader, findsOneWidget);
+      });
+
+      testWidgets('the person can stop waiting and answer', (tester) async {
+        final id = await open(tester);
+
+        await tester.tap(find.text('Answer myself'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Yes, it went through'));
+        await tester.pumpAndSettle();
+
+        expect(payments.get(id).status, PaymentStatus.userReportedCompleted);
+      });
+
+      testWidgets('a message after the wait still confirms it', (tester) async {
+        await open(tester, wait: const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        expect(find.text(question), findsOneWidget);
+
+        payments.receiveMessage(sentMessage());
+        await tester.pumpAndSettle();
+
+        expect(find.text('Payment confirmed'), findsOneWidget);
+      });
+    });
+
+    testWidgets('the screen moves on by itself when the message comes', (
+      tester,
+    ) async {
+      final intent = await tester.runAsync(pay);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildRangaTheme(),
+          home: PaymentStatusScreen(payments: payments, intentId: intent!.id),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Did the payment go through?'), findsOneWidget);
+
+      payments.receiveMessage(sentMessage());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Payment confirmed'), findsOneWidget);
+      expect(find.text('Yes, it went through'), findsNothing);
+    });
+  });
+}

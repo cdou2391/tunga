@@ -8,6 +8,7 @@ import '../ledger/ledger.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/payment_rail.dart';
+import '../payments/provider_messages.dart';
 import '../payments/rails/ussd_rail.dart';
 import '../security/app_lock.dart';
 import '../security/app_lock_gate.dart';
@@ -25,6 +26,7 @@ class RangaApp extends StatefulWidget {
     this.onboardingStore = const SecureOnboardingStore(),
     this.splashMinimum = const Duration(milliseconds: 1200),
     this.appTheme,
+    this.messages = const AndroidProviderMessages(),
   });
 
   /// How the database is opened. Tests can provide their own.
@@ -42,6 +44,9 @@ class RangaApp extends StatefulWidget {
   /// Light or dark, already loaded. Tests can provide their own.
   final AppTheme? appTheme;
 
+  /// Providers' messages. Tests can provide their own.
+  final ProviderMessages messages;
+
   @override
   State<RangaApp> createState() => _RangaAppState();
 }
@@ -52,6 +57,9 @@ class _RangaAppState extends State<RangaApp> {
       widget.appLock ??
       AppLock(auth: LocalDeviceAuth(), store: const SecureAppLockStore());
   late final AppTheme _appTheme = widget.appTheme ?? AppTheme();
+  Ledger? _ledger;
+  PaymentOrchestrator? _payments;
+  MessageWatcher? _watcher;
 
   @override
   void initState() {
@@ -62,6 +70,7 @@ class _RangaAppState extends State<RangaApp> {
   @override
   void dispose() {
     _appTheme.removeListener(_rebuildEverything);
+    _watcher?.stop();
     super.dispose();
   }
 
@@ -105,18 +114,21 @@ class _RangaAppState extends State<RangaApp> {
             // The splash screen is over this until the data has opened.
             return const Scaffold(body: SizedBox.shrink());
           }
-          final ledger = Ledger(snapshot.data!);
+          // Once, however often this builds, as they hold the app's state.
+          final ledger = _ledger ??= Ledger(snapshot.data!);
+          final payments = _payments ??= PaymentOrchestrator(
+            snapshot.data!,
+            ledger,
+            const RailRegistry([UssdRail(AndroidUssdDialer())]),
+          );
+          _watcher ??= MessageWatcher(widget.messages, payments)..start();
           return OnboardingGate(
             ledger: ledger,
             appLock: _appLock,
             store: widget.onboardingStore,
             child: AppShell(
               ledger: ledger,
-              payments: PaymentOrchestrator(
-                snapshot.data!,
-                ledger,
-                const RailRegistry([UssdRail(AndroidUssdDialer())]),
-              ),
+              payments: payments,
               appLock: _appLock,
               appTheme: _appTheme,
             ),

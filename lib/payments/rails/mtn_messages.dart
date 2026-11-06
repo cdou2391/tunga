@@ -1,0 +1,234 @@
+import '../payment_rail.dart';
+
+/// MTN's message after money is sent to a MoMo number, such as:
+///
+/// `*165*S*500 RWF transferred to Test PERSON (250788123456) at
+/// 2026-11-05 18:47:49 .Fee: 20RWF.Balance: 42230RWF.Dial ...`
+final RegExp _sentToMomo = RegExp(
+  r'^\s*\*165\*S\*\s*([\d,]+)\s*RWF transferred to .+? \((2507\d{8})\) at '
+  r'(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\s*\.\s*'
+  r'Fee:\s*([\d,]+)\s*RWF',
+);
+
+/// MTN's message after money is sent to a bank account, such as:
+///
+/// `TransactionId: 123 Your payment of 10000 RWF to TEST PERSON at BANK OF
+/// KIGALI with token and ET Id:  SUCCESSFUL at
+/// 2026-11-06T14:52:31.066+02:00.Fee:20 RWF. Balance 32210 RWF.`
+final RegExp _sentToBank = RegExp(
+  r'^\s*TransactionId:\s*(\d+)\s+Your payment of\s+([\d,]+)\s*RWF to (.+?) '
+  r'at (.+?) with token.*?\bSUCCESSFUL at '
+  r'(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?[+-]\d{2}:\d{2})\s*\.\s*'
+  r'Fee:\s*([\d,]+)\s*RWF',
+);
+
+/// The bank's message about money moving by eKash, such as:
+///
+/// `TRANSFER - EKASH Sender Test PERSON Beneficiary: TEST PERSON Credited
+/// account: 000123456789012 Debited account: 250788123456 Amount: 10000.00
+/// Event #: FT000000000Status: COMPLETED Date: 2026-11-06T14:52:31+02:00`
+///
+/// `TRANSFER - EKASH Beneficiary: TEST PERSON Credited account: 0788123456
+/// Debited account: 100000000000 Amount:RWF 10000.00 Transaction Charge:RWF 20
+/// Event #:FT000000000 Status: COMPLETED Date: 2026-11-06 15:19:25.764 ...`
+final RegExp _bankTransfer = RegExp(
+  r'^\s*TRANSFER\s*-\s*EKASH\b.*?Beneficiary:\s*(.+?)\s+'
+  r'Credited account:\s*(\d+)\s+Debited account:\s*(\d+)\s+'
+  r'Amount:\s*(?:RWF\s*)?([\d,]+)(?:\.0+)?\s+'
+  r'(?:Transaction Charge:\s*RWF\s*([\d,]+)\s+)?'
+  r'Event #:\s*(\S+?)\s*Status:\s*COMPLETED\s+Date:\s*'
+  r'(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2}(?:\.\d+)?)([+-]\d{2}:\d{2})?',
+);
+
+/// M-Money's message about money received, such as:
+///
+/// `You have received 10000 RWF from TEST PERSON (*********915) at
+/// 2026-11-06 15:19:27. Message from sender: Sender:TEST PERSON,
+/// AcctId:100000000000,FSPId:040,FSP:Bank of Kigali. Balance:42210 RWF.
+/// FT Id: 31750000000.`
+final RegExp _received = RegExp(
+  r'^\s*You have received\s+([\d,]+)\s*RWF from (.+?) \([^)]*\) at '
+  r'(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})',
+);
+final RegExp _receivedReference = RegExp(r'FT Id:\s*(\d+)');
+final RegExp _receivedFromAccount = RegExp(r'AcctId:(\d+)');
+final RegExp _receivedFromBank = RegExp(r'FSP:([^.,]+)');
+
+/// Money that a message says moved, as it affected the account the message is
+/// about.
+class MoneyMovement {
+  const MoneyMovement({
+    required this.isOutgoing,
+    required this.isFromBank,
+    required this.amount,
+    required this.occurredAt,
+    required this.reference,
+    this.fee = 0,
+    this.ownNumber,
+    this.counterpartyName,
+    this.counterpartyNumber,
+    this.counterpartyBank,
+  });
+
+  /// Whether the money left the account the message is about.
+  final bool isOutgoing;
+
+  /// Whether a bank wrote it, about a bank account. Otherwise MTN wrote it,
+  /// about the wallet.
+  final bool isFromBank;
+  final int amount;
+  final int fee;
+  final DateTime occurredAt;
+
+  /// The provider's own reference, unique to this message.
+  final String reference;
+
+  /// The number of the account the message is about, when it says.
+  final String? ownNumber;
+  final String? counterpartyName;
+  final String? counterpartyNumber;
+  final String? counterpartyBank;
+}
+
+/// The movement a message describes, or null if it doesn't describe one Ranga
+/// can read.
+MoneyMovement? readMoneyMovement(String message) =>
+    _movementFromReceived(message) ??
+    _movementFromBank(message) ??
+    _movementFromMtn(message);
+
+MoneyMovement? _movementFromReceived(String message) {
+  final match = _received.firstMatch(message);
+  final amount = match == null ? null : _wholeFrancs(match.group(1)!);
+  final reference = _receivedReference.firstMatch(message)?.group(1);
+  if (match == null || amount == null || reference == null) return null;
+  final occurredAt = DateTime.tryParse(
+    '${match.group(3)}T${match.group(4)}+02:00',
+  );
+  if (occurredAt == null) return null;
+  return MoneyMovement(
+    isOutgoing: false,
+    isFromBank: false,
+    amount: amount,
+    occurredAt: occurredAt,
+    reference: reference,
+    counterpartyName: match.group(2),
+    counterpartyNumber: _receivedFromAccount.firstMatch(message)?.group(1),
+    counterpartyBank: _receivedFromBank.firstMatch(message)?.group(1)?.trim(),
+  );
+}
+
+MoneyMovement? _movementFromBank(String message) {
+  final match = _bankTransfer.firstMatch(message);
+  if (match == null) return null;
+  final amount = _wholeFrancs(match.group(4)!);
+  final fee = match.group(5) == null ? 0 : _wholeFrancs(match.group(5)!);
+  final occurredAt = _bankTime(match);
+  if (amount == null || fee == null || occurredAt == null) return null;
+  final credited = match.group(2)!;
+  final debited = match.group(3)!;
+  // A phone number being debited means the money came in from a wallet.
+  final isOutgoing = !_isPhoneNumber(debited);
+  return MoneyMovement(
+    isOutgoing: isOutgoing,
+    isFromBank: true,
+    amount: amount,
+    fee: fee,
+    occurredAt: occurredAt,
+    reference: match.group(6)!,
+    ownNumber: isOutgoing ? debited : credited,
+    counterpartyName: match.group(1),
+    counterpartyNumber: isOutgoing ? credited : debited,
+  );
+}
+
+MoneyMovement? _movementFromMtn(String message) {
+  final facts = _readSentToMomo(message) ?? _readSentToBank(message);
+  if (facts == null) return null;
+  return MoneyMovement(
+    isOutgoing: true,
+    isFromBank: false,
+    amount: facts.amountMinor,
+    fee: facts.feeMinor ?? 0,
+    occurredAt: facts.occurredAt,
+    reference: facts.providerReference!,
+    counterpartyName: _sentToMomoName(message) ?? facts.recipientName,
+    counterpartyNumber: facts.destinationIdentifier,
+  );
+}
+
+String? _sentToMomoName(String message) =>
+    RegExp(r'transferred to (.+?) \(').firstMatch(message)?.group(1);
+
+bool _isPhoneNumber(String digits) =>
+    RegExp(r'^(?:250|0)?7\d{8}$').hasMatch(digits);
+
+DateTime? _bankTime(RegExpMatch match) => DateTime.tryParse(
+  '${match.group(7)}T${match.group(8)}${match.group(9) ?? '+02:00'}',
+);
+
+RailMessage? _readReachedOwnBank(String message) {
+  final match = _bankTransfer.firstMatch(message);
+  if (match == null) return null;
+  final amount = _wholeFrancs(match.group(4)!);
+  final occurredAt = _bankTime(match);
+  if (amount == null || occurredAt == null) return null;
+  return RailMessage(
+    state: ProviderState.completed,
+    amountMinor: amount,
+    destinationIdentifier: match.group(2),
+    occurredAt: occurredAt,
+    providerReference: 'bank-${match.group(6)}',
+  );
+}
+
+/// The facts in one of these messages, or null if it isn't one Ranga can read.
+RailMessage? readMtnMessage(String message) =>
+    _readSentToMomo(message) ??
+    _readSentToBank(message) ??
+    _readReachedOwnBank(message);
+
+RailMessage? _readSentToBank(String message) {
+  final match = _sentToBank.firstMatch(message);
+  if (match == null) return null;
+  final amount = _wholeFrancs(match.group(2)!);
+  final fee = _wholeFrancs(match.group(6)!);
+  final occurredAt = DateTime.tryParse(match.group(5)!);
+  if (amount == null || fee == null || occurredAt == null) return null;
+  return RailMessage(
+    state: ProviderState.completed,
+    amountMinor: amount,
+    recipientName: match.group(3),
+    destinationBank: match.group(4),
+    occurredAt: occurredAt,
+    feeMinor: fee,
+    providerReference: 'mtn-${match.group(1)}',
+  );
+}
+
+RailMessage? _readSentToMomo(String message) {
+  final match = _sentToMomo.firstMatch(message);
+  if (match == null) return null;
+  final amount = _wholeFrancs(match.group(1)!);
+  final fee = _wholeFrancs(match.group(5)!);
+  // MTN writes Rwandan time, whatever time zone the phone is set to.
+  final occurredAt = DateTime.tryParse(
+    '${match.group(3)}T${match.group(4)}+02:00',
+  );
+  if (amount == null || fee == null || occurredAt == null) return null;
+  final destination = match.group(2)!;
+  return RailMessage(
+    state: ProviderState.completed,
+    amountMinor: amount,
+    destinationIdentifier: destination,
+    occurredAt: occurredAt,
+    feeMinor: fee,
+    // MTN's message has no reference of its own, but only one payment can have
+    // the same amount, destination, and second. So rereading a message that's
+    // still showing can't count it twice.
+    providerReference:
+        'mtn-${match.group(3)}-${match.group(4)}-$destination-$amount',
+  );
+}
+
+int? _wholeFrancs(String digits) => int.tryParse(digits.replaceAll(',', ''));

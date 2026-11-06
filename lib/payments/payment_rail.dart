@@ -139,16 +139,28 @@ class RailMessage {
   const RailMessage({
     required this.state,
     required this.amountMinor,
-    required this.destinationIdentifier,
     required this.occurredAt,
+    this.destinationIdentifier,
+    this.destinationBank,
+    this.recipientName,
     this.providerReference,
+    this.feeMinor,
   });
 
   final ProviderState state;
   final int amountMinor;
-  final String destinationIdentifier;
+
+  /// The number or code paid. A provider's message about a bank payment
+  /// doesn't give the account number, so that has [destinationBank] and
+  /// [recipientName] instead.
+  final String? destinationIdentifier;
+  final String? destinationBank;
+  final String? recipientName;
   final DateTime occurredAt;
   final String? providerReference;
+
+  /// What the provider says it charged, when the message says.
+  final int? feeMinor;
 }
 
 /// What a payment would do, before anything is saved or sent.
@@ -226,6 +238,9 @@ abstract class PaymentRail {
 
   /// The facts in a provider's message, or null if this isn't one.
   RailMessage? readMessage(String message) => null;
+
+  /// Whether the provider's message about [intent] is one this rail can read.
+  bool readsMessageAbout(PaymentIntent intent) => false;
 }
 
 /// The available rails, in the order they are preferred.
