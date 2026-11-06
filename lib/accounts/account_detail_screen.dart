@@ -280,7 +280,6 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                     child: _FlowCard(
                       icon: Icons.file_download_outlined,
                       title: 'In',
-                      phrase: _period.phrase,
                       amount: formatMoney(flow.inMinor, account.currency),
                     ),
                   ),
@@ -289,7 +288,6 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                     child: _FlowCard(
                       icon: Icons.file_upload_outlined,
                       title: 'Out',
-                      phrase: _period.phrase,
                       amount: formatMoney(flow.outMinor, account.currency),
                     ),
                   ),
@@ -520,13 +518,11 @@ class _FlowCard extends StatelessWidget {
   const _FlowCard({
     required this.icon,
     required this.title,
-    required this.phrase,
     required this.amount,
   });
 
   final IconData icon;
   final String title;
-  final String phrase;
   final String amount;
 
   @override
@@ -545,7 +541,7 @@ class _FlowCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '$title\n$phrase',
+                    title,
                     style: text.bodySmall?.copyWith(
                       color: RangaColors.secondaryText,
                     ),

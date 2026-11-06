@@ -2,17 +2,14 @@ import '../ledger/ledger_types.dart';
 
 /// A period the account screen can summarize.
 enum AccountPeriod {
-  thisMonth('This month', 'this month'),
-  lastMonth('Last month', 'last month'),
-  lastThreeMonths('Last 3 months', 'last 3 months'),
-  allTime('All time', 'all time');
+  thisMonth('This month'),
+  lastMonth('Last month'),
+  lastThreeMonths('Last 3 months'),
+  allTime('All time');
 
-  const AccountPeriod(this.label, this.phrase);
+  const AccountPeriod(this.label);
 
   final String label;
-
-  /// How the period reads after "In", such as "last month".
-  final String phrase;
 
   /// When this period starts, or null if it has no start.
   DateTime? from(DateTime now) => switch (this) {

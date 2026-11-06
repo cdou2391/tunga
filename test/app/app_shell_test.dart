@@ -94,7 +94,7 @@ void main() {
     await pump(tester);
 
     expect(find.byType(NavigationDestination), findsNWidgets(5));
-    final labels = ['Home', 'Pay', 'Insights', 'Activities', 'More'];
+    final labels = ['Home', 'Insights', 'Pay', 'Activities', 'More'];
     final positions = [
       for (final label in labels)
         tester
@@ -481,7 +481,7 @@ void main() {
     await tester.tap(find.text('Annette'));
     await tester.pumpAndSettle();
 
-    expect(selectedTab(tester), 1);
+    expect(selectedTab(tester), 2);
     expect(find.text('Annette Mukamana'), findsOneWidget);
   });
 
@@ -529,13 +529,13 @@ void main() {
     await openTab(tester, 'Home');
     await tester.tap(find.text('Pay').first);
     await tester.pumpAndSettle();
-    expect(selectedTab(tester), 1);
+    expect(selectedTab(tester), 2);
     expect(find.text('Merchant'), findsOneWidget);
 
     await openTab(tester, 'Home');
     await tester.tap(find.text('Send\nmoney'));
     await tester.pumpAndSettle();
-    expect(selectedTab(tester), 1);
+    expect(selectedTab(tester), 2);
     expect(find.text('Merchant'), findsNothing);
     expect(find.text('Momo'), findsOneWidget);
   });
@@ -575,7 +575,7 @@ void main() {
     await tester.tap(find.text('Airtime'));
     await tester.pumpAndSettle();
 
-    expect(selectedTab(tester), 1);
+    expect(selectedTab(tester), 2);
     expect(find.text('For me'), findsOneWidget);
     expect(find.text('Someone else'), findsOneWidget);
   });

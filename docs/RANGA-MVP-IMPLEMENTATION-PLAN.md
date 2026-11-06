@@ -523,11 +523,11 @@ Unconfirmed initiation shall **never** automatically become a completed ledger m
 
 ### 9.6 Navigation
 
-Long-term approved structure: **Home | Pay | Insights | Activities | More**, with an **upward arrow icon for More**.
+Long-term approved structure: **Home | Insights | Pay | Activities | More**, with an **upward arrow icon for More**.
 
 **MVP recommendation:** Use four active destinations: **Home | Pay | Activities | More**. Introduce Insights as the fifth tab upon release of actual analytics; alternatively show an explicitly unavailable placeholder if five tabs must be retained from MVP. Never present empty/fictional analytics as functional. **Decided:** four tabs for MVP.
 
-**Decided later:** the bar has five tabs, with Insights as an explicitly unavailable placeholder, and the app opens on Home. Accounts are on Home and in More.
+**Decided later:** the bar has five tabs, Home, Insights, Pay, Activities, and More, with Insights as an explicitly unavailable placeholder, and the app opens on Home. Accounts are on Home and in More.
 
 ### 9.7 Mockup
 

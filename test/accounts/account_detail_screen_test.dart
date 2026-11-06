@@ -90,7 +90,8 @@ void main() {
       spend(900, DateTime(2026, 6, 6), 'e');
       await pumpDetail(tester);
 
-      expect(find.textContaining('this month'), findsNWidgets(2));
+      expect(find.text('In'), findsOneWidget);
+      expect(find.text('Out'), findsOneWidget);
       expect(find.text('RWF 80,000'), findsOneWidget);
       expect(find.text('RWF 17,000'), findsOneWidget);
 

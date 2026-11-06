@@ -801,7 +801,7 @@ Authorized aggregation, automated categorization, sync, household views, cross-a
 | DEC-011 | Sync | Local-first, controlled |
 | DEC-012 | Fees | Verified estimates; otherwise disclose uncertainty |
 | DEC-013 | Payment connectivity | Licensed PSP/bank partners after legal review |
-| DEC-014 | MVP navigation | **Decided:** five tabs, Home, Pay, Insights, Activities, and More. The app opens on Home. Insights says plainly that it's coming until it's built. |
+| DEC-014 | MVP navigation | **Decided:** five tabs, Home, Insights, Pay, Activities, and More, with Pay in the middle. The app opens on Home. Insights says plainly that it's coming until it's built. |
 | DEC-015 | Codebase | **Decided:** standalone; Menya is a reference only |
 | DEC-016 | Ledger model | **Decided:** double-entry; beneficiaries are not ledger accounts |
 | DEC-017 | Matched provider message | **Decided:** posts the payment, labeled *Confirmed by message* |

@@ -43,7 +43,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   static const int _homeIndex = 0;
-  static const int _payIndex = 1;
+  static const int _payIndex = 2;
   static const int _activitiesIndex = 3;
 
   int _index = _homeIndex;
@@ -127,6 +127,11 @@ class _AppShellState extends State<AppShell> {
               privacyStore: widget.privacyStore,
               refreshCount: _refreshCount,
             ),
+            const PlaceholderScreen(
+              title: 'Insights',
+              icon: Icons.bar_chart,
+              heading: 'Insights are coming',
+            ),
             SendMoneyScreen(
               ledger: widget.ledger,
               payments: widget.payments,
@@ -136,11 +141,6 @@ class _AppShellState extends State<AppShell> {
               startsAirtime: _payIsAirtime,
               profileStore: widget.profileStore,
               startCount: _payStartCount,
-            ),
-            const PlaceholderScreen(
-              title: 'Insights',
-              icon: Icons.bar_chart,
-              heading: 'Insights are coming',
             ),
             ActivitiesScreen(
               showsCalendar: true,
@@ -171,14 +171,14 @@ class _AppShellState extends State<AppShell> {
                   label: 'Home',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.send_outlined),
-                  selectedIcon: Icon(Icons.send),
-                  label: 'Pay',
-                ),
-                NavigationDestination(
                   icon: Icon(Icons.bar_chart_outlined),
                   selectedIcon: Icon(Icons.bar_chart),
                   label: 'Insights',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.send_outlined),
+                  selectedIcon: Icon(Icons.send),
+                  label: 'Pay',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.schedule_outlined),

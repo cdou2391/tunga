@@ -481,8 +481,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.getSize(find.byType(ProviderLogo)), const Size.square(72));
-      expect(find.text('In\nthis month'), findsOneWidget);
-      expect(find.text('Out\nthis month'), findsOneWidget);
+      expect(find.text('In'), findsOneWidget);
+      expect(find.text('Out'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
