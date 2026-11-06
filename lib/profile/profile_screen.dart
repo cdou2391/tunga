@@ -111,7 +111,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         builder: (context) => AlertDialog(
           title: const Text('Read MTN and BK messages?'),
           content: const Text(
-            'Ranga will read MTN\'s and BK\'s messages about money from your '
+            'ranga will read MTN\'s and BK\'s messages about money from your '
             'notifications, to confirm payments and update your balances. It '
             'ignores everything else, and nothing leaves your phone.',
           ),
@@ -213,7 +213,7 @@ class _ProfileScreenState extends State<ProfileScreen>
             ),
             const SizedBox(height: RangaSpacing.screen * 2),
             Text(
-              'Ranga',
+              'ranga',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleSmall
                   ?.copyWith(fontWeight: FontWeight.w700),

@@ -348,7 +348,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                       ),
                     DetailRow(
                       icon: Icons.confirmation_number_outlined,
-                      label: 'Ranga reference',
+                      label: 'ranga reference',
                       value: item.reference,
                     ),
                     if (item.providerReference != null)

@@ -220,7 +220,7 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
                 const SizedBox(width: RangaSpacing.base),
                 Expanded(
                   child: Text(
-                    'Ranga never sees your PIN.',
+                    'ranga never sees your PIN.',
                     style: text.bodySmall?.copyWith(
                       color: RangaColors.secondaryText,
                     ),

@@ -4,6 +4,8 @@ import 'package:uuid/uuid.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../payments/payment_orchestrator.dart';
+import '../payments/send_money_screen.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/provider_logo.dart';
 import '../transactions/activities_screen.dart';
@@ -23,10 +25,14 @@ class AccountDetailScreen extends StatefulWidget {
     required this.ledger,
     required this.accountId,
     this.now = DateTime.now,
+    this.payments,
   });
 
   final Ledger ledger;
   final String accountId;
+
+  /// Lets the account pay. Without it, there's no Pay button.
+  final PaymentOrchestrator? payments;
 
   /// The current time. Tests can provide a fixed one.
   final DateTime Function() now;
@@ -68,7 +74,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     if (saved == true && mounted) _reload();
   }
 
-  Future<void> _adjust() async {
+  Future<void> _reconcile() async {
     final actual = await showDialog<int>(
       context: context,
       builder: (_) => _AdjustBalanceDialog(account: _account),
@@ -206,10 +212,6 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
               onSelected: (action) => action(),
               itemBuilder: (_) => [
                 PopupMenuItem(
-                  value: _adjust,
-                  child: const Text('Adjust balance'),
-                ),
-                PopupMenuItem(
                   value: _archive,
                   child: const Text('Archive account'),
                 ),
@@ -277,7 +279,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                   Expanded(
                     child: _FlowCard(
                       icon: Icons.file_download_outlined,
-                      title: 'Money in',
+                      title: 'In',
                       phrase: _period.phrase,
                       amount: formatMoney(flow.inMinor, account.currency),
                     ),
@@ -286,7 +288,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                   Expanded(
                     child: _FlowCard(
                       icon: Icons.file_upload_outlined,
-                      title: 'Money out',
+                      title: 'Out',
                       phrase: _period.phrase,
                       amount: formatMoney(flow.outMinor, account.currency),
                     ),
@@ -309,6 +311,19 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                       ),
                     ),
                   ),
+                  if (widget.payments != null)
+                    _ActionTile(
+                      icon: Icons.receipt_long_outlined,
+                      label: 'Pay',
+                      onTap: () => _push(
+                        SendMoneyScreen(
+                          ledger: widget.ledger,
+                          payments: widget.payments!,
+                          sourceAccountId: account.id,
+                          isPaying: true,
+                        ),
+                      ),
+                    ),
                   _ActionTile(
                     icon: Icons.send_outlined,
                     label: 'Transfer',
@@ -319,6 +334,11 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                         now: widget.now,
                       ),
                     ),
+                  ),
+                  _ActionTile(
+                    icon: Icons.balance,
+                    label: 'Reconcile',
+                    onTap: _reconcile,
                   ),
                 ],
                 _ActionTile(
@@ -417,6 +437,9 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
   }
 }
 
+/// How big the provider's logo or the account's icon is on the balance card.
+const double _logoSize = 72;
+
 class _BalanceCard extends StatelessWidget {
   const _BalanceCard({required this.account});
 
@@ -436,7 +459,7 @@ class _BalanceCard extends StatelessWidget {
         child: Row(
           children: [
             if (logoAssetFor(account.institution) != null)
-              ProviderLogo(provider: account.institution!)
+              ProviderLogo(provider: account.institution!, size: _logoSize)
             else
               _IconTile(icon: account.type.icon),
             VerticalDivider(
@@ -482,13 +505,13 @@ class _IconTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 44,
-      height: 44,
+      width: _logoSize,
+      height: _logoSize,
       decoration: BoxDecoration(
         color: RangaColors.iconTint,
         borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
       ),
-      child: Icon(icon, color: RangaColors.primary),
+      child: Icon(icon, size: 36, color: RangaColors.primary),
     );
   }
 }
@@ -554,7 +577,8 @@ class _ActionTiles extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.textScalerOf(context).scale(1) > 1.5) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    if (scale > 1.5) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -565,7 +589,9 @@ class _ActionTiles extends StatelessWidget {
         ],
       );
     }
-    return IntrinsicHeight(
+    // Room for an icon and two lines of label, in every tile.
+    return SizedBox(
+      height: 52 + 40 * scale,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -590,9 +616,17 @@ class _ActionTile extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
+  static const double _labelWidth = 84;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final isStacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    final labelText = Text(
+      label,
+      textAlign: TextAlign.center,
+      style: text.labelLarge?.copyWith(color: RangaColors.text),
+    );
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Semantics(
@@ -611,11 +645,16 @@ class _ActionTile extends StatelessWidget {
               children: [
                 Icon(icon, color: RangaColors.primary),
                 const SizedBox(height: RangaSpacing.fine),
-                Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: text.labelLarge?.copyWith(color: RangaColors.text),
-                ),
+                if (isStacked)
+                  labelText
+                else
+                  // Wider than some tiles, so that every label shrinks alike.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(width: _labelWidth, child: labelText),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -662,7 +701,7 @@ class _AdjustBalanceDialogState extends State<_AdjustBalanceDialog> {
     final currency = widget.account.currency;
     final isLiability = widget.account.type.isLiability;
     return AlertDialog(
-      title: const Text('Adjust balance'),
+      title: const Text('Reconcile'),
       content: Form(
         key: _formKey,
         child: TextFormField(

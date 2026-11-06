@@ -196,7 +196,12 @@ class _HomeScreenState extends State<HomeScreen> {
             gap,
             _SectionHeading(
               'Accounts',
-              onViewAll: () => _push(AccountsScreen(ledger: widget.ledger)),
+              onViewAll: () => _push(
+                AccountsScreen(
+                  ledger: widget.ledger,
+                  payments: widget.payments,
+                ),
+              ),
             ),
             if (_accounts.isEmpty)
               _NoAccounts(
@@ -210,6 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   AccountDetailScreen(
                     ledger: widget.ledger,
                     accountId: account.id,
+                    payments: widget.payments,
                   ),
                 ),
               ),

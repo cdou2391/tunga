@@ -78,7 +78,7 @@ void main() {
   testWidgets('shows the app\'s name and version', (tester) async {
     await pump(tester);
 
-    expect(find.text('Ranga'), findsOneWidget);
+    expect(find.text('ranga'), findsOneWidget);
     expect(find.text('Version 1.2.3'), findsOneWidget);
   });
 
@@ -88,7 +88,7 @@ void main() {
     readVersion = () async => throw Exception('no version');
     await pump(tester);
 
-    expect(find.text('Ranga'), findsOneWidget);
+    expect(find.text('ranga'), findsOneWidget);
     expect(find.textContaining('Version'), findsNothing);
   });
 

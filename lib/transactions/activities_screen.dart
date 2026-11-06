@@ -27,7 +27,8 @@ const Map<String, Set<TransactionType>> _typeFilters = {
   'Transfers': {TransactionType.transfer},
   'Income': {TransactionType.income},
   'Refunds and reversals': {TransactionType.refund, TransactionType.reversal},
-  'Fees': {TransactionType.fee},
+  // Every fee, including those inside another transaction. See _showsFees.
+  'Fees': {},
   'Balance changes': {
     TransactionType.openingBalance,
     TransactionType.adjustment,
@@ -154,11 +155,14 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       _accountFilter != (widget.accountId ?? _all) ||
       _period != AccountPeriod.allTime;
 
+  bool get _showsFees => _typeFilter == 'Fees';
+
   List<ActivityItem> _fetch(int offset) {
     return widget.ledger.activities(
       accountId: _accountId,
       beneficiaryId: widget.beneficiaryId,
-      types: _typeFilters[_typeFilter],
+      types: _showsFees ? null : _typeFilters[_typeFilter],
+      withFeeOnly: _showsFees,
       from: _from,
       until: _until,
       search: _search.text,
@@ -381,8 +385,11 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
             title: itemListTitle(item),
             subtitle: formatActivityWhen(item.occurredAt, now),
             status: item.evidence.label,
-            amount: itemAmount(item, accountId: _accountId),
-            isPositive: itemIsPositive(item, accountId: _accountId),
+            amount: _showsFees
+                ? itemFeeAmount(item, accountId: _accountId)
+                : itemAmount(item, accountId: _accountId),
+            isPositive:
+                !_showsFees && itemIsPositive(item, accountId: _accountId),
             onTap: () => _push(
               TransactionDetailScreen(
                 ledger: widget.ledger,

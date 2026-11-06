@@ -157,15 +157,13 @@ void main() {
       expect(find.text('Edit account'), findsOneWidget);
     });
 
-    testWidgets('adjust and archive stay available in the menu', (
+    testWidgets('Reconcile is a button, and archive stays in the menu', (
       tester,
     ) async {
       await pumpDetail(tester);
 
       expect(find.text('Adjust balance'), findsNothing);
-      await tester.tap(find.byTooltip('More actions'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Adjust balance'));
+      await tester.tap(find.text('Reconcile'));
       await tester.pumpAndSettle();
       expect(find.text('Actual balance'), findsOneWidget);
       await tester.tap(find.text('Cancel'));

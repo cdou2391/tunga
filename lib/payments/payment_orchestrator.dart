@@ -822,7 +822,7 @@ class PaymentOrchestrator {
     if (rows.isEmpty) {
       throw const PaymentException(
         PaymentErrorCode.sourceNotEligible,
-        'Ranga can\'t make payments from this account.',
+        'ranga can\'t make payments from this account.',
       );
     }
     return (rows.first['provider'] as String, rows.first['currency'] as String);

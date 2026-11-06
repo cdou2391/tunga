@@ -211,14 +211,14 @@ void main() {
       auth.result = DeviceAuthResult.refused;
       await pumpGate(tester, lock());
 
-      expect(find.text('Ranga is locked'), findsOneWidget);
+      expect(find.text('ranga is locked'), findsOneWidget);
       expect(find.text('Secret'), findsNothing);
 
       auth.result = DeviceAuthResult.passed;
       await tester.tap(find.text('Unlock'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Ranga is locked'), findsNothing);
+      expect(find.text('ranga is locked'), findsNothing);
       expect(find.text('Secret'), findsOneWidget);
     });
 
@@ -237,7 +237,7 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
 
-      expect(find.text('Ranga is locked'), findsOneWidget);
+      expect(find.text('ranga is locked'), findsOneWidget);
       expect(find.text('Secret'), findsNothing);
     });
 

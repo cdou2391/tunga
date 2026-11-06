@@ -11,7 +11,7 @@ enum AccountPeriod {
 
   final String label;
 
-  /// How the period reads after "Money in", such as "last month".
+  /// How the period reads after "In", such as "last month".
   final String phrase;
 
   /// When this period starts, or null if it has no start.

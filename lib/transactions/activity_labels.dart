@@ -92,6 +92,18 @@ String itemAmount(ActivityItem item, {String? accountId}) {
   return signedMoney(total, currency);
 }
 
+/// The fee in [item], on [accountId] if given, without what it was paid on.
+String itemFeeAmount(ActivityItem item, {String? accountId}) {
+  final fees = item.lines.where(
+    (line) => line.isFee && (accountId == null || line.accountId == accountId),
+  );
+  if (fees.isEmpty) return '';
+  return signedMoney(
+    fees.fold(0, (sum, line) => sum + line.amountMinor),
+    fees.first.currency,
+  );
+}
+
 /// Whether [item] should read as money arriving.
 bool itemIsPositive(ActivityItem item, {String? accountId}) {
   if (accountId != null) return item.amountOn(accountId) > 0;

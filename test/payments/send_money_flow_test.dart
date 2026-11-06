@@ -918,7 +918,7 @@ void main() {
       expect(find.text('RWF 5,020'), findsOneWidget);
       expect(find.text('Not known'), findsNothing);
       await tester.scrollUntilVisible(
-        find.text('Ranga never sees your PIN.'),
+        find.text('ranga never sees your PIN.'),
         100,
         scrollable: find.byType(Scrollable).last,
       );

@@ -54,7 +54,8 @@ class MoreScreen extends StatelessWidget {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push<void>(
                       MaterialPageRoute(
-                        builder: (_) => AccountsScreen(ledger: ledger),
+                        builder: (_) =>
+                            AccountsScreen(ledger: ledger, payments: payments),
                       ),
                     ),
                   ),

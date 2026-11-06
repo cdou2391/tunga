@@ -104,7 +104,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the first open welcomes, with both ways in', (tester) async {
+  testWidgets('the first open welcomes, with one way in', (tester) async {
     await pump(tester, pastWelcome: false);
 
     expect(find.text('Move money. Stay in control.'), findsOneWidget);
@@ -112,19 +112,9 @@ void main() {
     expect(find.text('Track accounts'), findsOneWidget);
     expect(find.text('Clear activity history'), findsOneWidget);
     expect(find.text('Get started'), findsOneWidget);
-    expect(find.text('I already use Ranga'), findsOneWidget);
+    expect(find.text('I already use ranga'), findsNothing);
     expect(find.text('The app'), findsNothing);
     expect(store.done, isFalse);
-  });
-
-  testWidgets('I already use Ranga goes straight to the app', (tester) async {
-    await pump(tester, pastWelcome: false);
-
-    await tap(tester, 'I already use Ranga');
-
-    expect(find.text('The app'), findsOneWidget);
-    expect(store.done, isTrue);
-    expect(ledger.accounts(), isEmpty);
   });
 
   testWidgets('the welcome fits a compact phone at large text', (tester) async {
@@ -158,7 +148,7 @@ void main() {
     expect(account.institution, 'MTN MoMo');
     expect(account.fundingProvider, 'MTN MoMo');
     expect(account.balanceMinor, 42000);
-    expect(find.text('Secure Ranga'), findsOneWidget);
+    expect(find.text('Secure ranga'), findsOneWidget);
     expect(find.text('Step 2 of 2'), findsOneWidget);
     expect(store.done, isFalse);
 
@@ -180,7 +170,7 @@ void main() {
     expect(profiles.profile!.name, 'Test Person');
     expect(profiles.profile!.phone, '250788123456');
     expect(ledger.accounts().single.maskedIdentifier, '3456');
-    expect(find.text('Secure Ranga'), findsOneWidget);
+    expect(find.text('Secure ranga'), findsOneWidget);
   });
 
   testWidgets('your name and an MTN number are needed', (tester) async {
@@ -221,7 +211,7 @@ void main() {
     await tap(tester, 'Add account');
 
     expect(ledger.accounts(), hasLength(1));
-    expect(find.text('Secure Ranga'), findsOneWidget);
+    expect(find.text('Secure ranga'), findsOneWidget);
   });
 
   testWidgets('both steps can be skipped', (tester) async {
@@ -229,7 +219,7 @@ void main() {
 
     await tap(tester, 'Skip for now');
     expect(ledger.accounts(), isEmpty);
-    expect(find.text('Secure Ranga'), findsOneWidget);
+    expect(find.text('Secure ranga'), findsOneWidget);
 
     await tap(tester, 'Skip for now');
     expect(appLock.isEnabled, isFalse);
@@ -282,7 +272,7 @@ void main() {
     await tap(tester, 'Turn on fingerprint');
 
     expect(find.textContaining('Add a fingerprint'), findsOneWidget);
-    expect(find.text('Secure Ranga'), findsOneWidget);
+    expect(find.text('Secure ranga'), findsOneWidget);
     expect(appLock.isEnabled, isFalse);
 
     await tap(tester, 'Skip for now');
@@ -296,7 +286,7 @@ void main() {
 
     await tap(tester, 'Turn on fingerprint');
 
-    expect(find.text('Secure Ranga'), findsOneWidget);
+    expect(find.text('Secure ranga'), findsOneWidget);
     expect(appLock.isEnabled, isFalse);
   });
 
@@ -337,7 +327,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tap(tester, 'Skip for now');
-    expect(find.text('Secure Ranga'), findsOneWidget);
+    expect(find.text('Secure ranga'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

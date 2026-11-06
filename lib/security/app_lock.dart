@@ -40,7 +40,7 @@ class LocalDeviceAuth implements DeviceAuth {
   Future<DeviceAuthResult> authenticate() async {
     try {
       if (!await _auth.isDeviceSupported()) return DeviceAuthResult.notSetUp;
-      return await _auth.authenticate(localizedReason: 'Unlock Ranga')
+      return await _auth.authenticate(localizedReason: 'Unlock ranga')
           ? DeviceAuthResult.passed
           : DeviceAuthResult.refused;
     } on Exception {

@@ -48,10 +48,14 @@ class SendMoneyScreen extends StatefulWidget {
     this.startsAirtime = false,
     this.profileStore = const SecureProfileStore(),
     this.startCount = 0,
+    this.sourceAccountId,
   });
 
   final Ledger ledger;
   final PaymentOrchestrator payments;
+
+  /// The account to pay from, when opened from one.
+  final String? sourceAccountId;
 
   /// Who to start with, when opened from a beneficiary.
   final Beneficiary? beneficiary;
@@ -97,6 +101,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   @override
   void initState() {
     super.initState();
+    _isPaying = widget.isPaying;
+    _sourceId = widget.sourceAccountId;
     _load();
     _loadOwnNumber();
     _beneficiary = widget.beneficiary;

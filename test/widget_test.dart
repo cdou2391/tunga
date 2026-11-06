@@ -144,7 +144,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Ranga can\'t open your data'), findsOneWidget);
+    expect(find.text('ranga can\'t open your data'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
     expect(find.byType(TextButton), findsNothing);
   });

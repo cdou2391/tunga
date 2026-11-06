@@ -470,10 +470,10 @@ void main() {
       expect(ledger.balanceOf(wallet), 95000);
     });
 
-    testWidgets('shows the Ranga reference on every receipt', (tester) async {
+    testWidgets('shows the ranga reference on every receipt', (tester) async {
       await pump(tester, screen());
 
-      expect(find.text('Ranga reference'), findsOneWidget);
+      expect(find.text('ranga reference'), findsOneWidget);
       expect(find.text(ledger.activityItem(expense).reference), findsOneWidget);
       expect(find.text('Provider reference'), findsNothing);
     });
@@ -547,7 +547,7 @@ void main() {
       expect(ledger.correctionsOf(id), hasLength(1));
     });
 
-    testWidgets('never shows data Ranga does not save', (tester) async {
+    testWidgets('never shows data ranga does not save', (tester) async {
       await pump(tester, screen());
 
       for (final label in [

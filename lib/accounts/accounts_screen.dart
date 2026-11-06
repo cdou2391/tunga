@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../payments/payment_orchestrator.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/provider_logo.dart';
 import 'account_detail_screen.dart';
@@ -12,9 +13,12 @@ import 'amount_row.dart';
 
 /// The directory of tracked accounts, with the total balance.
 class AccountsScreen extends StatefulWidget {
-  const AccountsScreen({super.key, required this.ledger});
+  const AccountsScreen({super.key, required this.ledger, this.payments});
 
   final Ledger ledger;
+
+  /// Lets an account's screen pay.
+  final PaymentOrchestrator? payments;
 
   @override
   State<AccountsScreen> createState() => _AccountsScreenState();
@@ -60,8 +64,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
   Future<void> _open(TrackedAccount account) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) =>
-            AccountDetailScreen(ledger: widget.ledger, accountId: account.id),
+        builder: (_) => AccountDetailScreen(
+          ledger: widget.ledger,
+          accountId: account.id,
+          payments: widget.payments,
+        ),
       ),
     );
     if (mounted) _reload();

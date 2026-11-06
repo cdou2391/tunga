@@ -210,6 +210,7 @@ class Ledger {
     String? accountId,
     String? beneficiaryId,
     Set<TransactionType>? types,
+    bool withFeeOnly = false,
     DateTime? from,
     DateTime? until,
     String? search,
@@ -250,6 +251,23 @@ class Ledger {
       final marks = List.filled(types.length, '?').join(', ');
       conditions.add('t.type IN ($marks)');
       parameters.addAll(types.map((type) => type.wire));
+    }
+    if (withFeeOnly) {
+      // A fee paid from a tracked account, and not given back by a reversal.
+      conditions.add('''
+        EXISTS (SELECT 1 FROM ledger_entries fee
+                JOIN tracked_accounts ft
+                  ON ft.ledger_account_id = fee.ledger_account_id
+                WHERE fee.transaction_id = t.id
+                  AND fee.line = 'FEE'
+                  AND fee.amount_minor < 0
+                  AND (? IS NULL OR fee.ledger_account_id = ?))
+        AND NOT EXISTS (SELECT 1 FROM transactions back
+                        JOIN ledger_entries be ON be.transaction_id = back.id
+                        WHERE back.reverses_transaction_id = t.id
+                          AND be.line = 'FEE')
+      ''');
+      parameters.addAll([accountId, accountId]);
     }
     if (from != null) {
       conditions.add('t.occurred_at >= ?');

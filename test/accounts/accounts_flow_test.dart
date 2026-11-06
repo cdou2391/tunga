@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/accounts/account_detail_screen.dart';
 import 'package:ranga/accounts/accounts_screen.dart';
 import 'package:ranga/accounts/account_labels.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
+import 'package:ranga/payments/payment_orchestrator.dart';
+import 'package:ranga/payments/payment_rail.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 import 'package:ranga/widgets/provider_logo.dart';
 import 'package:ranga/widgets/ranga_dropdown_field.dart';
@@ -334,6 +337,155 @@ void main() {
       expect(ledger.accounts().single.institution, 'Test Bank');
     });
 
+    group('the action buttons', () {
+      late String id;
+      late PaymentOrchestrator payments;
+
+      setUp(() {
+        id = ledger.createAccount(
+          name: 'BK',
+          type: TrackedAccountType.bank,
+          institution: 'Bank of Kigali',
+          openingBalanceMinor: 1000,
+        );
+        payments = PaymentOrchestrator(
+          database.db,
+          ledger,
+          const RailRegistry([]),
+        );
+      });
+
+      Future<void> open(WidgetTester tester, {bool canPay = true}) async {
+        tester.view.physicalSize = const Size(360, 780);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildRangaTheme(),
+            home: AccountDetailScreen(
+              ledger: ledger,
+              accountId: id,
+              payments: canPay ? payments : null,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('are the five, in order, on one row', (tester) async {
+        await open(tester);
+
+        final labels = [
+          'Add transaction',
+          'Pay',
+          'Transfer',
+          'Reconcile',
+          'Edit',
+        ];
+        final positions = [
+          for (final label in labels) tester.getCenter(find.text(label)).dx,
+        ];
+        expect(positions, orderedEquals([...positions]..sort()));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('Adjust balance is gone from the menu', (tester) async {
+        await open(tester);
+
+        await tester.tap(find.byTooltip('More actions'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Adjust balance'), findsNothing);
+        expect(find.text('Archive account'), findsOneWidget);
+      });
+
+      testWidgets('Reconcile sets the real balance', (tester) async {
+        await open(tester);
+
+        await tester.tap(find.text('Reconcile'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextFormField), '750');
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        expect(ledger.balanceOf(id), 750);
+      });
+
+      testWidgets('Pay opens Pay from this account', (tester) async {
+        final other = ledger.createAccount(
+          name: 'Another',
+          type: TrackedAccountType.cash,
+          openingBalanceMinor: 1,
+        );
+        expect(other, isNot(id));
+        await open(tester);
+
+        await tester.tap(find.text('Pay'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('From account'), findsOneWidget);
+        expect(find.text('BK'), findsOneWidget);
+        expect(find.text('Another'), findsNothing);
+        expect(find.text('Merchant'), findsOneWidget);
+      });
+
+      testWidgets('without payments there\'s no Pay', (tester) async {
+        await open(tester, canPay: false);
+
+        expect(find.text('Pay'), findsNothing);
+        expect(find.text('Reconcile'), findsOneWidget);
+      });
+
+      testWidgets('fit a compact phone at large text', (tester) async {
+        tester.view.physicalSize = const Size(360, 780);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildRangaTheme(),
+            home: MediaQuery.withClampedTextScaling(
+              minScaleFactor: 2,
+              maxScaleFactor: 2,
+              child: AccountDetailScreen(
+                ledger: ledger,
+                accountId: id,
+                payments: payments,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+      });
+    });
+
+    testWidgets('the balance card shows the provider\'s logo large', (
+      tester,
+    ) async {
+      final id = ledger.createAccount(
+        name: 'BK',
+        type: TrackedAccountType.bank,
+        institution: 'Bank of Kigali',
+        openingBalanceMinor: 1000,
+      );
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildRangaTheme(),
+          home: AccountDetailScreen(ledger: ledger, accountId: id),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(find.byType(ProviderLogo)), const Size.square(72));
+      expect(find.text('In\nthis month'), findsOneWidget);
+      expect(find.text('Out\nthis month'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a bank account chooses from the banks, with their logos', (
       tester,
     ) async {
@@ -440,7 +592,7 @@ void main() {
       );
       await pumpScreen(tester);
       await tapText(tester, 'Visa');
-      await tapText(tester, 'Adjust balance');
+      await tapText(tester, 'Reconcile');
 
       expect(find.text('Amount owed'), findsWidgets);
       await tester.enterText(find.byType(TextFormField), '75,000');
@@ -792,7 +944,7 @@ void main() {
       addAccountDirectly();
       await pumpScreen(tester);
       await tapText(tester, 'Bank');
-      await tapText(tester, 'Adjust balance');
+      await tapText(tester, 'Reconcile');
 
       expect(
         tester.widget<EditableText>(find.byType(EditableText)).controller.text,
@@ -814,7 +966,7 @@ void main() {
       final id = addAccountDirectly();
       await pumpScreen(tester);
       await tapText(tester, 'Bank');
-      await tapText(tester, 'Adjust balance');
+      await tapText(tester, 'Reconcile');
       await tapText(tester, 'Save');
 
       expect(ledger.activityOf(id), hasLength(1));
@@ -858,7 +1010,7 @@ void main() {
       await tapText(tester, 'Archive');
 
       expect(find.text('Archived'), findsWidgets);
-      expect(find.text('Adjust balance'), findsNothing);
+      expect(find.text('Reconcile'), findsNothing);
       expect(find.text('RWF 500,000'), findsOneWidget);
 
       await tester.pageBack();

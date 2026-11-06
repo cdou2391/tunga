@@ -363,7 +363,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                     ),
                     DetailRow(
                       icon: Icons.confirmation_number_outlined,
-                      label: 'Ranga reference',
+                      label: 'ranga reference',
                       value: intent.reference,
                     ),
                   ]),
@@ -676,7 +676,7 @@ class _StatusText {
     PaymentStatus.failed => _StatusText(
       Icons.error_outline,
       'It didn\'t go through',
-      (_) => 'If Ranga couldn\'t dial, allow the Phone permission.',
+      (_) => 'If ranga couldn\'t dial, allow the Phone permission.',
     ),
     PaymentStatus.cancelled => const _StatusText(
       Icons.cancel_outlined,

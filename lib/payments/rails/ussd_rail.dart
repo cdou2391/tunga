@@ -59,7 +59,7 @@ class UssdRail extends PaymentRail {
   }) {
     final profile = _profileFor(provider);
     if (profile == null) {
-      return RailEligibility.no('Ranga can\'t pay through $provider yet.');
+      return RailEligibility.no('ranga can\'t pay through $provider yet.');
     }
     if (currency != _currency) {
       return const RailEligibility.no('USSD payments must be in RWF.');
@@ -67,7 +67,7 @@ class UssdRail extends PaymentRail {
     if (request.destinationKind == DestinationKind.merchantCode &&
         request.destinationProvider != null &&
         request.destinationProvider != provider) {
-      return RailEligibility.no('Ranga can only pay $provider merchant codes.');
+      return RailEligibility.no('ranga can only pay $provider merchant codes.');
     }
     final code = profile.codeFor(
       kind: request.destinationKind,
@@ -75,7 +75,7 @@ class UssdRail extends PaymentRail {
       amount: request.amountMinor,
     );
     return code == null
-        ? const RailEligibility.no('Ranga can\'t pay this number through USSD.')
+        ? const RailEligibility.no('ranga can\'t pay this number through USSD.')
         : const RailEligibility.yes();
   }
 

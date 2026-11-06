@@ -212,7 +212,7 @@ void main() {
       expect(ledger.balanceOf(wallet), 60000);
     });
 
-    test('with no wallet in Ranga, nothing happens', () {
+    test('with no wallet in ranga, nothing happens', () {
       final bank = addBank();
 
       expect(
@@ -289,7 +289,7 @@ void main() {
       expect(ledger.netWorth()['RWF'], before - 20);
     });
 
-    test('with only the wallet in Ranga, it\'s money received', () {
+    test('with only the wallet in ranga, it\'s money received', () {
       final wallet = addWallet();
 
       expect(payments.receiveMessage(bankToMoMo()), MessageResult.needsPerson);
@@ -298,7 +298,7 @@ void main() {
       expect(ledger.balanceOf(wallet), 60000);
     });
 
-    test('with only the bank in Ranga, it\'s money sent', () {
+    test('with only the bank in ranga, it\'s money sent', () {
       final bank = addBank();
 
       payments.receiveMessage(bankToMoMo());
@@ -327,7 +327,7 @@ void main() {
     });
   });
 
-  group('from your MoMo to your bank, outside Ranga', () {
+  group('from your MoMo to your bank, outside ranga', () {
     test('the bank\'s message, then MTN\'s, make one transfer', () {
       final wallet = addWallet();
       final bank = addBank();
@@ -355,7 +355,7 @@ void main() {
     });
   });
 
-  group('a merchant paid outside Ranga', () {
+  group('a merchant paid outside ranga', () {
     const paid =
         'TxId:50000000002*S*Your payment of 4,800 RWF to TEST SHOP Limited '
         '1234567 was completed at 2026-11-06 15:37:47.  Balance: 27,390 RWF. '
@@ -468,12 +468,12 @@ void main() {
       expect(payments.get(waiting.id).status.isPosted, isFalse);
     });
 
-    test('with no wallet in Ranga, nothing happens', () {
+    test('with no wallet in ranga, nothing happens', () {
       expect(payments.receiveMessage(request()), MessageResult.needsPerson);
     });
   });
 
-  group('airtime bought outside Ranga', () {
+  group('airtime bought outside ranga', () {
     const bought =
         '*162*TxId:70000000002*S*Your payment of 1000 RWF to Airtime with token '
         ' and ET Id: 70000000002 was completed at 2026-11-06 15:38:52. Fee 0 '
@@ -501,7 +501,7 @@ void main() {
     });
   });
 
-  group('money sent outside Ranga', () {
+  group('money sent outside ranga', () {
     test('comes off the wallet with its fee, and who it went to', () {
       final wallet = addWallet();
 
@@ -512,7 +512,7 @@ void main() {
     });
   });
 
-  group('alongside a payment in Ranga', () {
+  group('alongside a payment in ranga', () {
     Future<PaymentIntent> pay(String wallet, {String? number}) async {
       final intent = payments.create(
         PaymentRequest(

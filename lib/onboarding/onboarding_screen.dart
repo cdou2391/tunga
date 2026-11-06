@@ -129,7 +129,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (!_isWelcomed) {
       return _WelcomeScreen(
         onGetStarted: () => setState(() => _isWelcomed = true),
-        onAlreadyUse: widget.onFinished,
       );
     }
     return _isOnFingerprint
@@ -146,13 +145,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 }
 
 class _WelcomeScreen extends StatelessWidget {
-  const _WelcomeScreen({
-    required this.onGetStarted,
-    required this.onAlreadyUse,
-  });
+  const _WelcomeScreen({required this.onGetStarted});
 
   final VoidCallback onGetStarted;
-  final VoidCallback onAlreadyUse;
 
   @override
   Widget build(BuildContext context) {
@@ -202,15 +197,6 @@ class _WelcomeScreen extends StatelessWidget {
             FilledButton(
               onPressed: onGetStarted,
               child: const Text('Get started'),
-            ),
-            const SizedBox(height: RangaSpacing.base),
-            OutlinedButton(
-              onPressed: onAlreadyUse,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: RangaColors.primary,
-                side: BorderSide(color: RangaColors.primary),
-              ),
-              child: const Text('I already use Ranga'),
             ),
           ],
         ),
@@ -335,7 +321,7 @@ class _AccountStepState extends State<_AccountStep> {
       step: 1,
       image: const ProviderLogo(provider: supportedPaymentProvider, size: 64),
       title: 'Add your MoMo account',
-      message: 'You need it to pay from Ranga.',
+      message: 'You need it to pay from ranga.',
       form: Form(
         key: _formKey,
         child: Column(
@@ -439,7 +425,7 @@ class _FingerprintStepState extends State<_FingerprintStep> {
     return _StepPage(
       step: 2,
       image: Icon(Icons.fingerprint, size: 64, color: RangaColors.primary),
-      title: 'Secure Ranga',
+      title: 'Secure ranga',
       message: 'Use your fingerprint to open the app.',
       actionLabel: 'Turn on fingerprint',
       onAction: _isAsking ? null : _turnOn,

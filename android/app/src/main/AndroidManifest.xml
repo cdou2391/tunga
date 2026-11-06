@@ -4,7 +4,7 @@
     <!-- Ranga still installs on a device that can't make calls. -->
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
     <application
-        android:label="Ranga"
+        android:label="ranga"
         android:allowBackup="false"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

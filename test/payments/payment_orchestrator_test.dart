@@ -711,7 +711,7 @@ void main() {
       expect(posted(intent.id).occurredAt, DateTime.utc(2026, 11, 5, 10));
     });
 
-    test('shows the provider reference with the Ranga reference', () async {
+    test('shows the provider reference with the ranga reference', () async {
       await payments.send(intent.id);
       api.update = const ProviderUpdate(
         ProviderState.completed,

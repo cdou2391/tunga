@@ -817,7 +817,7 @@ void main() {
         expect(find.text(question), findsOneWidget);
       });
 
-      testWidgets('a message Ranga can\'t read yet just asks', (tester) async {
+      testWidgets('a message ranga can\'t read yet just asks', (tester) async {
         await open(tester, number: '250728123456');
 
         expect(loader, findsNothing);

@@ -95,7 +95,7 @@ class _RangaAppState extends State<RangaApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Ranga',
+      title: 'ranga',
       debugShowCheckedModeBanner: false,
       theme: buildRangaTheme(),
       // Colors change all at once, so the theme shouldn't fade behind them.
@@ -168,14 +168,14 @@ class _StartupError extends StatelessWidget {
                 Icon(Icons.lock_outline, size: 48, color: RangaColors.error),
                 const SizedBox(height: RangaSpacing.screen),
                 Text(
-                  'Ranga can\'t open your data',
+                  'ranga can\'t open your data',
                   style: text.titleLarge,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: RangaSpacing.base),
                 Text(
                   isNewerData
-                      ? 'Your data may be from a newer version of Ranga. '
+                      ? 'Your data may be from a newer version of ranga. '
                             'Update the app and try again. Your data hasn\'t '
                             'been changed.'
                       : 'Close the app and try again. Your data hasn\'t been '

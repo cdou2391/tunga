@@ -17,6 +17,6 @@ class RangaWordmark extends StatelessWidget {
         : 'assets/brand/ranga-wordmark.svg',
     height: height,
     width: width,
-    semanticsLabel: 'Ranga',
+    semanticsLabel: 'ranga',
   );
 }
