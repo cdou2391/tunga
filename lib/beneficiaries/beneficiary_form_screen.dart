@@ -25,62 +25,34 @@ class BeneficiaryFormScreen extends StatefulWidget {
   State<BeneficiaryFormScreen> createState() => _BeneficiaryFormScreenState();
 }
 
-class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
+class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
+    with _DestinationEditing<BeneficiaryFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _typeMenu = MenuController();
-  final _providerMenu = MenuController();
-  final _kindMenu = MenuController();
   late final _name = TextEditingController(
     text: widget.beneficiary?.displayName,
-  );
-  late final _identifier = TextEditingController(
-    text: widget.beneficiary?.displayDestination,
   );
   late final _nickname = TextEditingController(
     text: widget.beneficiary?.nickname,
   );
   late final _note = TextEditingController(text: widget.beneficiary?.note);
   late PartyType _partyType = widget.beneficiary?.partyType ?? PartyType.person;
-  late DestinationKind _kind =
-      widget.beneficiary?.kind ?? DestinationKind.phone;
-  late String _provider =
-      widget.beneficiary?.provider ?? supportedPaymentProvider;
   bool _saving = false;
 
   bool get _isEditing => widget.beneficiary != null;
 
-  /// A bank is paid into an account, and a wallet by phone or merchant code, so
-  /// choosing one of these fields keeps the other one possible.
-  void _chooseProvider(String provider) {
-    final isBank = bankProviders.contains(provider);
-    setState(() {
-      _provider = provider;
-      if (isBank != (_kind == DestinationKind.bankAccount)) {
-        _changeKind(
-          isBank ? DestinationKind.bankAccount : DestinationKind.phone,
-        );
-      }
-    });
-  }
+  /// With several destinations, each is changed from the details screen.
+  bool get _showsDestination =>
+      (widget.beneficiary?.destinations.length ?? 0) < 2;
 
-  void _chooseKind(DestinationKind kind) {
-    if (kind == _kind) return;
-    setState(() {
-      _changeKind(kind);
-      final isBankAccount = kind == DestinationKind.bankAccount;
-      if (isBankAccount != bankProviders.contains(_provider)) {
-        _provider = isBankAccount
-            ? bankProviders.first
-            : supportedPaymentProvider;
-      }
-    });
-  }
+  @override
+  DestinationKind? get _startKind => widget.beneficiary?.kind;
 
-  /// What was typed was for the other kind, so it doesn't carry over.
-  void _changeKind(DestinationKind kind) {
-    _kind = kind;
-    _identifier.clear();
-  }
+  @override
+  String? get _startProvider => widget.beneficiary?.provider;
+
+  @override
+  String? get _startText => widget.beneficiary?.displayDestination;
 
   @override
   void dispose() {
@@ -94,13 +66,8 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
   /// Things worth a second look that don't stop the person saving.
   List<String> _warnings() {
     final book = widget.ledger.beneficiaries;
-    final destination = normalizeDestination(_kind, _identifier.text);
-    final expected = _kind == DestinationKind.phone && destination != null
-        ? providerForPhone(destination)
-        : null;
     return [
-      if (expected != null && expected != _provider)
-        'This number looks like $expected, not $_provider.',
+      ?_providerMismatch(),
       for (final other in book.likelyDuplicates(
         name: _name.text,
         kind: _kind,
@@ -243,64 +210,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
                   },
                 ),
                 gap,
-                RangaDropdownField<String>(
-                  label: 'Provider',
-                  menuController: _providerMenu,
-                  value: _provider,
-                  entries: {
-                    for (final provider in {
-                      ...mobileWalletProviders,
-                      ...bankProviders,
-                      _provider,
-                    })
-                      provider: provider,
-                  },
-                  logos: providerLogos([
-                    ...mobileWalletProviders,
-                    ...bankProviders,
-                  ]),
-                  onSelected: (value) {
-                    if (value != null) _chooseProvider(value);
-                  },
-                ),
-                gap,
-                RangaDropdownField<DestinationKind>(
-                  label: 'Pay to',
-                  menuController: _kindMenu,
-                  value: _kind,
-                  entries: {
-                    for (final kind in DestinationKind.values) kind: kind.label,
-                  },
-                  onSelected: (value) {
-                    if (value != null) _chooseKind(value);
-                  },
-                ),
-                gap,
-                TextFormField(
-                  // The keyboard and rules change with the kind.
-                  key: ValueKey(_kind),
-                  controller: _identifier,
-                  keyboardType: _kind == DestinationKind.phone
-                      ? TextInputType.phone
-                      : TextInputType.number,
-                  textInputAction: TextInputAction.next,
-                  decoration: InputDecoration(
-                    labelText: _kind == DestinationKind.bankAccount
-                        ? 'Account number'
-                        : _kind.label,
-                  ),
-                  validator: (value) =>
-                      normalizeDestination(_kind, value ?? '') == null
-                      ? switch (_kind) {
-                          DestinationKind.phone => 'Enter a Rwandan mobile number, such as 0788 123 456.',
-                          DestinationKind.bankAccount =>
-                            'Enter the account number, using digits only.',
-                          DestinationKind.merchantCode =>
-                            'Enter the code, using digits only.',
-                        }
-                      : null,
-                ),
-                gap,
+                if (_showsDestination) ...[..._destinationFields(), gap],
                 TextFormField(
                   controller: _nickname,
                   textCapitalization: TextCapitalization.words,
@@ -322,6 +232,276 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen> {
                   onPressed: _saving ? null : _save,
                   child: Text(_isEditing ? 'Save changes' : 'Add beneficiary'),
                 ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Choosing where to pay someone: a provider, what to pay them by, and the
+/// number. A bank is paid into an account, and a wallet by phone or merchant
+/// code, so choosing one of these keeps the other possible.
+mixin _DestinationEditing<T extends StatefulWidget> on State<T> {
+  DestinationKind? get _startKind;
+  String? get _startProvider;
+  String? get _startText;
+
+  final _providerMenu = MenuController();
+  final _kindMenu = MenuController();
+  late final _identifier = TextEditingController(text: _startText);
+  late DestinationKind _kind = _startKind ?? DestinationKind.phone;
+  late String _provider = _startProvider ?? supportedPaymentProvider;
+
+  void _chooseProvider(String provider) {
+    final isBank = bankProviders.contains(provider);
+    setState(() {
+      _provider = provider;
+      if (isBank != (_kind == DestinationKind.bankAccount)) {
+        _changeKind(
+          isBank ? DestinationKind.bankAccount : DestinationKind.phone,
+        );
+      }
+    });
+  }
+
+  void _chooseKind(DestinationKind kind) {
+    if (kind == _kind) return;
+    setState(() {
+      _changeKind(kind);
+      final isBankAccount = kind == DestinationKind.bankAccount;
+      if (isBankAccount != bankProviders.contains(_provider)) {
+        _provider = isBankAccount
+            ? bankProviders.first
+            : supportedPaymentProvider;
+      }
+    });
+  }
+
+  /// What was typed was for the other kind, so it doesn't carry over.
+  void _changeKind(DestinationKind kind) {
+    _kind = kind;
+    _identifier.clear();
+  }
+
+  /// A warning if the number looks like it's with another provider.
+  String? _providerMismatch() {
+    final destination = normalizeDestination(_kind, _identifier.text);
+    final expected = _kind == DestinationKind.phone && destination != null
+        ? providerForPhone(destination)
+        : null;
+    return expected != null && expected != _provider
+        ? 'This number looks like $expected, not $_provider.'
+        : null;
+  }
+
+  List<Widget> _destinationFields() {
+    const gap = SizedBox(height: RangaSpacing.screen);
+    return [
+      RangaDropdownField<String>(
+        label: 'Provider',
+        menuController: _providerMenu,
+        value: _provider,
+        entries: {
+          for (final provider in {
+            ...mobileWalletProviders,
+            ...bankProviders,
+            _provider,
+          })
+            provider: provider,
+        },
+        logos: providerLogos([...mobileWalletProviders, ...bankProviders]),
+        onSelected: (value) {
+          if (value != null) _chooseProvider(value);
+        },
+      ),
+      gap,
+      RangaDropdownField<DestinationKind>(
+        label: 'Pay to',
+        menuController: _kindMenu,
+        value: _kind,
+        entries: {for (final kind in DestinationKind.values) kind: kind.label},
+        onSelected: (value) {
+          if (value != null) _chooseKind(value);
+        },
+      ),
+      gap,
+      TextFormField(
+        // The keyboard and rules change with the kind.
+        key: ValueKey(_kind),
+        controller: _identifier,
+        keyboardType: _kind == DestinationKind.phone
+            ? TextInputType.phone
+            : TextInputType.number,
+        textInputAction: TextInputAction.next,
+        decoration: InputDecoration(
+          labelText: _kind == DestinationKind.bankAccount
+              ? 'Account number'
+              : _kind.label,
+        ),
+        validator: (value) => normalizeDestination(_kind, value ?? '') == null
+            ? switch (_kind) {
+                DestinationKind.phone =>
+                  'Enter a Rwandan mobile number, such as 0788 123 456.',
+                DestinationKind.bankAccount =>
+                  'Enter the account number, using digits only.',
+                DestinationKind.merchantCode =>
+                  'Enter the code, using digits only.',
+              }
+            : null,
+      ),
+    ];
+  }
+}
+
+/// Adds, changes, or removes one place to pay a beneficiary.
+class BeneficiaryDestinationScreen extends StatefulWidget {
+  const BeneficiaryDestinationScreen({
+    super.key,
+    required this.ledger,
+    required this.beneficiary,
+    this.destination,
+  });
+
+  final Ledger ledger;
+  final Beneficiary beneficiary;
+
+  /// The one being changed, or null when adding one.
+  final BeneficiaryDestination? destination;
+
+  @override
+  State<BeneficiaryDestinationScreen> createState() =>
+      _BeneficiaryDestinationScreenState();
+}
+
+class _BeneficiaryDestinationScreenState
+    extends State<BeneficiaryDestinationScreen>
+    with _DestinationEditing<BeneficiaryDestinationScreen> {
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  DestinationKind? get _startKind => widget.destination?.kind;
+
+  @override
+  String? get _startProvider => widget.destination?.provider;
+
+  @override
+  String? get _startText => widget.destination?.displayDestination;
+
+  @override
+  void dispose() {
+    _identifier.dispose();
+    super.dispose();
+  }
+
+  void _showError(BeneficiaryException error) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    final warning = _providerMismatch();
+    if (warning != null) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Save anyway?'),
+          content: Text(warning),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Go back'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Save anyway'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    final book = widget.ledger.beneficiaries;
+    final destination = widget.destination;
+    try {
+      if (destination == null) {
+        book.addDestination(
+          beneficiaryId: widget.beneficiary.id,
+          kind: _kind,
+          provider: _provider,
+          identifier: _identifier.text,
+        );
+      } else {
+        book.updateDestination(
+          destinationId: destination.id,
+          kind: _kind,
+          provider: _provider,
+          identifier: _identifier.text,
+        );
+      }
+      Navigator.of(context).pop();
+    } on BeneficiaryException catch (error) {
+      _showError(error);
+    }
+  }
+
+  Future<void> _remove() async {
+    final destination = widget.destination!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Remove ${destination.displayDestination}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      widget.ledger.beneficiaries.removeDestination(destination.id);
+      Navigator.of(context).pop();
+    } on BeneficiaryException catch (error) {
+      _showError(error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEditing = widget.destination != null;
+    return MenuBackGuard(
+      menus: [_providerMenu, _kindMenu],
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            isEditing ? 'Edit' : 'Add to ${widget.beneficiary.displayName}',
+          ),
+          actions: [
+            if (isEditing && widget.beneficiary.destinations.length > 1)
+              IconButton(
+                tooltip: 'Remove',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: _remove,
+              ),
+          ],
+        ),
+        body: SafeArea(
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(RangaSpacing.screen),
+              children: [
+                ..._destinationFields(),
+                const SizedBox(height: RangaSpacing.screen * 1.5),
+                FilledButton(onPressed: _save, child: const Text('Save')),
               ],
             ),
           ),

@@ -15,6 +15,7 @@
 - **Every transaction balances.** Its entries sum to zero per currency, and the database enforces this.
 - **Balances are never stored.** An account's balance is the sum of its entries, so the two can't disagree.
 - **History is never edited or deleted.** Amounts are fixed once posted. Mistakes are corrected with a new, linked transaction.
+- **A beneficiary can have several active destinations.** A changed or removed one is archived, and payments keep their own copy.
 - **One payment posts once.** A unique index stops a payment intent from posting twice, whatever order the user report and the provider message arrive in.
 
 ```mermaid

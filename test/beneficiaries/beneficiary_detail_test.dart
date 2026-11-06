@@ -75,7 +75,7 @@ void main() {
     expect(find.text('Annette Mukamana'), findsOneWidget);
     expect(find.text('Person'), findsOneWidget);
     expect(find.text('Active'), findsOneWidget);
-    expect(find.text('Phone number'), findsOneWidget);
+    expect(find.text('Pay to'), findsOneWidget);
     expect(find.text('+250 788 123 456'), findsOneWidget);
     expect(find.text('MTN MoMo'), findsOneWidget);
     expect(find.text('Nettie'), findsOneWidget);

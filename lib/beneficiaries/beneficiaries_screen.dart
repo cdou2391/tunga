@@ -7,6 +7,7 @@ import '../widgets/person_avatar.dart';
 import 'beneficiary_detail_screen.dart';
 import 'beneficiary_form_screen.dart';
 import 'beneficiary_types.dart';
+import 'destination_picker.dart';
 
 /// The saved beneficiaries, searchable, with the most recently paid first.
 ///
@@ -68,9 +69,10 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
 
   void _openForm() => _push(BeneficiaryFormScreen(ledger: widget.ledger));
 
-  void _tap(Beneficiary beneficiary) {
+  Future<void> _tap(Beneficiary beneficiary) async {
     if (widget.isPicking) {
-      Navigator.of(context).pop(beneficiary);
+      final chosen = await chooseDestination(context, beneficiary);
+      if (chosen != null && mounted) Navigator.of(context).pop(chosen);
     } else {
       _push(
         BeneficiaryDetailScreen(
@@ -306,7 +308,7 @@ class _BeneficiaryCard extends StatelessWidget {
                 beneficiary.displayName,
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-              subtitle: Text(beneficiary.destinationLabel),
+              subtitle: Text(beneficiary.summaryLabel),
               onTap: onTap == null ? null : () => onTap!(beneficiary),
               trailing: onRestore == null
                   ? null

@@ -45,7 +45,30 @@ class BeneficiaryException implements Exception {
   String toString() => 'BeneficiaryException(${code.name}): $message';
 }
 
-/// Someone the person pays, with where to pay them.
+/// One place to pay someone.
+class BeneficiaryDestination {
+  const BeneficiaryDestination({
+    required this.id,
+    required this.kind,
+    required this.provider,
+    required this.identifier,
+  });
+
+  final String id;
+  final DestinationKind kind;
+  final String provider;
+
+  /// In its stored form. See [displayDestination] for display.
+  final String identifier;
+
+  /// Only a phone number gets a phone's layout.
+  String get displayDestination => kind == DestinationKind.phone
+      ? formatDestination(identifier)
+      : identifier;
+}
+
+/// Someone the person pays, with where to pay them: the chosen destination, and
+/// any others they have. Without a choice, it's their main one.
 class Beneficiary {
   const Beneficiary({
     required this.id,
@@ -58,6 +81,8 @@ class Beneficiary {
     this.nickname,
     this.note,
     this.isArchived = false,
+    this.destinationId,
+    this.destinations = const [],
   });
 
   final String id;
@@ -71,6 +96,40 @@ class Beneficiary {
   final DateTime createdAt;
   final String? nickname;
   final String? note;
+  final String? destinationId;
+
+  /// Everywhere they can be paid now, the main one first.
+  final List<BeneficiaryDestination> destinations;
+
+  /// Their destinations, or for someone archived, the one they last had.
+  List<BeneficiaryDestination> get allDestinations => destinations.isNotEmpty
+      ? destinations
+      : [
+          BeneficiaryDestination(
+            id: destinationId ?? '',
+            kind: kind,
+            provider: provider,
+            identifier: identifier,
+          ),
+        ];
+
+  /// This beneficiary, to be paid at [destination].
+  Beneficiary withDestination(BeneficiaryDestination destination) =>
+      Beneficiary(
+        id: id,
+        displayName: displayName,
+        partyType: partyType,
+        kind: destination.kind,
+        provider: destination.provider,
+        identifier: destination.identifier,
+        createdAt: createdAt,
+        nickname: nickname,
+        note: note,
+        isArchived: isArchived,
+        destinationId: destination.id,
+        destinations: destinations,
+      );
+
   final bool isArchived;
 
   /// Up to two initials from the name, such as `AM` for `Annette Mukamana`.
@@ -83,6 +142,11 @@ class Beneficiary {
 
   /// Where the money goes, such as `MTN MoMo · +250 788 123 456`.
   String get destinationLabel => '$provider · $displayDestination';
+
+  /// [destinationLabel], and how many more destinations there are.
+  String get summaryLabel => destinations.length > 1
+      ? '$destinationLabel · +${destinations.length - 1} more'
+      : destinationLabel;
 }
 
 /// Up to two initials from a name, such as `AM` for `Annette Mukamana`.

@@ -12,6 +12,7 @@ import '../accounts/amount_row.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
 import '../beneficiaries/beneficiary_form_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
+import '../beneficiaries/destination_picker.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
@@ -222,7 +223,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             _QuickSend(
               recipients: _recipients,
-              onSendTo: widget.onSendTo,
+              onSendTo: (recipient) async {
+                final chosen = await chooseDestination(context, recipient);
+                if (chosen != null && mounted) widget.onSendTo(chosen);
+              },
               onAdd: () => _push(BeneficiaryFormScreen(ledger: widget.ledger)),
             ),
             gap,

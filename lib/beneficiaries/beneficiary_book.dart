@@ -6,12 +6,16 @@ import 'beneficiary_types.dart';
 const String _select = '''
   SELECT b.id, b.display_name, b.party_type, b.nickname, b.note, b.archived_at,
          b.created_at,
-         d.kind, d.provider, d.identifier
+         d.id AS destination_id, d.kind, d.provider, d.identifier
   FROM beneficiaries b
   JOIN beneficiary_destinations d ON d.id = (
     SELECT id FROM beneficiary_destinations
     WHERE beneficiary_id = b.id
-    ORDER BY archived_at IS NOT NULL, created_at DESC, id DESC
+    -- The first one still active, or for someone archived, the last they had.
+    ORDER BY archived_at IS NOT NULL,
+             CASE WHEN archived_at IS NULL THEN created_at END,
+             CASE WHEN archived_at IS NULL THEN id END,
+             created_at DESC, id DESC
     LIMIT 1
   )
 ''';
@@ -19,8 +23,8 @@ const String _select = '''
 /// Saves the people and businesses the person pays.
 ///
 /// Nothing here touches past transactions: they keep their own copy of the
-/// recipient's name and destination. A beneficiary is archived, never deleted,
-/// and a changed destination archives the old one.
+/// recipient's name and destination. A beneficiary is archived, never deleted.
+/// They can have several destinations, and a changed or removed one is archived.
 class BeneficiaryBook {
   BeneficiaryBook(
     this._db, {
@@ -35,7 +39,7 @@ class BeneficiaryBook {
 
   /// Active beneficiaries by name, narrowed by [search] if given.
   ///
-  /// A search matches the name, the nickname, or the destination. A number
+  /// A search matches the name, the nickname, or any destination. A number
   /// matches however it starts, such as `0788` or `788`.
   List<Beneficiary> active({String search = ''}) {
     final term = search.trim();
@@ -49,7 +53,10 @@ class BeneficiaryBook {
       filter = '''
         AND (b.display_name LIKE ? ESCAPE '\\'
              OR b.nickname LIKE ? ESCAPE '\\'
-             OR d.identifier LIKE ? ESCAPE '\\')
+             OR EXISTS (SELECT 1 FROM beneficiary_destinations x
+                        WHERE x.beneficiary_id = b.id
+                          AND x.archived_at IS NULL
+                          AND x.identifier LIKE ? ESCAPE '\\'))
       ''';
       parameters.addAll([
         like(term),
@@ -152,7 +159,8 @@ class BeneficiaryBook {
     });
   }
 
-  /// Changes a beneficiary for future payments, keeping an audit trail.
+  /// Changes a beneficiary for future payments, keeping an audit trail. The
+  /// destination given replaces their main one.
   void update({
     required String id,
     required String name,
@@ -192,8 +200,8 @@ class BeneficiaryBook {
         _requireFree(kind, provider, destination, exceptId: id);
         _db.execute(
           'UPDATE beneficiary_destinations SET archived_at = ?, updated_at = ? '
-          'WHERE beneficiary_id = ? AND archived_at IS NULL',
-          [at, at, id],
+          'WHERE id = ?',
+          [at, at, current.destinationId],
         );
         _insertDestination(id, kind, provider, destination, at);
         audit(
@@ -204,6 +212,119 @@ class BeneficiaryBook {
       }
     });
   }
+
+  /// Adds somewhere else to pay this beneficiary.
+  void addDestination({
+    required String beneficiaryId,
+    required DestinationKind kind,
+    required String provider,
+    required String identifier,
+  }) {
+    final destination = _requireDestination(kind, identifier);
+    _inTransaction(() {
+      _requireFree(kind, provider, destination);
+      final at = _timestamp();
+      _insertDestination(beneficiaryId, kind, provider, destination, at);
+      _audit(beneficiaryId, 'destination', null, '$provider:$destination', at);
+    });
+  }
+
+  /// Replaces one destination, leaving the others as they are.
+  void updateDestination({
+    required String destinationId,
+    required DestinationKind kind,
+    required String provider,
+    required String identifier,
+  }) {
+    final destination = _requireDestination(kind, identifier);
+    _inTransaction(() {
+      final current = _destination(destinationId);
+      final beneficiaryId = current['beneficiary_id'] as String;
+      final isSame =
+          current['kind'] == kind.wire &&
+          current['provider'] == provider &&
+          current['identifier'] == destination;
+      if (isSame) return;
+      _requireFree(
+        kind,
+        provider,
+        destination,
+        exceptDestinationId: destinationId,
+      );
+      final at = _timestamp();
+      _db.execute(
+        'UPDATE beneficiary_destinations SET archived_at = ?, updated_at = ? '
+        'WHERE id = ?',
+        [at, at, destinationId],
+      );
+      _insertDestination(beneficiaryId, kind, provider, destination, at);
+      _audit(
+        beneficiaryId,
+        'destination',
+        '${current['provider']}:${current['identifier']}',
+        '$provider:$destination',
+        at,
+      );
+    });
+  }
+
+  /// Removes one destination. A beneficiary always keeps at least one.
+  void removeDestination(String destinationId) {
+    _inTransaction(() {
+      final current = _destination(destinationId);
+      final beneficiaryId = current['beneficiary_id'] as String;
+      if (_activeDestinations(beneficiaryId).length < 2) {
+        throw const BeneficiaryException(
+          BeneficiaryErrorCode.invalidDestination,
+          'A beneficiary needs somewhere to be paid.',
+        );
+      }
+      final at = _timestamp();
+      _db.execute(
+        'UPDATE beneficiary_destinations SET archived_at = ?, updated_at = ? '
+        'WHERE id = ?',
+        [at, at, destinationId],
+      );
+      _audit(
+        beneficiaryId,
+        'destination',
+        '${current['provider']}:${current['identifier']}',
+        null,
+        at,
+      );
+    });
+  }
+
+  Row _destination(String id) {
+    final rows = _db.select(
+      'SELECT * FROM beneficiary_destinations WHERE id = ?',
+      [id],
+    );
+    if (rows.isEmpty) {
+      throw const BeneficiaryException(
+        BeneficiaryErrorCode.notFound,
+        'This beneficiary no longer exists.',
+      );
+    }
+    return rows.first;
+  }
+
+  List<BeneficiaryDestination> _activeDestinations(String beneficiaryId) => _db
+      .select(
+        'SELECT id, kind, provider, identifier FROM beneficiary_destinations '
+        'WHERE beneficiary_id = ? AND archived_at IS NULL '
+        'ORDER BY created_at, id',
+        [beneficiaryId],
+      )
+      .map(
+        (row) => BeneficiaryDestination(
+          id: row['id'] as String,
+          kind: DestinationKind.fromWire(row['kind'] as String),
+          provider: row['provider'] as String,
+          identifier: row['identifier'] as String,
+        ),
+      )
+      .toList();
 
   /// Removes a beneficiary from active lists. Past payments are unaffected.
   void archive(String id) {
@@ -228,7 +349,8 @@ class BeneficiaryBook {
     });
   }
 
-  /// Returns an archived beneficiary to active lists, with its last destination.
+  /// Returns an archived beneficiary to active lists, with the destinations it
+  /// had when it was archived.
   void restore(String id) {
     _inTransaction(() {
       final current = byId(id);
@@ -238,27 +360,37 @@ class BeneficiaryBook {
           'This beneficiary isn\'t archived.',
         );
       }
-      _requireFree(
-        current.kind,
-        current.provider,
-        current.identifier,
-        exceptId: id,
+      // Archiving stamps them all with the same time as the beneficiary.
+      final destinations = _db.select(
+        '''
+        SELECT d.id, d.kind, d.provider, d.identifier
+        FROM beneficiary_destinations d
+        JOIN beneficiaries b ON b.id = d.beneficiary_id
+        WHERE d.beneficiary_id = ? AND d.archived_at = b.archived_at
+        ''',
+        [id],
       );
+      for (final row in destinations) {
+        _requireFree(
+          DestinationKind.fromWire(row['kind'] as String),
+          row['provider'] as String,
+          row['identifier'] as String,
+          exceptId: id,
+        );
+      }
       final at = _timestamp();
       _db.execute(
         'UPDATE beneficiaries SET archived_at = NULL, updated_at = ? '
         'WHERE id = ?',
         [at, id],
       );
-      _db.execute(
-        '''
-        UPDATE beneficiary_destinations SET archived_at = NULL, updated_at = ?
-        WHERE id = (SELECT id FROM beneficiary_destinations
-                    WHERE beneficiary_id = ?
-                    ORDER BY created_at DESC, id DESC LIMIT 1)
-        ''',
-        [at, id],
-      );
+      for (final row in destinations) {
+        _db.execute(
+          'UPDATE beneficiary_destinations SET archived_at = NULL, '
+          'updated_at = ? WHERE id = ?',
+          [at, row['id']],
+        );
+      }
       _audit(id, 'archived_at', 'set', null, at);
     });
   }
@@ -285,6 +417,7 @@ class BeneficiaryBook {
     String provider,
     String identifier, {
     String? exceptId,
+    String? exceptDestinationId,
   }) {
     final rows = _db.select(
       '''
@@ -292,12 +425,14 @@ class BeneficiaryBook {
       JOIN beneficiaries b ON b.id = d.beneficiary_id
       WHERE d.archived_at IS NULL AND d.kind = ? AND d.identifier = ?
         AND d.beneficiary_id IS NOT ?
+        AND d.id IS NOT ?
         AND (d.kind <> ? OR d.provider = ?)
       ''',
       [
         kind.wire,
         identifier,
         exceptId,
+        exceptDestinationId,
         DestinationKind.bankAccount.wire,
         provider,
       ],
@@ -349,6 +484,8 @@ class BeneficiaryBook {
     nickname: row['nickname'] as String?,
     note: row['note'] as String?,
     isArchived: row['archived_at'] != null,
+    destinationId: row['destination_id'] as String,
+    destinations: _activeDestinations(row['id'] as String),
   );
 
   void _audit(

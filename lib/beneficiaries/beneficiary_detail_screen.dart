@@ -7,7 +7,6 @@ import '../payments/payment_orchestrator.dart';
 import '../payments/send_money_screen.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/person_avatar.dart';
-import '../widgets/provider_logo.dart';
 import '../transactions/activities_screen.dart';
 import '../transactions/activity_labels.dart';
 import '../transactions/activity_tile.dart';
@@ -15,6 +14,7 @@ import '../transactions/transaction_detail_screen.dart';
 import '../widgets/detail_rows.dart';
 import 'beneficiary_form_screen.dart';
 import 'beneficiary_types.dart';
+import 'destination_picker.dart';
 
 /// A beneficiary's details and the payments recorded to them.
 class BeneficiaryDetailScreen extends StatefulWidget {
@@ -91,13 +91,17 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
       style: buttonPadding,
       onPressed: payments == null
           ? null
-          : () => _push(
-              SendMoneyScreen(
-                ledger: widget.ledger,
-                payments: payments,
-                beneficiary: _beneficiary,
-              ),
-            ),
+          : () async {
+              final chosen = await chooseDestination(context, _beneficiary);
+              if (chosen == null || !mounted) return;
+              await _push(
+                SendMoneyScreen(
+                  ledger: widget.ledger,
+                  payments: payments,
+                  beneficiary: chosen,
+                ),
+              );
+            },
       icon: const Icon(Icons.send_outlined),
       label: const Text('Send money'),
     );
@@ -176,30 +180,6 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                   children: [
                     _Header(beneficiary: beneficiary),
                     const SizedBox(height: RangaSpacing.base),
-                    DetailRow(
-                      icon: switch (beneficiary.kind) {
-                        DestinationKind.phone => Icons.phone_outlined,
-                        DestinationKind.bankAccount =>
-                          Icons.account_balance_outlined,
-                        DestinationKind.merchantCode =>
-                          Icons.storefront_outlined,
-                      },
-                      label: beneficiary.kind == DestinationKind.bankAccount
-                          ? 'Account number'
-                          : beneficiary.kind.label,
-                      value: beneficiary.displayDestination,
-                    ),
-                    DetailRow(
-                      icon: Icons.account_balance_wallet_outlined,
-                      label: 'Provider',
-                      value: beneficiary.provider,
-                      logo: logoAssetFor(beneficiary.provider) == null
-                          ? null
-                          : ProviderLogo(
-                              provider: beneficiary.provider,
-                              size: 36,
-                            ),
-                    ),
                     if (nickname != null)
                       DetailRow(
                         icon: Icons.person_outline,
@@ -213,6 +193,60 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                     ),
                   ],
                 ),
+              ),
+            ),
+            const SizedBox(height: RangaSpacing.screen),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'Pay to',
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (!beneficiary.isArchived)
+                  TextButton.icon(
+                    iconAlignment: IconAlignment.end,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add'),
+                    onPressed: () => _push(
+                      BeneficiaryDestinationScreen(
+                        ledger: widget.ledger,
+                        beneficiary: beneficiary,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: RangaSpacing.fine),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  for (final (index, destination)
+                      in beneficiary.allDestinations.indexed) ...[
+                    if (index > 0) const Divider(),
+                    ListTile(
+                      leading: DestinationIcon(destination: destination),
+                      title: Text(destination.displayDestination),
+                      subtitle: Text(destination.provider),
+                      trailing: beneficiary.isArchived
+                          ? null
+                          : const Icon(Icons.chevron_right),
+                      onTap: beneficiary.isArchived
+                          ? null
+                          : () => _push(
+                              BeneficiaryDestinationScreen(
+                                ledger: widget.ledger,
+                                beneficiary: beneficiary,
+                                destination: destination,
+                              ),
+                            ),
+                    ),
+                  ],
+                ],
               ),
             ),
             const SizedBox(height: RangaSpacing.screen),
