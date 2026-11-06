@@ -376,7 +376,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                         decoration: BoxDecoration(
                           color: RangaColors.iconTint,
                           borderRadius: BorderRadius.circular(
-                            RangaSpacing.base + 2,
+                            RangaSpacing.smallRadius,
                           ),
                         ),
                         child: _AmountLine(

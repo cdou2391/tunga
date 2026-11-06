@@ -485,7 +485,7 @@ Use upward arrow icon. Choose a clear, accessible dedicated directory or expanda
 
 ### 13.1 Approved Direction
 
-**Flat Material-inspired, light-first, solid surfaces:** pure white canvas and surfaces with barely visible borders, deep evergreen, restrained lighter green, dark ink text, minimal borders, clear typography, no excessive decoration.
+**Flat Material-inspired, light-first, solid surfaces:** one soft white for the canvas and surfaces, no shadows, rounded corners and barely visible borders, deep evergreen, restrained lighter green, dark ink text, minimal borders, clear typography, no excessive decoration.
 
 ### 13.2 Avoid
 
@@ -503,8 +503,8 @@ Use upward arrow icon. Choose a clear, accessible dedicated directory or expanda
 |---|---|
 | Primary evergreen | `#006747` |
 | Dark evergreen | `#073D2C` |
-| Main background | `#FFFFFF` |
-| Surface | `#FFFFFF` |
+| Main background | `#FAF9F6` |
+| Surface | `#FAF9F6` |
 | Main text | `#14241D` |
 | Secondary text | `#66736B` |
 | Positive | `#137B51` |
@@ -516,7 +516,8 @@ Use upward arrow icon. Choose a clear, accessible dedicated directory or expanda
 | Fine spacing | 4dp |
 | Primary button minimum height | 56dp |
 | Minimum touch target | 48 × 48dp |
-| Standard card radius | 12–16dp |
+| Standard card radius | 20dp |
+| Icon and small shape radius | 14dp |
 
 These are proposed, not yet frozen Flutter tokens.
 
@@ -545,11 +546,13 @@ Animation communicates meaning, not decoration. Own it at the smallest appropria
 | Payment from a BK bank account | An eligible mobile money wallet as the source |
 | "Available" balance on a tracked account | A provenance label such as "Tracked balance" |
 | Recipient name only | Recipient name and destination |
-| Scan QR, Pay bills, Airtime, and Request as active | A clear unavailable state for any action not supported |
-| Net-worth bars and monthly change | The net-worth figure only; trends arrive with Insights |
-| Home as the payments-first dashboard | A placeholder for now. The app opens on Pay, and accounts are in More. |
-| Slight gradients on Send Money and the account card | Solid colors |
+| Scan QR, Pay bills, Airtime, and Add transaction as active | Pay and Add transaction are active. Scan QR and Airtime are greyed out until they work |
+| Net-worth bars and monthly change | Net worth with assets and liabilities; trends arrive with Insights |
+| Home as the payments-first dashboard | The app opens on Pay. Accounts are on Home and in More. |
+| Gradients on the net-worth card | Solid colors |
+| Photos of recipients | Initials |
 | "/// Ranga" in the Home header | The lowercase wordmark from `assets/brand/` |
+| Bell and profile icons | The bell looks unavailable, with no unread dot, until notifications exist. Profile opens More |
 | A loan as the upcoming payment | A manual planned payment; loans are not in MVP |
 
 Also required on Home, though not shown: hide-balances control (HOME-007) and recent recipients (HOME-006). The amount chips must be validated at 360dp and with increased font sizes. Third-party logos such as BK's need permission before launch.
@@ -798,7 +801,7 @@ Authorized aggregation, automated categorization, sync, household views, cross-a
 | DEC-011 | Sync | Local-first, controlled |
 | DEC-012 | Fees | Verified estimates; otherwise disclose uncertainty |
 | DEC-013 | Payment connectivity | Licensed PSP/bank partners after legal review |
-| DEC-014 | MVP navigation | **Decided:** five tabs, Home, Pay, Insights, Activities, and More. The app opens on Pay. Home and Insights say plainly that they're coming until they're built. |
+| DEC-014 | MVP navigation | **Decided:** five tabs, Home, Pay, Insights, Activities, and More. The app opens on Pay. Insights says plainly that it's coming until it's built. |
 | DEC-015 | Codebase | **Decided:** standalone; Menya is a reference only |
 | DEC-016 | Ledger model | **Decided:** double-entry; beneficiaries are not ledger accounts |
 | DEC-017 | Matched provider message | **Decided:** posts the payment, labeled *Confirmed by message* |
@@ -818,6 +821,7 @@ Authorized aggregation, automated categorization, sync, household views, cross-a
 | DEC-031 | Provider logos | **Decided:** providers show their logo in a rounded white frame in the Provider choices, on accounts, and on beneficiary details. A provider without a logo keeps its icon. Bank, savings and card accounts choose from the listed banks or Other. The logos need trademark clearance before launch. |
 | DEC-032 | Paying from other accounts | **Decided:** Pay lists every active account under From account. Choosing one Ranga can't pay from blocks the rest of the screen and says support is coming. Pay starts on an account that can pay. |
 | DEC-033 | First-time setup | **Decided:** the first open asks for an MTN MoMo account, then to turn on the fingerprint. Either can be skipped. It shows once, and never to someone who already has accounts. |
+| DEC-034 | Home | **Decided:** follows the newer Home mockup: net worth with assets and liabilities, a balance-hiding control, swipeable accounts, quick send, and quick actions. Planned payments come later. Scan QR, Airtime, and notifications look unavailable until they work. |
 
 ---
 

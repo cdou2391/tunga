@@ -7,6 +7,7 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../theme/ranga_theme.dart';
+import '../widgets/person_avatar.dart';
 import '../widgets/form_helpers.dart';
 import '../widgets/provider_logo.dart';
 import '../widgets/ranga_dropdown_field.dart';
@@ -40,6 +41,9 @@ class SendMoneyScreen extends StatefulWidget {
     required this.payments,
     this.beneficiary,
     this.refreshCount = 0,
+    this.isPaying = false,
+    this.startBeneficiary,
+    this.startCount = 0,
   });
 
   final Ledger ledger;
@@ -50,6 +54,12 @@ class SendMoneyScreen extends StatefulWidget {
 
   /// When this changes, the screen loads its data again.
   final int refreshCount;
+
+  /// When [startCount] changes, the screen switches to [startBeneficiary], or
+  /// without one, to this kind of payment.
+  final bool isPaying;
+  final Beneficiary? startBeneficiary;
+  final int startCount;
 
   @override
   State<SendMoneyScreen> createState() => _SendMoneyScreenState();
@@ -99,15 +109,15 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       : 'Enter a Rwandan mobile number, such as 0788 123 456.';
 
   /// What was typed was for the other kind, so it doesn't carry over.
-  void _choosePaying(bool isPaying) {
+  void _choosePaying(bool isPaying) => setState(() => _switchTo(isPaying));
+
+  void _switchTo(bool isPaying) {
     if (isPaying == _isPaying) return;
-    setState(() {
-      _isPaying = isPaying;
-      _beneficiary = null;
-      _number = '';
-      _recipientError = null;
-      _target = _Target.number;
-    });
+    _isPaying = isPaying;
+    _beneficiary = null;
+    _number = '';
+    _recipientError = null;
+    _target = _Target.number;
   }
 
   @override
@@ -117,6 +127,18 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       // A menu left open would otherwise stay over the next tab.
       _categoryMenu.close();
       _load();
+    }
+    if (oldWidget.startCount != widget.startCount) {
+      final beneficiary = widget.startBeneficiary;
+      if (beneficiary == null) {
+        _switchTo(widget.isPaying);
+      } else {
+        _beneficiary = beneficiary;
+        _number = '';
+        _recipientError = null;
+        _target = _Target.amount;
+        _matchBeneficiary(beneficiary);
+      }
     }
   }
 
@@ -788,24 +810,18 @@ class _RecipientCard extends StatelessWidget {
                   padding: const EdgeInsets.all(12),
                   child: Row(
                     children: [
-                      CircleAvatar(
-                        radius: 24,
-                        backgroundColor: RangaColors.iconTint,
-                        child: saved == null
-                            ? Icon(
+                      saved == null
+                          ? CircleAvatar(
+                              radius: 24,
+                              backgroundColor: RangaColors.iconTint,
+                              child: Icon(
                                 isPaying
                                     ? Icons.storefront_outlined
                                     : Icons.phone_outlined,
                                 color: RangaColors.primary,
-                              )
-                            : Text(
-                                saved.initials,
-                                style: text.titleMedium?.copyWith(
-                                  color: RangaColors.primary,
-                                  fontWeight: FontWeight.w700,
-                                ),
                               ),
-                      ),
+                            )
+                          : PersonAvatar(name: saved.displayName),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -1012,7 +1028,9 @@ class _SourceCard extends StatelessWidget {
                   height: 44,
                   decoration: BoxDecoration(
                     color: RangaColors.darkEvergreen,
-                    borderRadius: BorderRadius.circular(RangaSpacing.base + 2),
+                    borderRadius: BorderRadius.circular(
+                      RangaSpacing.smallRadius,
+                    ),
                   ),
                   child: Icon(account.type.icon, color: Colors.white),
                 ),

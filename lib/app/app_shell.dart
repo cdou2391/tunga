@@ -1,28 +1,34 @@
 import 'package:flutter/material.dart';
 
+import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/send_money_screen.dart';
 import '../security/app_lock.dart';
 import '../transactions/activities_screen.dart';
+import 'home_screen.dart';
 import 'more_screen.dart';
 import 'placeholder_screen.dart';
 
 /// The app's main tabs, with the bottom navigation bar.
 ///
-/// Each tab keeps its place when another is open. The app opens on Pay. Home and
-/// Insights are placeholders until they're built.
+/// Each tab keeps its place when another is open. The app opens on Pay. Insights
+/// is a placeholder until it's built.
 class AppShell extends StatefulWidget {
   const AppShell({
     super.key,
     required this.ledger,
     required this.payments,
     required this.appLock,
+    this.privacyStore = const SecureBalancePrivacyStore(),
   });
 
   final Ledger ledger;
   final PaymentOrchestrator payments;
   final AppLock appLock;
+
+  /// Remembers whether Home hides balances. Tests can provide their own.
+  final BalancePrivacyStore privacyStore;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -30,11 +36,17 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   static const int _payIndex = 1;
+  static const int _moreIndex = 4;
 
   int _index = _payIndex;
 
   /// Goes up on every tab change, so a tab shows what other tabs changed.
   int _refreshCount = 0;
+
+  // What Home last asked Pay to show.
+  bool _payIsPaying = false;
+  Beneficiary? _payBeneficiary;
+  int _payStartCount = 0;
 
   @override
   void initState() {
@@ -51,6 +63,13 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
+  void _openPay({bool isPaying = false, Beneficiary? beneficiary}) {
+    _payIsPaying = isPaying;
+    _payBeneficiary = beneficiary;
+    _payStartCount++;
+    _select(_payIndex);
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -65,15 +84,23 @@ class _AppShellState extends State<AppShell> {
         body: IndexedStack(
           index: _index,
           children: [
-            const PlaceholderScreen(
-              title: 'Home',
-              icon: Icons.home_outlined,
-              heading: 'Home is coming',
+            HomeScreen(
+              ledger: widget.ledger,
+              payments: widget.payments,
+              onSendMoney: _openPay,
+              onSendTo: (beneficiary) => _openPay(beneficiary: beneficiary),
+              onPay: () => _openPay(isPaying: true),
+              onProfile: () => _select(_moreIndex),
+              privacyStore: widget.privacyStore,
+              refreshCount: _refreshCount,
             ),
             SendMoneyScreen(
               ledger: widget.ledger,
               payments: widget.payments,
               refreshCount: _refreshCount,
+              isPaying: _payIsPaying,
+              startBeneficiary: _payBeneficiary,
+              startCount: _payStartCount,
             ),
             const PlaceholderScreen(
               title: 'Insights',

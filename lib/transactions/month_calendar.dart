@@ -191,7 +191,7 @@ class _Day extends StatelessWidget {
               ? Colors.transparent
               : RangaColors.iconTint,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(RangaSpacing.base + 2),
+            borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
             side: isToday && !isSelected
                 ? const BorderSide(color: RangaColors.primary)
                 : BorderSide.none,

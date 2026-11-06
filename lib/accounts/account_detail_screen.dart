@@ -486,7 +486,7 @@ class _IconTile extends StatelessWidget {
       height: 44,
       decoration: BoxDecoration(
         color: RangaColors.iconTint,
-        borderRadius: BorderRadius.circular(RangaSpacing.base + 2),
+        borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
       ),
       child: Icon(icon, color: RangaColors.primary),
     );

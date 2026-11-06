@@ -33,8 +33,8 @@ class ProviderLogo extends StatelessWidget {
       height: size,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: RangaColors.surface,
-        borderRadius: BorderRadius.circular(size * 0.22),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(size * 0.3),
         border: Border.all(color: RangaColors.border),
       ),
       child: Image.asset(_logos[provider]!, fit: BoxFit.contain),

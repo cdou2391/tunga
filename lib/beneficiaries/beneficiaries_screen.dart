@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
 import '../theme/ranga_theme.dart';
+import '../widgets/person_avatar.dart';
 import 'beneficiary_detail_screen.dart';
 import 'beneficiary_form_screen.dart';
 import 'beneficiary_types.dart';
@@ -250,17 +251,7 @@ class _RecentRow extends StatelessWidget {
                     padding: const EdgeInsets.all(RangaSpacing.fine),
                     child: Column(
                       children: [
-                        CircleAvatar(
-                          radius: 28,
-                          backgroundColor: RangaColors.iconTint,
-                          child: Text(
-                            beneficiary.initials,
-                            style: text.titleMedium?.copyWith(
-                              color: RangaColors.primary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
+                        PersonAvatar(name: beneficiary.displayName, radius: 28),
                         const SizedBox(height: RangaSpacing.fine),
                         Text(
                           beneficiary.displayName,
@@ -305,14 +296,14 @@ class _BeneficiaryCard extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: RangaColors.iconTint,
-                  borderRadius: BorderRadius.circular(12),
+                  color: personColorsOf(beneficiary.displayName).background,
+                  borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
                 ),
                 child: Icon(
                   beneficiary.partyType == PartyType.business
                       ? Icons.storefront_outlined
                       : Icons.person_outline,
-                  color: RangaColors.primary,
+                  color: personColorsOf(beneficiary.displayName).foreground,
                 ),
               ),
               title: Text(

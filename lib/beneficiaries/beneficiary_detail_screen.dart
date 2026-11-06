@@ -6,6 +6,7 @@ import '../ledger/ledger_types.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/send_money_screen.dart';
 import '../theme/ranga_theme.dart';
+import '../widgets/person_avatar.dart';
 import '../widgets/provider_logo.dart';
 import '../transactions/activities_screen.dart';
 import '../transactions/activity_labels.dart';
@@ -350,17 +351,7 @@ class _Header extends StatelessWidget {
         IntrinsicHeight(
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: RangaColors.darkEvergreen,
-                child: Text(
-                  beneficiary.initials,
-                  style: text.titleMedium?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+              PersonAvatar(name: beneficiary.displayName, radius: 28),
               const VerticalDivider(width: RangaSpacing.screen * 1.5),
               Expanded(child: identity),
               if (!isLargeText) ...[

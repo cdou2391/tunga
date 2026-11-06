@@ -349,7 +349,7 @@ class _FeaturedAccountCard extends StatelessWidget {
                     child: AmountRow(
                       details: Row(
                         children: [
-                          _AccountIcon(
+                          AccountIcon(
                             account: account,
                             background: RangaColors.iconTint,
                           ),
@@ -410,8 +410,12 @@ class _FeaturedAccountCard extends StatelessWidget {
   }
 }
 
-class _AccountIcon extends StatelessWidget {
-  const _AccountIcon({required this.account, required this.background});
+class AccountIcon extends StatelessWidget {
+  const AccountIcon({
+    super.key,
+    required this.account,
+    required this.background,
+  });
 
   final TrackedAccount account;
   final Color background;
@@ -427,7 +431,7 @@ class _AccountIcon extends StatelessWidget {
       height: 44,
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(RangaSpacing.base + 2),
+        borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
       ),
       child: Icon(account.type.icon, color: RangaColors.primary),
     );
@@ -463,7 +467,7 @@ class _AccountTile extends StatelessWidget {
               child: AmountRow(
                 details: Row(
                   children: [
-                    _AccountIcon(
+                    AccountIcon(
                       account: account,
                       background: RangaColors.iconTint,
                     ),

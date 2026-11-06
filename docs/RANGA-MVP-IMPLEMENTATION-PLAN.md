@@ -479,7 +479,7 @@ Unconfirmed initiation shall **never** automatically become a completed ledger m
 
 ### 9.1 Design System
 
-- Pure white canvas and surfaces, with barely visible borders.
+- One soft white for the canvas and surfaces, no shadows, generously rounded corners, and barely visible borders.
 - Dark evergreen accents.
 - Solid Material surfaces.
 - Minimal decorative elements.
@@ -526,7 +526,7 @@ Long-term approved structure: **Home | Pay | Insights | Activities | More**, wit
 
 **MVP recommendation:** Use four active destinations: **Home | Pay | Activities | More**. Introduce Insights as the fifth tab upon release of actual analytics; alternatively show an explicitly unavailable placeholder if five tabs must be retained from MVP. Never present empty/fictional analytics as functional. **Decided:** four tabs for MVP.
 
-**Decided later:** the bar has five tabs, with Insights as an explicitly unavailable placeholder, and the app opens on Pay. Home is also a placeholder until it is built, and accounts are in More.
+**Decided later:** the bar has five tabs, with Insights as an explicitly unavailable placeholder, and the app opens on Pay. Accounts are on Home and in More.
 
 ### 9.7 Mockup
 

@@ -7,6 +7,7 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../theme/ranga_theme.dart';
+import '../widgets/person_avatar.dart';
 import '../widgets/detail_rows.dart';
 import '../widgets/provider_logo.dart';
 import 'payment_orchestrator.dart';
@@ -264,24 +265,18 @@ class _RecipientCard extends StatelessWidget {
         child: IntrinsicHeight(
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: RangaColors.iconTint,
-                child: name == null
-                    ? Icon(
+              name == null
+                  ? CircleAvatar(
+                      radius: 24,
+                      backgroundColor: RangaColors.iconTint,
+                      child: Icon(
                         kind == DestinationKind.merchantCode
                             ? Icons.storefront_outlined
                             : Icons.phone_outlined,
                         color: RangaColors.primary,
-                      )
-                    : Text(
-                        initialsOf(name),
-                        style: text.titleMedium?.copyWith(
-                          color: RangaColors.primary,
-                          fontWeight: FontWeight.w700,
-                        ),
                       ),
-              ),
+                    )
+                  : PersonAvatar(name: name),
               const VerticalDivider(width: RangaSpacing.screen * 1.5),
               Expanded(
                 child: Column(
@@ -348,7 +343,7 @@ class _IconCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: RangaColors.darkEvergreen,
                       borderRadius: BorderRadius.circular(
-                        RangaSpacing.base + 2,
+                        RangaSpacing.smallRadius,
                       ),
                     ),
                     child: Icon(icon, color: Colors.white),
