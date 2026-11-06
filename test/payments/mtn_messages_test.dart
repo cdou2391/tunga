@@ -50,6 +50,16 @@ String reachedBankMessage({
     'Credited account: $account Debited account: 250788123456 '
     'Amount: $amount Event #: ${event}Status: $status Date: $at';
 
+// Made up, in the format of MTN's real message about paying a merchant.
+String merchantMessage({
+  String amount = '4,800',
+  String code = '1234567',
+  String id = '50000000001',
+  String fee = '0',
+}) =>
+    'TxId:$id*S*Your payment of $amount RWF to TEST SHOP Limited $code was '
+    'completed at 2026-11-05 18:52:47.  Balance: 27,390 RWF. Fee $fee RWF.*EN#.';
+
 class _Dialer implements UssdDialer {
   @override
   Future<bool> open(String code) async => true;
@@ -124,6 +134,27 @@ void main() {
 
     test('the bank\'s message must say it completed', () {
       expect(readMtnMessage(reachedBankMessage(status: 'PENDING')), isNull);
+    });
+
+    test('reads a merchant payment\'s amount, code, name, time and fee', () {
+      final facts = readMtnMessage(merchantMessage())!;
+
+      expect(facts.state, ProviderState.completed);
+      expect(facts.amountMinor, 4800);
+      expect(facts.destinationIdentifier, '1234567');
+      expect(facts.recipientName, 'TEST SHOP Limited');
+      expect(facts.feeMinor, 0);
+      expect(facts.providerReference, 'mtn-50000000001');
+      expect(facts.occurredAt.toUtc(), DateTime.utc(2026, 11, 5, 16, 52, 47));
+    });
+
+    test('a merchant name with numbers keeps them in the name', () {
+      final facts = readMtnMessage(
+        merchantMessage().replaceFirst('TEST SHOP', 'SHOP 24'),
+      )!;
+
+      expect(facts.recipientName, 'SHOP 24 Limited');
+      expect(facts.destinationIdentifier, '1234567');
     });
 
     test('reads amounts with commas', () {
@@ -423,6 +454,68 @@ void main() {
           MessageResult.needsPerson,
         );
         expect(payments.get(intent.id).status.isPosted, isFalse);
+      });
+    });
+
+    group('a merchant payment', () {
+      Future<PaymentIntent> payMerchant({
+        String code = '1234567',
+        int amount = 4800,
+      }) async {
+        final intent = payments.create(
+          PaymentRequest(
+            sourceAccountId: wallet,
+            destinationKind: DestinationKind.merchantCode,
+            destinationIdentifier: code,
+            amountMinor: amount,
+          ),
+          clientKey: 'merchant-$code-$amount',
+        );
+        return payments.send(intent.id);
+      }
+
+      test('a matching message confirms it, with MTN\'s fee', () async {
+        final intent = await payMerchant();
+        final before = ledger.balanceOf(wallet);
+
+        expect(
+          payments.receiveMessage(merchantMessage(fee: '10')),
+          MessageResult.applied,
+        );
+
+        expect(
+          payments.get(intent.id).status,
+          PaymentStatus.confirmedByMessage,
+        );
+        expect(payments.get(intent.id).knownFeeMinor, 10);
+        expect(ledger.balanceOf(wallet), before - 4810);
+      });
+
+      test('a code typed with leading zeros still matches', () async {
+        final intent = await payMerchant(code: '001234567');
+
+        expect(
+          payments.receiveMessage(merchantMessage()),
+          MessageResult.applied,
+        );
+        expect(
+          payments.get(intent.id).status,
+          PaymentStatus.confirmedByMessage,
+        );
+      });
+
+      test('another code doesn\'t match', () async {
+        final intent = await payMerchant(code: '7654321');
+
+        payments.receiveMessage(merchantMessage());
+
+        expect(payments.get(intent.id).status.isPosted, isFalse);
+      });
+
+      test('the payment screen knows to wait for it', () async {
+        final intent = await payMerchant();
+
+        expect(payments.canSettleByMessage(intent.id), isTrue);
       });
     });
 

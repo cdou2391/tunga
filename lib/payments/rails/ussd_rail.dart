@@ -111,10 +111,12 @@ class UssdRail extends PaymentRail {
   @override
   RailMessage? readMessage(String message) => readMtnMessage(message);
 
-  /// So far, the messages for money sent to a MoMo number or a bank account.
+  /// So far, the messages for money sent to a MoMo number, a bank account, or a
+  /// merchant.
   @override
   bool readsMessageAbout(PaymentIntent intent) =>
       intent.destinationKind == DestinationKind.bankAccount ||
+      intent.destinationKind == DestinationKind.merchantCode ||
       SendChannel.of(intent.destinationKind, intent.destinationIdentifier) ==
           SendChannel.momo;
 

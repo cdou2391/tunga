@@ -322,16 +322,6 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
 
   /// What most identifies a transaction, with its category when that adds
   /// something, such as `Groceries – Nakumatt`.
-  String _titleOf(ActivityItem item) {
-    final title = itemTitle(item);
-    final category = item.categoryName;
-    final hasRecipient =
-        item.counterpartyName != null || item.counterpartyIdentifier != null;
-    return hasRecipient && category != null && category != 'Uncategorized'
-        ? '$category – $title'
-        : title;
-  }
-
   List<_Entry> _entries() {
     final now = widget.now();
     return [
@@ -388,7 +378,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
           item.occurredAt,
           () => ActivityTile(
             icon: item.type.icon,
-            title: _titleOf(item),
+            title: itemListTitle(item),
             subtitle: formatActivityWhen(item.occurredAt, now),
             status: item.evidence.label,
             amount: itemAmount(item, accountId: _accountId),

@@ -40,6 +40,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   static const int _homeIndex = 0;
   static const int _payIndex = 1;
+  static const int _activitiesIndex = 3;
   static const int _moreIndex = 4;
 
   int _index = _homeIndex;
@@ -104,6 +105,7 @@ class _AppShellState extends State<AppShell> {
               onSendTo: (beneficiary) => _openPay(beneficiary: beneficiary),
               onPay: () => _openPay(isPaying: true),
               onProfile: () => _select(_moreIndex),
+              onViewActivities: () => _select(_activitiesIndex),
               privacyStore: widget.privacyStore,
               refreshCount: _refreshCount,
             ),

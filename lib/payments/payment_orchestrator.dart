@@ -520,7 +520,8 @@ class PaymentOrchestrator {
         WHERE a.rail = ?
           AND a.outcome IS NOT ?
           AND i.amount_minor = ?
-          AND (? IS NULL OR i.destination_identifier = ?)
+          AND (? IS NULL OR
+               ltrim(i.destination_identifier, '0') = ltrim(?, '0'))
         ''',
         [
           rail.id,

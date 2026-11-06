@@ -284,7 +284,7 @@ void main() {
         .reduce((a, b) => a > b ? a : b);
 
     final arrows = find.byIcon(Icons.chevron_right);
-    expect(arrows, findsNWidgets(2));
+    expect(arrows, findsAtLeastNWidgets(2));
     // The arrow's box goes past the margin by the space drawn around its tip.
     for (final arrow in arrows.evaluate()) {
       expect(tester.getRect(find.byWidget(arrow.widget).first).right, 350);
@@ -297,6 +297,109 @@ void main() {
       expect(find.text(name), findsNothing);
       expect(deckRight(), closeTo(margin, 1), reason: 'after $name');
     }
+  });
+
+  group('recent transactions on Home', () {
+    String addIncome(String wallet, String description, int minutesAgo) =>
+        ledger.recordIncome(
+          accountId: wallet,
+          amountMinor: 100 + minutesAgo,
+          idempotencyKey: description,
+          description: description,
+          occurredAt: DateTime.now().subtract(Duration(minutes: minutesAgo)),
+        );
+
+    Future<void> showRecent(WidgetTester tester) async {
+      await tester.scrollUntilVisible(
+        find.text('Recent transactions'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows only the 5 latest, newest first', (tester) async {
+      final wallet = addWallet('MoMo');
+      for (var i = 1; i <= 7; i++) {
+        addIncome(wallet, 'Item $i', i);
+      }
+      await pump(tester, height: 1600);
+      await openTab(tester, 'Home');
+      await showRecent(tester);
+
+      for (var i = 1; i <= 5; i++) {
+        expect(find.text('Item $i'), findsOneWidget);
+      }
+      expect(find.text('Item 6'), findsNothing);
+      expect(find.text('Item 7'), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('Item 1')).dy,
+        lessThan(tester.getTopLeft(find.text('Item 2')).dy),
+      );
+    });
+
+    testWidgets('leaves out opening balances', (tester) async {
+      addWallet('MoMo');
+      await pump(tester, height: 1600);
+      await openTab(tester, 'Home');
+      await showRecent(tester);
+
+      expect(find.text('No transactions yet.'), findsOneWidget);
+      expect(find.text('Opening balance'), findsNothing);
+    });
+
+    testWidgets('a line opens that transaction', (tester) async {
+      final wallet = addWallet('MoMo');
+      addIncome(wallet, 'Salary', 1);
+      await pump(tester, height: 1600);
+      await openTab(tester, 'Home');
+      await showRecent(tester);
+
+      await tester.tap(find.text('Salary'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.text('Salary'), findsWidgets);
+    });
+
+    testWidgets('View all opens Activities', (tester) async {
+      addWallet('MoMo');
+      await pump(tester, height: 1600);
+      await openTab(tester, 'Home');
+      await showRecent(tester);
+
+      await tester.tap(find.text('View all').last);
+      await tester.pumpAndSettle();
+
+      expect(selectedTab(tester), 3);
+    });
+
+    testWidgets('a new transaction shows on coming back', (tester) async {
+      final wallet = addWallet('MoMo');
+      await pump(tester, height: 1600);
+      await openTab(tester, 'Pay');
+      addIncome(wallet, 'Salary', 1);
+
+      await openTab(tester, 'Home');
+      await showRecent(tester);
+
+      expect(find.text('Salary'), findsOneWidget);
+    });
+
+    testWidgets('hiding balances hides these amounts too', (tester) async {
+      final wallet = addWallet('MoMo');
+      addIncome(wallet, 'Salary', 1);
+      await pump(tester, height: 1600);
+      await openTab(tester, 'Home');
+
+      await tester.tap(find.byTooltip('Hide balances'));
+      await tester.pumpAndSettle();
+      await showRecent(tester);
+
+      expect(find.text('Salary'), findsOneWidget);
+      expect(find.text('••••••'), findsOneWidget);
+      expect(find.textContaining('101'), findsNothing);
+    });
   });
 
   testWidgets('Home opens an account and all the accounts', (tester) async {

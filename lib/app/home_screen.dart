@@ -17,7 +17,11 @@ import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../payments/payment_orchestrator.dart';
 import '../theme/ranga_theme.dart';
+import '../transactions/activity_labels.dart';
+import '../transactions/activity_summary.dart';
+import '../transactions/activity_tile.dart';
 import '../transactions/add_transaction_screen.dart';
+import '../transactions/transaction_detail_screen.dart';
 import '../widgets/ranga_wordmark.dart';
 import '../widgets/person_avatar.dart';
 
@@ -55,6 +59,7 @@ class HomeScreen extends StatefulWidget {
     required this.onSendTo,
     required this.onPay,
     required this.onProfile,
+    required this.onViewActivities,
     this.privacyStore = const SecureBalancePrivacyStore(),
     this.refreshCount = 0,
   });
@@ -65,6 +70,7 @@ class HomeScreen extends StatefulWidget {
   final ValueChanged<Beneficiary> onSendTo;
   final VoidCallback onPay;
   final VoidCallback onProfile;
+  final VoidCallback onViewActivities;
   final BalancePrivacyStore privacyStore;
 
   /// When this changes, the screen loads its data again.
@@ -77,9 +83,11 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   static const int _carouselSize = 5;
   static const int _quickSendSize = 5;
+  static const int _recentSize = 5;
 
   List<TrackedAccount> _accounts = const [];
   List<Beneficiary> _recipients = const [];
+  List<ActivityItem> _recent = const [];
   Map<String, int> _netWorth = const {};
   Map<String, int> _assets = const {};
   bool _isHidden = false;
@@ -105,6 +113,13 @@ class _HomeScreenState extends State<HomeScreen> {
     ].take(_carouselSize).toList();
     _netWorth = widget.ledger.netWorth();
     _assets = widget.ledger.totalBalance();
+    // An opening balance is where an account started, not something that
+    // happened.
+    _recent = widget.ledger.activities(
+      types: TransactionType.values.toSet()
+        ..remove(TransactionType.openingBalance),
+      limit: _recentSize,
+    );
     final book = widget.ledger.beneficiaries;
     // The most recently paid, then anyone else who's saved.
     final recent = book.recent(limit: _quickSendSize);
@@ -243,6 +258,21 @@ class _HomeScreenState extends State<HomeScreen> {
                         _push(AddTransactionScreen(ledger: widget.ledger)),
                   ),
                 ],
+              ),
+            ),
+            gap,
+            _SectionHeading(
+              'Recent transactions',
+              onViewAll: widget.onViewActivities,
+            ),
+            _RecentTransactions(
+              items: _recent,
+              isHidden: _isHidden,
+              onOpen: (item) => _push(
+                TransactionDetailScreen(
+                  ledger: widget.ledger,
+                  transactionId: item.id,
+                ),
               ),
             ),
           ],
@@ -973,6 +1003,52 @@ class _QuickSend extends StatelessWidget {
             semantics: 'Add',
             onTap: onAdd,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RecentTransactions extends StatelessWidget {
+  const _RecentTransactions({
+    required this.items,
+    required this.isHidden,
+    required this.onOpen,
+  });
+
+  final List<ActivityItem> items;
+  final bool isHidden;
+  final ValueChanged<ActivityItem> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: RangaSpacing.base),
+        child: Text(
+          'No transactions yet.',
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: RangaColors.secondaryText),
+        ),
+      );
+    }
+    final now = DateTime.now();
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (final (index, item) in items.indexed) ...[
+            if (index > 0) const Divider(),
+            ActivityTile(
+              icon: item.type.icon,
+              title: itemListTitle(item),
+              subtitle: formatActivityWhen(item.occurredAt, now),
+              status: item.evidence.label,
+              amount: isHidden ? '••••••' : itemAmount(item),
+              isPositive: itemIsPositive(item),
+              onTap: () => onOpen(item),
+            ),
+          ],
         ],
       ),
     );

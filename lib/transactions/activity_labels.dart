@@ -59,6 +59,18 @@ bool _movesBetweenAccounts(ActivityItem item) =>
 ///
 /// Money moving between the person's own accounts has no effect across all of
 /// them, so without an account it shows how much moved, with no sign.
+/// What a line in a list of transactions is called, with its category when it
+/// also has a recipient.
+String itemListTitle(ActivityItem item) {
+  final title = itemTitle(item);
+  final category = item.categoryName;
+  final hasRecipient =
+      item.counterpartyName != null || item.counterpartyIdentifier != null;
+  return hasRecipient && category != null && category != 'Uncategorized'
+      ? '$category – $title'
+      : title;
+}
+
 String itemAmount(ActivityItem item, {String? accountId}) {
   if (item.lines.isEmpty) return '';
   final currency = item.lines.first.currency;

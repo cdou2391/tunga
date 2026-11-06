@@ -22,6 +22,16 @@ final RegExp _sentToBank = RegExp(
   r'Fee:\s*([\d,]+)\s*RWF',
 );
 
+/// MTN's message after paying a merchant, such as:
+///
+/// `TxId:123*S*Your payment of 4,800 RWF to TEST SHOP Limited 1234567 was
+/// completed at 2026-11-06 16:37:47.  Balance: 27,390 RWF. Fee 0 RWF.*EN#.`
+final RegExp _paidMerchant = RegExp(
+  r'^\s*TxId:\s*(\d+)\*S\*\s*Your payment of\s+([\d,]+)\s*RWF to (.+?) (\d+) '
+  r'was completed at (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\s*\.\s*'
+  r'Balance:\s*[\d,]+\s*RWF\s*\.\s*Fee\s*([\d,]+)\s*RWF',
+);
+
 /// The bank's message about money moving by eKash, such as:
 ///
 /// `TRANSFER - EKASH Sender Test PERSON Beneficiary: TEST PERSON Credited
@@ -143,7 +153,10 @@ MoneyMovement? _movementFromBank(String message) {
 }
 
 MoneyMovement? _movementFromMtn(String message) {
-  final facts = _readSentToMomo(message) ?? _readSentToBank(message);
+  final facts =
+      _readSentToMomo(message) ??
+      _readSentToBank(message) ??
+      _readPaidMerchant(message);
   if (facts == null) return null;
   return MoneyMovement(
     isOutgoing: true,
@@ -186,7 +199,28 @@ RailMessage? _readReachedOwnBank(String message) {
 RailMessage? readMtnMessage(String message) =>
     _readSentToMomo(message) ??
     _readSentToBank(message) ??
+    _readPaidMerchant(message) ??
     _readReachedOwnBank(message);
+
+RailMessage? _readPaidMerchant(String message) {
+  final match = _paidMerchant.firstMatch(message);
+  if (match == null) return null;
+  final amount = _wholeFrancs(match.group(2)!);
+  final fee = _wholeFrancs(match.group(7)!);
+  final occurredAt = DateTime.tryParse(
+    '${match.group(5)}T${match.group(6)}+02:00',
+  );
+  if (amount == null || fee == null || occurredAt == null) return null;
+  return RailMessage(
+    state: ProviderState.completed,
+    amountMinor: amount,
+    recipientName: match.group(3),
+    destinationIdentifier: match.group(4),
+    occurredAt: occurredAt,
+    feeMinor: fee,
+    providerReference: 'mtn-${match.group(1)}',
+  );
+}
 
 RailMessage? _readSentToBank(String message) {
   final match = _sentToBank.firstMatch(message);

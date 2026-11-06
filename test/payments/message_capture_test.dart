@@ -355,6 +355,33 @@ void main() {
     });
   });
 
+  group('a merchant paid outside Ranga', () {
+    const paid =
+        'TxId:50000000002*S*Your payment of 4,800 RWF to TEST SHOP Limited '
+        '1234567 was completed at 2026-11-06 15:37:47.  Balance: 27,390 RWF. '
+        'Fee 0 RWF.*EN#.';
+
+    test('comes off the wallet, with the merchant\'s name and code', () {
+      final wallet = addWallet();
+
+      expect(payments.receiveMessage(paid), MessageResult.recorded);
+
+      expect(ledger.balanceOf(wallet), 50000 - 4800);
+      final item = ledger.activities().first;
+      expect(item.counterpartyName, 'TEST SHOP Limited');
+      expect(item.evidence, TransactionEvidence.confirmedByMessage);
+    });
+
+    test('reading it again doesn\'t count it twice', () {
+      final wallet = addWallet();
+
+      payments.receiveMessage(paid);
+      expect(payments.receiveMessage(paid), MessageResult.duplicate);
+
+      expect(ledger.balanceOf(wallet), 50000 - 4800);
+    });
+  });
+
   group('money sent outside Ranga', () {
     test('comes off the wallet with its fee, and who it went to', () {
       final wallet = addWallet();
