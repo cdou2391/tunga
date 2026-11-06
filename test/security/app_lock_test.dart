@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/app/settings_screen.dart';
+import 'package:ranga/profile/profile_screen.dart';
 import 'package:ranga/security/app_lock.dart';
 import 'package:ranga/security/app_lock_gate.dart';
 import 'package:ranga/theme/app_theme.dart';
@@ -246,7 +246,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: buildRangaTheme(),
-          home: SettingsScreen(
+          home: ProfileScreen(
             appLock: appLock,
             appTheme: AppTheme(store: FakeAppThemeStore()),
           ),

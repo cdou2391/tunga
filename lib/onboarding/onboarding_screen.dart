@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../accounts/account_labels.dart';
+import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../profile/user_profile.dart';
 import '../security/app_lock.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/ranga_wordmark.dart';
@@ -39,12 +41,14 @@ class OnboardingGate extends StatefulWidget {
     required this.ledger,
     required this.appLock,
     required this.store,
+    this.profileStore = const SecureProfileStore(),
     required this.child,
   });
 
   final Ledger ledger;
   final AppLock appLock;
   final OnboardingStore store;
+  final ProfileStore profileStore;
   final Widget child;
 
   @override
@@ -89,6 +93,7 @@ class _OnboardingGateState extends State<OnboardingGate> {
       false => OnboardingScreen(
         ledger: widget.ledger,
         appLock: widget.appLock,
+        profileStore: widget.profileStore,
         onFinished: _finish,
       ),
     };
@@ -103,11 +108,13 @@ class OnboardingScreen extends StatefulWidget {
     required this.ledger,
     required this.appLock,
     required this.onFinished,
+    this.profileStore = const SecureProfileStore(),
   });
 
   final Ledger ledger;
   final AppLock appLock;
   final VoidCallback onFinished;
+  final ProfileStore profileStore;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -132,6 +139,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           )
         : _AccountStep(
             ledger: widget.ledger,
+            profileStore: widget.profileStore,
             onFinished: () => setState(() => _isOnFingerprint = true),
           );
   }
@@ -252,9 +260,14 @@ class _WelcomeRow extends StatelessWidget {
 }
 
 class _AccountStep extends StatefulWidget {
-  const _AccountStep({required this.ledger, required this.onFinished});
+  const _AccountStep({
+    required this.ledger,
+    required this.profileStore,
+    required this.onFinished,
+  });
 
   final Ledger ledger;
+  final ProfileStore profileStore;
   final VoidCallback onFinished;
 
   @override
@@ -265,12 +278,16 @@ class _AccountStepState extends State<_AccountStep> {
   static const String _currency = 'RWF';
 
   final _formKey = GlobalKey<FormState>();
+  final _ownerName = TextEditingController();
+  final _phone = TextEditingController();
   final _name = TextEditingController(text: 'MoMo');
   final _balance = TextEditingController();
   bool _saving = false;
 
   @override
   void dispose() {
+    _ownerName.dispose();
+    _phone.dispose();
     _name.dispose();
     _balance.dispose();
     super.dispose();
@@ -279,6 +296,7 @@ class _AccountStepState extends State<_AccountStep> {
   void _add() {
     if (_saving || !_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
+    final phone = normalizeRwandaPhone(_phone.text.trim())!;
     try {
       widget.ledger.createAccount(
         name: _name.text,
@@ -286,13 +304,27 @@ class _AccountStepState extends State<_AccountStep> {
         currency: _currency,
         institution: supportedPaymentProvider,
         fundingProvider: supportedPaymentProvider,
+        maskedIdentifier: phone.substring(phone.length - 4),
         openingBalanceMinor: parseAmount(_balance.text, _currency)!,
       );
+      _saveProfile(phone);
       widget.onFinished();
     } on LedgerException catch (error) {
       setState(() => _saving = false);
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  /// The account is what matters here. The name can be added again in Profile,
+  /// so a failure to save it doesn't stand in the way.
+  Future<void> _saveProfile(String phone) async {
+    try {
+      await widget.profileStore.save(
+        UserProfile(name: _ownerName.text.trim(), phone: phone),
+      );
+    } on Exception {
+      // See above.
     }
   }
 
@@ -308,6 +340,29 @@ class _AccountStepState extends State<_AccountStep> {
         key: _formKey,
         child: Column(
           children: [
+            TextFormField(
+              controller: _ownerName,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(labelText: 'Your name'),
+              validator: (value) =>
+                  (value ?? '').trim().isEmpty ? 'Enter your name.' : null,
+            ),
+            gap,
+            TextFormField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(labelText: 'MoMo number'),
+              validator: (value) {
+                final phone = normalizeRwandaPhone((value ?? '').trim());
+                return phone != null &&
+                        providerForPhone(phone) == supportedPaymentProvider
+                    ? null
+                    : 'Enter your MTN number, such as 0788 123 456.';
+              },
+            ),
+            gap,
             TextFormField(
               controller: _name,
               textCapitalization: TextCapitalization.words,

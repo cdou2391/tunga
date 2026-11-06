@@ -1,0 +1,357 @@
+import 'package:flutter/material.dart';
+
+import '../beneficiaries/beneficiary_types.dart';
+import '../payments/provider_messages.dart';
+import '../security/app_lock.dart';
+import '../theme/app_theme.dart';
+import '../theme/ranga_theme.dart';
+import '../widgets/person_avatar.dart';
+import 'user_profile.dart';
+
+/// Who's using the app, and how the app behaves for them.
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({
+    super.key,
+    required this.appLock,
+    required this.appTheme,
+    this.messages = const AndroidProviderMessages(),
+    this.profileStore = const SecureProfileStore(),
+  });
+
+  final AppLock appLock;
+  final AppTheme appTheme;
+  final ProviderMessages messages;
+  final ProfileStore profileStore;
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen>
+    with WidgetsBindingObserver {
+  bool _isChanging = false;
+  bool _readsMessages = false;
+  UserProfile? _profile;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _loadMessageAccess();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    UserProfile? profile;
+    try {
+      profile = await widget.profileStore.read();
+    } on Exception {
+      // It shows as not added yet, and saving it again puts it right.
+    }
+    if (mounted) setState(() => _profile = profile);
+  }
+
+  Future<void> _edit() async {
+    final saved = await Navigator.of(context).push<UserProfile>(
+      MaterialPageRoute(
+        builder: (_) =>
+            EditProfileScreen(store: widget.profileStore, profile: _profile),
+      ),
+    );
+    if (saved != null && mounted) setState(() => _profile = saved);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// The choice is made in the phone's settings, so it's read on coming back.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _loadMessageAccess();
+  }
+
+  Future<void> _loadMessageAccess() async {
+    bool isEnabled;
+    try {
+      isEnabled = await widget.messages.isEnabled();
+    } on Exception {
+      isEnabled = false;
+    }
+    if (mounted) setState(() => _readsMessages = isEnabled);
+  }
+
+  /// Android only lets the person change this in its own settings. Turning it
+  /// on says first what it gives Ranga.
+  Future<void> _changeMessageAccess(bool enable) async {
+    if (enable) {
+      final agreed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Read MTN and BK messages?'),
+          content: const Text(
+            'Ranga will read MTN\'s and BK\'s messages about money from your '
+            'notifications, to confirm payments and update your balances. It '
+            'ignores everything else, and nothing leaves your phone.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Not now'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      );
+      if (agreed != true) return;
+    }
+    try {
+      await widget.messages.openSettings();
+    } on Exception {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Couldn\'t open your phone\'s settings.')),
+      );
+    }
+  }
+
+  Future<void> _change(bool enabled) async {
+    if (_isChanging) return;
+    setState(() => _isChanging = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await widget.appLock.setEnabled(enabled);
+    final message = switch (result) {
+      AppLockChange.noFingerprint =>
+        'Add a fingerprint in your phone\'s settings first.',
+      AppLockChange.notSaved => 'Couldn\'t save that. Try again.',
+      AppLockChange.changed || AppLockChange.refused => null,
+    };
+    if (message != null) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
+    if (mounted) setState(() => _isChanging = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          'Profile',
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(RangaSpacing.screen),
+          children: [
+            _ProfileCard(profile: _profile, onEdit: _edit),
+            const SizedBox(height: RangaSpacing.screen),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: ListenableBuilder(
+                listenable: Listenable.merge([widget.appLock, widget.appTheme]),
+                builder: (context, _) => Column(
+                  children: [
+                    SwitchListTile(
+                      secondary: Icon(
+                        Icons.fingerprint,
+                        color: RangaColors.primary,
+                      ),
+                      title: const Text('Fingerprint'),
+                      value: widget.appLock.isEnabled,
+                      onChanged: _isChanging ? null : _change,
+                    ),
+                    const Divider(),
+                    SwitchListTile(
+                      secondary: Icon(
+                        Icons.dark_mode_outlined,
+                        color: RangaColors.primary,
+                      ),
+                      title: const Text('Dark mode'),
+                      value: widget.appTheme.isDark,
+                      onChanged: widget.appTheme.setDark,
+                    ),
+                    const Divider(),
+                    SwitchListTile(
+                      secondary: Icon(
+                        Icons.sms_outlined,
+                        color: RangaColors.primary,
+                      ),
+                      title: const Text('Read MTN and BK messages'),
+                      value: _readsMessages,
+                      onChanged: _changeMessageAccess,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({required this.profile, required this.onEdit});
+
+  final UserProfile? profile;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final saved = profile;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onEdit,
+        child: Padding(
+          padding: const EdgeInsets.all(RangaSpacing.screen),
+          child: Row(
+            children: [
+              if (saved == null)
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: RangaColors.iconTint,
+                  child: Icon(Icons.person_outline, color: RangaColors.primary),
+                )
+              else
+                PersonAvatar(name: saved.name, radius: 28),
+              const SizedBox(width: RangaSpacing.screen),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      saved?.name ?? 'Add your name',
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (saved != null)
+                      Text(
+                        formatDestination(saved.phone),
+                        style: text.bodyMedium?.copyWith(
+                          color: RangaColors.secondaryText,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: onEdit,
+                tooltip: 'Edit profile',
+                color: RangaColors.primary,
+                icon: const Icon(Icons.edit_outlined),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Changes the name and number, and returns what was saved.
+class EditProfileScreen extends StatefulWidget {
+  const EditProfileScreen({super.key, required this.store, this.profile});
+
+  final ProfileStore store;
+  final UserProfile? profile;
+
+  @override
+  State<EditProfileScreen> createState() => _EditProfileScreenState();
+}
+
+class _EditProfileScreenState extends State<EditProfileScreen> {
+  final _formKey = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: widget.profile?.name);
+  late final _phone = TextEditingController(
+    // As it's normally typed, rather than as it's stored.
+    text: widget.profile == null
+        ? null
+        : '0${widget.profile!.phone.substring(3)}',
+  );
+  bool _isSaving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_isSaving || !_formKey.currentState!.validate()) return;
+    setState(() => _isSaving = true);
+    final profile = UserProfile(
+      name: _name.text.trim(),
+      phone: normalizeRwandaPhone(_phone.text.trim())!,
+    );
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await widget.store.save(profile);
+      navigator.pop(profile);
+    } on Exception {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Couldn\'t save that. Try again.')),
+      );
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.profile == null ? 'Add your details' : 'Edit profile',
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ),
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(RangaSpacing.screen),
+            children: [
+              TextFormField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(labelText: 'Your name'),
+                validator: (value) =>
+                    (value ?? '').trim().isEmpty ? 'Enter your name.' : null,
+              ),
+              const SizedBox(height: RangaSpacing.screen),
+              TextFormField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Phone number'),
+                validator: (value) =>
+                    normalizeRwandaPhone((value ?? '').trim()) == null
+                    ? 'Enter a Rwandan mobile number, such as 0788 123 456.'
+                    : null,
+              ),
+              const SizedBox(height: RangaSpacing.screen),
+              FilledButton(
+                onPressed: _isSaving ? null : _save,
+                child: const Text('Save'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

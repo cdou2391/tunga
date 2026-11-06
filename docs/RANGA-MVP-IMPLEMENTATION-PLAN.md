@@ -519,7 +519,7 @@ Unconfirmed initiation shall **never** automatically become a completed ledger m
 - Beneficiaries.
 - Categories.
 - Data export.
-- Settings.
+- Profile, with the settings.
 
 ### 9.6 Navigation
 

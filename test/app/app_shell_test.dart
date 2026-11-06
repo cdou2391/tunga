@@ -567,14 +567,15 @@ void main() {
     expect(bell.onPressed, isNull);
   });
 
-  testWidgets('the profile button opens More', (tester) async {
+  testWidgets('the profile button opens Profile', (tester) async {
     await pump(tester);
     await openTab(tester, 'Home');
 
     await tester.tap(find.byTooltip('Profile'));
     await tester.pumpAndSettle();
 
-    expect(selectedTab(tester), 4);
+    expect(find.text('Fingerprint'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
   });
 
   testWidgets('Insights is a placeholder with no made-up numbers', (
@@ -589,13 +590,13 @@ void main() {
     expect(find.textContaining('RWF'), findsNothing);
   });
 
-  testWidgets('More opens Settings, with the fingerprint switch', (
+  testWidgets('More opens Profile, with the fingerprint switch', (
     tester,
   ) async {
     await pump(tester);
     await openTab(tester, 'More');
 
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
 
     expect(find.text('Fingerprint'), findsOneWidget);

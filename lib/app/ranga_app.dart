@@ -10,6 +10,7 @@ import '../payments/payment_orchestrator.dart';
 import '../payments/payment_rail.dart';
 import '../payments/provider_messages.dart';
 import '../payments/rails/ussd_rail.dart';
+import '../profile/user_profile.dart';
 import '../security/app_lock.dart';
 import '../security/app_lock_gate.dart';
 import '../theme/app_theme.dart';
@@ -27,6 +28,7 @@ class RangaApp extends StatefulWidget {
     this.splashMinimum = const Duration(milliseconds: 1200),
     this.appTheme,
     this.messages = const AndroidProviderMessages(),
+    this.profileStore = const SecureProfileStore(),
   });
 
   /// How the database is opened. Tests can provide their own.
@@ -46,6 +48,9 @@ class RangaApp extends StatefulWidget {
 
   /// Providers' messages. Tests can provide their own.
   final ProviderMessages messages;
+
+  /// Keeps the person's name and number. Tests can provide their own.
+  final ProfileStore profileStore;
 
   @override
   State<RangaApp> createState() => _RangaAppState();
@@ -126,11 +131,13 @@ class _RangaAppState extends State<RangaApp> {
             ledger: ledger,
             appLock: _appLock,
             store: widget.onboardingStore,
+            profileStore: widget.profileStore,
             child: AppShell(
               ledger: ledger,
               payments: payments,
               appLock: _appLock,
               appTheme: _appTheme,
+              profileStore: widget.profileStore,
             ),
           );
         },

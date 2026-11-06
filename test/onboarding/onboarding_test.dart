@@ -7,6 +7,7 @@ import 'package:ranga/security/app_lock.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 
 import '../support/fake_app_lock.dart';
+import '../support/fake_profile_store.dart';
 import '../support/test_database.dart';
 
 class FakeOnboardingStore implements OnboardingStore {
@@ -33,6 +34,7 @@ void main() {
   late FakeAppLockStore lockStore;
   late AppLock appLock;
   late FakeOnboardingStore store;
+  late FakeProfileStore profiles;
 
   setUp(() {
     database = TestDatabase();
@@ -41,6 +43,7 @@ void main() {
     lockStore = FakeAppLockStore();
     appLock = AppLock(auth: auth, store: lockStore);
     store = FakeOnboardingStore();
+    profiles = FakeProfileStore();
   });
 
   tearDown(() => database.dispose());
@@ -63,6 +66,7 @@ void main() {
             ledger: ledger,
             appLock: appLock,
             store: store,
+            profileStore: profiles,
             child: const Text('The app'),
           ),
         ),
@@ -83,6 +87,11 @@ void main() {
   }
 
   Finder field(String label) => find.widgetWithText(TextFormField, label);
+
+  Future<void> enterDetails(WidgetTester tester) async {
+    await tester.enterText(field('Your name'), 'Test Person');
+    await tester.enterText(field('MoMo number'), '0788 123 456');
+  }
 
   Future<void> tap(WidgetTester tester, String label) async {
     await tester.scrollUntilVisible(
@@ -139,6 +148,7 @@ void main() {
   ) async {
     await pump(tester);
 
+    await enterDetails(tester);
     await tester.enterText(field('Balance'), '42,000');
     await tap(tester, 'Add account');
 
@@ -158,6 +168,60 @@ void main() {
     expect(lockStore.enabled, isTrue);
     expect(find.text('The app'), findsOneWidget);
     expect(store.done, isTrue);
+  });
+
+  testWidgets('adding the account saves your name and number', (tester) async {
+    await pump(tester);
+
+    await enterDetails(tester);
+    await tester.enterText(field('Balance'), '1000');
+    await tap(tester, 'Add account');
+
+    expect(profiles.profile!.name, 'Test Person');
+    expect(profiles.profile!.phone, '250788123456');
+    expect(ledger.accounts().single.maskedIdentifier, '3456');
+    expect(find.text('Secure Ranga'), findsOneWidget);
+  });
+
+  testWidgets('your name and an MTN number are needed', (tester) async {
+    await pump(tester);
+
+    await tester.enterText(field('Balance'), '1000');
+    await tap(tester, 'Add account');
+    expect(find.text('Enter your name.'), findsOneWidget);
+    expect(
+      find.text('Enter your MTN number, such as 0788 123 456.'),
+      findsOneWidget,
+    );
+    expect(ledger.accounts(), isEmpty);
+
+    await tester.enterText(field('Your name'), 'Test Person');
+    await tester.enterText(field('MoMo number'), '0728123456');
+    await tap(tester, 'Add account');
+    expect(ledger.accounts(), isEmpty);
+    expect(profiles.profile, isNull);
+  });
+
+  testWidgets('skipping saves no profile', (tester) async {
+    await pump(tester);
+
+    await tap(tester, 'Skip for now');
+
+    expect(profiles.profile, isNull);
+  });
+
+  testWidgets('a problem saving your name doesn\'t stand in the way', (
+    tester,
+  ) async {
+    profiles.failsToSave = true;
+    await pump(tester);
+
+    await enterDetails(tester);
+    await tester.enterText(field('Balance'), '1000');
+    await tap(tester, 'Add account');
+
+    expect(ledger.accounts(), hasLength(1));
+    expect(find.text('Secure Ranga'), findsOneWidget);
   });
 
   testWidgets('both steps can be skipped', (tester) async {
@@ -191,6 +255,7 @@ void main() {
   testWidgets('a balance of zero is fine', (tester) async {
     await pump(tester);
 
+    await enterDetails(tester);
     await tester.enterText(field('Balance'), '0');
     await tap(tester, 'Add account');
 
@@ -200,6 +265,7 @@ void main() {
   testWidgets('a balance can\'t be negative', (tester) async {
     await pump(tester);
 
+    await enterDetails(tester);
     await tester.enterText(field('Balance'), '-5');
     await tap(tester, 'Add account');
 

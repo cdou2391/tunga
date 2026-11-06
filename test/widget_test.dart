@@ -37,7 +37,7 @@ void main() {
     expect(find.text('Add your first account'), findsOneWidget);
   });
 
-  testWidgets('Settings switches dark mode and stays on the same screen', (
+  testWidgets('Profile switches dark mode and stays on the same screen', (
     tester,
   ) async {
     final database = TestDatabase();
@@ -65,7 +65,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
 
     Color iconColor() =>

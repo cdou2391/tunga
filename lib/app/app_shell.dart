@@ -4,6 +4,8 @@ import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/send_money_screen.dart';
+import '../profile/profile_screen.dart';
+import '../profile/user_profile.dart';
 import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
 import '../transactions/activities_screen.dart';
@@ -23,6 +25,7 @@ class AppShell extends StatefulWidget {
     required this.appLock,
     required this.appTheme,
     this.privacyStore = const SecureBalancePrivacyStore(),
+    this.profileStore = const SecureProfileStore(),
   });
 
   final Ledger ledger;
@@ -32,6 +35,7 @@ class AppShell extends StatefulWidget {
 
   /// Remembers whether Home hides balances. Tests can provide their own.
   final BalancePrivacyStore privacyStore;
+  final ProfileStore profileStore;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -41,7 +45,6 @@ class _AppShellState extends State<AppShell> {
   static const int _homeIndex = 0;
   static const int _payIndex = 1;
   static const int _activitiesIndex = 3;
-  static const int _moreIndex = 4;
 
   int _index = _homeIndex;
 
@@ -104,7 +107,15 @@ class _AppShellState extends State<AppShell> {
               onSendMoney: _openPay,
               onSendTo: (beneficiary) => _openPay(beneficiary: beneficiary),
               onPay: () => _openPay(isPaying: true),
-              onProfile: () => _select(_moreIndex),
+              onProfile: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => ProfileScreen(
+                    appLock: widget.appLock,
+                    appTheme: widget.appTheme,
+                    profileStore: widget.profileStore,
+                  ),
+                ),
+              ),
               onViewActivities: () => _select(_activitiesIndex),
               privacyStore: widget.privacyStore,
               refreshCount: _refreshCount,
@@ -133,6 +144,7 @@ class _AppShellState extends State<AppShell> {
               payments: widget.payments,
               appLock: widget.appLock,
               appTheme: widget.appTheme,
+              profileStore: widget.profileStore,
             ),
           ],
         ),

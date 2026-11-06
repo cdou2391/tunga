@@ -4,10 +4,11 @@ import '../accounts/accounts_screen.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
+import '../profile/profile_screen.dart';
+import '../profile/user_profile.dart';
 import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
 import '../theme/ranga_theme.dart';
-import 'settings_screen.dart';
 
 /// The directory of secondary features.
 class MoreScreen extends StatelessWidget {
@@ -17,12 +18,14 @@ class MoreScreen extends StatelessWidget {
     required this.payments,
     required this.appLock,
     required this.appTheme,
+    this.profileStore = const SecureProfileStore(),
   });
 
   final Ledger ledger;
   final PaymentOrchestrator payments;
   final AppLock appLock;
   final AppTheme appTheme;
+  final ProfileStore profileStore;
 
   @override
   Widget build(BuildContext context) {
@@ -75,16 +78,17 @@ class MoreScreen extends StatelessWidget {
                   const Divider(),
                   ListTile(
                     leading: Icon(
-                      Icons.settings_outlined,
+                      Icons.person_outline,
                       color: RangaColors.primary,
                     ),
-                    title: const Text('Settings'),
+                    title: const Text('Profile'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push<void>(
                       MaterialPageRoute(
-                        builder: (_) => SettingsScreen(
+                        builder: (_) => ProfileScreen(
                           appLock: appLock,
                           appTheme: appTheme,
+                          profileStore: profileStore,
                         ),
                       ),
                     ),
