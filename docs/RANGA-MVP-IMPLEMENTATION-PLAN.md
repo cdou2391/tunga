@@ -526,7 +526,7 @@ Long-term approved structure: **Home | Pay | Insights | Activities | More**, wit
 
 **MVP recommendation:** Use four active destinations: **Home | Pay | Activities | More**. Introduce Insights as the fifth tab upon release of actual analytics; alternatively show an explicitly unavailable placeholder if five tabs must be retained from MVP. Never present empty/fictional analytics as functional. **Decided:** four tabs for MVP.
 
-**Decided later:** the bar has five tabs, with Insights as an explicitly unavailable placeholder, and the app opens on Pay. Accounts are on Home and in More.
+**Decided later:** the bar has five tabs, with Insights as an explicitly unavailable placeholder, and the app opens on Home. Accounts are on Home and in More.
 
 ### 9.7 Mockup
 

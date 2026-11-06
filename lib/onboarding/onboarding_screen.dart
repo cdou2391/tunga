@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../accounts/account_labels.dart';
@@ -94,8 +95,8 @@ class _OnboardingGateState extends State<OnboardingGate> {
   }
 }
 
-/// First-time setup: add a MoMo account, then turn on the fingerprint. Either
-/// can be skipped, and both can be done later.
+/// First-time setup: a welcome, then add a MoMo account, then turn on the
+/// fingerprint. Either step can be skipped, and both can be done later.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
     super.key,
@@ -113,10 +114,17 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
+  bool _isWelcomed = false;
   bool _isOnFingerprint = false;
 
   @override
   Widget build(BuildContext context) {
+    if (!_isWelcomed) {
+      return _WelcomeScreen(
+        onGetStarted: () => setState(() => _isWelcomed = true),
+        onAlreadyUse: widget.onFinished,
+      );
+    }
     return _isOnFingerprint
         ? _FingerprintStep(
             appLock: widget.appLock,
@@ -126,6 +134,124 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ledger: widget.ledger,
             onFinished: () => setState(() => _isOnFingerprint = true),
           );
+  }
+}
+
+class _WelcomeScreen extends StatelessWidget {
+  const _WelcomeScreen({
+    required this.onGetStarted,
+    required this.onAlreadyUse,
+  });
+
+  final VoidCallback onGetStarted;
+  final VoidCallback onAlreadyUse;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(RangaSpacing.screen),
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SvgPicture.asset(
+                'assets/brand/ranga-wordmark.svg',
+                height: 30,
+                semanticsLabel: 'Ranga',
+              ),
+            ),
+            const SizedBox(height: RangaSpacing.base),
+            Image.asset(
+              'assets/images/welcome.png',
+              height: 190,
+              excludeFromSemantics: true,
+            ),
+            const SizedBox(height: RangaSpacing.base),
+            Text(
+              'Move money. Stay in control.',
+              style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: RangaSpacing.base),
+            Text(
+              'Send payments, track accounts, and keep your finances in one '
+              'place.',
+              style: text.bodyMedium?.copyWith(
+                color: RangaColors.secondaryText,
+              ),
+            ),
+            const SizedBox(height: RangaSpacing.screen),
+            const _WelcomeRow(
+              icon: Icons.send_outlined,
+              label: 'Quick payments',
+            ),
+            const _WelcomeRow(
+              icon: Icons.account_balance_wallet_outlined,
+              label: 'Track accounts',
+            ),
+            const _WelcomeRow(
+              icon: Icons.schedule,
+              label: 'Clear activity history',
+            ),
+            const SizedBox(height: RangaSpacing.base),
+            FilledButton(
+              onPressed: onGetStarted,
+              child: const Text('Get started'),
+            ),
+            const SizedBox(height: RangaSpacing.base),
+            OutlinedButton(
+              onPressed: onAlreadyUse,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: RangaColors.primary,
+                side: const BorderSide(color: RangaColors.primary),
+              ),
+              child: const Text('I already use Ranga'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WelcomeRow extends StatelessWidget {
+  const _WelcomeRow({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: RangaSpacing.base),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(RangaSpacing.base + 2),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: RangaColors.iconTint,
+                  borderRadius: BorderRadius.circular(RangaSpacing.base + 2),
+                ),
+                child: Icon(icon, size: 20, color: RangaColors.primary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

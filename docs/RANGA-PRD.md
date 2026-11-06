@@ -187,7 +187,7 @@ The long-term mobile application shall provide five primary navigation destinati
 
 The **More** tab shall use an upward-pointing arrow icon, consistent with the approved design direction. Navigation icons shall always have visible labels.
 
-**MVP navigation:** Insights will be implemented after MVP. Until then, its tab says plainly that it's coming, rather than acting as a misleading dashboard. The app opens on Pay.
+**MVP navigation:** Insights will be implemented after MVP. Until then, its tab says plainly that it's coming, rather than acting as a misleading dashboard. The app opens on Home.
 
 ### 5.2 Navigation Behavior
 
@@ -548,7 +548,7 @@ Animation communicates meaning, not decoration. Own it at the smallest appropria
 | Recipient name only | Recipient name and destination |
 | Scan QR, Pay bills, Airtime, and Add transaction as active | Pay and Add transaction are active. Scan QR and Airtime are greyed out until they work |
 | Net-worth bars and monthly change | Net worth with assets and liabilities; trends arrive with Insights |
-| Home as the payments-first dashboard | The app opens on Pay. Accounts are on Home and in More. |
+| Home as the payments-first dashboard | The app opens on Home. Accounts are on Home and in More. |
 | Gradients on the net-worth card | Solid colors |
 | Photos of recipients | Initials |
 | "/// Ranga" in the Home header | The lowercase wordmark from `assets/brand/` |
@@ -801,7 +801,7 @@ Authorized aggregation, automated categorization, sync, household views, cross-a
 | DEC-011 | Sync | Local-first, controlled |
 | DEC-012 | Fees | Verified estimates; otherwise disclose uncertainty |
 | DEC-013 | Payment connectivity | Licensed PSP/bank partners after legal review |
-| DEC-014 | MVP navigation | **Decided:** five tabs, Home, Pay, Insights, Activities, and More. The app opens on Pay. Insights says plainly that it's coming until it's built. |
+| DEC-014 | MVP navigation | **Decided:** five tabs, Home, Pay, Insights, Activities, and More. The app opens on Home. Insights says plainly that it's coming until it's built. |
 | DEC-015 | Codebase | **Decided:** standalone; Menya is a reference only |
 | DEC-016 | Ledger model | **Decided:** double-entry; beneficiaries are not ledger accounts |
 | DEC-017 | Matched provider message | **Decided:** posts the payment, labeled *Confirmed by message* |
@@ -820,7 +820,8 @@ Authorized aggregation, automated categorization, sync, household views, cross-a
 | DEC-030 | Merchant payments | **Decided:** the Pay screen offers Send money and Pay. Pay has a Merchant option, which pays a typed or saved MTN merchant code through `*182*8*1*`, code then amount. MTN's fee table doesn't cover merchants, so the fee stays unknown. |
 | DEC-031 | Provider logos | **Decided:** providers show their logo in a rounded white frame in the Provider choices, on accounts, and on beneficiary details. A provider without a logo keeps its icon. Bank, savings and card accounts choose from the listed banks or Other. The logos need trademark clearance before launch. |
 | DEC-032 | Paying from other accounts | **Decided:** Pay lists every active account under From account. Choosing one Ranga can't pay from blocks the rest of the screen and says support is coming. Pay starts on an account that can pay. |
-| DEC-033 | First-time setup | **Decided:** the first open asks for an MTN MoMo account, then to turn on the fingerprint. Either can be skipped. It shows once, and never to someone who already has accounts. |
+| DEC-033 | First-time setup | **Decided:** the first open asks for an MTN MoMo account, then to turn on the fingerprint. Either can be skipped. It shows once, and never to someone who already has accounts. A welcome screen comes first, and "I already use Ranga" skips setup. |
+| DEC-035 | Splash screen | **Decided:** the wordmark with loading dots, for at least 1.2 seconds and until the data has opened. Android's own launch screen shows only the background, so nothing jumps. |
 | DEC-034 | Home | **Decided:** follows the newer Home mockup: net worth with assets and liabilities, a balance-hiding control, swipeable accounts, quick send, and quick actions. Planned payments come later. Scan QR, Airtime, and notifications look unavailable until they work. |
 
 ---

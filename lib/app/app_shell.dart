@@ -12,7 +12,7 @@ import 'placeholder_screen.dart';
 
 /// The app's main tabs, with the bottom navigation bar.
 ///
-/// Each tab keeps its place when another is open. The app opens on Pay. Insights
+/// Each tab keeps its place when another is open. The app opens on Home. Insights
 /// is a placeholder until it's built.
 class AppShell extends StatefulWidget {
   const AppShell({
@@ -35,10 +35,11 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
+  static const int _homeIndex = 0;
   static const int _payIndex = 1;
   static const int _moreIndex = 4;
 
-  int _index = _payIndex;
+  int _index = _homeIndex;
 
   /// Goes up on every tab change, so a tab shows what other tabs changed.
   int _refreshCount = 0;
@@ -73,10 +74,10 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      // Back returns to Pay before it leaves the app.
-      canPop: _index == _payIndex,
+      // Back returns to Home before it leaves the app.
+      canPop: _index == _homeIndex,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _select(_payIndex);
+        if (!didPop) _select(_homeIndex);
       },
       child: Scaffold(
         // Each tab has its own scaffold, which makes room for the keyboard.

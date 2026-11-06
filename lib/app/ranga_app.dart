@@ -12,6 +12,7 @@ import '../security/app_lock.dart';
 import '../security/app_lock_gate.dart';
 import '../theme/ranga_theme.dart';
 import 'app_shell.dart';
+import 'splash_gate.dart';
 
 /// Opens the encrypted database, then shows the app.
 class RangaApp extends StatefulWidget {
@@ -20,6 +21,7 @@ class RangaApp extends StatefulWidget {
     this.openDatabase = openDeviceDatabase,
     this.appLock,
     this.onboardingStore = const SecureOnboardingStore(),
+    this.splashMinimum = const Duration(milliseconds: 1200),
   });
 
   /// How the database is opened. Tests can provide their own.
@@ -30,6 +32,9 @@ class RangaApp extends StatefulWidget {
 
   /// Remembers that first-time setup is finished. Tests can provide their own.
   final OnboardingStore onboardingStore;
+
+  /// The shortest time the splash screen shows.
+  final Duration splashMinimum;
 
   @override
   State<RangaApp> createState() => _RangaAppState();
@@ -48,7 +53,11 @@ class _RangaAppState extends State<RangaApp> {
       debugShowCheckedModeBanner: false,
       theme: buildRangaTheme(),
       // Above the navigator, so the lock covers every screen.
-      builder: (context, child) => AppLockGate(lock: _appLock, child: child!),
+      builder: (context, child) => SplashGate(
+        ready: _database,
+        minimum: widget.splashMinimum,
+        child: AppLockGate(lock: _appLock, child: child!),
+      ),
       home: FutureBuilder<Database>(
         future: _database,
         builder: (context, snapshot) {
@@ -56,9 +65,8 @@ class _RangaAppState extends State<RangaApp> {
             return _StartupError(error: snapshot.error!);
           }
           if (!snapshot.hasData) {
-            return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
-            );
+            // The splash screen is over this until the data has opened.
+            return const Scaffold(body: SizedBox.shrink());
           }
           final ledger = Ledger(snapshot.data!);
           return OnboardingGate(

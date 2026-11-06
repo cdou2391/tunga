@@ -9,6 +9,7 @@ import 'package:ranga/payments/payment_orchestrator.dart';
 import 'package:ranga/payments/payment_rail.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 import 'package:ranga/transactions/add_transaction_screen.dart';
+import 'package:ranga/widgets/person_avatar.dart';
 
 import '../support/fake_app_lock.dart';
 import '../support/test_database.dart';
@@ -84,7 +85,7 @@ void main() {
     openingBalanceMinor: 1000,
   );
 
-  testWidgets('shows five labelled tabs, in order, and opens on Pay', (
+  testWidgets('shows five labelled tabs, in order, and opens on Home', (
     tester,
   ) async {
     await pump(tester);
@@ -105,8 +106,8 @@ void main() {
     expect(positions, orderedEquals([...positions]..sort()));
 
     final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
-    expect(bar.selectedIndex, 1);
-    expect(find.text('Add an MTN MoMo wallet first'), findsOneWidget);
+    expect(bar.selectedIndex, 0);
+    expect(find.text('Net worth'), findsOneWidget);
   });
 
   testWidgets('Pay has no back arrow when it is the first screen', (
@@ -114,6 +115,7 @@ void main() {
   ) async {
     addWallet('MoMo');
     await pump(tester);
+    await openTab(tester, 'Pay');
 
     expect(find.byType(BackButton), findsNothing);
     expect(find.text('Continue'), findsOneWidget);
@@ -123,6 +125,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
+    await openTab(tester, 'Pay');
 
     expect(find.text('In More, under Accounts.'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
@@ -180,12 +183,87 @@ void main() {
     await openTab(tester, 'Home');
 
     expect(find.text('Savings'), findsOneWidget);
-    expect(find.text('MoMo'), findsNothing);
+    expect(find.text('Card'), findsNothing);
 
     await tester.fling(find.text('Savings'), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
 
     expect(find.text('Savings'), findsNothing);
+    expect(find.text('Card'), findsOneWidget);
+
+    await tester.fling(find.text('Card'), const Offset(300, 0), 1000);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Savings'), findsOneWidget);
+    expect(find.text('Card'), findsNothing);
+  });
+
+  testWidgets('a short drag settles back on the same account', (tester) async {
+    addWallet('MoMo');
+    addOtherAccounts();
+    await pump(tester);
+    await openTab(tester, 'Home');
+
+    await tester.timedDrag(
+      find.text('Savings'),
+      const Offset(-40, 0),
+      const Duration(seconds: 1),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Savings'), findsOneWidget);
+    expect(find.text('MoMo'), findsNothing);
+  });
+
+  testWidgets('the card coming forward moves and fades in between', (
+    tester,
+  ) async {
+    addWallet('MoMo');
+    addOtherAccounts();
+    await pump(tester);
+    await openTab(tester, 'Home');
+
+    await tester.fling(find.text('Savings'), const Offset(-60, 0), 1000);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+
+    expect(find.text('Savings'), findsOneWidget);
+    expect(tester.hasRunningAnimations, isTrue);
+
+    await tester.pumpAndSettle();
+    expect(find.text('Savings'), findsNothing);
+  });
+
+  testWidgets('with reduced motion it switches straight away', (tester) async {
+    addWallet('MoMo');
+    addOtherAccounts();
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pump(tester);
+    await openTab(tester, 'Home');
+
+    await tester.fling(find.text('Savings'), const Offset(-300, 0), 1000);
+    await tester.pump();
+
+    expect(find.text('Savings'), findsNothing);
+  });
+
+  testWidgets('tapping the top account after a swipe opens that one', (
+    tester,
+  ) async {
+    addWallet('MoMo');
+    addOtherAccounts();
+    await pump(tester);
+    await openTab(tester, 'Home');
+    await tester.fling(find.text('Savings'), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Card'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text('Card'), findsWidgets);
   });
 
   testWidgets('Home opens an account and all the accounts', (tester) async {
@@ -218,6 +296,7 @@ void main() {
 
   testWidgets('Home shows a new account straight away', (tester) async {
     await pump(tester);
+    await openTab(tester, 'Pay');
     addWallet('MoMo');
 
     await openTab(tester, 'Home');
@@ -285,7 +364,14 @@ void main() {
       greaterThanOrEqualTo(300),
     );
     expect(find.text('Eve'), findsOneWidget);
-    expect(tester.getTopRight(find.text('Add')).dx, lessThan(344));
+    // There's clear space between people, and the rest scrolls into view.
+    final gap =
+        tester.getTopLeft(find.byType(PersonAvatar).at(1)).dx -
+        tester.getTopRight(find.byType(PersonAvatar).first).dx;
+    expect(gap, greaterThanOrEqualTo(16));
+    await tester.drag(find.text('Ann'), const Offset(-200, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getTopRight(find.text('Add')).dx, lessThan(360));
   });
 
   testWidgets('quick send can add someone', (tester) async {
@@ -415,6 +501,7 @@ void main() {
 
   testWidgets('a tab shows what changed while it was closed', (tester) async {
     await pump(tester);
+    await openTab(tester, 'Pay');
     expect(find.text('Add an MTN MoMo wallet first'), findsOneWidget);
     await openTab(tester, 'Activities');
     expect(find.text('Opening balance'), findsNothing);
@@ -428,7 +515,7 @@ void main() {
     expect(find.text('Opening balance'), findsOneWidget);
   });
 
-  testWidgets('back returns to Pay before leaving the app', (tester) async {
+  testWidgets('back returns to Home before leaving the app', (tester) async {
     await pump(tester);
     await openTab(tester, 'Insights');
 
@@ -436,7 +523,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
-    expect(bar.selectedIndex, 1);
+    expect(bar.selectedIndex, 0);
     expect(find.text('Insights are coming'), findsNothing);
   });
 

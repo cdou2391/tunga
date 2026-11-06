@@ -45,7 +45,11 @@ void main() {
 
   tearDown(() => database.dispose());
 
-  Future<void> pump(WidgetTester tester, {double textScale = 1}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    double textScale = 1,
+    bool pastWelcome = true,
+  }) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -65,18 +69,64 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    if (pastWelcome &&
+        find.text('Move money. Stay in control.').evaluate().isNotEmpty) {
+      await tester.scrollUntilVisible(
+        find.text('Get started'),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Get started'));
+      await tester.pumpAndSettle();
+    }
   }
 
   Finder field(String label) => find.widgetWithText(TextFormField, label);
 
   Future<void> tap(WidgetTester tester, String label) async {
-    await tester.ensureVisible(find.text(label));
+    await tester.scrollUntilVisible(
+      find.text(label),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text(label));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the first open asks for a MoMo account', (tester) async {
+  testWidgets('the first open welcomes, with both ways in', (tester) async {
+    await pump(tester, pastWelcome: false);
+
+    expect(find.text('Move money. Stay in control.'), findsOneWidget);
+    expect(find.text('Quick payments'), findsOneWidget);
+    expect(find.text('Track accounts'), findsOneWidget);
+    expect(find.text('Clear activity history'), findsOneWidget);
+    expect(find.text('Get started'), findsOneWidget);
+    expect(find.text('I already use Ranga'), findsOneWidget);
+    expect(find.text('The app'), findsNothing);
+    expect(store.done, isFalse);
+  });
+
+  testWidgets('I already use Ranga goes straight to the app', (tester) async {
+    await pump(tester, pastWelcome: false);
+
+    await tap(tester, 'I already use Ranga');
+
+    expect(find.text('The app'), findsOneWidget);
+    expect(store.done, isTrue);
+    expect(ledger.accounts(), isEmpty);
+  });
+
+  testWidgets('the welcome fits a compact phone at large text', (tester) async {
+    await pump(tester, textScale: 2, pastWelcome: false);
+
+    expect(tester.takeException(), isNull);
+    await tap(tester, 'Get started');
+    expect(find.text('Add your MoMo account'), findsOneWidget);
+  });
+
+  testWidgets('Get started asks for a MoMo account', (tester) async {
     await pump(tester);
 
     expect(find.text('Add your MoMo account'), findsOneWidget);

@@ -17,7 +17,7 @@ class _SetupDone implements OnboardingStore {
 }
 
 void main() {
-  testWidgets('opens the database, then shows Pay', (tester) async {
+  testWidgets('opens the database, then shows Home', (tester) async {
     final database = TestDatabase();
     addTearDown(database.dispose);
 
@@ -30,8 +30,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Pay'), findsNWidgets(2));
-    expect(find.text('Add an MTN MoMo wallet first'), findsOneWidget);
+    expect(find.text('Net worth'), findsOneWidget);
+    expect(find.text('Add your first account'), findsOneWidget);
   });
 
   testWidgets('a key problem explains itself and offers no reset', (

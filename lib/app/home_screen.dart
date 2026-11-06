@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -568,7 +569,8 @@ class _NoAccounts extends StatelessWidget {
   }
 }
 
-/// The accounts as cards to swipe through, with the next ones peeking out.
+/// The accounts as a deck of cards. Swiping throws the top card aside, and the
+/// next one comes forward from behind, showing its details as it arrives.
 class _AccountCarousel extends StatefulWidget {
   const _AccountCarousel({
     required this.accounts,
@@ -584,106 +586,237 @@ class _AccountCarousel extends StatefulWidget {
   State<_AccountCarousel> createState() => _AccountCarouselState();
 }
 
-class _AccountCarouselState extends State<_AccountCarousel> {
+class _AccountCarouselState extends State<_AccountCarousel>
+    with SingleTickerProviderStateMixin {
+  /// How far each card behind sticks out past the one in front.
   static const double _peek = 12;
 
-  final _controller = PageController();
-  int _page = 0;
+  /// Cards shown behind the top one when at rest.
+  static const int _depth = 2;
+
+  static final SpringDescription _spring = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 170,
+    ratio: 0.8,
+  );
+
+  /// Which card is on top: 1.5 is halfway from the second to the third.
+  late final AnimationController _position = AnimationController.unbounded(
+    vsync: this,
+  );
+
+  int get _lastPage => widget.accounts.length - 1;
+
+  @override
+  void didUpdateWidget(_AccountCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_position.value > _lastPage) {
+      _position.stop();
+      _position.value = _lastPage.toDouble();
+    }
+  }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _position.dispose();
     super.dispose();
   }
 
-  Widget _layer(double inset, double right, Color color) => Positioned(
-    top: inset,
-    bottom: inset,
-    right: right,
-    width: 80,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
-        border: Border.all(color: RangaColors.border),
+  void _drag(DragUpdateDetails details, double cardWidth) {
+    _position.stop();
+    _position.value = (_position.value - details.primaryDelta! / cardWidth)
+        .clamp(0.0, _lastPage.toDouble());
+  }
+
+  void _release(DragEndDetails details, double cardWidth) {
+    final pagesPerSecond = -details.primaryVelocity! / cardWidth;
+    final from = _position.value;
+    // A quick flick moves on even when the card has barely moved.
+    final target = (from + pagesPerSecond * 0.2)
+        .round()
+        .clamp(from.floor(), from.ceil())
+        .clamp(0, _lastPage);
+    _settle(target, pagesPerSecond);
+  }
+
+  void _settle(int target, [double velocity = 0]) {
+    final end = target.toDouble();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _position.value = end;
+      return;
+    }
+    _position
+        .animateWith(SpringSimulation(_spring, _position.value, end, velocity))
+        .then((_) {
+          // The spring stops very close to its end, so finish exactly on it.
+          if (mounted) _position.value = end;
+        });
+  }
+
+  /// One card, placed by [distance]: how far it is from being on top. Below
+  /// zero it's on its way out, and above zero it's waiting behind.
+  Widget _card(TrackedAccount account, double distance, double cardWidth) {
+    final isLeaving = distance < 0;
+    final behind = isLeaving ? 0.0 : distance;
+    final Matrix4 transform;
+    if (isLeaving) {
+      transform = Matrix4.identity()
+        ..translateByDouble(distance * (cardWidth + _peek * 4), 0, 0, 1)
+        ..rotateZ(distance * 0.08);
+    } else {
+      final scale = 1 - 0.07 * behind;
+      transform = Matrix4.identity()
+        ..translateByDouble(_peek * behind, 0, 0, 1)
+        ..scaleByDouble(scale, scale, 1, 1);
+    }
+    final color = behind <= 1
+        ? Color.lerp(RangaColors.surface, RangaColors.peekBlue, behind)!
+        : Color.lerp(
+            RangaColors.peekBlue,
+            RangaColors.peekLilac,
+            math.min(behind - 1, 1),
+          )!;
+    // Details appear in the last part of the way forward.
+    final detail = ((1 - behind / 0.6)).clamp(0.0, 1.0);
+    final card = _AccountCard(
+      account: account,
+      isHidden: widget.isHidden,
+      color: color,
+      detail: isLeaving ? 1 : detail,
+      onTap: distance == 0 ? () => widget.onOpen(account) : null,
+    );
+    return Positioned(
+      left: 0,
+      top: 0,
+      bottom: 0,
+      width: cardWidth,
+      child: Opacity(
+        // Out on the left it fades away, and far behind it fades in.
+        opacity: isLeaving
+            ? (1 + distance).clamp(0.0, 1.0)
+            : (_depth + 1 - distance).clamp(0.0, 1.0),
+        child: Transform(
+          transform: transform,
+          alignment: isLeaving ? Alignment.center : Alignment.centerRight,
+          child: distance == 0 ? card : IgnorePointer(child: card),
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final count = widget.accounts.length;
-    final page = math.min(_page, count - 1);
-    final behind = math.min(count - 1 - page, 2);
     final scale = MediaQuery.textScalerOf(context).scale(1);
     // Fits the card's text: on one row, or stacked above large text sizes.
     final double height = scale > 1.5
         ? 40 + 60 * scale
         : 40 + math.max(48.0, 40 * scale);
-    return Column(
-      children: [
-        SizedBox(
-          height: height,
-          child: Stack(
-            children: [
-              if (behind >= 2) _layer(16, 0, RangaColors.peekLilac),
-              if (behind >= 1) _layer(8, _peek, RangaColors.peekBlue),
-              PageView.builder(
-                controller: _controller,
-                itemCount: count,
-                onPageChanged: (value) => setState(() => _page = value),
-                itemBuilder: (context, index) => Padding(
-                  padding: EdgeInsets.only(right: count > 1 ? _peek * 2 : 0),
-                  child: _AccountCard(
-                    account: widget.accounts[index],
-                    isHidden: widget.isHidden,
-                    onTap: () => widget.onOpen(widget.accounts[index]),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cardWidth =
+            constraints.maxWidth - (count > 1 ? _peek * _depth : 0);
+        return AnimatedBuilder(
+          animation: _position,
+          builder: (context, _) {
+            final position = _position.value;
+            final page = position.round();
+            final visible = <Widget>[
+              // Drawn from the back, so the top card ends up in front.
+              for (var index = count - 1; index >= 0; index--)
+                if (index - position > -1 && index - position < _depth + 1)
+                  _card(widget.accounts[index], index - position, cardWidth),
+            ];
+            return Column(
+              children: [
+                Semantics(
+                  container: true,
+                  value: '${page + 1} of $count',
+                  onScrollLeft: page < _lastPage
+                      ? () => _settle(page + 1)
+                      : null,
+                  onScrollRight: page > 0 ? () => _settle(page - 1) : null,
+                  child: GestureDetector(
+                    onHorizontalDragUpdate: count > 1
+                        ? (details) => _drag(details, cardWidth)
+                        : null,
+                    onHorizontalDragEnd: count > 1
+                        ? (details) => _release(details, cardWidth)
+                        : null,
+                    child: SizedBox(
+                      height: height,
+                      width: double.infinity,
+                      child: Stack(clipBehavior: Clip.none, children: visible),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        if (count > 1) ...[
-          const SizedBox(height: RangaSpacing.base + 4),
-          ExcludeSemantics(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var dot = 0; dot < count; dot++)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: RangaSpacing.fine,
-                    ),
-                    child: _Circle(
-                      diameter: 8,
-                      color: dot == page
-                          ? RangaColors.primary
-                          : RangaColors.border,
+                if (count > 1) ...[
+                  const SizedBox(height: RangaSpacing.base + 4),
+                  ExcludeSemantics(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var dot = 0; dot < count; dot++)
+                          _Dot(
+                            nearness: (1 - (position - dot).abs()).clamp(
+                              0.0,
+                              1.0,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
+                ],
               ],
-            ),
-          ),
-        ],
-      ],
+            );
+          },
+        );
+      },
     );
   }
+}
+
+/// A dot that stretches and darkens as its account comes to the top.
+class _Dot extends StatelessWidget {
+  const _Dot({required this.nearness});
+
+  final double nearness;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.symmetric(horizontal: RangaSpacing.fine),
+    width: 8 + 12 * nearness,
+    height: 8,
+    decoration: BoxDecoration(
+      color: Color.lerp(RangaColors.border, RangaColors.primary, nearness),
+      borderRadius: BorderRadius.circular(RangaSpacing.fine),
+    ),
+  );
 }
 
 class _AccountCard extends StatelessWidget {
   const _AccountCard({
     required this.account,
     required this.isHidden,
+    required this.color,
+    required this.detail,
     required this.onTap,
   });
 
   final TrackedAccount account;
   final bool isHidden;
-  final VoidCallback onTap;
+  final Color color;
+
+  /// How much of the card's details show, from 0 to 1.
+  final double detail;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    // A card waiting behind is only an edge, so it has nothing to read.
+    if (detail == 0) {
+      return Card(margin: EdgeInsets.zero, color: color);
+    }
     final text = Theme.of(context).textTheme;
     final subtitle = accountSubtitle(account);
     final balance = isHidden
@@ -691,6 +824,7 @@ class _AccountCard extends StatelessWidget {
         : formatMoney(account.balanceMinor, account.currency);
     return Card(
       margin: EdgeInsets.zero,
+      color: color,
       clipBehavior: Clip.antiAlias,
       child: Semantics(
         button: true,
@@ -701,48 +835,51 @@ class _AccountCard extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(RangaSpacing.screen),
             child: Center(
-              child: AmountRow(
-                details: Row(
-                  children: [
-                    AccountIcon(
-                      account: account,
-                      background: RangaColors.iconTint,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            account.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.bodySmall?.copyWith(
-                              color: RangaColors.secondaryText,
-                            ),
-                          ),
-                        ],
+              child: Opacity(
+                opacity: detail,
+                child: AmountRow(
+                  details: Row(
+                    children: [
+                      AccountIcon(
+                        account: account,
+                        background: RangaColors.iconTint,
                       ),
-                    ),
-                  ],
-                ),
-                amount: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    balance,
-                    maxLines: 1,
-                    style: text.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              account.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall?.copyWith(
+                                color: RangaColors.secondaryText,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  amount: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      balance,
+                      maxLines: 1,
+                      style: text.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                 ),
@@ -771,7 +908,7 @@ class _QuickSend extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     // Grows with the text, so a name keeps its room at large sizes.
-    final width = MediaQuery.textScalerOf(context).scale(54);
+    final width = MediaQuery.textScalerOf(context).scale(68);
     Widget circle({
       required Widget avatar,
       required String label,
