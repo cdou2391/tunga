@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../security/app_lock.dart';
+import '../theme/app_theme.dart';
 import '../theme/ranga_theme.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.appLock});
+  const SettingsScreen({
+    super.key,
+    required this.appLock,
+    required this.appTheme,
+  });
 
   final AppLock appLock;
+  final AppTheme appTheme;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -49,15 +55,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Card(
               clipBehavior: Clip.antiAlias,
               child: ListenableBuilder(
-                listenable: widget.appLock,
-                builder: (context, _) => SwitchListTile(
-                  secondary: const Icon(
-                    Icons.fingerprint,
-                    color: RangaColors.primary,
-                  ),
-                  title: const Text('Fingerprint'),
-                  value: widget.appLock.isEnabled,
-                  onChanged: _isChanging ? null : _change,
+                listenable: Listenable.merge([widget.appLock, widget.appTheme]),
+                builder: (context, _) => Column(
+                  children: [
+                    SwitchListTile(
+                      secondary: Icon(
+                        Icons.fingerprint,
+                        color: RangaColors.primary,
+                      ),
+                      title: const Text('Fingerprint'),
+                      value: widget.appLock.isEnabled,
+                      onChanged: _isChanging ? null : _change,
+                    ),
+                    const Divider(),
+                    SwitchListTile(
+                      secondary: Icon(
+                        Icons.dark_mode_outlined,
+                        color: RangaColors.primary,
+                      ),
+                      title: const Text('Dark mode'),
+                      value: widget.appTheme.isDark,
+                      onChanged: widget.appTheme.setDark,
+                    ),
+                  ],
                 ),
               ),
             ),

@@ -7,11 +7,13 @@ import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/payments/payment_orchestrator.dart';
 import 'package:ranga/payments/payment_rail.dart';
+import 'package:ranga/theme/app_theme.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 import 'package:ranga/transactions/add_transaction_screen.dart';
 import 'package:ranga/widgets/person_avatar.dart';
 
 import '../support/fake_app_lock.dart';
+import '../support/fake_app_theme.dart';
 import '../support/test_database.dart';
 
 class FakePrivacyStore implements BalancePrivacyStore {
@@ -59,6 +61,7 @@ void main() {
               const RailRegistry([]),
             ),
             appLock: unlockedAppLock(),
+            appTheme: AppTheme(store: FakeAppThemeStore()),
             privacyStore: privacyStore ?? FakePrivacyStore(),
           ),
         ),

@@ -481,6 +481,7 @@ Unconfirmed initiation shall **never** automatically become a completed ledger m
 
 - One soft white for the canvas and surfaces, no shadows, generously rounded corners, and barely visible borders.
 - Dark evergreen accents.
+- A dark mode, switched in Settings: one neutral black with no tint, flat in the same way.
 - Solid Material surfaces.
 - Minimal decorative elements.
 - No gradients/glass.

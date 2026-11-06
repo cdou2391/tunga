@@ -193,7 +193,7 @@ class _Day extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
             side: isToday && !isSelected
-                ? const BorderSide(color: RangaColors.primary)
+                ? BorderSide(color: RangaColors.primary)
                 : BorderSide.none,
           ),
           clipBehavior: Clip.antiAlias,

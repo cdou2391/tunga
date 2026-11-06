@@ -3,9 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/app/ranga_app.dart';
 import 'package:ranga/data/database/app_database.dart';
 import 'package:ranga/onboarding/onboarding_screen.dart';
+import 'package:ranga/theme/app_theme.dart';
+import 'package:ranga/theme/ranga_theme.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'support/fake_app_lock.dart';
+import 'support/fake_app_theme.dart';
 import 'support/test_database.dart';
 
 class _SetupDone implements OnboardingStore {
@@ -32,6 +35,101 @@ void main() {
 
     expect(find.text('Net worth'), findsOneWidget);
     expect(find.text('Add your first account'), findsOneWidget);
+  });
+
+  testWidgets('Settings switches dark mode and stays on the same screen', (
+    tester,
+  ) async {
+    final database = TestDatabase();
+    addTearDown(database.dispose);
+    addTearDown(() => RangaColors.use(lightPalette));
+    final store = FakeAppThemeStore();
+    final appTheme = AppTheme(store: store);
+    tester.view.physicalSize = const Size(360, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      RangaApp(
+        openDatabase: () async => database.db,
+        appLock: unlockedAppLock(),
+        onboardingStore: _SetupDone(),
+        appTheme: appTheme,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('More'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+
+    Color iconColor() =>
+        tester.widget<Icon>(find.byIcon(Icons.dark_mode_outlined)).color!;
+    Color background() => tester
+        .widget<Material>(
+          find
+              .descendant(
+                of: find.byType(Scaffold).last,
+                matching: find.byType(Material),
+              )
+              .first,
+        )
+        .color!;
+
+    expect(iconColor(), lightPalette.primary);
+    expect(background(), lightPalette.background);
+
+    await tester.tap(find.text('Dark mode'));
+    await tester.pumpAndSettle();
+
+    expect(store.dark, isTrue);
+    expect(find.text('Dark mode'), findsOneWidget);
+    expect(iconColor(), darkPalette.primary);
+    expect(background(), darkPalette.background);
+    expect(
+      Theme.of(tester.element(find.text('Dark mode'))).brightness,
+      Brightness.dark,
+    );
+
+    await tester.tap(find.text('Dark mode'));
+    await tester.pumpAndSettle();
+
+    expect(store.dark, isFalse);
+    expect(iconColor(), lightPalette.primary);
+  });
+
+  testWidgets('every tab opens in dark mode without a problem', (tester) async {
+    final database = TestDatabase();
+    addTearDown(database.dispose);
+    addTearDown(() => RangaColors.use(lightPalette));
+    final appTheme = AppTheme(store: FakeAppThemeStore()..dark = true);
+    await appTheme.load();
+
+    await tester.pumpWidget(
+      RangaApp(
+        openDatabase: () async => database.db,
+        appLock: unlockedAppLock(),
+        onboardingStore: _SetupDone(),
+        appTheme: appTheme,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    for (final label in ['Pay', 'Insights', 'Activities', 'More', 'Home']) {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text(label),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('a key problem explains itself and offers no reset', (

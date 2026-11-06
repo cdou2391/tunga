@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../accounts/account_labels.dart';
@@ -8,6 +7,7 @@ import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../security/app_lock.dart';
 import '../theme/ranga_theme.dart';
+import '../widgets/ranga_wordmark.dart';
 import '../widgets/provider_logo.dart';
 
 /// Remembers that first-time setup is finished.
@@ -156,11 +156,7 @@ class _WelcomeScreen extends StatelessWidget {
           children: [
             Align(
               alignment: Alignment.centerLeft,
-              child: SvgPicture.asset(
-                'assets/brand/ranga-wordmark.svg',
-                height: 30,
-                semanticsLabel: 'Ranga',
-              ),
+              child: RangaWordmark(height: 30),
             ),
             const SizedBox(height: RangaSpacing.base),
             Image.asset(
@@ -204,7 +200,7 @@ class _WelcomeScreen extends StatelessWidget {
               onPressed: onAlreadyUse,
               style: OutlinedButton.styleFrom(
                 foregroundColor: RangaColors.primary,
-                side: const BorderSide(color: RangaColors.primary),
+                side: BorderSide(color: RangaColors.primary),
               ),
               child: const Text('I already use Ranga'),
             ),
@@ -387,11 +383,7 @@ class _FingerprintStepState extends State<_FingerprintStep> {
   Widget build(BuildContext context) {
     return _StepPage(
       step: 2,
-      image: const Icon(
-        Icons.fingerprint,
-        size: 64,
-        color: RangaColors.primary,
-      ),
+      image: Icon(Icons.fingerprint, size: 64, color: RangaColors.primary),
       title: 'Secure Ranga',
       message: 'Use your fingerprint to open the app.',
       actionLabel: 'Turn on fingerprint',

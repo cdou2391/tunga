@@ -73,7 +73,7 @@ class _RangaDropdownFieldState<T> extends State<RangaDropdownField<T>> {
   }
 
   MenuStyle _menuStyle(double width) => MenuStyle(
-    backgroundColor: const WidgetStatePropertyAll(RangaColors.surface),
+    backgroundColor: WidgetStatePropertyAll(RangaColors.surface),
     surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
     elevation: const WidgetStatePropertyAll(0),
     padding: const WidgetStatePropertyAll(
@@ -83,7 +83,7 @@ class _RangaDropdownFieldState<T> extends State<RangaDropdownField<T>> {
     maximumSize: WidgetStatePropertyAll(Size(width, double.infinity)),
     shape: WidgetStatePropertyAll(
       RoundedRectangleBorder(
-        side: const BorderSide(color: RangaColors.border),
+        side: BorderSide(color: RangaColors.border),
         borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
       ),
     ),

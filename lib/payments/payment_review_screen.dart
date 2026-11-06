@@ -132,7 +132,7 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
                 onPressed: _sending ? null : () => Navigator.of(context).pop(),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: RangaColors.primary,
-                  side: const BorderSide(color: RangaColors.primary),
+                  side: BorderSide(color: RangaColors.primary),
                 ),
                 child: const Text('Edit details'),
               ),
@@ -216,11 +216,7 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.info_outline,
-                  size: 20,
-                  color: RangaColors.primary,
-                ),
+                Icon(Icons.info_outline, size: 20, color: RangaColors.primary),
                 const SizedBox(width: RangaSpacing.base),
                 Expanded(
                   child: Text(

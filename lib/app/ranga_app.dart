@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../data/database/app_database.dart';
@@ -10,6 +11,7 @@ import '../payments/payment_rail.dart';
 import '../payments/rails/ussd_rail.dart';
 import '../security/app_lock.dart';
 import '../security/app_lock_gate.dart';
+import '../theme/app_theme.dart';
 import '../theme/ranga_theme.dart';
 import 'app_shell.dart';
 import 'splash_gate.dart';
@@ -22,6 +24,7 @@ class RangaApp extends StatefulWidget {
     this.appLock,
     this.onboardingStore = const SecureOnboardingStore(),
     this.splashMinimum = const Duration(milliseconds: 1200),
+    this.appTheme,
   });
 
   /// How the database is opened. Tests can provide their own.
@@ -36,6 +39,9 @@ class RangaApp extends StatefulWidget {
   /// The shortest time the splash screen shows.
   final Duration splashMinimum;
 
+  /// Light or dark, already loaded. Tests can provide their own.
+  final AppTheme? appTheme;
+
   @override
   State<RangaApp> createState() => _RangaAppState();
 }
@@ -45,6 +51,32 @@ class _RangaAppState extends State<RangaApp> {
   late final AppLock _appLock =
       widget.appLock ??
       AppLock(auth: LocalDeviceAuth(), store: const SecureAppLockStore());
+  late final AppTheme _appTheme = widget.appTheme ?? AppTheme();
+
+  @override
+  void initState() {
+    super.initState();
+    _appTheme.addListener(_rebuildEverything);
+  }
+
+  @override
+  void dispose() {
+    _appTheme.removeListener(_rebuildEverything);
+    super.dispose();
+  }
+
+  /// Colors are read while building, so everything on screen has to build again.
+  /// Rebuilding in place keeps every screen and what's been typed.
+  void _rebuildEverything() {
+    if (!mounted) return;
+    void rebuild(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(rebuild);
+    }
+
+    (context as Element).visitChildren(rebuild);
+    setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,11 +84,16 @@ class _RangaAppState extends State<RangaApp> {
       title: 'Ranga',
       debugShowCheckedModeBanner: false,
       theme: buildRangaTheme(),
+      // Colors change all at once, so the theme shouldn't fade behind them.
+      themeAnimationDuration: Duration.zero,
       // Above the navigator, so the lock covers every screen.
-      builder: (context, child) => SplashGate(
-        ready: _database,
-        minimum: widget.splashMinimum,
-        child: AppLockGate(lock: _appLock, child: child!),
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: rangaOverlayStyle(),
+        child: SplashGate(
+          ready: _database,
+          minimum: widget.splashMinimum,
+          child: AppLockGate(lock: _appLock, child: child!),
+        ),
       ),
       home: FutureBuilder<Database>(
         future: _database,
@@ -81,6 +118,7 @@ class _RangaAppState extends State<RangaApp> {
                 const RailRegistry([UssdRail(AndroidUssdDialer())]),
               ),
               appLock: _appLock,
+              appTheme: _appTheme,
             ),
           );
         },
@@ -108,11 +146,7 @@ class _StartupError extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.lock_outline,
-                  size: 48,
-                  color: RangaColors.error,
-                ),
+                Icon(Icons.lock_outline, size: 48, color: RangaColors.error),
                 const SizedBox(height: RangaSpacing.screen),
                 Text(
                   'Ranga can\'t open your data',

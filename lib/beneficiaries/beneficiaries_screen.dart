@@ -195,11 +195,7 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.people_outline,
-              size: 48,
-              color: RangaColors.primary,
-            ),
+            Icon(Icons.people_outline, size: 48, color: RangaColors.primary),
             const SizedBox(height: RangaSpacing.screen),
             Text(
               'No beneficiaries yet',

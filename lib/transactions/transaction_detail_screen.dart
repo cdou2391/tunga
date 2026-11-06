@@ -247,7 +247,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
           ),
           child: OutlinedButton.icon(
             onPressed: _editDetails,
-            icon: const Icon(Icons.edit_outlined, color: RangaColors.primary),
+            icon: Icon(Icons.edit_outlined, color: RangaColors.primary),
             label: const Text('Edit'),
           ),
         ),

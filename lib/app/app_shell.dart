@@ -5,6 +5,7 @@ import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/send_money_screen.dart';
 import '../security/app_lock.dart';
+import '../theme/app_theme.dart';
 import '../transactions/activities_screen.dart';
 import 'home_screen.dart';
 import 'more_screen.dart';
@@ -20,12 +21,14 @@ class AppShell extends StatefulWidget {
     required this.ledger,
     required this.payments,
     required this.appLock,
+    required this.appTheme,
     this.privacyStore = const SecureBalancePrivacyStore(),
   });
 
   final Ledger ledger;
   final PaymentOrchestrator payments;
   final AppLock appLock;
+  final AppTheme appTheme;
 
   /// Remembers whether Home hides balances. Tests can provide their own.
   final BalancePrivacyStore privacyStore;
@@ -118,6 +121,7 @@ class _AppShellState extends State<AppShell> {
               ledger: widget.ledger,
               payments: widget.payments,
               appLock: widget.appLock,
+              appTheme: widget.appTheme,
             ),
           ],
         ),

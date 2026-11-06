@@ -1,28 +1,132 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-/// The design values from section 13.3 of the PRD.
+/// One complete set of the app's colors.
+class RangaPalette {
+  const RangaPalette({
+    required this.isDark,
+    required this.primary,
+    required this.primaryFill,
+    required this.onPrimary,
+    required this.darkEvergreen,
+    required this.stackMiddle,
+    required this.stackBack,
+    required this.iconTint,
+    required this.peekBlue,
+    required this.peekLilac,
+    required this.background,
+    required this.text,
+    required this.secondaryText,
+    required this.positive,
+    required this.border,
+    required this.error,
+    required this.warningSurface,
+    required this.warningText,
+  });
+
+  final bool isDark;
+
+  /// For icons, links, and anything else drawn on the background.
+  final Color primary;
+
+  /// For large areas of green, with white on top.
+  final Color primaryFill;
+  final Color onPrimary;
+  final Color darkEvergreen;
+  final Color stackMiddle;
+  final Color stackBack;
+  final Color iconTint;
+  final Color peekBlue;
+  final Color peekLilac;
+  final Color background;
+  final Color text;
+  final Color secondaryText;
+  final Color positive;
+  final Color border;
+  final Color error;
+  final Color warningSurface;
+  final Color warningText;
+}
+
+const RangaPalette lightPalette = RangaPalette(
+  isDark: false,
+  primary: Color(0xFF006747),
+  primaryFill: Color(0xFF006747),
+  onPrimary: Colors.white,
+  darkEvergreen: Color(0xFF073D2C),
+  stackMiddle: Color(0xFF6FA88F),
+  stackBack: Color(0xFFB9D6C7),
+  iconTint: Color(0xFFE6F2EC),
+  peekBlue: Color(0xFFE8F0FB),
+  peekLilac: Color(0xFFF1E9F6),
+  background: Color(0xFFFAF9F6),
+  text: Color(0xFF14241D),
+  secondaryText: Color(0xFF66736B),
+  positive: Color(0xFF137B51),
+  border: Color(0xFFEFEDE8),
+  error: Color(0xFFA3312A),
+  warningSurface: Color(0xFFFBF1DC),
+  warningText: Color(0xFF6B4A0B),
+);
+
+/// A neutral black, with no tint, and green only where light mode has it.
+const RangaPalette darkPalette = RangaPalette(
+  isDark: true,
+  primary: Color(0xFF6FD0A3),
+  primaryFill: Color(0xFF006747),
+  onPrimary: Color(0xFF06291C),
+  darkEvergreen: Color(0xFF0B4F3A),
+  stackMiddle: Color(0xFF2F5A48),
+  stackBack: Color(0xFF1E3A2E),
+  iconTint: Color(0xFF232323),
+  peekBlue: Color(0xFF232323),
+  peekLilac: Color(0xFF1C1C1C),
+  background: Color(0xFF121212),
+  text: Color(0xFFEDEDED),
+  secondaryText: Color(0xFFA3A3A3),
+  positive: Color(0xFF6FD0A3),
+  border: Color(0xFF2A2A2A),
+  error: Color(0xFFF08A83),
+  warningSurface: Color(0xFF3A2E12),
+  warningText: Color(0xFFF0D08A),
+);
+
+/// The design values from section 13.3 of the PRD, in the current palette.
 abstract final class RangaColors {
-  static const Color primary = Color(0xFF006747);
-  static const Color darkEvergreen = Color(0xFF073D2C);
-  static const Color stackMiddle = Color(0xFF6FA88F);
-  static const Color stackBack = Color(0xFFB9D6C7);
-  static const Color iconTint = Color(0xFFE6F2EC);
+  static RangaPalette _palette = lightPalette;
+
+  /// Changes every color. [AppTheme] does this, and rebuilds the app.
+  static void use(RangaPalette palette) => _palette = palette;
+
+  static bool get isDark => _palette.isDark;
+
+  static Color get primary => _palette.primary;
+  static Color get primaryFill => _palette.primaryFill;
+  static Color get onPrimary => _palette.onPrimary;
+  static Color get darkEvergreen => _palette.darkEvergreen;
+  static Color get stackMiddle => _palette.stackMiddle;
+  static Color get stackBack => _palette.stackBack;
+  static Color get iconTint => _palette.iconTint;
+  static Color get peekBlue => _palette.peekBlue;
+  static Color get peekLilac => _palette.peekLilac;
+  static Color get background => _palette.background;
+  static Color get surface => _palette.background;
+  static Color get text => _palette.text;
+  static Color get secondaryText => _palette.secondaryText;
+  static Color get positive => _palette.positive;
+  static Color get border => _palette.border;
+  static Color get error => _palette.error;
+  static Color get warningSurface => _palette.warningSurface;
+  static Color get warningText => _palette.warningText;
+
+  // The same in both palettes, as they sit on the same green or bright circles.
   static const Color heroShapeLight = Color(0xFF2E8B45);
   static const Color heroShapeDark = Color(0xFF1C7A45);
   static const Color assetCircle = Color(0xFF8FE0A0);
+  static const Color assetCircleInk = Color(0xFF073D2C);
   static const Color liabilityCircle = Color(0xFFF7B9B5);
-  static const Color peekBlue = Color(0xFFE8F0FB);
-  static const Color peekLilac = Color(0xFFF1E9F6);
+  static const Color liabilityCircleInk = Color(0xFFA3312A);
   static const Color favoriteStar = Color(0xFFE0A526);
-  static const Color background = Color(0xFFFAF9F6);
-  static const Color surface = background;
-  static const Color text = Color(0xFF14241D);
-  static const Color secondaryText = Color(0xFF66736B);
-  static const Color positive = Color(0xFF137B51);
-  static const Color border = Color(0xFFEFEDE8);
-  static const Color error = Color(0xFFA3312A);
-  static const Color warningSurface = Color(0xFFFBF1DC);
-  static const Color warningText = Color(0xFF6B4A0B);
 }
 
 abstract final class RangaSpacing {
@@ -34,11 +138,17 @@ abstract final class RangaSpacing {
   static const double smallRadius = 14;
 }
 
+/// The status bar's icons, in a color that shows on the background.
+SystemUiOverlayStyle rangaOverlayStyle() =>
+    RangaColors.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
+
 ThemeData buildRangaTheme() {
+  final isDark = RangaColors.isDark;
   final scheme = ColorScheme.fromSeed(
+    brightness: isDark ? Brightness.dark : Brightness.light,
     seedColor: RangaColors.primary,
     primary: RangaColors.primary,
-    onPrimary: Colors.white,
+    onPrimary: RangaColors.onPrimary,
     surface: RangaColors.surface,
     onSurface: RangaColors.text,
     onSurfaceVariant: RangaColors.secondaryText,
@@ -52,6 +162,14 @@ ThemeData buildRangaTheme() {
     surfaceContainerLow: RangaColors.surface,
     surfaceContainer: RangaColors.surface,
     surfaceContainerHigh: RangaColors.surface,
+    // The dark set from the seed color is tinted green, and these aren't.
+    surfaceContainerHighest: isDark ? RangaColors.iconTint : null,
+    surfaceDim: isDark ? RangaColors.surface : null,
+    surfaceBright: isDark ? RangaColors.iconTint : null,
+    secondaryContainer: isDark ? RangaColors.iconTint : null,
+    onSecondaryContainer: isDark ? RangaColors.text : null,
+    inverseSurface: isDark ? RangaColors.text : null,
+    onInverseSurface: isDark ? RangaColors.background : null,
   );
 
   final shape = RoundedRectangleBorder(
@@ -59,7 +177,7 @@ ThemeData buildRangaTheme() {
   );
   // The design is flat, so what floats is set apart by a border, not a shadow.
   final floatingShape = shape.copyWith(
-    side: const BorderSide(color: RangaColors.border),
+    side: BorderSide(color: RangaColors.border),
   );
   const buttonSize = Size(double.infinity, RangaSpacing.buttonHeight);
   OutlineInputBorder inputBorder(Color color) => OutlineInputBorder(
@@ -70,12 +188,13 @@ ThemeData buildRangaTheme() {
   return ThemeData(
     colorScheme: scheme,
     scaffoldBackgroundColor: RangaColors.background,
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: RangaColors.background,
       foregroundColor: RangaColors.text,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
+      systemOverlayStyle: rangaOverlayStyle(),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: RangaColors.surface,
@@ -83,7 +202,7 @@ ThemeData buildRangaTheme() {
       elevation: 0,
       shape: floatingShape,
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
+    bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: RangaColors.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
@@ -115,18 +234,23 @@ ThemeData buildRangaTheme() {
       shape: floatingShape,
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(minimumSize: buttonSize, shape: shape),
+      style: FilledButton.styleFrom(
+        minimumSize: buttonSize,
+        shape: shape,
+        backgroundColor: RangaColors.primaryFill,
+        foregroundColor: Colors.white,
+      ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: buttonSize,
         shape: shape,
         foregroundColor: RangaColors.text,
-        side: const BorderSide(color: RangaColors.border),
+        side: BorderSide(color: RangaColors.border),
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: RangaColors.primary,
+      backgroundColor: RangaColors.primaryFill,
       foregroundColor: Colors.white,
       elevation: 0,
       highlightElevation: 0,
@@ -142,7 +266,7 @@ ThemeData buildRangaTheme() {
       errorBorder: inputBorder(RangaColors.error),
       focusedErrorBorder: inputBorder(RangaColors.error),
     ),
-    dividerTheme: const DividerThemeData(color: RangaColors.border, space: 1),
+    dividerTheme: DividerThemeData(color: RangaColors.border, space: 1),
     navigationBarTheme: NavigationBarThemeData(
       height: 64,
       backgroundColor: RangaColors.background,
@@ -159,12 +283,12 @@ ThemeData buildRangaTheme() {
       ),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? const TextStyle(
+            ? TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: RangaColors.primary,
               )
-            : const TextStyle(
+            : TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
                 color: RangaColors.secondaryText,

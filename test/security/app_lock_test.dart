@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/app/settings_screen.dart';
 import 'package:ranga/security/app_lock.dart';
 import 'package:ranga/security/app_lock_gate.dart';
+import 'package:ranga/theme/app_theme.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 
 import '../support/fake_app_lock.dart';
+import '../support/fake_app_theme.dart';
 
 void main() {
   late FakeDeviceAuth auth;
@@ -244,7 +246,10 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: buildRangaTheme(),
-          home: SettingsScreen(appLock: appLock),
+          home: SettingsScreen(
+            appLock: appLock,
+            appTheme: AppTheme(store: FakeAppThemeStore()),
+          ),
         ),
       );
     }
@@ -253,14 +258,22 @@ void main() {
       final appLock = lock();
       await pumpSettings(tester, appLock);
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        tester
+            .widget<SwitchListTile>(
+              find.widgetWithText(SwitchListTile, 'Fingerprint'),
+            )
+            .value,
         isFalse,
       );
 
       await tester.tap(find.text('Fingerprint'));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        tester
+            .widget<SwitchListTile>(
+              find.widgetWithText(SwitchListTile, 'Fingerprint'),
+            )
+            .value,
         isTrue,
       );
       expect(store.enabled, isTrue);
@@ -268,7 +281,11 @@ void main() {
       await tester.tap(find.text('Fingerprint'));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        tester
+            .widget<SwitchListTile>(
+              find.widgetWithText(SwitchListTile, 'Fingerprint'),
+            )
+            .value,
         isFalse,
       );
       expect(store.enabled, isFalse);
@@ -283,7 +300,11 @@ void main() {
 
       expect(find.textContaining('Add a fingerprint'), findsOneWidget);
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        tester
+            .widget<SwitchListTile>(
+              find.widgetWithText(SwitchListTile, 'Fingerprint'),
+            )
+            .value,
         isFalse,
       );
     });

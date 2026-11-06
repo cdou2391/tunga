@@ -359,7 +359,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
           children: [
             for (final payment in _waiting)
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.hourglass_empty,
                   color: RangaColors.primary,
                 ),
@@ -1097,17 +1097,17 @@ class _WaitingRow extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              const Icon(Icons.hourglass_empty, color: RangaColors.warningText),
+              Icon(Icons.hourglass_empty, color: RangaColors.warningText),
               const SizedBox(width: RangaSpacing.base),
               Expanded(
                 child: Text(
                   count == 1
                       ? '1 payment needs your answer'
                       : '$count payments need your answer',
-                  style: const TextStyle(color: RangaColors.warningText),
+                  style: TextStyle(color: RangaColors.warningText),
                 ),
               ),
-              const Icon(Icons.chevron_right, color: RangaColors.warningText),
+              Icon(Icons.chevron_right, color: RangaColors.warningText),
             ],
           ),
         ),
@@ -1128,7 +1128,7 @@ class _NoSource extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.smartphone_outlined,
               size: 48,
               color: RangaColors.primary,

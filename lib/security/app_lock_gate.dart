@@ -56,7 +56,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
           children: [
             Offstage(offstage: isCovered, child: child),
             if (!lock.isLoaded)
-              const ColoredBox(color: RangaColors.background)
+              ColoredBox(color: RangaColors.background)
             else if (lock.isLocked)
               _LockScreen(onUnlock: lock.unlock),
           ],
@@ -81,11 +81,7 @@ class _LockScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.fingerprint,
-                  size: 64,
-                  color: RangaColors.primary,
-                ),
+                Icon(Icons.fingerprint, size: 64, color: RangaColors.primary),
                 const SizedBox(height: RangaSpacing.screen),
                 Text(
                   'Ranga is locked',

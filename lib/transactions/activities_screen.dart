@@ -426,7 +426,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
             tooltip: 'Filters',
             icon: Badge(
               isLabelVisible: _hasFilters,
-              backgroundColor: RangaColors.primary,
+              backgroundColor: RangaColors.primaryFill,
               smallSize: 8,
               child: const Icon(Icons.tune),
             ),

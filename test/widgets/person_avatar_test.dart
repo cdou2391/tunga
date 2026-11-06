@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/theme/ranga_theme.dart';
 import 'package:ranga/widgets/person_avatar.dart';
 
 double _contrast(Color a, Color b) {
@@ -23,12 +24,22 @@ void main() {
   });
 
   test('the letters are readable on every background', () {
-    for (final colors in personPalette) {
+    for (final colors in [...lightPersonPalette, ...darkPersonPalette]) {
       expect(
         _contrast(colors.foreground, colors.background),
         greaterThanOrEqualTo(4.5),
       );
     }
+  });
+
+  test('dark mode has its own colors for the same person', () {
+    final light = personColorsOf('Annette');
+    RangaColors.use(darkPalette);
+    addTearDown(() => RangaColors.use(lightPalette));
+
+    final dark = personColorsOf('Annette');
+    expect(dark.background, isNot(light.background));
+    expect(darkPersonPalette, contains(dark));
   });
 
   testWidgets('shows the initials in the person\'s colors', (tester) async {

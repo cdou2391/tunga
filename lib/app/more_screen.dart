@@ -5,6 +5,7 @@ import '../beneficiaries/beneficiaries_screen.dart';
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
 import '../security/app_lock.dart';
+import '../theme/app_theme.dart';
 import '../theme/ranga_theme.dart';
 import 'settings_screen.dart';
 
@@ -15,11 +16,13 @@ class MoreScreen extends StatelessWidget {
     required this.ledger,
     required this.payments,
     required this.appLock,
+    required this.appTheme,
   });
 
   final Ledger ledger;
   final PaymentOrchestrator payments;
   final AppLock appLock;
+  final AppTheme appTheme;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +43,7 @@ class MoreScreen extends StatelessWidget {
               child: Column(
                 children: [
                   ListTile(
-                    leading: const Icon(
+                    leading: Icon(
                       Icons.account_balance_wallet_outlined,
                       color: RangaColors.primary,
                     ),
@@ -54,7 +57,7 @@ class MoreScreen extends StatelessWidget {
                   ),
                   const Divider(),
                   ListTile(
-                    leading: const Icon(
+                    leading: Icon(
                       Icons.people_outline,
                       color: RangaColors.primary,
                     ),
@@ -71,7 +74,7 @@ class MoreScreen extends StatelessWidget {
                   ),
                   const Divider(),
                   ListTile(
-                    leading: const Icon(
+                    leading: Icon(
                       Icons.settings_outlined,
                       color: RangaColors.primary,
                     ),
@@ -79,7 +82,10 @@ class MoreScreen extends StatelessWidget {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push<void>(
                       MaterialPageRoute(
-                        builder: (_) => SettingsScreen(appLock: appLock),
+                        builder: (_) => SettingsScreen(
+                          appLock: appLock,
+                          appTheme: appTheme,
+                        ),
                       ),
                     ),
                   ),

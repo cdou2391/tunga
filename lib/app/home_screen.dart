@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../accounts/account_detail_screen.dart';
 import '../accounts/account_form_screen.dart';
@@ -19,6 +18,7 @@ import '../ledger/ledger_types.dart';
 import '../payments/payment_orchestrator.dart';
 import '../theme/ranga_theme.dart';
 import '../transactions/add_transaction_screen.dart';
+import '../widgets/ranga_wordmark.dart';
 import '../widgets/person_avatar.dart';
 
 /// Remembers whether balances are hidden on Home.
@@ -145,11 +145,7 @@ class _HomeScreenState extends State<HomeScreen> {
     const gap = SizedBox(height: RangaSpacing.screen + RangaSpacing.base);
     return Scaffold(
       appBar: AppBar(
-        title: SvgPicture.asset(
-          'assets/brand/ranga-wordmark.svg',
-          height: 28,
-          semanticsLabel: 'Ranga',
-        ),
+        title: RangaWordmark(height: 28),
         actions: [
           const _HeaderButton(
             icon: Icons.notifications_none,
@@ -276,11 +272,9 @@ class _HeaderButton extends StatelessWidget {
       icon: Icon(icon),
       style: IconButton.styleFrom(
         backgroundColor: RangaColors.iconTint,
-        foregroundColor: RangaColors.darkEvergreen,
+        foregroundColor: RangaColors.text,
         disabledBackgroundColor: RangaColors.iconTint.withValues(alpha: 0.4),
-        disabledForegroundColor: RangaColors.darkEvergreen.withValues(
-          alpha: 0.4,
-        ),
+        disabledForegroundColor: RangaColors.text.withValues(alpha: 0.4),
       ),
     );
   }
@@ -342,7 +336,7 @@ class _NetWorthCard extends StatelessWidget {
     final totals = netWorth.isEmpty ? const {'RWF': 0} : netWorth;
     final currencies = totals.keys;
     return Material(
-      color: RangaColors.primary,
+      color: RangaColors.primaryFill,
       borderRadius: BorderRadius.circular(RangaSpacing.cardRadius + 4),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -421,7 +415,7 @@ class _NetWorthCard extends StatelessWidget {
                         child: _NetWorthPart(
                           label: 'Assets',
                           icon: Icons.arrow_upward,
-                          iconColor: RangaColors.darkEvergreen,
+                          iconColor: RangaColors.assetCircleInk,
                           iconBackground: RangaColors.assetCircle,
                           amounts: [
                             for (final currency in currencies)
@@ -437,7 +431,7 @@ class _NetWorthCard extends StatelessWidget {
                         child: _NetWorthPart(
                           label: 'Liabilities',
                           icon: Icons.arrow_downward,
-                          iconColor: RangaColors.error,
+                          iconColor: RangaColors.liabilityCircleInk,
                           iconBackground: RangaColors.liabilityCircle,
                           amounts: [
                             for (final entry in totals.entries)
@@ -959,7 +953,7 @@ class _QuickSend extends StatelessWidget {
               onTap: () => onSendTo(recipient),
             ),
           circle(
-            avatar: const CircleAvatar(
+            avatar: CircleAvatar(
               radius: 24,
               backgroundColor: RangaColors.iconTint,
               child: Icon(Icons.add, color: RangaColors.primary),

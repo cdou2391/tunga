@@ -106,7 +106,7 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
       onPressed: () => _push(
         BeneficiaryFormScreen(ledger: widget.ledger, beneficiary: _beneficiary),
       ),
-      icon: const Icon(Icons.edit_outlined, color: RangaColors.primary),
+      icon: Icon(Icons.edit_outlined, color: RangaColors.primary),
       label: const Text('Edit beneficiary'),
     );
     if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {

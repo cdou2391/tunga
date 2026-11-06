@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme/ranga_theme.dart';
+import '../widgets/ranga_wordmark.dart';
 
 /// Shows the splash screen over [child] until [ready] has finished and at least
 /// [minimum] has passed, then fades it away. [child] starts behind it, so the
@@ -84,13 +84,7 @@ class SplashScreen extends StatelessWidget {
       color: RangaColors.background,
       child: Stack(
         children: [
-          Center(
-            child: SvgPicture.asset(
-              'assets/brand/ranga-wordmark.svg',
-              width: 190,
-              semanticsLabel: 'Ranga',
-            ),
-          ),
+          Center(child: RangaWordmark(width: 190)),
           const Align(
             alignment: Alignment(0, 0.72),
             child: ExcludeSemantics(child: _LoadingDots()),

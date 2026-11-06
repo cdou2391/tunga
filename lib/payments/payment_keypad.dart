@@ -89,12 +89,12 @@ class _Key extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: isPrimary ? RangaColors.primary : RangaColors.surface,
+        color: isPrimary ? RangaColors.primaryFill : RangaColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
           side: isPrimary
               ? BorderSide.none
-              : const BorderSide(color: RangaColors.border),
+              : BorderSide(color: RangaColors.border),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
