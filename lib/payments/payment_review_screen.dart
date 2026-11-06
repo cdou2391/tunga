@@ -248,9 +248,10 @@ class _RecipientCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final name = request.recipientName;
     final kind = request.destinationKind;
-    final destination = kind == DestinationKind.phone
-        ? formatDestination(request.destinationIdentifier)
-        : request.destinationIdentifier;
+    final destination = displayPaymentDestination(
+      kind,
+      request.destinationIdentifier,
+    );
     final destinationProvider =
         request.destinationProvider ??
         providerForPhone(request.destinationIdentifier) ??

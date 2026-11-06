@@ -23,7 +23,7 @@ enum SendChannel {
   static SendChannel? of(DestinationKind kind, String identifier) =>
       switch (kind) {
         DestinationKind.bankAccount => ekash,
-        DestinationKind.merchantCode => null,
+        DestinationKind.merchantCode || DestinationKind.airtime => null,
         DestinationKind.phone => switch (providerForPhone(identifier)) {
           null => null,
           'MTN MoMo' => momo,

@@ -78,9 +78,16 @@ class MessageCapture {
       occurredAt: movement.occurredAt,
       counterpartyName: movement.counterpartyName,
       counterpartyIdentifier: movement.counterpartyNumber,
+      categoryId: movement.isAirtime ? _airtimeCategory() : null,
     );
     return CaptureResult.recorded;
   }
+
+  String? _airtimeCategory() => _ledger
+      .categories(LedgerAccountKind.expense)
+      .where((category) => category.name == 'Airtime and internet')
+      .firstOrNull
+      ?.id;
 
   TrackedAccount? _ownAccount(
     List<TrackedAccount> accounts,

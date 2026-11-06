@@ -119,6 +119,28 @@ void main() {
   });
 
   group('MTN MoMo fees', () {
+    test('airtime for yourself and for another number', () {
+      String? airtime(String identifier, int amount) => mtnMoMoProfile.codeFor(
+        kind: DestinationKind.airtime,
+        identifier: identifier,
+        amount: amount,
+      );
+
+      expect(airtime(airtimeForSelf, 1000), '*182*2*1*1*1*1000#');
+      expect(airtime('250788123456', 500), '*182*2*1*1*2*500*0788123456#');
+      expect(airtime('250728123456', 500), '*182*2*1*1*2*500*0728123456#');
+      expect(airtime('not a number', 500), isNull);
+      expect(airtime(airtimeForSelf, 0), isNull);
+      expect(
+        mtnMoMoProfile.feeFor(
+          kind: DestinationKind.airtime,
+          identifier: airtimeForSelf,
+          amount: 1000,
+        ),
+        0,
+      );
+    });
+
     int? fee(String identifier, int amount) => mtnMoMoProfile.feeFor(
       kind: DestinationKind.phone,
       identifier: identifier,
@@ -156,14 +178,18 @@ void main() {
       expect(fee('250728123456', 10000001), isNull);
       expect(fee('250788123456', 0), isNull);
       expect(fee('250758123456', 5000), isNull);
-      expect(
-        mtnMoMoProfile.feeFor(
-          kind: DestinationKind.merchantCode,
-          identifier: '12345',
-          amount: 5000,
-        ),
-        isNull,
-      );
+    });
+
+    test('paying a merchant and buying airtime are free', () {
+      int? free(DestinationKind kind, String identifier) => mtnMoMoProfile
+          .feeFor(kind: kind, identifier: identifier, amount: 5000);
+
+      expect(free(DestinationKind.merchantCode, '12345'), 0);
+      expect(free(DestinationKind.airtime, airtimeForSelf), 0);
+      expect(free(DestinationKind.airtime, '250788123456'), 0);
+      // Still nothing to say about what can't be dialled.
+      expect(free(DestinationKind.merchantCode, '123#'), isNull);
+      expect(free(DestinationKind.airtime, 'not a number'), isNull);
     });
   });
 

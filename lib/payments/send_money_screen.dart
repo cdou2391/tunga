@@ -24,6 +24,8 @@ const List<int> _suggestedAmounts = [5000, 10000, 25000, 50000];
 /// only stops where it would no longer fit. An amount stops at 999,999,999.
 const int _numberLength = 10;
 const int _merchantCodeLength = 30;
+const List<int> _airtimeAmounts = [500, 1000, 2000, 5000];
+const String _airtimeCategory = 'Airtime and internet';
 const int _maxAmountDigits = 9;
 
 /// What the keypad is typing into.
@@ -42,6 +44,7 @@ class SendMoneyScreen extends StatefulWidget {
     this.refreshCount = 0,
     this.isPaying = false,
     this.startBeneficiary,
+    this.startsAirtime = false,
     this.startCount = 0,
   });
 
@@ -58,6 +61,9 @@ class SendMoneyScreen extends StatefulWidget {
   /// without one, to this kind of payment.
   final bool isPaying;
   final Beneficiary? startBeneficiary;
+
+  /// Whether [startCount] changing opens on buying airtime.
+  final bool startsAirtime;
   final int startCount;
 
   @override
@@ -75,6 +81,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   String? _amountError;
   SendChannel _channel = SendChannel.momo;
   bool _isPaying = false;
+  bool _isAirtime = false;
+  bool _isAirtimeForSelf = true;
   List<TrackedAccount> _sources = const [];
   List<PaymentIntent> _waiting = const [];
 
@@ -97,12 +105,46 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   }
 
   /// What's been typed, in its stored form, or null if it isn't complete.
-  String? get _typedDestination => normalizeDestination(
-    _isPaying ? DestinationKind.merchantCode : DestinationKind.phone,
-    _number,
-  );
+  String? get _typedDestination => _isAirtime && _isAirtimeForSelf
+      ? airtimeForSelf
+      : normalizeDestination(
+          _isMerchant ? DestinationKind.merchantCode : DestinationKind.phone,
+          _number,
+        );
 
-  String get _destinationHint => _isPaying
+  bool get _isMerchant => _isPaying && !_isAirtime;
+
+  /// Where the keypad types a number, or nowhere for airtime for yourself.
+  bool get _hasRecipient => !(_isAirtime && _isAirtimeForSelf);
+
+  void _chooseAirtime(bool isAirtime) =>
+      setState(() => _switchToAirtime(isAirtime));
+
+  void _switchToAirtime(bool isAirtime) {
+    if (isAirtime == _isAirtime) return;
+    _isAirtime = isAirtime;
+    _isAirtimeForSelf = true;
+    _beneficiary = null;
+    _number = '';
+    _recipientError = null;
+    _target = isAirtime ? _Target.amount : _Target.number;
+    if (isAirtime && _categoryId == null) {
+      _categoryId = widget.ledger
+          .categories(LedgerAccountKind.expense)
+          .where((category) => category.name == _airtimeCategory)
+          .firstOrNull
+          ?.id;
+    }
+  }
+
+  void _chooseAirtimeForSelf(bool isForSelf) => setState(() {
+    _isAirtimeForSelf = isForSelf;
+    _number = '';
+    _recipientError = null;
+    _target = isForSelf ? _Target.amount : _Target.number;
+  });
+
+  String get _destinationHint => _isMerchant
       ? 'Enter the merchant code, using digits only.'
       : 'Enter a Rwandan mobile number, such as 0788 123 456.';
 
@@ -112,6 +154,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   void _switchTo(bool isPaying) {
     if (isPaying == _isPaying) return;
     _isPaying = isPaying;
+    _isAirtime = false;
     _beneficiary = null;
     _number = '';
     _recipientError = null;
@@ -128,6 +171,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       final beneficiary = widget.startBeneficiary;
       if (beneficiary == null) {
         _switchTo(widget.isPaying);
+        _switchToAirtime(widget.startsAirtime);
       } else {
         _beneficiary = beneficiary;
         _number = '';
@@ -161,14 +205,16 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     setState(() {
       if (_target == _Target.number) {
         _recipientError = null;
-        final limit = _isPaying ? _merchantCodeLength : _numberLength;
+        final limit = _isMerchant ? _merchantCodeLength : _numberLength;
         if (_number.length < limit) _number += digit;
         // A complete number moves on to the amount by itself, on the channel
         // that reaches it. A merchant code can be any length, so it waits.
-        final phone = _isPaying ? null : normalizeRwandaPhone(_number);
+        final phone = _isMerchant ? null : normalizeRwandaPhone(_number);
         if (phone != null) {
           _target = _Target.amount;
-          _channel = SendChannel.of(DestinationKind.phone, phone) ?? _channel;
+          if (!_isPaying) {
+            _channel = SendChannel.of(DestinationKind.phone, phone) ?? _channel;
+          }
         }
       } else {
         _amountError = null;
@@ -186,7 +232,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         }
       } else if (_amount.isNotEmpty) {
         _amount = _amount.substring(0, _amount.length - 1);
-      } else if (_beneficiary == null) {
+      } else if (_beneficiary == null && _hasRecipient) {
         // Deleting past the start of the amount goes back to the number.
         _target = _Target.number;
       }
@@ -243,7 +289,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       _beneficiary = null;
       _recipientError = null;
       _number = destination;
-      if (_isPaying) {
+      if (_isMerchant) {
         _target = _Target.number;
       } else {
         _target = _Target.amount;
@@ -256,7 +302,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   /// [text] in the form the keypad types it, or null if it isn't a destination
   /// of the current kind. Spaces, dashes, and a country code are all fine.
   String? _destinationFromPaste(String text) {
-    if (_isPaying) {
+    if (_isMerchant) {
       final digits = text.replaceAll(RegExp(r'[\s\-]'), '');
       final isCode =
           RegExp(r'^\d+$').hasMatch(digits) &&
@@ -276,6 +322,18 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       ),
     );
     if (chosen == null || !mounted) return;
+    if (_isAirtime) {
+      setState(() {
+        if (chosen.kind == DestinationKind.phone) {
+          _number = '0${chosen.identifier.substring(3)}';
+          _recipientError = null;
+          _target = _Target.amount;
+        } else {
+          _recipientError = _destinationHint;
+        }
+      });
+      return;
+    }
     setState(() {
       _beneficiary = chosen;
       _number = '';
@@ -321,7 +379,11 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     final amount = parseAmount(_amount, source.currency);
     final kind =
         beneficiary?.kind ??
-        (_isPaying ? DestinationKind.merchantCode : DestinationKind.phone);
+        (_isAirtime
+            ? DestinationKind.airtime
+            : _isMerchant
+            ? DestinationKind.merchantCode
+            : DestinationKind.phone);
     final needed = destination == null
         ? null
         : SendChannel.of(kind, destination);
@@ -350,7 +412,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       destinationIdentifier: destination,
       amountMinor: amount,
       beneficiaryId: beneficiary?.id,
-      recipientName: beneficiary?.displayName,
+      recipientName: _isAirtime ? 'Airtime' : beneficiary?.displayName,
       destinationProvider: beneficiary?.provider,
       categoryId: _categoryId,
     );
@@ -387,6 +449,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     _target = _Target.number;
     _channel = SendChannel.momo;
     _isPaying = false;
+    _isAirtime = false;
+    _isAirtimeForSelf = true;
   }
 
   Future<void> _openStatus(PaymentIntent intent) async {
@@ -499,7 +563,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                         ),
                         gap,
                         if (_isPaying)
-                          const _PayChoice()
+                          _PayChoice(
+                            isAirtime: _isAirtime,
+                            onChanged: _chooseAirtime,
+                          )
                         else
                           _ChannelChoice(
                             selected: _channel,
@@ -539,16 +606,24 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _RecipientCard(
-                          beneficiary: _beneficiary,
-                          isPaying: _isPaying,
-                          number: _number,
-                          isActive: _target == _Target.number,
-                          onTapBody: _typeNumber,
-                          onLongPressBody: _offerPaste,
-                          onChoose: _chooseBeneficiary,
-                        ),
-                        if (_recipientError != null)
+                        if (_isAirtime) ...[
+                          _AirtimeForChoice(
+                            isForSelf: _isAirtimeForSelf,
+                            onChanged: _chooseAirtimeForSelf,
+                          ),
+                          if (_hasRecipient) gap,
+                        ],
+                        if (_hasRecipient)
+                          _RecipientCard(
+                            beneficiary: _beneficiary,
+                            isPaying: _isMerchant,
+                            number: _number,
+                            isActive: _target == _Target.number,
+                            onTapBody: _typeNumber,
+                            onLongPressBody: _offerPaste,
+                            onChoose: _chooseBeneficiary,
+                          ),
+                        if (_recipientError != null && _hasRecipient)
                           _ErrorLine(_recipientError!),
                         const SizedBox(height: RangaSpacing.base + 4),
                         Text(
@@ -566,6 +641,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                         if (_amountError != null) _ErrorLine(_amountError!),
                         gap,
                         _SuggestedAmounts(
+                          amounts: _isAirtime
+                              ? _airtimeAmounts
+                              : _suggestedAmounts,
                           current: _amount,
                           currency: source.currency,
                           onSelected: (amount) => setState(() {
@@ -744,20 +822,62 @@ class _ChannelChoice extends StatelessWidget {
 /// What can be paid. A merchant is the only option so far, so it's half the
 /// width, as it will be with another beside it.
 class _PayChoice extends StatelessWidget {
-  const _PayChoice();
+  const _PayChoice({required this.isAirtime, required this.onChanged});
+
+  final bool isAirtime;
+  final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      const Expanded(
+      Expanded(
         child: _OptionCard(
           label: 'Merchant',
           icon: Icons.storefront_outlined,
-          isSelected: true,
+          isSelected: !isAirtime,
+          onTap: () => onChanged(false),
         ),
       ),
       const SizedBox(width: RangaSpacing.base),
-      const Spacer(),
+      Expanded(
+        child: _OptionCard(
+          label: 'Airtime',
+          icon: Icons.phone_android_outlined,
+          isSelected: isAirtime,
+          onTap: () => onChanged(true),
+        ),
+      ),
+    ],
+  );
+}
+
+/// Who the airtime is for.
+class _AirtimeForChoice extends StatelessWidget {
+  const _AirtimeForChoice({required this.isForSelf, required this.onChanged});
+
+  final bool isForSelf;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: _OptionCard(
+          label: 'For me',
+          icon: Icons.person_outline,
+          isSelected: isForSelf,
+          onTap: () => onChanged(true),
+        ),
+      ),
+      const SizedBox(width: RangaSpacing.base),
+      Expanded(
+        child: _OptionCard(
+          label: 'Someone else',
+          icon: Icons.people_outline,
+          isSelected: !isForSelf,
+          onTap: () => onChanged(false),
+        ),
+      ),
     ],
   );
 }
@@ -1007,11 +1127,13 @@ class _AmountDisplay extends StatelessWidget {
 
 class _SuggestedAmounts extends StatelessWidget {
   const _SuggestedAmounts({
+    required this.amounts,
     required this.current,
     required this.currency,
     required this.onSelected,
   });
 
+  final List<int> amounts;
   final String current;
   final String currency;
   final ValueChanged<int> onSelected;
@@ -1021,7 +1143,7 @@ class _SuggestedAmounts extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Row(
       children: [
-        for (final (index, amount) in _suggestedAmounts.indexed) ...[
+        for (final (index, amount) in amounts.indexed) ...[
           if (index > 0) const SizedBox(width: RangaSpacing.base),
           Expanded(
             child: Semantics(

@@ -32,6 +32,16 @@ final RegExp _paidMerchant = RegExp(
   r'Balance:\s*[\d,]+\s*RWF\s*\.\s*Fee\s*([\d,]+)\s*RWF',
 );
 
+/// MTN's message after buying airtime, such as:
+///
+/// `*162*TxId:123*S*Your payment of 1000 RWF to Airtime with token  and ET Id:
+/// 123 was completed at 2026-11-06 21:38:52. Fee 0 RWF. Balance: 550 RWF . ...`
+final RegExp _boughtAirtime = RegExp(
+  r'^\s*\*162\*TxId:\s*(\d+)\*S\*\s*Your payment of\s+([\d,]+)\s*RWF to Airtime\b'
+  r'.*?was completed at (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\s*\.\s*'
+  r'Fee\s*([\d,]+)\s*RWF',
+);
+
 /// MTN's message after accepting a company's request to pay, such as:
 ///
 /// `*164*S*Y'ello, A transaction of 10700 RWF by TEST COMPANY was completed at
@@ -91,6 +101,7 @@ class MoneyMovement {
     this.counterpartyName,
     this.counterpartyNumber,
     this.counterpartyBank,
+    this.isAirtime = false,
   });
 
   /// Whether the money left the account the message is about.
@@ -111,6 +122,9 @@ class MoneyMovement {
   final String? counterpartyName;
   final String? counterpartyNumber;
   final String? counterpartyBank;
+
+  /// Whether it's about buying airtime.
+  final bool isAirtime;
 }
 
 /// The movement a message describes, or null if it doesn't describe one Ranga
@@ -190,7 +204,8 @@ MoneyMovement? _movementFromMtn(String message) {
   final facts =
       _readSentToMomo(message) ??
       _readSentToBank(message) ??
-      _readPaidMerchant(message);
+      _readPaidMerchant(message) ??
+      _readBoughtAirtime(message);
   if (facts == null) return null;
   return MoneyMovement(
     isOutgoing: true,
@@ -201,6 +216,7 @@ MoneyMovement? _movementFromMtn(String message) {
     reference: facts.providerReference!,
     counterpartyName: _sentToMomoName(message) ?? facts.recipientName,
     counterpartyNumber: facts.destinationIdentifier,
+    isAirtime: facts.isAirtime,
   );
 }
 
@@ -234,7 +250,28 @@ RailMessage? readMtnMessage(String message) =>
     _readSentToMomo(message) ??
     _readSentToBank(message) ??
     _readPaidMerchant(message) ??
+    _readBoughtAirtime(message) ??
     _readReachedOwnBank(message);
+
+RailMessage? _readBoughtAirtime(String message) {
+  final match = _boughtAirtime.firstMatch(message);
+  if (match == null) return null;
+  final amount = _wholeFrancs(match.group(2)!);
+  final fee = _wholeFrancs(match.group(5)!);
+  final occurredAt = DateTime.tryParse(
+    '${match.group(3)}T${match.group(4)}+02:00',
+  );
+  if (amount == null || fee == null || occurredAt == null) return null;
+  return RailMessage(
+    state: ProviderState.completed,
+    amountMinor: amount,
+    isAirtime: true,
+    recipientName: 'Airtime',
+    occurredAt: occurredAt,
+    feeMinor: fee,
+    providerReference: 'mtn-${match.group(1)}',
+  );
+}
 
 RailMessage? _readPaidMerchant(String message) {
   final match = _paidMerchant.firstMatch(message);

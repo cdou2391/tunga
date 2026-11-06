@@ -65,7 +65,7 @@ class ProviderMessageListener : NotificationListenerService() {
     companion object {
         /** Who to read, and how their messages about money start. */
         private val SENDERS = mapOf(
-            "M-Money" to listOf("*164*", "*165*", "TransactionId:", "TxId:", "You have received"),
+            "M-Money" to listOf("*162*", "*164*", "*165*", "TransactionId:", "TxId:", "You have received"),
             "BKeBANK" to listOf("TRANSFER - EKASH"),
         )
 

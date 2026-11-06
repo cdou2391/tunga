@@ -60,6 +60,16 @@ String merchantMessage({
     'TxId:$id*S*Your payment of $amount RWF to TEST SHOP Limited $code was '
     'completed at 2026-11-05 18:52:47.  Balance: 27,390 RWF. Fee $fee RWF.*EN#.';
 
+// Made up, in the format of MTN's real message about buying airtime.
+String airtimeMessage({
+  String amount = '1000',
+  String id = '70000000001',
+  String fee = '0',
+}) =>
+    '*162*TxId:$id*S*Your payment of $amount RWF to Airtime with token  and '
+    'ET Id: $id was completed at 2026-11-05 18:52:52. Fee $fee RWF. '
+    'Balance: 550 RWF . Message: - -. *EN#';
+
 class _Dialer implements UssdDialer {
   final List<String> opened = [];
 
@@ -160,6 +170,18 @@ void main() {
 
       expect(facts.recipientName, 'SHOP 24 Limited');
       expect(facts.destinationIdentifier, '1234567');
+    });
+
+    test('reads an airtime purchase\'s amount, time and fee', () {
+      final facts = readMtnMessage(airtimeMessage(fee: '5'))!;
+
+      expect(facts.state, ProviderState.completed);
+      expect(facts.isAirtime, isTrue);
+      expect(facts.amountMinor, 1000);
+      expect(facts.destinationIdentifier, isNull);
+      expect(facts.feeMinor, 5);
+      expect(facts.providerReference, 'mtn-70000000001');
+      expect(facts.occurredAt.toUtc(), DateTime.utc(2026, 11, 5, 16, 52, 52));
     });
 
     test('reads amounts with commas', () {
@@ -520,6 +542,102 @@ void main() {
 
       test('the payment screen knows to wait for it', () async {
         final intent = await payMerchant();
+
+        expect(payments.canSettleByMessage(intent.id), isTrue);
+      });
+    });
+
+    group('buying airtime', () {
+      Future<PaymentIntent> buy({
+        String destination = airtimeForSelf,
+        int amount = 1000,
+        String key = 'airtime',
+      }) async {
+        final intent = payments.create(
+          PaymentRequest(
+            sourceAccountId: wallet,
+            destinationKind: DestinationKind.airtime,
+            destinationIdentifier: destination,
+            amountMinor: amount,
+            recipientName: 'Airtime',
+          ),
+          clientKey: key,
+        );
+        return payments.send(intent.id);
+      }
+
+      test('its message confirms it, with MTN\'s fee', () async {
+        final intent = await buy();
+        final before = ledger.balanceOf(wallet);
+
+        expect(
+          payments.receiveMessage(airtimeMessage(fee: '5')),
+          MessageResult.applied,
+        );
+
+        expect(
+          payments.get(intent.id).status,
+          PaymentStatus.confirmedByMessage,
+        );
+        expect(payments.get(intent.id).knownFeeMinor, 5);
+        expect(ledger.balanceOf(wallet), before - 1005);
+        expect(
+          payments.receiveMessage(airtimeMessage(fee: '5')),
+          MessageResult.duplicate,
+        );
+      });
+
+      test('it works for airtime for someone else too', () async {
+        final intent = await buy(destination: '250788123456');
+
+        expect(
+          payments.receiveMessage(airtimeMessage()),
+          MessageResult.applied,
+        );
+        expect(
+          payments.get(intent.id).status,
+          PaymentStatus.confirmedByMessage,
+        );
+      });
+
+      test('two purchases it could be leave it to the person', () async {
+        final first = await buy();
+        final second = await buy(destination: '250788123456', key: 'other');
+
+        expect(
+          payments.receiveMessage(airtimeMessage()),
+          MessageResult.needsPerson,
+        );
+        expect(payments.get(first.id).status.isPosted, isFalse);
+        expect(payments.get(second.id).status.isPosted, isFalse);
+      });
+
+      test('another amount doesn\'t match', () async {
+        final intent = await buy(amount: 2000);
+
+        payments.receiveMessage(airtimeMessage());
+
+        expect(payments.get(intent.id).status.isPosted, isFalse);
+      });
+
+      test('a message about money sent can\'t settle airtime', () async {
+        final intent = await buy(destination: '250788123456', amount: 500);
+
+        payments.receiveMessage(sentMessage());
+
+        expect(payments.get(intent.id).status.isPosted, isFalse);
+      });
+
+      test('an airtime message can\'t settle money sent', () async {
+        final intent = await pay(amount: 1000);
+
+        payments.receiveMessage(airtimeMessage());
+
+        expect(payments.get(intent.id).status.isPosted, isFalse);
+      });
+
+      test('the payment screen knows to wait for it', () async {
+        final intent = await buy();
 
         expect(payments.canSettleByMessage(intent.id), isTrue);
       });

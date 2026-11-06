@@ -61,6 +61,7 @@ class DestinationIcon extends StatelessWidget {
         DestinationKind.phone => Icons.phone_outlined,
         DestinationKind.bankAccount => Icons.account_balance_outlined,
         DestinationKind.merchantCode => Icons.storefront_outlined,
+        DestinationKind.airtime => Icons.phone_android_outlined,
       },
     );
   }

@@ -17,6 +17,8 @@ class UssdProfile {
     required this.sameProviderTemplate,
     required this.otherProviderTemplate,
     required this.merchantTemplate,
+    required this.airtimeForSelfTemplate,
+    required this.airtimeForOtherTemplate,
     required this.sameProviderFees,
     required this.otherProviderFees,
   });
@@ -32,6 +34,12 @@ class UssdProfile {
 
   /// The code for a merchant on this provider.
   final String merchantTemplate;
+
+  /// The code for airtime for the person's own number.
+  final String airtimeForSelfTemplate;
+
+  /// The code for airtime for another number.
+  final String airtimeForOtherTemplate;
 
   /// The fees for a number on this provider, smallest band first.
   final List<UssdFeeBand> sameProviderFees;
@@ -49,6 +57,15 @@ class UssdProfile {
     required int amount,
   }) {
     if (amount <= 0) return null;
+    if (kind == DestinationKind.airtime) {
+      if (identifier == airtimeForSelf) {
+        return airtimeForSelfTemplate.replaceFirst('{amount}', '$amount');
+      }
+      if (providerForPhone(identifier) == null) return null;
+      return airtimeForOtherTemplate
+          .replaceFirst('{number}', '0${identifier.substring(3)}')
+          .replaceFirst('{amount}', '$amount');
+    }
     if (kind != DestinationKind.phone) {
       final template = kind == DestinationKind.bankAccount
           ? otherProviderTemplate
@@ -70,15 +87,19 @@ class UssdProfile {
   }
 
   /// What the provider charges the sender for [amount] whole units, or null if
-  /// this profile can't say, as above the largest band or to a merchant.
+  /// this profile can't say, as above the largest band. Paying a merchant and
+  /// buying airtime are free.
   int? feeFor({
     required DestinationKind kind,
     required String identifier,
     required int amount,
   }) {
-    if (kind == DestinationKind.merchantCode ||
-        codeFor(kind: kind, identifier: identifier, amount: amount) == null) {
+    if (codeFor(kind: kind, identifier: identifier, amount: amount) == null) {
       return null;
+    }
+    if (kind == DestinationKind.merchantCode ||
+        kind == DestinationKind.airtime) {
+      return 0;
     }
     final bands =
         kind == DestinationKind.phone &&
@@ -99,6 +120,8 @@ const UssdProfile mtnMoMoProfile = UssdProfile(
   sameProviderTemplate: '*182*1*1*{number}*{amount}#',
   otherProviderTemplate: '*182*1*2*{number}*{amount}#',
   merchantTemplate: '*182*8*1*{number}*{amount}#',
+  airtimeForSelfTemplate: '*182*2*1*1*1*{amount}#',
+  airtimeForOtherTemplate: '*182*2*1*1*2*{amount}*{number}#',
   // MTN's published sending fees, as given by the person who uses them on
   // 5 November 2026. The sender pays them. A payment keeps the fee it was
   // confirmed with, so changing these never rewrites an earlier payment.

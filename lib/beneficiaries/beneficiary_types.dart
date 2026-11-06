@@ -15,7 +15,10 @@ enum PartyType {
 enum DestinationKind {
   phone('PHONE', 'Phone number'),
   bankAccount('BANK_ACCOUNT', 'Bank account'),
-  merchantCode('MERCHANT_CODE', 'Merchant code');
+  merchantCode('MERCHANT_CODE', 'Merchant code'),
+
+  /// Buying airtime. It's only for a payment, and never saved on a beneficiary.
+  airtime('AIRTIME', 'Airtime');
 
   const DestinationKind(this.wire, this.label);
 
@@ -24,7 +27,27 @@ enum DestinationKind {
 
   static DestinationKind fromWire(String wire) =>
       values.firstWhere((kind) => kind.wire == wire);
+
+  /// What a beneficiary can be paid by.
+  static const List<DestinationKind> forBeneficiaries = [
+    phone,
+    bankAccount,
+    merchantCode,
+  ];
 }
+
+/// The destination of airtime bought for the person's own number.
+const String airtimeForSelf = 'SELF';
+
+/// A payment's stored destination, for reading.
+String displayPaymentDestination(DestinationKind kind, String identifier) =>
+    switch (kind) {
+      DestinationKind.airtime when identifier == airtimeForSelf =>
+        'Your number',
+      DestinationKind.phone ||
+      DestinationKind.airtime => formatDestination(identifier),
+      DestinationKind.bankAccount || DestinationKind.merchantCode => identifier,
+    };
 
 enum BeneficiaryErrorCode {
   invalidName,
@@ -185,6 +208,8 @@ String? normalizeDestination(DestinationKind kind, String input) =>
       DestinationKind.merchantCode =>
         RegExp(r'^\d+$').hasMatch(input.trim()) ? input.trim() : null,
       DestinationKind.bankAccount => _normalizeBankAccount(input),
+      DestinationKind.airtime =>
+        input == airtimeForSelf ? input : normalizeRwandaPhone(input),
     };
 
 /// A bank account number as digits only. Banks use different lengths, so this

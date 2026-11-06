@@ -322,7 +322,9 @@ mixin _DestinationEditing<T extends StatefulWidget> on State<T> {
         label: 'Pay to',
         menuController: _kindMenu,
         value: _kind,
-        entries: {for (final kind in DestinationKind.values) kind: kind.label},
+        entries: {
+          for (final kind in DestinationKind.forBeneficiaries) kind: kind.label,
+        },
         onSelected: (value) {
           if (value != null) _chooseKind(value);
         },
@@ -349,6 +351,7 @@ mixin _DestinationEditing<T extends StatefulWidget> on State<T> {
                   'Enter the account number, using digits only.',
                 DestinationKind.merchantCode =>
                   'Enter the code, using digits only.',
+                DestinationKind.airtime => null,
               }
             : null,
       ),

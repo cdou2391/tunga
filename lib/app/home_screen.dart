@@ -59,6 +59,7 @@ class HomeScreen extends StatefulWidget {
     required this.onSendMoney,
     required this.onSendTo,
     required this.onPay,
+    required this.onAirtime,
     required this.onProfile,
     required this.onViewActivities,
     this.privacyStore = const SecureBalancePrivacyStore(),
@@ -70,6 +71,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback onSendMoney;
   final ValueChanged<Beneficiary> onSendTo;
   final VoidCallback onPay;
+  final VoidCallback onAirtime;
   final VoidCallback onProfile;
   final VoidCallback onViewActivities;
   final BalancePrivacyStore privacyStore;
@@ -250,9 +252,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: Icons.receipt_long_outlined,
                     onTap: widget.onPay,
                   ),
-                  const _QuickAction(
+                  _QuickAction(
                     label: 'Airtime',
                     icon: Icons.phone_outlined,
+                    onTap: widget.onAirtime,
                   ),
                   _QuickAction(
                     label: 'Add\ntransaction',

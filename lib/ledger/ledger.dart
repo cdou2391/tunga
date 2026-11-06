@@ -849,6 +849,7 @@ class Ledger {
     String? fromAccountId,
     String? toAccountId,
     int feeMinor = 0,
+    String? categoryId,
     DateTime? occurredAt,
     String? counterpartyName,
     String? counterpartyIdentifier,
@@ -884,7 +885,7 @@ class Ledger {
         _NewEntry(
           toAccountId ??
               _categoryAccount(
-                null,
+                categoryId,
                 LedgerAccountKind.expense,
                 _uncategorizedExpense,
               ),

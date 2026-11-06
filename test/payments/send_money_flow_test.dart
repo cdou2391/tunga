@@ -674,6 +674,131 @@ void main() {
     });
   });
 
+  group('buying airtime', () {
+    Future<void> openAirtime(WidgetTester tester) async {
+      await pump(tester);
+      await tester.tap(find.byKey(payType));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Airtime'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is under Pay, beside Merchant', (tester) async {
+      await pump(tester);
+      await tester.tap(find.byKey(payType));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Merchant'), findsOneWidget);
+      expect(find.text('Airtime'), findsOneWidget);
+      expect(find.text('For me'), findsNothing);
+    });
+
+    testWidgets('for yourself needs no number, and dials its code', (
+      tester,
+    ) async {
+      await openAirtime(tester);
+      expect(find.text('Destination number'), findsNothing);
+      expect(find.text('500'), findsOneWidget);
+
+      await press(tester, '1000');
+      await tapButton(tester, 'Continue');
+      expect(find.textContaining('Your number'), findsWidgets);
+      await tapButton(tester, 'Confirm & continue');
+
+      expect(dialer.opened.single, '*182*2*1*1*1*1000#');
+    });
+
+    testWidgets('for someone else asks for their number', (tester) async {
+      await openAirtime(tester);
+      await tester.tap(find.text('Someone else'));
+      await tester.pumpAndSettle();
+
+      await press(tester, '0788123456');
+      await press(tester, '500');
+      await tapButton(tester, 'Continue');
+      await tapButton(tester, 'Confirm & continue');
+
+      expect(dialer.opened.single, '*182*2*1*1*2*500*0788123456#');
+    });
+
+    testWidgets('for someone else needs a complete number', (tester) async {
+      await openAirtime(tester);
+      await tester.tap(find.text('Someone else'));
+      await tester.pumpAndSettle();
+
+      await press(tester, '0788');
+      await tapButton(tester, 'Continue');
+
+      expect(dialer.opened, isEmpty);
+      expect(
+        find.text('Enter a Rwandan mobile number, such as 0788 123 456.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a saved person\'s number can be used', (tester) async {
+      ledger.beneficiaries.add(
+        name: 'Annette Mukamana',
+        partyType: PartyType.person,
+        kind: DestinationKind.phone,
+        provider: 'MTN MoMo',
+        identifier: '0788123456',
+      );
+      await openAirtime(tester);
+      await tester.tap(find.text('Someone else'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Saved beneficiaries'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Annette Mukamana').last);
+      await tester.pumpAndSettle();
+      await press(tester, '500');
+      await tapButton(tester, 'Continue');
+      await tapButton(tester, 'Confirm & continue');
+
+      expect(dialer.opened.single, '*182*2*1*1*2*500*0788123456#');
+    });
+
+    testWidgets('it\'s recorded under airtime once confirmed', (tester) async {
+      await openAirtime(tester);
+      await press(tester, '1000');
+      await tapButton(tester, 'Continue');
+      await tapButton(tester, 'Confirm & continue');
+      final before = ledger.balanceOf(wallet);
+      await tapButton(tester, 'Yes, it went through');
+
+      final item = ledger.activities(accountId: wallet).first;
+      expect(item.counterpartyName, 'Airtime');
+      expect(item.counterpartyIdentifier, isNull);
+      expect(item.categoryName, 'Airtime and internet');
+      expect(ledger.balanceOf(wallet), before - 1000);
+    });
+
+    testWidgets('going back to Merchant asks for a code again', (tester) async {
+      await openAirtime(tester);
+
+      await tester.tap(find.text('Merchant'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('For me'), findsNothing);
+      expect(find.text('Enter code'), findsOneWidget);
+    });
+
+    testWidgets('a beneficiary can\'t be saved with it', (tester) async {
+      expect(
+        DestinationKind.forBeneficiaries,
+        isNot(contains(DestinationKind.airtime)),
+      );
+    });
+
+    testWidgets('fits a compact phone at large text', (tester) async {
+      await pump(tester, textScale: 2);
+      await tester.tap(find.byKey(payType));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('the review screen', () {
     testWidgets('shows the details and what will be dialled', (tester) async {
       await pump(tester);
@@ -1183,9 +1308,10 @@ void main() {
 
       expect(find.text('Review payment'), findsOneWidget);
       expect(find.text('*182*8*1*12345*2000#'), findsOneWidget);
-      // MTN's table doesn't cover merchants, so Ranga doesn't guess.
-      expect(find.text('Not known'), findsOneWidget);
-      expect(find.text('Total before fees'), findsOneWidget);
+      // Paying a merchant is free.
+      expect(find.text('RWF 0'), findsOneWidget);
+      expect(find.text('Not known'), findsNothing);
+      expect(find.text('Total'), findsOneWidget);
     });
 
     testWidgets('without payments, Send money looks unavailable', (

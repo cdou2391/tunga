@@ -531,7 +531,7 @@ class PaymentOrchestrator {
           facts.destinationIdentifier,
         ],
       )
-      .where((row) => _matchesBank(row, facts))
+      .where((row) => _matchesKind(row, facts))
       .where((row) {
         final started = DateTime.parse(row['attempt_started_at'] as String);
         return !facts.occurredAt.isBefore(
@@ -638,9 +638,12 @@ class PaymentOrchestrator {
     return matches.length == 1 ? matches.single.id : null;
   }
 
-  /// A message about a bank payment has no account number, so it has to name
-  /// the same bank and share a word with the name the person saved.
-  bool _matchesBank(Row row, RailMessage facts) {
+  /// A message about airtime is only ever about airtime. A message about a bank
+  /// payment has no account number, so it has to name the same bank and share a
+  /// word with the name the person saved.
+  bool _matchesKind(Row row, RailMessage facts) {
+    final isAirtime = row['destination_kind'] == DestinationKind.airtime.wire;
+    if (isAirtime != facts.isAirtime) return false;
     final bank = facts.destinationBank;
     if (bank == null) return true;
     if (row['destination_kind'] != DestinationKind.bankAccount.wire) {
@@ -694,7 +697,9 @@ class PaymentOrchestrator {
       categoryId: intent.categoryId,
       beneficiaryId: intent.beneficiaryId,
       counterpartyName: intent.recipientName,
-      counterpartyIdentifier: intent.destinationIdentifier,
+      counterpartyIdentifier: intent.destinationIdentifier == airtimeForSelf
+          ? null
+          : intent.destinationIdentifier,
       destinationAccountId: intent.destinationAccountId,
       evidence: ledgerEvidence,
       occurredAt: occurredAt ?? _lastAttempt(intent.id)?.startedAt,

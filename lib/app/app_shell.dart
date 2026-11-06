@@ -53,6 +53,7 @@ class _AppShellState extends State<AppShell> {
 
   // What Home last asked Pay to show.
   bool _payIsPaying = false;
+  bool _payIsAirtime = false;
   Beneficiary? _payBeneficiary;
   int _payStartCount = 0;
 
@@ -80,8 +81,13 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
-  void _openPay({bool isPaying = false, Beneficiary? beneficiary}) {
-    _payIsPaying = isPaying;
+  void _openPay({
+    bool isPaying = false,
+    bool isAirtime = false,
+    Beneficiary? beneficiary,
+  }) {
+    _payIsPaying = isPaying || isAirtime;
+    _payIsAirtime = isAirtime;
     _payBeneficiary = beneficiary;
     _payStartCount++;
     _select(_payIndex);
@@ -107,6 +113,7 @@ class _AppShellState extends State<AppShell> {
               onSendMoney: _openPay,
               onSendTo: (beneficiary) => _openPay(beneficiary: beneficiary),
               onPay: () => _openPay(isPaying: true),
+              onAirtime: () => _openPay(isAirtime: true),
               onProfile: () => Navigator.of(context).push<void>(
                 MaterialPageRoute(
                   builder: (_) => ProfileScreen(
@@ -126,6 +133,7 @@ class _AppShellState extends State<AppShell> {
               refreshCount: _refreshCount,
               isPaying: _payIsPaying,
               startBeneficiary: _payBeneficiary,
+              startsAirtime: _payIsAirtime,
               startCount: _payStartCount,
             ),
             const PlaceholderScreen(

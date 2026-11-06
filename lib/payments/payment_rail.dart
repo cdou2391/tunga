@@ -143,6 +143,7 @@ class RailMessage {
     this.destinationIdentifier,
     this.destinationBank,
     this.recipientName,
+    this.isAirtime = false,
     this.providerReference,
     this.feeMinor,
   });
@@ -156,6 +157,9 @@ class RailMessage {
   final String? destinationIdentifier;
   final String? destinationBank;
   final String? recipientName;
+
+  /// Whether it's about buying airtime. It doesn't say for which number.
+  final bool isAirtime;
   final DateTime occurredAt;
   final String? providerReference;
 

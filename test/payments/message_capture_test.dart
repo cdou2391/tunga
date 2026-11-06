@@ -473,6 +473,34 @@ void main() {
     });
   });
 
+  group('airtime bought outside Ranga', () {
+    const bought =
+        '*162*TxId:70000000002*S*Your payment of 1000 RWF to Airtime with token '
+        ' and ET Id: 70000000002 was completed at 2026-11-06 15:38:52. Fee 0 '
+        'RWF. Balance: 550 RWF . Message: - -. *EN#';
+
+    test('comes off the wallet, under airtime', () {
+      final wallet = addWallet();
+
+      expect(payments.receiveMessage(bought), MessageResult.recorded);
+
+      expect(ledger.balanceOf(wallet), 50000 - 1000);
+      final item = ledger.activities().first;
+      expect(item.counterpartyName, 'Airtime');
+      expect(item.categoryName, 'Airtime and internet');
+      expect(item.evidence, TransactionEvidence.confirmedByMessage);
+    });
+
+    test('reading it again doesn\'t count it twice', () {
+      final wallet = addWallet();
+
+      payments.receiveMessage(bought);
+      expect(payments.receiveMessage(bought), MessageResult.duplicate);
+
+      expect(ledger.balanceOf(wallet), 50000 - 1000);
+    });
+  });
+
   group('money sent outside Ranga', () {
     test('comes off the wallet with its fee, and who it went to', () {
       final wallet = addWallet();

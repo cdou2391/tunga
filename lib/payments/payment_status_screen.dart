@@ -348,15 +348,18 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                           Icons.account_balance_outlined,
                         DestinationKind.merchantCode =>
                           Icons.storefront_outlined,
+                        DestinationKind.airtime => Icons.phone_android_outlined,
                       },
                       label: switch (kind) {
                         DestinationKind.phone => 'Destination number',
                         DestinationKind.bankAccount => 'Account number',
                         DestinationKind.merchantCode => 'Merchant code',
+                        DestinationKind.airtime => 'For',
                       },
-                      value: kind == DestinationKind.phone
-                          ? formatDestination(intent.destinationIdentifier)
-                          : intent.destinationIdentifier,
+                      value: displayPaymentDestination(
+                        kind,
+                        intent.destinationIdentifier,
+                      ),
                     ),
                     DetailRow(
                       icon: Icons.confirmation_number_outlined,

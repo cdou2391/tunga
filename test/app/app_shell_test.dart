@@ -556,7 +556,7 @@ void main() {
     await pump(tester);
     await openTab(tester, 'Home');
 
-    for (final label in ['Scan QR', 'Airtime']) {
+    for (final label in ['Scan QR']) {
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
       expect(selectedTab(tester), 0);
@@ -565,6 +565,19 @@ void main() {
       find.widgetWithIcon(IconButton, Icons.notifications_none),
     );
     expect(bell.onPressed, isNull);
+  });
+
+  testWidgets('Home\'s Airtime opens buying airtime', (tester) async {
+    addWallet('MoMo');
+    await pump(tester);
+    await openTab(tester, 'Home');
+
+    await tester.tap(find.text('Airtime'));
+    await tester.pumpAndSettle();
+
+    expect(selectedTab(tester), 1);
+    expect(find.text('For me'), findsOneWidget);
+    expect(find.text('Someone else'), findsOneWidget);
   });
 
   testWidgets('the profile button opens Profile', (tester) async {
