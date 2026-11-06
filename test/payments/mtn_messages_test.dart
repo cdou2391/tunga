@@ -61,8 +61,13 @@ String merchantMessage({
     'completed at 2026-11-05 18:52:47.  Balance: 27,390 RWF. Fee $fee RWF.*EN#.';
 
 class _Dialer implements UssdDialer {
+  final List<String> opened = [];
+
   @override
-  Future<bool> open(String code) async => true;
+  Future<bool> open(String code) async {
+    opened.add(code);
+    return true;
+  }
 }
 
 class _FakeMessages implements ProviderMessages {
@@ -191,6 +196,7 @@ void main() {
     late Ledger ledger;
     late String wallet;
     late PaymentOrchestrator payments;
+    late _Dialer dialer;
     late DateTime now;
 
     setUp(() {
@@ -208,7 +214,7 @@ void main() {
       payments = PaymentOrchestrator(
         database.db,
         ledger,
-        RailRegistry([UssdRail(_Dialer())]),
+        RailRegistry([UssdRail(dialer = _Dialer())]),
         now: () => now,
       );
     });
@@ -714,15 +720,71 @@ void main() {
         expect(find.text('Yes, it went through'), findsOneWidget);
       });
 
-      testWidgets('coming back starts the wait again', (tester) async {
+      testWidgets('coming back doesn\'t change the time left', (tester) async {
         await open(tester);
+        expect(find.text('Expires in 1:30'), findsOneWidget);
 
-        await tester.pump(const Duration(seconds: 80));
+        await tester.pump(const Duration(seconds: 30));
         tester.binding.handleAppLifecycleStateChanged(
           AppLifecycleState.resumed,
         );
-        await tester.pump(const Duration(seconds: 80));
+        await tester.pump();
 
+        expect(find.text('Expires in 1:00'), findsOneWidget);
+      });
+
+      testWidgets('it counts down', (tester) async {
+        await open(tester, wait: const Duration(minutes: 5));
+        expect(find.text('Expires in 5:00'), findsOneWidget);
+
+        await tester.pump(const Duration(seconds: 2));
+
+        expect(find.text('Expires in 4:58'), findsOneWidget);
+      });
+
+      testWidgets('it shows the mockup\'s parts', (tester) async {
+        tester.view.physicalSize = const Size(411, 917);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await open(tester);
+
+        expect(find.text('Didn\'t receive the message?'), findsOneWidget);
+        expect(find.text('Resend request'), findsOneWidget);
+        expect(find.text('Answer myself'), findsOneWidget);
+        expect(find.text('MoMo'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('resending asks first, then dials again', (tester) async {
+        final id = await open(tester);
+
+        await tester.tap(find.text('Resend request'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text('Dial again?'), findsOneWidget);
+        expect(dialer.opened, hasLength(1));
+
+        await tester.tap(find.text('It didn\'t go, dial again'));
+        await tester.pump();
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(dialer.opened, hasLength(2));
+        expect(loader, findsOneWidget);
+        expect(payments.get(id).status.isPosted, isFalse);
+      });
+
+      testWidgets('going back from resending dials nothing', (tester) async {
+        await open(tester);
+
+        await tester.tap(find.text('Resend request'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.text('Go back'));
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(dialer.opened, hasLength(1));
         expect(loader, findsOneWidget);
       });
 

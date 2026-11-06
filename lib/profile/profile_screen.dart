@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../beneficiaries/beneficiary_types.dart';
 import '../payments/provider_messages.dart';
@@ -16,12 +17,19 @@ class ProfileScreen extends StatefulWidget {
     required this.appTheme,
     this.messages = const AndroidProviderMessages(),
     this.profileStore = const SecureProfileStore(),
+    this.readVersion = _installedVersion,
   });
+
+  static Future<String> _installedVersion() async =>
+      (await PackageInfo.fromPlatform()).version;
 
   final AppLock appLock;
   final AppTheme appTheme;
   final ProviderMessages messages;
   final ProfileStore profileStore;
+
+  /// How the installed version is found. Tests can provide their own.
+  final Future<String> Function() readVersion;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -32,6 +40,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   bool _isChanging = false;
   bool _readsMessages = false;
   UserProfile? _profile;
+  String? _version;
 
   @override
   void initState() {
@@ -39,6 +48,16 @@ class _ProfileScreenState extends State<ProfileScreen>
     WidgetsBinding.instance.addObserver(this);
     _loadMessageAccess();
     _loadProfile();
+    _loadVersion();
+  }
+
+  Future<void> _loadVersion() async {
+    try {
+      final version = await widget.readVersion();
+      if (mounted) setState(() => _version = version);
+    } on Exception {
+      // The name still shows, without a version.
+    }
   }
 
   Future<void> _loadProfile() async {
@@ -192,6 +211,20 @@ class _ProfileScreenState extends State<ProfileScreen>
                 ),
               ),
             ),
+            const SizedBox(height: RangaSpacing.screen * 2),
+            Text(
+              'Ranga',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            if (_version != null)
+              Text(
+                'Version $_version',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: RangaColors.secondaryText),
+              ),
           ],
         ),
       ),

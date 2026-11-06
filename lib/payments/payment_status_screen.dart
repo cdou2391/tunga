@@ -6,6 +6,7 @@ import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/currency.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/detail_rows.dart';
+import '../widgets/provider_logo.dart';
 import 'payment_orchestrator.dart';
 import 'payment_rail.dart';
 import 'payment_status.dart';
@@ -19,15 +20,15 @@ class PaymentStatusScreen extends StatefulWidget {
     required this.payments,
     required this.intentId,
     this.messages = const AndroidProviderMessages(),
-    this.messageWait = const Duration(seconds: 90),
+    this.messageWait = const Duration(minutes: 5),
   });
 
   final PaymentOrchestrator payments;
   final String intentId;
   final ProviderMessages messages;
 
-  /// How long to wait for the provider's message, from when the person last
-  /// came back, before asking them instead.
+  /// How long to wait for the provider's message before asking the person
+  /// instead. A message that comes later still counts.
   final Duration messageWait;
 
   @override
@@ -41,6 +42,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
   bool _readsMessages = false;
   bool _stoppedWaiting = false;
   Timer? _waitTimer;
+  int _secondsLeft = 0;
 
   /// Whether a message is expected to settle this payment by itself.
   bool get _isWaitingForMessage =>
@@ -73,7 +75,16 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
   void _restartWaitTimer() {
     _waitTimer?.cancel();
     if (!_readsMessages || _stoppedWaiting) return;
-    _waitTimer = Timer(widget.messageWait, _stopWaiting);
+    _secondsLeft = widget.messageWait.inSeconds;
+    _waitTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!_isWaitingForMessage) {
+        timer.cancel();
+      } else if (_secondsLeft <= 1) {
+        _stopWaiting();
+      } else {
+        setState(() => _secondsLeft--);
+      }
+    });
   }
 
   void _stopWaiting() {
@@ -98,8 +109,6 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
       setState(
         () => _intent = widget.payments.returnedFromRail(widget.intentId),
       );
-      // The person may only just have finished with the PIN prompt.
-      _restartWaitTimer();
     }
   }
 
@@ -170,11 +179,19 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
     }
     setState(() => _busy = true);
     try {
+      // Android may not have said the person came back from the prompt.
+      widget.payments.returnedFromRail(widget.intentId);
       final intent = await widget.payments.retry(
         widget.intentId,
         personChecked: mayHaveGone,
       );
-      if (mounted) setState(() => _intent = intent);
+      if (mounted) {
+        setState(() {
+          _intent = intent;
+          _stoppedWaiting = false;
+        });
+        _restartWaitTimer();
+      }
     } on PaymentException catch (error) {
       if (mounted) _showError(error.message);
     } finally {
@@ -213,6 +230,16 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: isWaiting
                 ? [
+                    FilledButton.icon(
+                      onPressed: _busy ? null : () => _retry(mayHaveGone: true),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: RangaColors.primary,
+                        foregroundColor: RangaColors.onPrimary,
+                      ),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Resend request'),
+                    ),
+                    const SizedBox(height: RangaSpacing.base),
                     OutlinedButton(
                       onPressed: _stopWaiting,
                       child: const Text('Answer myself'),
@@ -236,16 +263,9 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                 child: FadeTransition(opacity: animation, child: child),
               ),
               child: isWaiting
-                  ? SizedBox.square(
-                      key: const ValueKey('message-loader'),
-                      dimension: 48,
-                      child: Padding(
-                        padding: const EdgeInsets.all(RangaSpacing.fine),
-                        child: CircularProgressIndicator(
-                          color: RangaColors.primary,
-                          semanticsLabel: title,
-                        ),
-                      ),
+                  ? _WaitingPicture(
+                      key: const ValueKey('message-picture'),
+                      provider: intent.provider,
                     )
                   : Icon(
                       state.icon,
@@ -258,8 +278,32 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
             Text(
               title,
               textAlign: TextAlign.center,
-              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+              style: (isWaiting ? text.headlineSmall : text.titleLarge)
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
+            if (isWaiting) ...[
+              const SizedBox(height: RangaSpacing.base),
+              Text(
+                'Enter your PIN in the ${intent.provider} prompt to complete '
+                'the payment.',
+                textAlign: TextAlign.center,
+                style: text.bodyMedium?.copyWith(
+                  color: RangaColors.secondaryText,
+                ),
+              ),
+              const SizedBox(height: RangaSpacing.screen),
+              Center(
+                child: SizedBox.square(
+                  dimension: 36,
+                  child: CircularProgressIndicator(
+                    color: RangaColors.primary,
+                    semanticsLabel: title,
+                  ),
+                ),
+              ),
+              const SizedBox(height: RangaSpacing.screen),
+              Center(child: _ExpiryPill(secondsLeft: _secondsLeft)),
+            ],
             if (body != null) ...[
               const SizedBox(height: RangaSpacing.base),
               Text(
@@ -276,7 +320,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                 padding: const EdgeInsets.all(RangaSpacing.screen),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+                  children: _withDividers([
                     DetailRow(
                       icon: Icons.payments_outlined,
                       label: 'Amount',
@@ -319,10 +363,14 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                       label: 'Ranga reference',
                       value: intent.reference,
                     ),
-                  ],
+                  ]),
                 ),
               ),
             ),
+            if (isWaiting) ...[
+              const SizedBox(height: RangaSpacing.screen),
+              _NoMessageHint(provider: intent.provider),
+            ],
           ],
         ),
       ),
@@ -381,6 +429,214 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
       case PaymentStatus.reversed:
         return [done()];
     }
+  }
+}
+
+List<Widget> _withDividers(List<Widget> rows) => [
+  for (final (index, row) in rows.indexed) ...[
+    if (index > 0) const Divider(),
+    row,
+  ],
+];
+
+/// A phone showing the provider, while its prompt is open.
+class _WaitingPicture extends StatelessWidget {
+  const _WaitingPicture({super.key, required this.provider});
+
+  final String provider;
+
+  static const Color _chipText = Color(0xFF14241D);
+
+  @override
+  Widget build(BuildContext context) {
+    final hasLogo = logoAssetFor(provider) != null;
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: 130,
+        child: Stack(
+          alignment: Alignment.bottomCenter,
+          children: [
+            Container(
+              width: 220,
+              height: 100,
+              decoration: BoxDecoration(
+                color: RangaColors.primary.withValues(alpha: 0.12),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(110),
+                ),
+              ),
+            ),
+            Transform.rotate(
+              angle: 0.1,
+              child: Container(
+                width: 74,
+                height: 124,
+                decoration: BoxDecoration(
+                  color: RangaColors.background,
+                  border: Border.all(color: RangaColors.primary, width: 3),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                alignment: Alignment.topCenter,
+                padding: const EdgeInsets.only(top: RangaSpacing.base),
+                child: Container(
+                  width: 26,
+                  height: 3,
+                  decoration: BoxDecoration(
+                    color: RangaColors.primary,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            ),
+            Align(
+              alignment: const Alignment(0.16, 0.05),
+              child: Container(
+                padding: const EdgeInsets.all(RangaSpacing.base),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (hasLogo) ...[
+                      ProviderLogo(provider: provider, size: 28),
+                      const SizedBox(width: RangaSpacing.base),
+                    ],
+                    Text(
+                      hasLogo ? provider.split(' ').last : provider,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: _chipText,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Align(
+              alignment: const Alignment(0.42, -0.85),
+              child: CustomPaint(
+                size: const Size.square(26),
+                painter: _SparkPainter(RangaColors.primary),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Three short lines, as if the phone just buzzed.
+class _SparkPainter extends CustomPainter {
+  const _SparkPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    canvas
+      ..drawLine(
+        Offset.zero,
+        Offset(size.width * 0.12, size.height * 0.42),
+        paint,
+      )
+      ..drawLine(
+        Offset(size.width * 0.72, size.height * 0.08),
+        Offset(size.width * 0.34, size.height * 0.54),
+        paint,
+      )
+      ..drawLine(
+        Offset(size.width, size.height * 0.62),
+        Offset(size.width * 0.5, size.height * 0.72),
+        paint,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_SparkPainter oldDelegate) => oldDelegate.color != color;
+}
+
+class _ExpiryPill extends StatelessWidget {
+  const _ExpiryPill({required this.secondsLeft});
+
+  final int secondsLeft;
+
+  String get _left {
+    final seconds = (secondsLeft % 60).toString().padLeft(2, '0');
+    return '${secondsLeft ~/ 60}:$seconds';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: RangaSpacing.screen,
+        vertical: RangaSpacing.base,
+      ),
+      decoration: BoxDecoration(
+        color: RangaColors.primary.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(100),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.schedule, size: 18, color: RangaColors.primary),
+          const SizedBox(width: RangaSpacing.base),
+          Text(
+            'Expires in $_left',
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: RangaColors.primary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoMessageHint extends StatelessWidget {
+  const _NoMessageHint({required this.provider});
+
+  final String provider;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(RangaSpacing.screen),
+      decoration: BoxDecoration(
+        color: RangaColors.primary.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.info_outline, color: RangaColors.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Didn\'t receive the message?',
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  'Make sure your $provider number is active and try again.',
+                  style: text.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

@@ -26,8 +26,12 @@ class _NoMessages implements ProviderMessages {
 
 void main() {
   late FakeProfileStore store;
+  late Future<String> Function() readVersion;
 
-  setUp(() => store = FakeProfileStore());
+  setUp(() {
+    store = FakeProfileStore();
+    readVersion = () async => '1.2.3';
+  });
 
   Future<void> pump(WidgetTester tester, {double textScale = 1}) async {
     tester.view.physicalSize = const Size(360, 780);
@@ -44,6 +48,7 @@ void main() {
             appTheme: AppTheme(store: FakeAppThemeStore()),
             messages: _NoMessages(),
             profileStore: store,
+            readVersion: readVersion,
           ),
         ),
       ),
@@ -68,6 +73,23 @@ void main() {
     expect(find.text('Test Person'), findsOneWidget);
     expect(find.text('+250 788 123 456'), findsOneWidget);
     expect(find.text('TP'), findsOneWidget);
+  });
+
+  testWidgets('shows the app\'s name and version', (tester) async {
+    await pump(tester);
+
+    expect(find.text('Ranga'), findsOneWidget);
+    expect(find.text('Version 1.2.3'), findsOneWidget);
+  });
+
+  testWidgets('a problem finding the version still shows the name', (
+    tester,
+  ) async {
+    readVersion = () async => throw Exception('no version');
+    await pump(tester);
+
+    expect(find.text('Ranga'), findsOneWidget);
+    expect(find.textContaining('Version'), findsNothing);
   });
 
   testWidgets('has the settings', (tester) async {
