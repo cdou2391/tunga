@@ -382,6 +382,97 @@ void main() {
     });
   });
 
+  group('accepting a company\'s request to pay', () {
+    String request({
+      int amount = 10700,
+      int fee = 0,
+      String id = '60000000001',
+    }) =>
+        '*164*S*Y\'ello, A transaction of $amount RWF by TEST COMPANY KPAY was '
+        'completed at 2026-11-06 15:02:17. Balance:2570 RWF. Fee  $fee RWF. '
+        'FT Id: $id. ET  Id: E00000000KPY0000000000.*EN#';
+
+    test('reads the amount, company, time and fee', () {
+      final movement = readMoneyMovement(request(fee: 15))!;
+
+      expect(movement.isOutgoing, isTrue);
+      expect(movement.isFromBank, isFalse);
+      expect(movement.amount, 10700);
+      expect(movement.fee, 15);
+      expect(movement.counterpartyName, 'TEST COMPANY KPAY');
+      expect(movement.counterpartyNumber, isNull);
+      expect(movement.reference, '60000000001');
+      expect(movement.occurredAt.toUtc(), DateTime.utc(2026, 11, 6, 13, 2, 17));
+    });
+
+    test('reads it with a curly apostrophe too', () {
+      expect(
+        readMoneyMovement(request().replaceFirst("Y'ello", 'Y’ello')),
+        isNotNull,
+      );
+    });
+
+    test('comes off the wallet, with the company\'s name', () {
+      final wallet = addWallet();
+
+      expect(payments.receiveMessage(request()), MessageResult.recorded);
+
+      expect(ledger.balanceOf(wallet), 50000 - 10700);
+      final item = ledger.activities().first;
+      expect(item.type, TransactionType.payment);
+      expect(item.counterpartyName, 'TEST COMPANY KPAY');
+      expect(item.evidence, TransactionEvidence.confirmedByMessage);
+    });
+
+    test('takes the fee too, when there is one', () {
+      final wallet = addWallet();
+
+      payments.receiveMessage(request(fee: 15));
+
+      expect(ledger.balanceOf(wallet), 50000 - 10715);
+    });
+
+    test('reading it again doesn\'t count it twice', () {
+      final wallet = addWallet();
+
+      payments.receiveMessage(request());
+      expect(payments.receiveMessage(request()), MessageResult.duplicate);
+
+      expect(ledger.balanceOf(wallet), 50000 - 10700);
+    });
+
+    test('two requests for the same amount both count', () {
+      final wallet = addWallet();
+
+      payments.receiveMessage(request());
+      payments.receiveMessage(request(id: '60000000002'));
+
+      expect(ledger.balanceOf(wallet), 50000 - 21400);
+    });
+
+    test('it can\'t settle a waiting payment for the same amount', () async {
+      final wallet = addWallet();
+      final waiting = payments.create(
+        PaymentRequest(
+          sourceAccountId: wallet,
+          destinationKind: DestinationKind.phone,
+          destinationIdentifier: '250788999999',
+          amountMinor: 10700,
+        ),
+        clientKey: 'waiting',
+      );
+      await payments.send(waiting.id);
+
+      expect(payments.receiveMessage(request()), MessageResult.recorded);
+
+      expect(payments.get(waiting.id).status.isPosted, isFalse);
+    });
+
+    test('with no wallet in Ranga, nothing happens', () {
+      expect(payments.receiveMessage(request()), MessageResult.needsPerson);
+    });
+  });
+
   group('money sent outside Ranga', () {
     test('comes off the wallet with its fee, and who it went to', () {
       final wallet = addWallet();

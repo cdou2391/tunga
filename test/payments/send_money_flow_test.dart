@@ -99,6 +99,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> chooseCategory(WidgetTester tester, String name) async {
+    if (find.text(name).evaluate().isEmpty) {
+      await tapButton(tester, 'More');
+    }
+    await tapButton(tester, name);
+  }
+
   Future<void> fillIn(
     WidgetTester tester, {
     String number = '0728123456',
@@ -748,15 +755,161 @@ void main() {
       expect(database.db.select('SELECT 1 FROM payment_intents'), isEmpty);
     });
 
+    testWidgets('From account comes just before the destination', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      final from = tester.getTopLeft(find.text('From account')).dy;
+      expect(from, greaterThan(tester.getTopLeft(find.text('Momo')).dy));
+      expect(
+        from,
+        lessThan(tester.getTopLeft(find.text('Destination number')).dy),
+      );
+    });
+
+    group('category pills', () {
+      Finder pillIcon(String label, IconData icon) => find.descendant(
+        of: find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
+        matching: find.byIcon(icon),
+      );
+
+      testWidgets('start with a plus, and none chosen', (tester) async {
+        await pump(tester);
+
+        // Only the channel above has a check.
+        expect(find.byIcon(Icons.check_circle), findsOneWidget);
+        expect(find.text('Uncategorized'), findsNothing);
+        expect(find.text('More'), findsOneWidget);
+        expect(find.byType(DropdownMenu<String>), findsNothing);
+      });
+
+      testWidgets('fill two rows, with More at the end', (tester) async {
+        await pump(tester);
+
+        final rows = {
+          for (final pill
+              in find
+                  .descendant(
+                    of: find.byType(Wrap).last,
+                    matching: find.byType(Material),
+                  )
+                  .evaluate())
+            tester.getTopLeft(find.byWidget(pill.widget)).dy,
+        };
+        expect(rows, hasLength(2));
+      });
+
+      testWidgets('More shows the rest, and Less hides them', (tester) async {
+        await pump(tester);
+        final all = ledger.categories(LedgerAccountKind.expense);
+        final hiddenBefore = all
+            .where((c) => c.name != 'Uncategorized')
+            .where((c) => find.text(c.name).evaluate().isEmpty)
+            .toList();
+        expect(hiddenBefore, isNotEmpty);
+
+        await tapButton(tester, 'More');
+
+        for (final category in hiddenBefore) {
+          expect(find.text(category.name), findsOneWidget);
+        }
+        expect(find.text('More'), findsNothing);
+
+        await tapButton(tester, 'Less');
+
+        expect(find.text(hiddenBefore.first.name), findsNothing);
+        expect(find.text('More'), findsOneWidget);
+      });
+
+      testWidgets('More scrolls the rest into view above the keypad', (
+        tester,
+      ) async {
+        await pump(tester, height: 780);
+
+        await tester.scrollUntilVisible(
+          find.text('More'),
+          100,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('More'));
+        await tester.pumpAndSettle();
+
+        final less = tester.getRect(find.text('Less'));
+        final keypad = tester.getTopLeft(
+          find.byKey(const ValueKey('keypad-1')),
+        );
+        expect(less.bottom, lessThanOrEqualTo(keypad.dy));
+      });
+
+      testWidgets('choosing one shows a green check instead', (tester) async {
+        await pump(tester);
+        final name = ledger.categories(LedgerAccountKind.expense).first.name;
+
+        await tapButton(tester, name);
+
+        expect(pillIcon(name, Icons.check_circle), findsOneWidget);
+        expect(pillIcon(name, Icons.add), findsNothing);
+        expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+      });
+
+      testWidgets('only one can be chosen', (tester) async {
+        await pump(tester);
+        final names = ledger
+            .categories(LedgerAccountKind.expense)
+            .map((c) => c.name)
+            .toList();
+
+        await tapButton(tester, names[0]);
+        await tapButton(tester, names[1]);
+
+        expect(pillIcon(names[0], Icons.add), findsOneWidget);
+        expect(pillIcon(names[1], Icons.check_circle), findsOneWidget);
+      });
+
+      testWidgets('tapping the chosen one clears it', (tester) async {
+        await pump(tester);
+        final name = ledger.categories(LedgerAccountKind.expense).first.name;
+
+        await tapButton(tester, name);
+        await tapButton(tester, name);
+        await fillIn(tester);
+        await tapButton(tester, 'Confirm & continue');
+        await tapButton(tester, 'Yes, it went through');
+
+        expect(
+          ledger.activities(accountId: wallet).first.categoryName,
+          'Uncategorized',
+        );
+      });
+
+      testWidgets('a hidden choice still shows after Less', (tester) async {
+        await pump(tester);
+        final hidden = ledger
+            .categories(LedgerAccountKind.expense)
+            .where((c) => c.name != 'Uncategorized')
+            .lastWhere((c) => find.text(c.name).evaluate().isEmpty)
+            .name;
+
+        await tapButton(tester, 'More');
+        await tapButton(tester, hidden);
+        await tapButton(tester, 'Less');
+
+        expect(pillIcon(hidden, Icons.check_circle), findsOneWidget);
+      });
+
+      testWidgets('fits a compact phone at large text', (tester) async {
+        await pump(tester, textScale: 2);
+
+        expect(tester.takeException(), isNull);
+      });
+    });
+
     testWidgets('the chosen category is what gets recorded', (tester) async {
       await pump(tester);
 
-      await tester.ensureVisible(find.text('Category'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Category'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Transport').last);
-      await tester.pumpAndSettle();
+      await chooseCategory(tester, 'Transport');
       await fillIn(tester);
 
       // The review shows it, with no way to change it there.
@@ -954,44 +1107,6 @@ void main() {
       expect(ledger.beneficiaries.recent().single.id, annette);
       final item = ledger.activities(accountId: wallet).first;
       expect(item.counterpartyName, 'Annette Mukamana');
-    });
-
-    testWidgets('back closes an open menu before leaving', (tester) async {
-      await pump(
-        tester,
-        screen: BeneficiaryDetailScreen(
-          ledger: ledger,
-          beneficiaryId: annette,
-          payments: payments,
-        ),
-      );
-      await tapButton(tester, 'Send money');
-      await press(tester, '2000');
-      await tester.scrollUntilVisible(
-        find.text('Category'),
-        100,
-        scrollable: find
-            .descendant(
-              of: find.byType(SendMoneyScreen),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Category'));
-      await tester.pumpAndSettle();
-      expect(find.text('Transport'), findsOneWidget);
-
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-
-      expect(find.text('Transport'), findsNothing);
-      expect(find.text('2,000'), findsOneWidget);
-
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-
-      expect(find.text('Beneficiary details'), findsOneWidget);
     });
 
     testWidgets('choosing one fills in, and tapping the card types instead', (

@@ -32,6 +32,19 @@ final RegExp _paidMerchant = RegExp(
   r'Balance:\s*[\d,]+\s*RWF\s*\.\s*Fee\s*([\d,]+)\s*RWF',
 );
 
+/// MTN's message after accepting a company's request to pay, such as:
+///
+/// `*164*S*Y'ello, A transaction of 10700 RWF by TEST COMPANY was completed at
+/// 2026-11-06 20:02:17. Balance:2570 RWF. Fee  0 RWF. FT Id: 31750000000. ...`
+///
+/// Ranga didn't start these, so no waiting payment can be one of them.
+final RegExp _requestAccepted = RegExp(
+  r'^\s*\*164\*S\*.*?A transaction of\s+([\d,]+)\s*RWF by (.+?) '
+  r'was completed at (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\s*\.\s*'
+  r'Balance:\s*[\d,]+\s*RWF\s*\.\s*Fee\s*([\d,]+)\s*RWF\s*\.\s*'
+  r'FT Id:\s*(\d+)',
+);
+
 /// The bank's message about money moving by eKash, such as:
 ///
 /// `TRANSFER - EKASH Sender Test PERSON Beneficiary: TEST PERSON Credited
@@ -105,7 +118,28 @@ class MoneyMovement {
 MoneyMovement? readMoneyMovement(String message) =>
     _movementFromReceived(message) ??
     _movementFromBank(message) ??
+    _movementFromRequest(message) ??
     _movementFromMtn(message);
+
+MoneyMovement? _movementFromRequest(String message) {
+  final match = _requestAccepted.firstMatch(message);
+  if (match == null) return null;
+  final amount = _wholeFrancs(match.group(1)!);
+  final fee = _wholeFrancs(match.group(5)!);
+  final occurredAt = DateTime.tryParse(
+    '${match.group(3)}T${match.group(4)}+02:00',
+  );
+  if (amount == null || fee == null || occurredAt == null) return null;
+  return MoneyMovement(
+    isOutgoing: true,
+    isFromBank: false,
+    amount: amount,
+    fee: fee,
+    occurredAt: occurredAt,
+    reference: match.group(6)!,
+    counterpartyName: match.group(2),
+  );
+}
 
 MoneyMovement? _movementFromReceived(String message) {
   final match = _received.firstMatch(message);

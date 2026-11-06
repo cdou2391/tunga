@@ -9,9 +9,7 @@ import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/person_avatar.dart';
-import '../widgets/form_helpers.dart';
 import '../widgets/provider_logo.dart';
-import '../widgets/ranga_dropdown_field.dart';
 import 'payment_keypad.dart';
 import 'payment_orchestrator.dart';
 import 'payment_rail.dart';
@@ -73,7 +71,6 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   Beneficiary? _beneficiary;
   String? _sourceId;
   String? _categoryId;
-  final _categoryMenu = MenuController();
   String? _recipientError;
   String? _amountError;
   SendChannel _channel = SendChannel.momo;
@@ -125,8 +122,6 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   void didUpdateWidget(SendMoneyScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.refreshCount != widget.refreshCount) {
-      // A menu left open would otherwise stay over the next tab.
-      _categoryMenu.close();
       _load();
     }
     if (oldWidget.startCount != widget.startCount) {
@@ -513,7 +508,37 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                               _recipientError = null;
                             }),
                           ),
-                        gap,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: RangaSpacing.base + 4),
+                  Text(
+                    'From account',
+                    style: text.labelLarge?.copyWith(
+                      color: RangaColors.secondaryText,
+                    ),
+                  ),
+                  const SizedBox(height: RangaSpacing.fine),
+                  _SourceCard(
+                    account: source,
+                    balance: _balanceLine(source),
+                    onTap: _sources.length > 1 ? _chooseSource : null,
+                  ),
+                  if (!canPay)
+                    Padding(
+                      padding: const EdgeInsets.only(top: RangaSpacing.fine),
+                      child: Text(
+                        'Paying from this account is coming soon.',
+                        style: text.bodySmall?.copyWith(
+                          color: RangaColors.warningText,
+                        ),
+                      ),
+                    ),
+                  gap,
+                  blockable(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                         _RecipientCard(
                           beneficiary: _beneficiary,
                           isPaying: _isPaying,
@@ -556,40 +581,26 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                     ),
                   ),
                   const SizedBox(height: RangaSpacing.base + 4),
-                  Text(
-                    'From account',
-                    style: text.labelLarge?.copyWith(
-                      color: RangaColors.secondaryText,
-                    ),
-                  ),
-                  const SizedBox(height: RangaSpacing.fine),
-                  _SourceCard(
-                    account: source,
-                    balance: _balanceLine(source),
-                    onTap: _sources.length > 1 ? _chooseSource : null,
-                  ),
-                  if (!canPay)
-                    Padding(
-                      padding: const EdgeInsets.only(top: RangaSpacing.fine),
-                      child: Text(
-                        'Paying from this account is coming soon.',
-                        style: text.bodySmall?.copyWith(
-                          color: RangaColors.warningText,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: RangaSpacing.base + 4),
                   blockable(
-                    RangaDropdownField<String>(
-                      label: 'Category',
-                      menuController: _categoryMenu,
-                      value: _categoryId ?? categories.last.id,
-                      entries: {
-                        for (final category in categories)
-                          category.id: category.name,
-                      },
-                      onSelected: (value) =>
-                          setState(() => _categoryId = value),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Category',
+                          style: text.labelLarge?.copyWith(
+                            color: RangaColors.secondaryText,
+                          ),
+                        ),
+                        const SizedBox(height: RangaSpacing.base),
+                        _CategoryPills(
+                          // With none chosen, it's recorded as uncategorized.
+                          categories: categories
+                              .where((c) => c.id != categories.last.id)
+                              .toList(),
+                          selectedId: _categoryId,
+                          onChanged: (id) => setState(() => _categoryId = id),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -629,9 +640,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     );
     // Opened from a beneficiary, Back would otherwise lose what was typed. As a
     // tab, Back leaves the screen and everything typed is kept.
-    return widget.beneficiary == null
-        ? screen
-        : MenuBackGuard(menus: [_categoryMenu], child: screen);
+    return screen;
   }
 }
 
@@ -1210,6 +1219,201 @@ class _NoSource extends StatelessWidget {
             const SizedBox(height: RangaSpacing.base),
             const Text('In More, under Accounts.', textAlign: TextAlign.center),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Categories as pills, in two rows, with More at the end of them if there are
+/// others. Tapping the chosen one again clears it.
+class _CategoryPills extends StatefulWidget {
+  const _CategoryPills({
+    required this.categories,
+    required this.selectedId,
+    required this.onChanged,
+  });
+
+  final List<LedgerCategory> categories;
+  final String? selectedId;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  State<_CategoryPills> createState() => _CategoryPillsState();
+}
+
+class _CategoryPillsState extends State<_CategoryPills> {
+  static const int _collapsedRows = 2;
+  static const double _gap = RangaSpacing.base;
+
+  /// What a pill adds around its text: the icon, its gap, padding, and border.
+  static const double _pillExtra = 16 + RangaSpacing.fine + 24 + 2;
+
+  bool _isExpanded = false;
+  final _toggleKey = GlobalKey();
+
+  /// The keypad leaves little room, so the rest would open out of sight.
+  void _toggle() {
+    setState(() => _isExpanded = !_isExpanded);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final toggle = _toggleKey.currentContext;
+      if (toggle == null || !toggle.mounted) return;
+      Scrollable.ensureVisible(
+        toggle,
+        alignment: 1,
+        duration: MediaQuery.disableAnimationsOf(toggle)
+            ? Duration.zero
+            : const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  /// The categories that fit in the collapsed rows, leaving room for More if
+  /// any are left out. The chosen one always shows.
+  List<LedgerCategory> _thatFit(BuildContext context, double width) {
+    final style = Theme.of(context).textTheme.labelLarge;
+    final scaler = MediaQuery.textScalerOf(context);
+    double widthOf(String label) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final pill = painter.width + _pillExtra;
+      painter.dispose();
+      return pill > width ? width : pill;
+    }
+
+    final ordered = [
+      ...widget.categories.where((c) => c.id == widget.selectedId),
+      ...widget.categories.where((c) => c.id != widget.selectedId),
+    ];
+    // A chosen one that already fits stays in its place.
+    List<LedgerCategory> fit(List<LedgerCategory> categories, double reserve) {
+      final shown = <LedgerCategory>[];
+      var row = 1;
+      var used = 0.0;
+      for (final category in categories) {
+        final pill = widthOf(category.name);
+        final needed = used == 0 ? pill : used + _gap + pill;
+        // The last row keeps room for More.
+        final limit = row == _collapsedRows ? width - reserve : width;
+        if (needed <= limit) {
+          used = needed;
+        } else if (row < _collapsedRows) {
+          row++;
+          used = pill;
+          if (row == _collapsedRows && pill > width - reserve) break;
+        } else {
+          break;
+        }
+        shown.add(category);
+      }
+      return shown;
+    }
+
+    if (fit(widget.categories, 0).length == widget.categories.length) {
+      return widget.categories;
+    }
+    final reserve = widthOf('More') + _gap;
+    final natural = fit(widget.categories, reserve);
+    final hasSelected = natural.any((c) => c.id == widget.selectedId);
+    return hasSelected || widget.selectedId == null
+        ? natural
+        : fit(ordered, reserve);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fitting = _thatFit(context, constraints.maxWidth);
+        final canCollapse = fitting.length < widget.categories.length;
+        final shown = _isExpanded ? widget.categories : fitting;
+        return Wrap(
+          spacing: _gap,
+          runSpacing: _gap,
+          children: [
+            for (final category in shown)
+              _Pill(
+                label: category.name,
+                isSelected: category.id == widget.selectedId,
+                onTap: () => widget.onChanged(
+                  category.id == widget.selectedId ? null : category.id,
+                ),
+              ),
+            if (canCollapse)
+              _Pill(
+                key: _toggleKey,
+                label: _isExpanded ? 'Less' : 'More',
+                icon: _isExpanded ? Icons.expand_less : Icons.expand_more,
+                onTap: _toggle,
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.isSelected = false,
+    this.icon = Icons.add,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final bool isSelected;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: isSelected ? RangaColors.iconTint : RangaColors.surface,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: isSelected ? RangaColors.primary : RangaColors.border,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: RangaSpacing.base,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isSelected ? Icons.check_circle : icon,
+                  size: 16,
+                  color: RangaColors.primary,
+                ),
+                const SizedBox(width: RangaSpacing.fine),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
