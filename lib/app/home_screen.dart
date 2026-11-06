@@ -305,8 +305,14 @@ class _SectionHeading extends StatelessWidget {
           iconAlignment: IconAlignment.end,
           style: TextButton.styleFrom(
             foregroundColor: RangaColors.secondaryText,
+            padding: const EdgeInsets.only(left: RangaSpacing.base),
           ),
-          icon: const Icon(Icons.chevron_right),
+          // The arrow is drawn with space around it, so this brings its tip to
+          // the right margin.
+          icon: Transform.translate(
+            offset: const Offset(6, 0),
+            child: const Icon(Icons.chevron_right),
+          ),
           label: const Text('View all'),
         ),
       ],
@@ -708,13 +714,18 @@ class _AccountCarouselState extends State<_AccountCarousel>
         : 40 + math.max(48.0, 40 * scale);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cardWidth =
-            constraints.maxWidth - (count > 1 ? _peek * _depth : 0);
         return AnimatedBuilder(
           animation: _position,
           builder: (context, _) {
             final position = _position.value;
             final page = position.round();
+            // The deck always reaches the right margin: the top card leaves
+            // room for the cards behind it, and fills it when there are none.
+            final peeking = (_lastPage - position).clamp(
+              0.0,
+              _depth.toDouble(),
+            );
+            final cardWidth = constraints.maxWidth - _peek * peeking;
             final visible = <Widget>[
               // Drawn from the back, so the top card ends up in front.
               for (var index = count - 1; index >= 0; index--)

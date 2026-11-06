@@ -269,6 +269,36 @@ void main() {
     expect(find.text('Card'), findsWidgets);
   });
 
+  testWidgets('Home keeps one right margin, on every account', (tester) async {
+    addWallet('MoMo');
+    addOtherAccounts();
+    await pump(tester);
+    await openTab(tester, 'Home');
+
+    // The screen is 360 wide, with a margin of 16.
+    const margin = 344.0;
+    double deckRight() => find
+        .byType(Card)
+        .evaluate()
+        .map((card) => tester.getRect(find.byWidget(card.widget)).right)
+        .reduce((a, b) => a > b ? a : b);
+
+    final arrows = find.byIcon(Icons.chevron_right);
+    expect(arrows, findsNWidgets(2));
+    // The arrow's box goes past the margin by the space drawn around its tip.
+    for (final arrow in arrows.evaluate()) {
+      expect(tester.getRect(find.byWidget(arrow.widget).first).right, 350);
+    }
+
+    expect(deckRight(), closeTo(margin, 1));
+    for (final name in ['Savings', 'Card']) {
+      await tester.fling(find.text(name), const Offset(-300, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text(name), findsNothing);
+      expect(deckRight(), closeTo(margin, 1), reason: 'after $name');
+    }
+  });
+
   testWidgets('Home opens an account and all the accounts', (tester) async {
     addWallet('MoMo');
     await pump(tester);
