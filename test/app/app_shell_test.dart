@@ -355,8 +355,8 @@ void main() {
     await pump(tester);
     await openTab(tester, 'Home');
 
-    // The screen is 360 wide, with a margin of 16.
-    const margin = 344.0;
+    // The screen is 360 wide, with a margin of 14.
+    const margin = 346.0;
     double deckRight() => find
         .byType(Card)
         .evaluate()
@@ -367,7 +367,7 @@ void main() {
     expect(arrows, findsAtLeastNWidgets(2));
     // The arrow's box goes past the margin by the space drawn around its tip.
     for (final arrow in arrows.evaluate()) {
-      expect(tester.getRect(find.byWidget(arrow.widget).first).right, 350);
+      expect(tester.getRect(find.byWidget(arrow.widget).first).right, 352);
     }
 
     expect(deckRight(), closeTo(margin, 1));

@@ -192,12 +192,12 @@ void main() {
   });
 
   group('layout', () {
-    testWidgets('labels the balance as tracked on the green card', (
+    testWidgets('shows the balance on the green card, with no label', (
       tester,
     ) async {
       await pumpDetail(tester);
 
-      expect(find.text('Balance'), findsOneWidget);
+      expect(find.text('Balance'), findsNothing);
       expect(find.text('Test Bank'), findsOneWidget);
       expect(find.text('Recent activity'), findsOneWidget);
     });

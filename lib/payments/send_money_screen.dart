@@ -1114,6 +1114,9 @@ class _RecipientCard extends StatelessWidget {
   }
 }
 
+/// How big the amount being typed is.
+const double _amountSize = 48;
+
 class _AmountDisplay extends StatelessWidget {
   const _AmountDisplay({
     required this.amount,
@@ -1130,6 +1133,7 @@ class _AmountDisplay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.displaySmall?.copyWith(
+      fontSize: _amountSize,
       fontWeight: FontWeight.w800,
       color: amount.isEmpty ? RangaColors.secondaryText : RangaColors.text,
     );
@@ -1152,7 +1156,7 @@ class _AmountDisplay extends StatelessWidget {
               const SizedBox(width: RangaSpacing.fine),
               Container(
                 width: 3,
-                height: 44,
+                height: _amountSize * 1.1,
                 color: isActive ? RangaColors.primary : Colors.transparent,
               ),
             ],

@@ -76,6 +76,8 @@ class _RangaDropdownFieldState<T> extends State<RangaDropdownField<T>> {
     backgroundColor: WidgetStatePropertyAll(RangaColors.surface),
     surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
     elevation: const WidgetStatePropertyAll(0),
+    // The theme's tighter density would make the menu narrower than its field.
+    visualDensity: VisualDensity.standard,
     padding: const WidgetStatePropertyAll(
       EdgeInsets.symmetric(vertical: RangaSpacing.base),
     ),

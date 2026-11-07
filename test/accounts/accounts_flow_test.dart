@@ -811,7 +811,7 @@ void main() {
       );
 
       await tapText(tester, 'Alpha');
-      expect(find.text('Balance'), findsOneWidget);
+      expect(find.text('Balance'), findsNothing);
     });
 
     testWidgets('never draws a chart without trend data', (tester) async {
@@ -855,13 +855,13 @@ void main() {
       addAccountDirectly();
       await pumpScreen(tester);
 
-      // A 360 wide screen, less 16 of screen and 16 of card padding.
+      // A 360 wide screen, less 14 of screen and 14 of card padding.
       final right = tester.getTopRight(find.text('RWF 500,000').last).dx;
-      expect(right, moreOrLessEquals(328, epsilon: 2));
+      expect(right, moreOrLessEquals(332, epsilon: 2));
 
       await tapText(tester, 'Bank');
       final history = tester.getTopRight(find.text('+ RWF 500,000')).dx;
-      expect(history, moreOrLessEquals(332, epsilon: 2));
+      expect(history, moreOrLessEquals(334, epsilon: 2));
     });
 
     testWidgets('doesn\'t overflow at large text on a compact phone', (
@@ -889,7 +889,7 @@ void main() {
       await pumpScreen(tester);
       await tapText(tester, 'Bank');
 
-      expect(find.text('Balance'), findsOneWidget);
+      expect(find.text('Balance'), findsNothing);
       expect(find.text('Opening balance'), findsOneWidget);
       expect(find.text('+ RWF 500,000'), findsOneWidget);
     });

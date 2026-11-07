@@ -477,10 +477,12 @@ class _BalanceCard extends StatelessWidget {
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                  Text(
-                    account.type.isLiability ? 'Amount owed' : 'Balance',
-                    style: text.bodySmall?.copyWith(color: muted),
-                  ),
+                  // A balance needs no label, but what's owed does.
+                  if (account.type.isLiability)
+                    Text(
+                      'Amount owed',
+                      style: text.bodySmall?.copyWith(color: muted),
+                    ),
                   Text(
                     accountSubtitle(account),
                     style: text.bodySmall?.copyWith(color: muted),

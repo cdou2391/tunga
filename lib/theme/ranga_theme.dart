@@ -136,10 +136,13 @@ abstract final class RangaColors {
 abstract final class RangaSpacing {
   static const double fine = 4;
   static const double base = 8;
-  static const double screen = 16;
-  static const double buttonHeight = 56;
-  static const double cardRadius = 20;
-  static const double smallRadius = 14;
+  static const double screen = 14;
+  static const double buttonHeight = 48;
+  static const double cardRadius = 18;
+  static const double smallRadius = 12;
+
+  /// How much smaller than Material's own sizes the app's text is.
+  static const double textScale = 0.93;
 }
 
 /// The status bar's icons, in a color that shows on the background.
@@ -189,8 +192,10 @@ ThemeData buildRangaTheme() {
     borderSide: BorderSide(color: color),
   );
 
-  return ThemeData(
+  final theme = ThemeData(
     colorScheme: scheme,
+    // A little tighter than Material's default spacing, everywhere.
+    visualDensity: const VisualDensity(horizontal: -1, vertical: -1),
     scaffoldBackgroundColor: RangaColors.background,
     appBarTheme: AppBarTheme(
       backgroundColor: RangaColors.background,
@@ -262,6 +267,7 @@ ThemeData buildRangaTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       errorMaxLines: 3,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       filled: true,
       fillColor: RangaColors.surface,
       border: inputBorder(RangaColors.border),
@@ -271,5 +277,12 @@ ThemeData buildRangaTheme() {
       focusedErrorBorder: inputBorder(RangaColors.error),
     ),
     dividerTheme: DividerThemeData(color: RangaColors.border, space: 1),
+  );
+  return theme.copyWith(
+    // The theme leaves its sizes to be filled in later, so they come from
+    // Material's own type scale here, to be scaled down.
+    textTheme: Typography.englishLike2021
+        .merge(theme.textTheme)
+        .apply(fontSizeFactor: RangaSpacing.textScale),
   );
 }
