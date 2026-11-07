@@ -104,15 +104,15 @@ class _AccountsScreenState extends State<AccountsScreen> {
         child: isEmpty
             ? _EmptyState(onAdd: _addAccount)
             : ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  RangaSpacing.screen,
+                padding: EdgeInsets.fromLTRB(
+                  context.sizes.screen,
                   RangaSpacing.base,
-                  RangaSpacing.screen,
-                  RangaSpacing.screen,
+                  context.sizes.screen,
+                  context.sizes.screen,
                 ),
                 children: [
                   _TotalBalanceCard(totals: _totals),
-                  const SizedBox(height: RangaSpacing.gap),
+                  SizedBox(height: context.sizes.gap),
                   // Wraps onto two lines rather than overflowing at large text.
                   Wrap(
                     alignment: WrapAlignment.spaceBetween,
@@ -134,9 +134,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   ),
                   const SizedBox(height: RangaSpacing.fine),
                   if (_active.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(
-                        vertical: RangaSpacing.inset,
+                        vertical: context.sizes.card,
                       ),
                       child: Text('All of your accounts are archived.'),
                     )
@@ -222,7 +222,7 @@ class _EmptyState extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(RangaSpacing.screen),
+        padding: EdgeInsets.all(context.sizes.screen),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -231,13 +231,13 @@ class _EmptyState extends StatelessWidget {
               size: 48,
               color: RangaColors.primary,
             ),
-            const SizedBox(height: RangaSpacing.gap),
+            SizedBox(height: context.sizes.gap),
             Text(
               'Add your first account',
               style: text.titleLarge,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: RangaSpacing.gap),
+            SizedBox(height: context.sizes.gap),
             FilledButton(onPressed: onAdd, child: const Text('Add account')),
           ],
         ),
@@ -257,7 +257,7 @@ class _TotalBalanceCard extends StatelessWidget {
     final amounts = totals.isEmpty ? const {'RWF': 0} : totals;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(RangaSpacing.inset),
+        padding: EdgeInsets.all(context.sizes.card),
         child: SizedBox(
           width: double.infinity,
           child: Column(
@@ -352,7 +352,7 @@ class _FeaturedAccountCard extends StatelessWidget {
                 child: InkWell(
                   onTap: onTap,
                   child: Padding(
-                    padding: const EdgeInsets.all(RangaSpacing.inset),
+                    padding: EdgeInsets.all(context.sizes.card),
                     child: AmountRow(
                       details: Row(
                         children: [
@@ -360,7 +360,7 @@ class _FeaturedAccountCard extends StatelessWidget {
                             account: account,
                             background: RangaColors.iconTint,
                           ),
-                          const SizedBox(width: 12),
+                          SizedBox(width: context.sizes.iconGap),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -387,7 +387,7 @@ class _FeaturedAccountCard extends StatelessWidget {
                                 ),
                                 Text(
                                   subtitle,
-                                  style: text.bodySmall?.copyWith(
+                                  style: text.bodyMedium?.copyWith(
                                     color: Colors.white.withValues(alpha: 0.8),
                                   ),
                                 ),
@@ -434,8 +434,8 @@ class AccountIcon extends StatelessWidget {
       return ProviderLogo(provider: institution!);
     }
     return Container(
-      width: RangaSpacing.iconBox,
-      height: RangaSpacing.iconBox,
+      width: context.sizes.iconBox,
+      height: context.sizes.iconBox,
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
@@ -470,7 +470,7 @@ class _AccountTile extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.all(RangaSpacing.tile),
+              padding: EdgeInsets.all(context.sizes.tile),
               child: AmountRow(
                 details: Row(
                   children: [
@@ -478,7 +478,7 @@ class _AccountTile extends StatelessWidget {
                       account: account,
                       background: RangaColors.iconTint,
                     ),
-                    const SizedBox(width: 12),
+                    SizedBox(width: context.sizes.iconGap),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -488,7 +488,7 @@ class _AccountTile extends StatelessWidget {
                             account.isArchived
                                 ? '$subtitle · Archived'
                                 : subtitle,
-                            style: text.bodySmall?.copyWith(
+                            style: text.bodyMedium?.copyWith(
                               color: RangaColors.secondaryText,
                             ),
                           ),

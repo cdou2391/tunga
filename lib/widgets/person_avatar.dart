@@ -44,16 +44,18 @@ PersonColors personColorsOf(String name) {
 
 /// A person's initials in a circle of their soft color.
 class PersonAvatar extends StatelessWidget {
-  const PersonAvatar({super.key, required this.name, this.radius = 20});
+  const PersonAvatar({super.key, required this.name, this.radius});
 
   final String name;
-  final double radius;
+
+  /// Its radius, or the theme's avatar size.
+  final double? radius;
 
   @override
   Widget build(BuildContext context) {
     final colors = personColorsOf(name);
     return CircleAvatar(
-      radius: radius,
+      radius: radius ?? context.sizes.avatar,
       backgroundColor: colors.background,
       child: Text(
         initialsOf(name),

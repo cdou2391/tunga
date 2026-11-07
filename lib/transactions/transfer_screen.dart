@@ -95,7 +95,7 @@ class _TransferScreenState extends State<TransferScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.gap);
+    final gap = SizedBox(height: context.sizes.gap);
     final from = _find(_fromId);
     final to = _find(_toId);
     final crossCurrency =
@@ -106,9 +106,9 @@ class _TransferScreenState extends State<TransferScreen> {
         appBar: AppBar(title: const Text('Transfer')),
         body: SafeArea(
           child: _accounts.length < 2
-              ? const Center(
+              ? Center(
                   child: Padding(
-                    padding: EdgeInsets.all(RangaSpacing.screen),
+                    padding: EdgeInsets.all(context.sizes.screen),
                     child: Text(
                       'Add another account first.',
                       textAlign: TextAlign.center,
@@ -118,7 +118,7 @@ class _TransferScreenState extends State<TransferScreen> {
               : Form(
                   key: _formKey,
                   child: ListView(
-                    padding: const EdgeInsets.all(RangaSpacing.screen),
+                    padding: EdgeInsets.all(context.sizes.screen),
                     children: [
                       RangaDropdownField<String>(
                         label: 'From',
@@ -173,7 +173,7 @@ class _TransferScreenState extends State<TransferScreen> {
                           labelText: 'Description (optional)',
                         ),
                       ),
-                      const SizedBox(height: RangaSpacing.gap * 1.5),
+                      SizedBox(height: context.sizes.gap * 1.5),
                       FilledButton(
                         onPressed: _saving ? null : _save,
                         child: const Text('Save transfer'),

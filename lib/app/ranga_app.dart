@@ -103,10 +103,12 @@ class _RangaAppState extends State<RangaApp> {
       // Above the navigator, so the lock covers every screen.
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: rangaOverlayStyle(),
-        child: SplashGate(
-          ready: _database,
-          minimum: widget.splashMinimum,
-          child: AppLockGate(lock: _appLock, child: child!),
+        child: RangaAdaptiveTheme(
+          child: SplashGate(
+            ready: _database,
+            minimum: widget.splashMinimum,
+            child: AppLockGate(lock: _appLock, child: child!),
+          ),
         ),
       ),
       home: FutureBuilder<Database>(
@@ -161,12 +163,12 @@ class _StartupError extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(RangaSpacing.screen),
+            padding: EdgeInsets.all(context.sizes.screen),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.lock_outline, size: 48, color: RangaColors.error),
-                const SizedBox(height: RangaSpacing.gap),
+                SizedBox(height: context.sizes.gap),
                 Text(
                   'ranga can\'t open your data',
                   style: text.titleLarge,

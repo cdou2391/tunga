@@ -160,10 +160,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.gap + RangaSpacing.fine);
+    final gap = SizedBox(height: context.sizes.section);
     return Scaffold(
       appBar: AppBar(
-        title: RangaWordmark(height: 24),
+        title: RangaWordmark(height: context.sizes.sectionTitle + 8),
         actions: [
           const _HeaderButton(
             icon: Icons.notifications_none,
@@ -175,16 +175,16 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'Profile',
             onPressed: widget.onProfile,
           ),
-          const SizedBox(width: RangaSpacing.screen),
+          SizedBox(width: context.sizes.screen),
         ],
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.screen,
+          padding: EdgeInsets.fromLTRB(
+            context.sizes.screen,
             RangaSpacing.base,
-            RangaSpacing.screen,
-            RangaSpacing.screen,
+            context.sizes.screen,
+            context.sizes.screen,
           ),
           children: [
             _NetWorthCard(
@@ -402,7 +402,7 @@ class _NetWorthCard extends StatelessWidget {
             child: _Circle(diameter: 100, color: RangaColors.heroShapeDark),
           ),
           Padding(
-            padding: const EdgeInsets.all(RangaSpacing.inset + 2),
+            padding: EdgeInsets.all(context.sizes.card + 2),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -456,7 +456,7 @@ class _NetWorthCard extends StatelessWidget {
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                const SizedBox(height: RangaSpacing.gap),
+                SizedBox(height: context.sizes.gap),
                 IntrinsicHeight(
                   child: Row(
                     children: [
@@ -473,7 +473,7 @@ class _NetWorthCard extends StatelessWidget {
                         ),
                       ),
                       VerticalDivider(
-                        width: RangaSpacing.screen + 1,
+                        width: context.sizes.screen + 1,
                         color: Colors.white.withValues(alpha: 0.4),
                       ),
                       Expanded(
@@ -595,7 +595,7 @@ class _NoAccounts extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(RangaSpacing.inset),
+        padding: EdgeInsets.all(context.sizes.card),
         child: Column(
           children: [
             Text(
@@ -603,7 +603,7 @@ class _NoAccounts extends StatelessWidget {
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            const SizedBox(height: RangaSpacing.gap),
+            SizedBox(height: context.sizes.gap),
             OutlinedButton(onPressed: onAdd, child: const Text('Add account')),
           ],
         ),
@@ -751,10 +751,18 @@ class _AccountCarouselState extends State<_AccountCarousel>
   Widget build(BuildContext context) {
     final count = widget.accounts.length;
     final scale = MediaQuery.textScalerOf(context).scale(1);
-    // Fits the card's text: on one row, or stacked above large text sizes.
+    // Fits the card's name and details, and its amount below them at large
+    // text, so larger text makes the card taller rather than cutting it off.
+    final sizes = context.sizes;
+    final text = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    double line(TextStyle? style) =>
+        scaler.scale(style!.fontSize!) * (style.height ?? 1.2);
+    // The details can take two lines, so a long one isn't cut off.
+    final details = line(text.titleMedium) + line(text.bodyMedium) * 2;
     final double height = scale > 1.5
-        ? 20 + 56 * scale
-        : 20 + math.max(40.0, 36 * scale);
+        ? sizes.card * 2 + details + 8 + line(text.titleSmall) + 4
+        : math.max(sizes.accountCard, sizes.card * 2 + details + 4);
     return LayoutBuilder(
       builder: (context, constraints) {
         return AnimatedBuilder(
@@ -881,7 +889,7 @@ class _AccountCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(RangaSpacing.inset),
+            padding: EdgeInsets.all(context.sizes.card),
             child: Center(
               child: Opacity(
                 opacity: detail,
@@ -892,7 +900,7 @@ class _AccountCard extends StatelessWidget {
                         account: account,
                         background: RangaColors.iconTint,
                       ),
-                      const SizedBox(width: 12),
+                      SizedBox(width: context.sizes.iconGap),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -907,9 +915,9 @@ class _AccountCard extends StatelessWidget {
                             ),
                             Text(
                               subtitle,
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: text.bodySmall?.copyWith(
+                              style: text.bodyMedium?.copyWith(
                                 color: RangaColors.secondaryText,
                               ),
                             ),
@@ -1008,7 +1016,7 @@ class _QuickSend extends StatelessWidget {
             ),
           circle(
             avatar: CircleAvatar(
-              radius: 20,
+              radius: context.sizes.avatar,
               backgroundColor: RangaColors.iconTint,
               child: Icon(Icons.add, color: RangaColors.primary),
             ),

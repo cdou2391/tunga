@@ -114,7 +114,7 @@ class DetailRow extends StatelessWidget {
           : Row(
               children: [
                 leading,
-                const SizedBox(width: 12),
+                SizedBox(width: context.sizes.iconGap),
                 Expanded(child: labelText),
                 const SizedBox(width: RangaSpacing.base),
                 Expanded(

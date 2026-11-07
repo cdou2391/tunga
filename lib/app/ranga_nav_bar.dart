@@ -27,7 +27,6 @@ class RangaNavBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
 
-  static const double _height = 50;
   static const Duration _change = Duration(milliseconds: 150);
 
   @override
@@ -37,7 +36,7 @@ class RangaNavBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: _height,
+          height: context.sizes.nav,
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: RangaSpacing.fine,

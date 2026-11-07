@@ -41,13 +41,13 @@ class ActivityTile extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(RangaSpacing.tile),
+          padding: EdgeInsets.all(context.sizes.tile),
           child: AmountRow(
             details: Row(
               children: [
                 Container(
-                  width: RangaSpacing.iconBox,
-                  height: RangaSpacing.iconBox,
+                  width: context.sizes.iconBox,
+                  height: context.sizes.iconBox,
                   decoration: BoxDecoration(
                     color: RangaColors.iconTint,
                     borderRadius: BorderRadius.circular(
@@ -56,14 +56,14 @@ class ActivityTile extends StatelessWidget {
                   ),
                   child: Icon(icon, color: RangaColors.primary),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: context.sizes.iconGap),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         title,
-                        style: text.bodyMedium?.copyWith(
+                        style: text.bodyLarge?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -74,7 +74,7 @@ class ActivityTile extends StatelessWidget {
                         children: [
                           Text(
                             subtitle,
-                            style: text.bodySmall?.copyWith(
+                            style: text.bodyMedium?.copyWith(
                               color: RangaColors.secondaryText,
                             ),
                           ),
@@ -94,7 +94,7 @@ class ActivityTile extends StatelessWidget {
             amount: Text(
               amount,
               textAlign: TextAlign.end,
-              style: text.bodyMedium?.copyWith(
+              style: text.bodyLarge?.copyWith(
                 color: isPositive ? RangaColors.positive : RangaColors.text,
                 fontWeight: FontWeight.w700,
                 fontFeatures: const [FontFeature.tabularFigures()],

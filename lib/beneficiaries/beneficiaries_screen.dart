@@ -107,7 +107,7 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
         child: !_hasAny
             ? _EmptyState(onAdd: _openForm)
             : ListView(
-                padding: const EdgeInsets.all(RangaSpacing.screen),
+                padding: EdgeInsets.all(context.sizes.screen),
                 children: [
                   TextField(
                     controller: _search,
@@ -119,12 +119,12 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
                     onChanged: (_) => _reload(),
                   ),
                   if (_recent.isNotEmpty) ...[
-                    const SizedBox(height: RangaSpacing.gap),
+                    SizedBox(height: context.sizes.gap),
                     Text('Recent', style: sectionStyle),
                     const SizedBox(height: RangaSpacing.base),
                     _RecentRow(beneficiaries: _recent, onTap: _tap),
                   ],
-                  const SizedBox(height: RangaSpacing.gap),
+                  SizedBox(height: context.sizes.gap),
                   // Wraps onto two lines rather than overflowing at large text.
                   Wrap(
                     alignment: WrapAlignment.spaceBetween,
@@ -193,18 +193,18 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(RangaSpacing.screen),
+        padding: EdgeInsets.all(context.sizes.screen),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.people_outline, size: 48, color: RangaColors.primary),
-            const SizedBox(height: RangaSpacing.gap),
+            SizedBox(height: context.sizes.gap),
             Text(
               'No beneficiaries yet',
               style: Theme.of(context).textTheme.titleLarge,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: RangaSpacing.gap),
+            SizedBox(height: context.sizes.gap),
             FilledButton(
               onPressed: onAdd,
               child: const Text('Add your first beneficiary'),
@@ -256,7 +256,7 @@ class _RecentRow extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
-                          style: text.bodySmall,
+                          style: text.bodyMedium,
                         ),
                       ],
                     ),
@@ -291,8 +291,8 @@ class _BeneficiaryCard extends StatelessWidget {
             if (index > 0) const Divider(),
             ListTile(
               leading: Container(
-                width: 44,
-                height: 44,
+                width: context.sizes.iconBox,
+                height: context.sizes.iconBox,
                 decoration: BoxDecoration(
                   color: personColorsOf(beneficiary.displayName).background,
                   borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),

@@ -28,12 +28,12 @@ class PlaceholderScreen extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(RangaSpacing.screen),
+            padding: EdgeInsets.all(context.sizes.screen),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(icon, size: 48, color: RangaColors.primary),
-                const SizedBox(height: RangaSpacing.gap),
+                SizedBox(height: context.sizes.gap),
                 Text(
                   heading,
                   style: text.titleLarge,

@@ -39,7 +39,7 @@ class MoreScreen extends StatelessWidget {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(RangaSpacing.screen),
+          padding: EdgeInsets.all(context.sizes.screen),
           children: [
             Card(
               clipBehavior: Clip.antiAlias,
@@ -97,7 +97,7 @@ class MoreScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: RangaSpacing.gap),
+            SizedBox(height: context.sizes.gap),
             Text(
               'Coming later',
               style: text.titleSmall?.copyWith(

@@ -264,7 +264,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
           final text = Theme.of(context).textTheme;
           return SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: EdgeInsets.all(context.sizes.screen),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -275,7 +275,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: RangaSpacing.gap),
+                  SizedBox(height: context.sizes.gap),
                   RangaDropdownField<String>(
                     label: 'Account',
                     value: _accountFilter,
@@ -290,7 +290,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                     },
                   ),
                   if (!widget.showsCalendar) ...[
-                    const SizedBox(height: RangaSpacing.gap),
+                    SizedBox(height: context.sizes.gap),
                     Text('Period', style: text.labelLarge),
                     const SizedBox(height: RangaSpacing.base),
                     Wrap(
@@ -310,7 +310,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                       ],
                     ),
                   ],
-                  const SizedBox(height: RangaSpacing.gap),
+                  SizedBox(height: context.sizes.gap),
                   FilledButton(
                     onPressed: () => Navigator.of(context).pop(),
                     child: const Text('Done'),
@@ -434,11 +434,11 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.screen,
+          padding: EdgeInsets.fromLTRB(
+            context.sizes.screen,
             RangaSpacing.fine,
-            RangaSpacing.screen,
-            RangaSpacing.screen,
+            context.sizes.screen,
+            context.sizes.screen,
           ),
           children: [
             if (_isSearching) ...[
@@ -493,7 +493,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
             ),
             if (entries.isEmpty)
               Padding(
-                padding: const EdgeInsets.all(RangaSpacing.screen * 2),
+                padding: EdgeInsets.all(context.sizes.screen * 2),
                 child: Text(
                   _usesCalendar
                       ? 'No transactions.'
@@ -509,7 +509,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                 if (entries.any(
                   (entry) => ActivityDay.of(entry.occurredAt, now) == day,
                 )) ...[
-                  const SizedBox(height: RangaSpacing.gap),
+                  SizedBox(height: context.sizes.gap),
                   // The calendar already says which earlier day this is.
                   if (!(_usesCalendar &&
                       _selectedDay != null &&
@@ -620,7 +620,7 @@ class _SummaryCard extends StatelessWidget {
     final isStacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(RangaSpacing.tile),
+        padding: EdgeInsets.all(context.sizes.tile),
         child: isStacked
             ? Column(
                 children: [
@@ -633,7 +633,7 @@ class _SummaryCard extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(child: out),
-                    const VerticalDivider(width: RangaSpacing.gap),
+                    VerticalDivider(width: context.sizes.gap),
                     Expanded(child: incoming),
                   ],
                 ),

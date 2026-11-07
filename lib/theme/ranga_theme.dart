@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'ranga_sizes.dart';
+
+export 'ranga_sizes.dart';
+
 /// One complete set of the app's colors.
 class RangaPalette {
   const RangaPalette({
@@ -133,33 +137,22 @@ abstract final class RangaColors {
   static const Color mainActionInk = Color(0xFF0B4F3A);
 }
 
+/// The small steps every other space is made of, and the corners. They're the
+/// same on every phone; the spaces that change with the window are in
+/// [RangaSizes].
 abstract final class RangaSpacing {
   static const double fine = 4;
   static const double base = 8;
-  static const double screen = 14;
-  static const double buttonHeight = 42;
-
-  /// Space inside a card, and between the things on a screen.
-  static const double inset = 10;
-  static const double gap = 8;
-
-  /// Space inside a row of a list.
-  static const double tile = 8;
-
-  /// The square an icon or logo sits in, at the start of a row.
-  static const double iconBox = 36;
   static const double cardRadius = 16;
   static const double smallRadius = 12;
-
-  /// How much smaller than Material's own sizes the app's text is.
-  static const double textScale = 0.84;
 }
 
 /// The status bar's icons, in a color that shows on the background.
 SystemUiOverlayStyle rangaOverlayStyle() =>
     RangaColors.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
 
-ThemeData buildRangaTheme() {
+/// The app's theme, with the spaces and type sizes of [sizes].
+ThemeData buildRangaTheme({RangaSizes sizes = RangaSizes.standard}) {
   final isDark = RangaColors.isDark;
   final scheme = ColorScheme.fromSeed(
     brightness: isDark ? Brightness.dark : Brightness.light,
@@ -196,7 +189,12 @@ ThemeData buildRangaTheme() {
   final floatingShape = shape.copyWith(
     side: BorderSide(color: RangaColors.border),
   );
-  const buttonSize = Size(double.infinity, RangaSpacing.buttonHeight);
+  final buttonSize = Size(double.infinity, sizes.button);
+  // From Material's type scale, so it keeps the theme's font.
+  final buttonText = Typography.material2021().black.labelLarge?.copyWith(
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+  );
   OutlineInputBorder inputBorder(Color color) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
     borderSide: BorderSide(color: color),
@@ -204,11 +202,11 @@ ThemeData buildRangaTheme() {
 
   final theme = ThemeData(
     colorScheme: scheme,
-    // Tighter than Material's default spacing, everywhere.
-    visualDensity: const VisualDensity(horizontal: -3, vertical: -3),
+    // Material's own density, so every control keeps a 48dp touch target.
+    visualDensity: VisualDensity.standard,
+    extensions: [sizes],
     scaffoldBackgroundColor: RangaColors.background,
     appBarTheme: AppBarTheme(
-      toolbarHeight: 50,
       backgroundColor: RangaColors.background,
       foregroundColor: RangaColors.text,
       elevation: 0,
@@ -256,6 +254,7 @@ ThemeData buildRangaTheme() {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: buttonSize,
+        textStyle: buttonText,
         shape: shape,
         backgroundColor: RangaColors.primaryFill,
         foregroundColor: Colors.white,
@@ -264,6 +263,7 @@ ThemeData buildRangaTheme() {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: buttonSize,
+        textStyle: buttonText,
         shape: shape,
         foregroundColor: RangaColors.text,
         side: BorderSide(color: RangaColors.border),
@@ -278,7 +278,10 @@ ThemeData buildRangaTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       errorMaxLines: 3,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: sizes.card,
+        vertical: sizes.tile + 2,
+      ),
       filled: true,
       fillColor: RangaColors.surface,
       border: inputBorder(RangaColors.border),
@@ -289,11 +292,36 @@ ThemeData buildRangaTheme() {
     ),
     dividerTheme: DividerThemeData(color: RangaColors.border, space: 1),
   );
+  // The theme leaves its sizes to be filled in later, so they come from
+  // Material's own type scale: 16 for body text, 14 for secondary text and
+  // labels. Only the headings follow the window; Android's own text size
+  // setting scales all of it on top.
+  final text = Typography.englishLike2021.merge(theme.textTheme);
   return theme.copyWith(
-    // The theme leaves its sizes to be filled in later, so they come from
-    // Material's own type scale here, to be scaled down.
-    textTheme: Typography.englishLike2021
-        .merge(theme.textTheme)
-        .apply(fontSizeFactor: RangaSpacing.textScale),
+    textTheme: text.copyWith(
+      headlineMedium: text.headlineMedium?.copyWith(fontSize: sizes.pageTitle),
+      titleLarge: text.titleLarge?.copyWith(fontSize: sizes.sectionTitle),
+    ),
   );
+}
+
+/// The theme for the window the app is in, so its spaces follow the window:
+/// a small phone gets [RangaSizes.compact], a large one [RangaSizes.spacious].
+/// It only builds again when the window changes size enough to change that.
+class RangaAdaptiveTheme extends StatelessWidget {
+  const RangaAdaptiveTheme({super.key, required this.child});
+
+  final Widget child;
+
+  static final Map<(RangaSizeProfile, bool), ThemeData> _themes = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final sizes = RangaSizes.forWindow(MediaQuery.sizeOf(context));
+    final theme = _themes.putIfAbsent((
+      sizes.profile,
+      RangaColors.isDark,
+    ), () => buildRangaTheme(sizes: sizes));
+    return Theme(data: theme, child: child);
+  }
 }

@@ -158,10 +158,10 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.screen,
+          padding: EdgeInsets.fromLTRB(
+            context.sizes.screen,
             RangaSpacing.base,
-            RangaSpacing.screen,
+            context.sizes.screen,
             RangaSpacing.base,
           ),
           child: _bottomActions(),
@@ -170,11 +170,11 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.all(RangaSpacing.screen),
+          padding: EdgeInsets.all(context.sizes.screen),
           children: [
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(RangaSpacing.inset),
+                padding: EdgeInsets.all(context.sizes.card),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -195,7 +195,7 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: RangaSpacing.gap),
+            SizedBox(height: context.sizes.gap),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -249,7 +249,7 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: RangaSpacing.gap),
+            SizedBox(height: context.sizes.gap),
             // Wraps onto two lines rather than overflowing at large text.
             Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -313,15 +313,15 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                 ),
               ),
             if (note != null) ...[
-              const SizedBox(height: RangaSpacing.gap),
+              SizedBox(height: context.sizes.gap),
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(RangaSpacing.inset),
+                  padding: EdgeInsets.all(context.sizes.card),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const RowIcon(icon: Icons.description_outlined),
-                      const SizedBox(width: 12),
+                      SizedBox(width: context.sizes.iconGap),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -386,7 +386,7 @@ class _Header extends StatelessWidget {
           child: Row(
             children: [
               PersonAvatar(name: beneficiary.displayName, radius: 28),
-              const VerticalDivider(width: RangaSpacing.gap * 1.5),
+              VerticalDivider(width: context.sizes.gap * 1.5),
               Expanded(child: identity),
               if (!isLargeText) ...[
                 const SizedBox(width: RangaSpacing.base),

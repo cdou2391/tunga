@@ -136,7 +136,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.gap);
+    final gap = SizedBox(height: context.sizes.gap);
     return PopScope<Object?>(
       canPop: false,
       onPopInvokedWithResult: _handleBack,
@@ -148,7 +148,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
           child: Form(
             key: _formKey,
             child: ListView(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: EdgeInsets.all(context.sizes.screen),
               children: [
                 if (_isEditing)
                   InputDecorator(
@@ -287,7 +287,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                     },
                   ),
                 ],
-                const SizedBox(height: RangaSpacing.gap * 1.5),
+                SizedBox(height: context.sizes.gap * 1.5),
                 FilledButton(
                   onPressed: _saving ? null : _save,
                   child: Text(_isEditing ? 'Save changes' : 'Add account'),

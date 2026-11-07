@@ -239,10 +239,10 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.screen,
+          padding: EdgeInsets.fromLTRB(
+            context.sizes.screen,
             RangaSpacing.base,
-            RangaSpacing.screen,
+            context.sizes.screen,
             RangaSpacing.base,
           ),
           child: OutlinedButton.icon(
@@ -255,16 +255,16 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.all(RangaSpacing.screen),
+          padding: EdgeInsets.all(context.sizes.screen),
           children: [
             CustomPaint(
               painter: const _ReceiptPainter(),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  RangaSpacing.inset,
-                  RangaSpacing.inset * 1.5,
-                  RangaSpacing.inset,
-                  RangaSpacing.inset * 1.5,
+                padding: EdgeInsets.fromLTRB(
+                  context.sizes.card,
+                  context.sizes.card * 1.5,
+                  context.sizes.card,
+                  context.sizes.card * 1.5,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -273,9 +273,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                       child: Row(
                         children: [
                           RowIcon(icon: item.type.icon, size: 56),
-                          const VerticalDivider(
-                            width: RangaSpacing.screen * 1.5,
-                          ),
+                          VerticalDivider(width: context.sizes.screen * 1.5),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -299,7 +297,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: RangaSpacing.gap),
+                    SizedBox(height: context.sizes.gap),
                     Wrap(
                       alignment: WrapAlignment.spaceBetween,
                       crossAxisAlignment: WrapCrossAlignment.center,
@@ -392,7 +390,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               ),
             ),
             if (_corrections.isNotEmpty) ...[
-              const SizedBox(height: RangaSpacing.gap),
+              SizedBox(height: context.sizes.gap),
               Text(
                 'Corrections',
                 style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -597,7 +595,7 @@ class _EditDetailsDialogState extends State<_EditDetailsDialog> {
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(labelText: 'Description'),
           ),
-          const SizedBox(height: RangaSpacing.gap),
+          SizedBox(height: context.sizes.gap),
           DateField(
             label: 'Date',
             value: _date,

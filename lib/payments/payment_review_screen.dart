@@ -110,10 +110,10 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.screen,
+          padding: EdgeInsets.fromLTRB(
+            context.sizes.screen,
             RangaSpacing.base,
-            RangaSpacing.screen,
+            context.sizes.screen,
             RangaSpacing.base,
           ),
           child: Column(
@@ -143,10 +143,10 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.screen,
+          padding: EdgeInsets.fromLTRB(
+            context.sizes.screen,
             RangaSpacing.fine,
-            RangaSpacing.screen,
+            context.sizes.screen,
             RangaSpacing.base,
           ),
           children: [
@@ -154,7 +154,7 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
             gap,
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(RangaSpacing.tile),
+                padding: EdgeInsets.all(context.sizes.tile),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -258,13 +258,13 @@ class _RecipientCard extends StatelessWidget {
         provider;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(RangaSpacing.tile),
+        padding: EdgeInsets.all(context.sizes.tile),
         child: IntrinsicHeight(
           child: Row(
             children: [
               name == null
                   ? CircleAvatar(
-                      radius: 24,
+                      radius: context.sizes.avatar,
                       backgroundColor: RangaColors.iconTint,
                       child: Icon(
                         kind == DestinationKind.merchantCode
@@ -274,7 +274,7 @@ class _RecipientCard extends StatelessWidget {
                       ),
                     )
                   : PersonAvatar(name: name),
-              const VerticalDivider(width: RangaSpacing.gap * 1.5),
+              VerticalDivider(width: context.sizes.gap * 1.5),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -328,15 +328,15 @@ class _IconCard extends StatelessWidget {
     final detail = subtitle;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(RangaSpacing.tile),
+        padding: EdgeInsets.all(context.sizes.tile),
         child: Row(
           children: [
             logoAssetFor(logoProvider) != null
                 ? ProviderLogo(provider: logoProvider!)
                 : isDark
                 ? Container(
-                    width: 44,
-                    height: 44,
+                    width: context.sizes.iconBox,
+                    height: context.sizes.iconBox,
                     decoration: BoxDecoration(
                       color: RangaColors.darkEvergreen,
                       borderRadius: BorderRadius.circular(
@@ -345,8 +345,8 @@ class _IconCard extends StatelessWidget {
                     ),
                     child: Icon(icon, color: Colors.white),
                   )
-                : RowIcon(icon: icon, size: 44),
-            const SizedBox(width: 12),
+                : RowIcon(icon: icon, size: context.sizes.iconBox),
+            SizedBox(width: context.sizes.iconGap),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

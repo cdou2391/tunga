@@ -219,10 +219,10 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.screen,
+          padding: EdgeInsets.fromLTRB(
+            context.sizes.screen,
             RangaSpacing.base,
-            RangaSpacing.screen,
+            context.sizes.screen,
             RangaSpacing.base,
           ),
           child: Column(
@@ -252,7 +252,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.all(RangaSpacing.screen),
+          padding: EdgeInsets.all(context.sizes.screen),
           children: [
             AnimatedSwitcher(
               duration: MediaQuery.disableAnimationsOf(context)
@@ -274,7 +274,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                       color: RangaColors.primary,
                     ),
             ),
-            const SizedBox(height: RangaSpacing.gap),
+            SizedBox(height: context.sizes.gap),
             Text(
               title,
               textAlign: TextAlign.center,
@@ -291,7 +291,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                   color: RangaColors.secondaryText,
                 ),
               ),
-              const SizedBox(height: RangaSpacing.gap),
+              SizedBox(height: context.sizes.gap),
               Center(
                 child: SizedBox.square(
                   dimension: 36,
@@ -301,7 +301,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                   ),
                 ),
               ),
-              const SizedBox(height: RangaSpacing.gap),
+              SizedBox(height: context.sizes.gap),
               Center(child: _ExpiryPill(secondsLeft: _secondsLeft)),
             ],
             if (body != null) ...[
@@ -314,10 +314,10 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                 ),
               ),
             ],
-            const SizedBox(height: RangaSpacing.gap),
+            SizedBox(height: context.sizes.gap),
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(RangaSpacing.inset),
+                padding: EdgeInsets.all(context.sizes.card),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: _withDividers([
@@ -371,7 +371,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
               ),
             ),
             if (isWaiting) ...[
-              const SizedBox(height: RangaSpacing.gap),
+              SizedBox(height: context.sizes.gap),
               _NoMessageHint(provider: intent.provider),
             ],
           ],
@@ -578,8 +578,8 @@ class _ExpiryPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: RangaSpacing.inset,
+      padding: EdgeInsets.symmetric(
+        horizontal: context.sizes.card,
         vertical: RangaSpacing.base,
       ),
       decoration: BoxDecoration(
@@ -613,7 +613,7 @@ class _NoMessageHint extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Container(
-      padding: const EdgeInsets.all(RangaSpacing.inset),
+      padding: EdgeInsets.all(context.sizes.card),
       decoration: BoxDecoration(
         color: RangaColors.primary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
@@ -621,7 +621,7 @@ class _NoMessageHint extends StatelessWidget {
       child: Row(
         children: [
           Icon(Icons.info_outline, color: RangaColors.primary),
-          const SizedBox(width: 12),
+          SizedBox(width: context.sizes.iconGap),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

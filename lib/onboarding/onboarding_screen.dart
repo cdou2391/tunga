@@ -155,7 +155,7 @@ class _WelcomeScreen extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(RangaSpacing.screen),
+          padding: EdgeInsets.all(context.sizes.screen),
           children: [
             Align(
               alignment: Alignment.centerLeft,
@@ -180,7 +180,7 @@ class _WelcomeScreen extends StatelessWidget {
                 color: RangaColors.secondaryText,
               ),
             ),
-            const SizedBox(height: RangaSpacing.gap),
+            SizedBox(height: context.sizes.gap),
             const _WelcomeRow(
               icon: Icons.send_outlined,
               label: 'Quick payments',
@@ -229,7 +229,7 @@ class _WelcomeRow extends StatelessWidget {
                 ),
                 child: Icon(icon, size: 20, color: RangaColors.primary),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: context.sizes.iconGap),
               Expanded(
                 child: Text(
                   label,
@@ -316,7 +316,7 @@ class _AccountStepState extends State<_AccountStep> {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.gap);
+    final gap = SizedBox(height: context.sizes.gap);
     return _StepPage(
       step: 1,
       image: const ProviderLogo(provider: supportedPaymentProvider, size: 64),
@@ -458,11 +458,11 @@ class _StepPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    const gap = SizedBox(height: RangaSpacing.gap);
+    final gap = SizedBox(height: context.sizes.gap);
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(RangaSpacing.screen),
+          padding: EdgeInsets.all(context.sizes.screen),
           children: [
             Text(
               'Step $step of 2',
@@ -471,7 +471,7 @@ class _StepPage extends StatelessWidget {
                 color: RangaColors.secondaryText,
               ),
             ),
-            const SizedBox(height: RangaSpacing.gap * 2),
+            SizedBox(height: context.sizes.gap * 2),
             Center(child: image),
             gap,
             Text(
@@ -487,7 +487,7 @@ class _StepPage extends StatelessWidget {
                 color: RangaColors.secondaryText,
               ),
             ),
-            const SizedBox(height: RangaSpacing.gap * 2),
+            SizedBox(height: context.sizes.gap * 2),
             ?form,
             if (form != null) gap,
             FilledButton(onPressed: onAction, child: Text(actionLabel)),

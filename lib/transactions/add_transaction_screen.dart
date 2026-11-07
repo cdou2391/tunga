@@ -60,6 +60,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   late String _accountId = widget.accountId ?? _defaultAccountId();
   late DateTime _date = widget.now();
   _Kind _kind = _Kind.payment;
+
+  // Each kind's categories, read once rather than on every build.
+  final _categories = <LedgerAccountKind, List<LedgerCategory>>{};
   String? _categoryId;
   Beneficiary? _beneficiary;
   bool _saving = false;
@@ -139,8 +142,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.gap);
-    final categories = widget.ledger.categories(_kind.categoryKind);
+    final gap = SizedBox(height: context.sizes.gap);
+    final categories = _categories.putIfAbsent(
+      _kind.categoryKind,
+      () => widget.ledger.categories(_kind.categoryKind),
+    );
     return MenuBackGuard(
       menus: [_accountMenu, _categoryMenu],
       child: Scaffold(
@@ -149,7 +155,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           child: Form(
             key: _formKey,
             child: ListView(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: EdgeInsets.all(context.sizes.screen),
               children: [
                 SegmentedButton<_Kind>(
                   showSelectedIcon: false,
@@ -246,7 +252,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     labelText: 'Description (optional)',
                   ),
                 ),
-                const SizedBox(height: RangaSpacing.gap * 1.5),
+                SizedBox(height: context.sizes.gap * 1.5),
                 FilledButton(
                   onPressed: _saving ? null : _save,
                   child: const Text('Save transaction'),

@@ -23,7 +23,7 @@ Future<Beneficiary?> chooseDestination(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: EdgeInsets.all(context.sizes.screen),
               child: Text(
                 'Pay ${beneficiary.displayName}',
                 style: Theme.of(context).textTheme.titleMedium

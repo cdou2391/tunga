@@ -511,23 +511,46 @@ Use upward arrow icon. Choose a clear, accessible dedicated directory or expanda
 | Logo accent | `#94F5A0`; used only in the logo, not the interface |
 | Warning | Accessible amber/brown pair; validate |
 | Error | Accessible muted red pair; validate |
-| Screen horizontal padding | 16dp |
 | Base spacing | 8dp |
 | Fine spacing | 4dp |
-| Primary button minimum height | 56dp |
 | Minimum touch target | 48 × 48dp |
-| Standard card radius | 20dp |
-| Icon and small shape radius | 14dp |
+| Standard card radius | 16dp |
+| Icon and small shape radius | 12dp |
 
-These are proposed, not yet frozen Flutter tokens.
+The colors, steps and corners are fixed `RangaColors` and `RangaSpacing` tokens. Sizes that follow the window are in §13.5.
 
 ### 13.4 Typography
 
 Legible modern sans serif; large hierarchical monetary amounts; tabular figures for aligned numbers; clear secondary labels; font scaling; avoid truncating critical numbers.
 
+Material's 2021 type scale at full size: 16sp body text (`bodyLarge`), 14sp secondary text and labels (`bodyMedium`, `labelLarge`), 12sp captions and bar labels. Main buttons use 16sp. Only page titles, section headings and the amount on Pay follow the window (§13.5). Android's text size setting scales all of it, and is never turned off; a part that can't grow without breaking, such as a number pad digit, caps it at 1.5×.
+
 ### 13.5 Responsive Behavior
 
-Validate at 360dp and 393dp widths, larger phones, gesture and three-button navigation, increased font/display sizing.
+Sizes come from the window's logical size, never its resolution or density, as one of three `RangaSizes` sets carried by the theme. `RangaAdaptiveTheme` picks the set above the navigator, and only rebuilds when the window changes enough to change it. Widgets read it with `context.sizes`, never working a size out themselves.
+
+| Token | Compact | Standard | Spacious |
+|---|---|---|---|
+| Window | under 360 wide or 640 tall | otherwise | 412+ wide and 800+ tall |
+| Screen padding (`screen`) | 16dp | 16dp | 20dp |
+| Between sections (`section`) | 16dp | 20dp | 24dp |
+| Inside a card (`card`) | 12dp | 16dp | 16dp |
+| Between fields and rows (`gap`) | 8dp | 12dp | 12dp |
+| Inside a list row (`tile`) | 12dp | 12dp | 14dp |
+| Row icon or logo (`iconBox`) | 40dp | 44dp | 44dp |
+| Main button (`button`) | 52dp | 56dp | 60dp |
+| Choices and pills (`control`) | 48dp | 48dp | 52dp |
+| Number pad key, tallest (`keypadKey`) | 52dp | 56dp | 64dp |
+| Amount on Pay (`amount`) | 36sp | 40sp | 44sp |
+| Section heading (`sectionTitle`) | 18sp | 20sp | 20sp |
+| Page title (`pageTitle`) | 24sp | 26sp | 28sp |
+| Bottom bar (`nav`) | 60dp | 64dp | 68dp |
+
+Parts holding text grow with it rather than clipping: an account card's height comes from its text styles, and number pad keys and pills set a minimum height, not a fixed one.
+
+**Pay** has two parts. The form (payment type, provider, account, recipient, amount, suggestions, category) scrolls and takes the space that's left. The number pad and Continue stay anchored above the bottom bar. Each key is 6.8% of the window's height, between 48dp and the set's `keypadKey`, so a short phone keeps room for the form and a key is always easy to tap. What's typed lives in notifiers: a key only rebuilds the recipient, the amount and the suggestions, and categories are read when the screen loads, never while building.
+
+Validated by widget tests at 320×568, 360×640, 360×780, 393×852, 412×915 and 480×1000, at 1×, 1.3× and 1.5× text, in light and dark. Still to check on devices: gesture and three-button navigation, and Android's display size setting.
 
 ### 13.6 Accessibility
 
@@ -821,7 +844,7 @@ Authorized aggregation, automated categorization, sync, household views, cross-a
 | DEC-031 | Provider logos | **Decided:** providers show their logo in a rounded white frame in the Provider choices, on accounts, and on beneficiary details. A provider without a logo keeps its icon. Bank, savings and card accounts choose from the listed banks or Other. The logos need trademark clearance before launch. |
 | DEC-032 | Paying from other accounts | **Decided:** Pay lists every active account under From account. Choosing one Ranga can't pay from blocks the rest of the screen and says support is coming. Pay starts on an account that can pay. |
 | DEC-033 | First-time setup | **Decided:** the first open asks for an MTN MoMo account, then to turn on the fingerprint. Either can be skipped. It shows once, and never to someone who already has accounts. A welcome screen comes first. |
-| DEC-046 | Compact layout | **Decided:** the app is tighter than Material's defaults: text at 84%, 42dp buttons, 10dp inside cards, 8dp between things and inside list rows, and denser controls. The screen margin stays 14dp. |
+| DEC-046 | Adaptive sizing | **Decided:** spaces and the main controls follow the window's logical size, in three `RangaSizes` sets (§13.5), instead of shrinking everything. Text is at Material's full size, Android's text size setting always applies, and every control keeps a 48dp touch target. This replaces the earlier compact layout, which shrank text to 84%. |
 | DEC-045 | Account actions | **Decided:** an account's screen has Add transaction, Pay, Transfer, Reconcile, and Edit as buttons. Reconcile replaces Adjust balance: it sets the balance to what the account really holds, recorded as a balance adjustment. Pay opens from that account. |
 | DEC-044 | Fees filter | **Decided:** the Fees pill in Activities shows every transaction with a fee, including fees inside a payment or transfer, at the fee's amount. A reversal that gave the fee back removes it. |
 | DEC-043 | Buying airtime | **Decided:** under Pay, beside Merchant, and from Home's Airtime action, for the person's own number or someone else's, by USSD. For their own number, the field shows the number from their profile and can't be changed. It's filed under Airtime and internet. Buying airtime and paying a merchant are free, as confirmed by the person who uses them. The message doesn't say which number, so it matches on amount and time among airtime purchases only. |

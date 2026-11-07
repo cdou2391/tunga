@@ -80,8 +80,14 @@ class SendMoneyScreen extends StatefulWidget {
 }
 
 class _SendMoneyScreenState extends State<SendMoneyScreen> {
-  String _number = '';
-  String _amount = '';
+  // What's typed. A key changes only these, so only what shows them builds
+  // again, not the whole screen.
+  final _typedNumber = ValueNotifier<String>('');
+  final _typedAmount = ValueNotifier<String>('');
+  String get _number => _typedNumber.value;
+  set _number(String value) => _typedNumber.value = value;
+  String get _amount => _typedAmount.value;
+  set _amount(String value) => _typedAmount.value = value;
   _Target _target = _Target.number;
   Beneficiary? _beneficiary;
   String? _sourceId;
@@ -97,6 +103,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   String? _ownNumber;
   List<TrackedAccount> _sources = const [];
   List<PaymentIntent> _waiting = const [];
+  List<LedgerCategory> _categories = const [];
 
   @override
   void initState() {
@@ -110,6 +117,13 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       _target = _Target.amount;
       _matchBeneficiary(_beneficiary!);
     }
+  }
+
+  @override
+  void dispose() {
+    _typedNumber.dispose();
+    _typedAmount.dispose();
+    super.dispose();
   }
 
   /// Sets what kind of payment this is from who's being paid.
@@ -224,47 +238,50 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
           _sources.firstOrNull?.id;
     }
     _waiting = widget.payments.waiting();
+    // Read here rather than while building, so typing never queries them.
+    _categories = widget.ledger.categories(LedgerAccountKind.expense);
   }
 
   TrackedAccount get _source =>
       _sources.firstWhere((account) => account.id == _sourceId);
 
+  // A key only builds the whole screen again when more than what's typed
+  // changes: an error going away, or moving between the number and amount.
   void _onDigit(String digit) {
-    setState(() {
-      if (_target == _Target.number) {
+    if (_target == _Target.number) {
+      final limit = _isMerchant ? _merchantCodeLength : _numberLength;
+      if (_number.length < limit) _number += digit;
+      // A complete number moves on to the amount by itself, on the channel
+      // that reaches it. A merchant code can be any length, so it waits.
+      final phone = _isMerchant ? null : normalizeRwandaPhone(_number);
+      if (phone == null && _recipientError == null) return;
+      setState(() {
         _recipientError = null;
-        final limit = _isMerchant ? _merchantCodeLength : _numberLength;
-        if (_number.length < limit) _number += digit;
-        // A complete number moves on to the amount by itself, on the channel
-        // that reaches it. A merchant code can be any length, so it waits.
-        final phone = _isMerchant ? null : normalizeRwandaPhone(_number);
         if (phone != null) {
           _target = _Target.amount;
           if (!_isPaying) {
             _channel = SendChannel.of(DestinationKind.phone, phone) ?? _channel;
           }
         }
-      } else {
-        _amountError = null;
-        if (_amount.isEmpty && digit == '0') return;
-        if (_amount.length < _maxAmountDigits) _amount += digit;
-      }
-    });
+      });
+    } else {
+      if (_amountError != null) setState(() => _amountError = null);
+      if (_amount.isEmpty && digit == '0') return;
+      if (_amount.length < _maxAmountDigits) _amount += digit;
+    }
   }
 
   void _onDelete() {
-    setState(() {
-      if (_target == _Target.number) {
-        if (_number.isNotEmpty) {
-          _number = _number.substring(0, _number.length - 1);
-        }
-      } else if (_amount.isNotEmpty) {
-        _amount = _amount.substring(0, _amount.length - 1);
-      } else if (_beneficiary == null && _hasRecipient) {
-        // Deleting past the start of the amount goes back to the number.
-        _target = _Target.number;
+    if (_target == _Target.number) {
+      if (_number.isNotEmpty) {
+        _number = _number.substring(0, _number.length - 1);
       }
-    });
+    } else if (_amount.isNotEmpty) {
+      _amount = _amount.substring(0, _amount.length - 1);
+    } else if (_beneficiary == null && _hasRecipient) {
+      // Deleting past the start of the amount goes back to the number.
+      setState(() => _target = _Target.number);
+    }
   }
 
   void _onNext() {
@@ -555,7 +572,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     }
     final source = _source;
     final canPay = source.fundingProvider != null;
-    final categories = widget.ledger.categories(LedgerAccountKind.expense);
+    final categories = _categories;
     const gap = SizedBox(height: RangaSpacing.base);
     // Everything but the choice of account, when that account can't pay yet.
     Widget blockable(Widget child) => canPay
@@ -570,10 +587,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  RangaSpacing.screen,
+                padding: EdgeInsets.fromLTRB(
+                  context.sizes.screen,
                   RangaSpacing.fine,
-                  RangaSpacing.screen,
+                  context.sizes.screen,
                   RangaSpacing.base,
                 ),
                 children: [
@@ -641,15 +658,18 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                           ),
                           gap,
                         ],
-                        _RecipientCard(
-                          isReadOnly: !_hasRecipient,
-                          beneficiary: _beneficiary,
-                          isPaying: _isMerchant,
-                          number: _hasRecipient ? _number : _ownNumber ?? '',
-                          isActive: _target == _Target.number,
-                          onTapBody: _typeNumber,
-                          onLongPressBody: _offerPaste,
-                          onChoose: _chooseBeneficiary,
+                        ValueListenableBuilder(
+                          valueListenable: _typedNumber,
+                          builder: (context, number, _) => _RecipientCard(
+                            isReadOnly: !_hasRecipient,
+                            beneficiary: _beneficiary,
+                            isPaying: _isMerchant,
+                            number: _hasRecipient ? number : _ownNumber ?? '',
+                            isActive: _target == _Target.number,
+                            onTapBody: _typeNumber,
+                            onLongPressBody: _offerPaste,
+                            onChoose: _chooseBeneficiary,
+                          ),
                         ),
                         if (_recipientError != null && _hasRecipient)
                           _ErrorLine(_recipientError!),
@@ -660,28 +680,35 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                             color: RangaColors.secondaryText,
                           ),
                         ),
-                        _AmountDisplay(
-                          amount: _amount,
-                          currency: source.currency,
-                          isActive: _target == _Target.amount,
-                          onTap: () => setState(() => _target = _Target.amount),
+                        ValueListenableBuilder(
+                          valueListenable: _typedAmount,
+                          builder: (context, amount, _) => _AmountDisplay(
+                            amount: amount,
+                            currency: source.currency,
+                            isActive: _target == _Target.amount,
+                            onTap: () =>
+                                setState(() => _target = _Target.amount),
+                          ),
                         ),
                         if (_amountError != null) _ErrorLine(_amountError!),
                         gap,
-                        _SuggestedAmounts(
-                          amounts: _isAirtime
-                              ? _airtimeAmounts
-                              : _suggestedAmounts,
-                          current: _amount,
-                          currency: source.currency,
-                          onSelected: (amount) => setState(() {
-                            _amount = '$amount';
-                            _amountError = null;
-                            if (_beneficiary != null ||
-                                _typedDestination != null) {
-                              _target = _Target.amount;
-                            }
-                          }),
+                        ValueListenableBuilder(
+                          valueListenable: _typedAmount,
+                          builder: (context, typed, _) => _SuggestedAmounts(
+                            amounts: _isAirtime
+                                ? _airtimeAmounts
+                                : _suggestedAmounts,
+                            current: typed,
+                            currency: source.currency,
+                            onSelected: (amount) => setState(() {
+                              _amount = '$amount';
+                              _amountError = null;
+                              if (_beneficiary != null ||
+                                  _typedDestination != null) {
+                                _target = _Target.amount;
+                              }
+                            }),
+                          ),
                         ),
                       ],
                     ),
@@ -713,10 +740,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                RangaSpacing.screen,
+              padding: EdgeInsets.fromLTRB(
+                context.sizes.screen,
                 RangaSpacing.base,
-                RangaSpacing.screen,
+                context.sizes.screen,
                 RangaSpacing.base,
               ),
               child: Column(
@@ -724,10 +751,12 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   blockable(
-                    PaymentKeypad(
-                      onDigit: _onDigit,
-                      onDelete: _onDelete,
-                      onNext: _onNext,
+                    RepaintBoundary(
+                      child: PaymentKeypad(
+                        onDigit: _onDigit,
+                        onDelete: _onDelete,
+                        onNext: _onNext,
+                      ),
                     ),
                   ),
                   FilledButton(
@@ -776,7 +805,7 @@ class _PaymentTypeBar extends StatelessWidget {
             key: ValueKey('payment-type-$label'),
             onTap: onTap,
             child: Container(
-              height: 34,
+              height: context.sizes.control - 8,
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(
                 horizontal: RangaSpacing.fine,
@@ -943,26 +972,29 @@ class _OptionCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Row(
-              children: [
-                Icon(icon, size: 20, color: color),
-                const SizedBox(width: RangaSpacing.base),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: Theme.of(context).textTheme.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w700),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: context.sizes.control),
+              child: Row(
+                children: [
+                  Icon(icon, size: 20, color: color),
+                  const SizedBox(width: RangaSpacing.base),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
                   ),
-                ),
-                Icon(
-                  isSelected
-                      ? Icons.check_circle
-                      : Icons.radio_button_unchecked,
-                  size: 20,
-                  color: color,
-                ),
-              ],
+                  Icon(
+                    isSelected
+                        ? Icons.check_circle
+                        : Icons.radio_button_unchecked,
+                    size: 20,
+                    color: color,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1028,12 +1060,12 @@ class _RecipientCard extends StatelessWidget {
                 onTap: isReadOnly ? null : onTapBody,
                 onLongPress: isReadOnly ? null : () => onLongPressBody(context),
                 child: Padding(
-                  padding: const EdgeInsets.all(RangaSpacing.tile),
+                  padding: EdgeInsets.all(context.sizes.tile),
                   child: Row(
                     children: [
                       saved == null
                           ? CircleAvatar(
-                              radius: 20,
+                              radius: context.sizes.avatar,
                               backgroundColor: RangaColors.iconTint,
                               child: Icon(
                                 isPaying
@@ -1043,7 +1075,7 @@ class _RecipientCard extends StatelessWidget {
                               ),
                             )
                           : PersonAvatar(name: saved.displayName),
-                      const SizedBox(width: 12),
+                      SizedBox(width: context.sizes.iconGap),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1053,7 +1085,7 @@ class _RecipientCard extends StatelessWidget {
                               Text(
                                 '${saved.provider} • '
                                 '${saved.displayDestination}',
-                                style: text.bodySmall?.copyWith(
+                                style: text.bodyMedium?.copyWith(
                                   color: RangaColors.secondaryText,
                                 ),
                               ),
@@ -1114,9 +1146,6 @@ class _RecipientCard extends StatelessWidget {
   }
 }
 
-/// How big the amount being typed is.
-const double _amountSize = 40;
-
 class _AmountDisplay extends StatelessWidget {
   const _AmountDisplay({
     required this.amount,
@@ -1132,8 +1161,9 @@ class _AmountDisplay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final size = context.sizes.amount;
     final style = Theme.of(context).textTheme.displaySmall?.copyWith(
-      fontSize: _amountSize,
+      fontSize: size,
       fontWeight: FontWeight.w800,
       color: amount.isEmpty ? RangaColors.secondaryText : RangaColors.text,
     );
@@ -1156,7 +1186,7 @@ class _AmountDisplay extends StatelessWidget {
               const SizedBox(width: RangaSpacing.fine),
               Container(
                 width: 3,
-                height: _amountSize * 1.1,
+                height: size * 1.1,
                 color: isActive ? RangaColors.primary : Colors.transparent,
               ),
             ],
@@ -1206,7 +1236,7 @@ class _SuggestedAmounts extends StatelessWidget {
                 child: InkWell(
                   onTap: () => onSelected(amount),
                   child: SizedBox(
-                    height: 44,
+                    height: context.sizes.control,
                     child: Center(
                       // Shrinks rather than breaking the number at large text.
                       child: Padding(
@@ -1258,15 +1288,15 @@ class _SourceCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(RangaSpacing.tile),
+          padding: EdgeInsets.all(context.sizes.tile),
           child: Row(
             children: [
               if (logoAssetFor(account.institution) != null)
                 ProviderLogo(provider: account.institution!)
               else
                 Container(
-                  width: RangaSpacing.iconBox,
-                  height: RangaSpacing.iconBox,
+                  width: context.sizes.iconBox,
+                  height: context.sizes.iconBox,
                   decoration: BoxDecoration(
                     color: RangaColors.darkEvergreen,
                     borderRadius: BorderRadius.circular(
@@ -1275,7 +1305,7 @@ class _SourceCard extends StatelessWidget {
                   ),
                   child: Icon(account.type.icon, color: Colors.white),
                 ),
-              const SizedBox(width: 12),
+              SizedBox(width: context.sizes.iconGap),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1288,7 +1318,7 @@ class _SourceCard extends StatelessWidget {
                     ),
                     Text(
                       balance,
-                      style: text.bodySmall?.copyWith(
+                      style: text.bodyMedium?.copyWith(
                         color: RangaColors.secondaryText,
                       ),
                     ),
@@ -1335,7 +1365,7 @@ class _WaitingRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(RangaSpacing.tile),
+          padding: EdgeInsets.all(context.sizes.tile),
           child: Row(
             children: [
               Icon(Icons.hourglass_empty, color: RangaColors.warningText),
@@ -1365,7 +1395,7 @@ class _NoSource extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(RangaSpacing.screen),
+        padding: EdgeInsets.all(context.sizes.screen),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1374,7 +1404,7 @@ class _NoSource extends StatelessWidget {
               size: 48,
               color: RangaColors.primary,
             ),
-            const SizedBox(height: RangaSpacing.gap),
+            SizedBox(height: context.sizes.gap),
             Text(
               'Add an MTN MoMo wallet first',
               style: text.titleLarge,
@@ -1498,7 +1528,8 @@ class _CategoryPillsState extends State<_CategoryPills> {
         final shown = _isExpanded ? widget.categories : fitting;
         return Wrap(
           spacing: _gap,
-          runSpacing: _gap,
+          // Each pill's own touch area makes the space between the rows.
+          runSpacing: 0,
           children: [
             for (final category in shown)
               _Pill(
@@ -1538,45 +1569,59 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A 40 tall pill, in a 48 tall area that takes the tap.
     return Semantics(
       button: true,
       selected: isSelected,
       label: label,
       excludeSemantics: true,
-      child: Material(
-        color: isSelected ? RangaColors.iconTint : RangaColors.surface,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: isSelected ? RangaColors.primary : RangaColors.border,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            vertical: (RangaSizes.minTouchTarget - _Pill.height) / 2,
           ),
+          child: _pill(context),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: RangaSpacing.base,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  isSelected ? Icons.check_circle : icon,
-                  size: 16,
-                  color: RangaColors.primary,
+      ),
+    );
+  }
+
+  static const double height = 40;
+
+  Widget _pill(BuildContext context) {
+    return Material(
+      color: isSelected ? RangaColors.iconTint : RangaColors.surface,
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: isSelected ? RangaColors.primary : RangaColors.border,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: height),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isSelected ? Icons.check_circle : icon,
+                size: 16,
+                color: RangaColors.primary,
+              ),
+              const SizedBox(width: RangaSpacing.fine),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelLarge,
                 ),
-                const SizedBox(width: RangaSpacing.fine),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

@@ -167,7 +167,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.gap);
+    final gap = SizedBox(height: context.sizes.gap);
     return MenuBackGuard(
       menus: [_typeMenu, _providerMenu, _kindMenu],
       child: Scaffold(
@@ -186,7 +186,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
           child: Form(
             key: _formKey,
             child: ListView(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: EdgeInsets.all(context.sizes.screen),
               children: [
                 TextFormField(
                   controller: _name,
@@ -227,7 +227,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
                     labelText: 'Note (optional)',
                   ),
                 ),
-                const SizedBox(height: RangaSpacing.gap * 1.5),
+                SizedBox(height: context.sizes.gap * 1.5),
                 FilledButton(
                   onPressed: _saving ? null : _save,
                   child: Text(_isEditing ? 'Save changes' : 'Add beneficiary'),
@@ -298,7 +298,7 @@ mixin _DestinationEditing<T extends StatefulWidget> on State<T> {
   }
 
   List<Widget> _destinationFields() {
-    const gap = SizedBox(height: RangaSpacing.gap);
+    final gap = SizedBox(height: context.sizes.gap);
     return [
       RangaDropdownField<String>(
         label: 'Provider',
@@ -500,10 +500,10 @@ class _BeneficiaryDestinationScreenState
           child: Form(
             key: _formKey,
             child: ListView(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: EdgeInsets.all(context.sizes.screen),
               children: [
                 ..._destinationFields(),
-                const SizedBox(height: RangaSpacing.gap * 1.5),
+                SizedBox(height: context.sizes.gap * 1.5),
                 FilledButton(onPressed: _save, child: const Text('Save')),
               ],
             ),

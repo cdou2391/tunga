@@ -17,9 +17,15 @@ class PaymentKeypad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Shorter keys in a short window, so the form above keeps some room, but
+    // never too small to tap.
+    final keyHeight = context.sizes.keypadKeyFor(
+      MediaQuery.sizeOf(context).height,
+    );
     Widget digit(String value) => _Key(
       keyId: value,
       label: value,
+      height: keyHeight,
       onTap: () => onDigit(value),
       child: Text(value),
     );
@@ -35,9 +41,10 @@ class PaymentKeypad extends StatelessWidget {
         ],
       ),
     );
-    // The keys stay the same size at large text, so the screen still fits.
+    // Digits grow with the phone's text size up to a point, and a key grows
+    // with them rather than cutting them off.
     return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.3,
+      maxScaleFactor: 1.5,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -48,6 +55,7 @@ class PaymentKeypad extends StatelessWidget {
             _Key(
               keyId: 'delete',
               label: 'Delete',
+              height: keyHeight,
               onTap: onDelete,
               child: const Icon(Icons.backspace_outlined),
             ),
@@ -55,6 +63,7 @@ class PaymentKeypad extends StatelessWidget {
             _Key(
               keyId: 'next',
               label: 'Next',
+              height: keyHeight,
               isPrimary: true,
               onTap: onNext,
               child: const Icon(Icons.arrow_forward),
@@ -70,6 +79,7 @@ class _Key extends StatelessWidget {
   const _Key({
     required this.keyId,
     required this.label,
+    required this.height,
     required this.onTap,
     required this.child,
     this.isPrimary = false,
@@ -77,6 +87,7 @@ class _Key extends StatelessWidget {
 
   final String keyId;
   final String label;
+  final double height;
   final VoidCallback onTap;
   final Widget child;
   final bool isPrimary;
@@ -100,8 +111,8 @@ class _Key extends StatelessWidget {
         child: InkWell(
           key: ValueKey('keypad-$keyId'),
           onTap: onTap,
-          child: SizedBox(
-            height: 38,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: height),
             child: Center(
               child: IconTheme(
                 data: IconThemeData(color: color),

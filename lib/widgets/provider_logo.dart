@@ -20,18 +20,17 @@ Iterable<String> get allLogoAssets => _logos.values;
 /// different shapes the same outline, and its corners cut off the ones that
 /// have their own, as a JPEG can't be transparent around them.
 class ProviderLogo extends StatelessWidget {
-  const ProviderLogo({
-    super.key,
-    required this.provider,
-    this.size = RangaSpacing.iconBox,
-  });
+  const ProviderLogo({super.key, required this.provider, this.size});
 
   /// A provider with a logo. Use [logoAssetFor] to check first.
   final String provider;
-  final double size;
+
+  /// Its width and height, or the theme's icon box.
+  final double? size;
 
   @override
   Widget build(BuildContext context) {
+    final size = this.size ?? context.sizes.iconBox;
     return Container(
       width: size,
       height: size,
