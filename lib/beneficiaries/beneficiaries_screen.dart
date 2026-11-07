@@ -119,12 +119,12 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
                     onChanged: (_) => _reload(),
                   ),
                   if (_recent.isNotEmpty) ...[
-                    const SizedBox(height: RangaSpacing.gap),
+                    const SizedBox(height: RangaSpacing.screen),
                     Text('Recent', style: sectionStyle),
                     const SizedBox(height: RangaSpacing.base),
                     _RecentRow(beneficiaries: _recent, onTap: _tap),
                   ],
-                  const SizedBox(height: RangaSpacing.gap),
+                  const SizedBox(height: RangaSpacing.screen),
                   // Wraps onto two lines rather than overflowing at large text.
                   Wrap(
                     alignment: WrapAlignment.spaceBetween,
@@ -198,13 +198,13 @@ class _EmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.people_outline, size: 48, color: RangaColors.primary),
-            const SizedBox(height: RangaSpacing.gap),
+            const SizedBox(height: RangaSpacing.screen),
             Text(
               'No beneficiaries yet',
               style: Theme.of(context).textTheme.titleLarge,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: RangaSpacing.gap),
+            const SizedBox(height: RangaSpacing.screen),
             FilledButton(
               onPressed: onAdd,
               child: const Text('Add your first beneficiary'),

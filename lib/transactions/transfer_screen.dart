@@ -95,7 +95,7 @@ class _TransferScreenState extends State<TransferScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.gap);
+    const gap = SizedBox(height: RangaSpacing.screen);
     final from = _find(_fromId);
     final to = _find(_toId);
     final crossCurrency =
@@ -173,7 +173,7 @@ class _TransferScreenState extends State<TransferScreen> {
                           labelText: 'Description (optional)',
                         ),
                       ),
-                      const SizedBox(height: RangaSpacing.gap * 1.5),
+                      const SizedBox(height: RangaSpacing.screen * 1.5),
                       FilledButton(
                         onPressed: _saving ? null : _save,
                         child: const Text('Save transfer'),

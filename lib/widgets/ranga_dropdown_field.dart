@@ -76,8 +76,6 @@ class _RangaDropdownFieldState<T> extends State<RangaDropdownField<T>> {
     backgroundColor: WidgetStatePropertyAll(RangaColors.surface),
     surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
     elevation: const WidgetStatePropertyAll(0),
-    // The theme's tighter density would make the menu narrower than its field.
-    visualDensity: VisualDensity.standard,
     padding: const WidgetStatePropertyAll(
       EdgeInsets.symmetric(vertical: RangaSpacing.base),
     ),
@@ -120,13 +118,10 @@ class _RangaDropdownFieldState<T> extends State<RangaDropdownField<T>> {
               for (final entry in widget.entries.entries)
                 MenuItemButton(
                   style: MenuItemButton.styleFrom(
-                    minimumSize: Size(
-                      constraints.maxWidth,
-                      RangaSpacing.buttonHeight,
-                    ),
+                    minimumSize: Size(constraints.maxWidth, 48),
                     maximumSize: Size(constraints.maxWidth, double.infinity),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: RangaSpacing.inset,
+                      horizontal: RangaSpacing.screen,
                     ),
                     iconColor: RangaColors.primary,
                   ),

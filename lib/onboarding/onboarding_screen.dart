@@ -180,7 +180,7 @@ class _WelcomeScreen extends StatelessWidget {
                 color: RangaColors.secondaryText,
               ),
             ),
-            const SizedBox(height: RangaSpacing.gap),
+            const SizedBox(height: RangaSpacing.screen),
             const _WelcomeRow(
               icon: Icons.send_outlined,
               label: 'Quick payments',
@@ -316,7 +316,7 @@ class _AccountStepState extends State<_AccountStep> {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.gap);
+    const gap = SizedBox(height: RangaSpacing.screen);
     return _StepPage(
       step: 1,
       image: const ProviderLogo(provider: supportedPaymentProvider, size: 64),
@@ -458,7 +458,7 @@ class _StepPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    const gap = SizedBox(height: RangaSpacing.gap);
+    const gap = SizedBox(height: RangaSpacing.screen);
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -471,7 +471,7 @@ class _StepPage extends StatelessWidget {
                 color: RangaColors.secondaryText,
               ),
             ),
-            const SizedBox(height: RangaSpacing.gap * 2),
+            const SizedBox(height: RangaSpacing.screen * 2),
             Center(child: image),
             gap,
             Text(
@@ -487,7 +487,7 @@ class _StepPage extends StatelessWidget {
                 color: RangaColors.secondaryText,
               ),
             ),
-            const SizedBox(height: RangaSpacing.gap * 2),
+            const SizedBox(height: RangaSpacing.screen * 2),
             ?form,
             if (form != null) gap,
             FilledButton(onPressed: onAction, child: Text(actionLabel)),

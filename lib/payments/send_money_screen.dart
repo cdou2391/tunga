@@ -791,7 +791,7 @@ class _PaymentTypeBar extends StatelessWidget {
             key: ValueKey('payment-type-$label'),
             onTap: onTap,
             child: Container(
-              height: 34,
+              height: 40,
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(
                 horizontal: RangaSpacing.fine,
@@ -958,7 +958,7 @@ class _OptionCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
               children: [
                 Icon(icon, size: 20, color: color),
@@ -1043,12 +1043,12 @@ class _RecipientCard extends StatelessWidget {
                 onTap: isReadOnly ? null : onTapBody,
                 onLongPress: isReadOnly ? null : () => onLongPressBody(context),
                 child: Padding(
-                  padding: const EdgeInsets.all(RangaSpacing.tile),
+                  padding: const EdgeInsets.all(12),
                   child: Row(
                     children: [
                       saved == null
                           ? CircleAvatar(
-                              radius: 20,
+                              radius: 24,
                               backgroundColor: RangaColors.iconTint,
                               child: Icon(
                                 isPaying
@@ -1130,7 +1130,7 @@ class _RecipientCard extends StatelessWidget {
 }
 
 /// How big the amount being typed is.
-const double _amountSize = 40;
+const double _amountSize = 52;
 
 class _AmountDisplay extends StatelessWidget {
   const _AmountDisplay({
@@ -1273,15 +1273,15 @@ class _SourceCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(RangaSpacing.tile),
+          padding: const EdgeInsets.all(12),
           child: Row(
             children: [
               if (logoAssetFor(account.institution) != null)
                 ProviderLogo(provider: account.institution!)
               else
                 Container(
-                  width: RangaSpacing.iconBox,
-                  height: RangaSpacing.iconBox,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                     color: RangaColors.darkEvergreen,
                     borderRadius: BorderRadius.circular(
@@ -1350,7 +1350,7 @@ class _WaitingRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(RangaSpacing.tile),
+          padding: const EdgeInsets.all(12),
           child: Row(
             children: [
               Icon(Icons.hourglass_empty, color: RangaColors.warningText),
@@ -1389,7 +1389,7 @@ class _NoSource extends StatelessWidget {
               size: 48,
               color: RangaColors.primary,
             ),
-            const SizedBox(height: RangaSpacing.gap),
+            const SizedBox(height: RangaSpacing.screen),
             Text(
               'Add an MTN MoMo wallet first',
               style: text.titleLarge,

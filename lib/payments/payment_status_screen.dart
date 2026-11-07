@@ -274,7 +274,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                       color: RangaColors.primary,
                     ),
             ),
-            const SizedBox(height: RangaSpacing.gap),
+            const SizedBox(height: RangaSpacing.screen),
             Text(
               title,
               textAlign: TextAlign.center,
@@ -291,7 +291,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                   color: RangaColors.secondaryText,
                 ),
               ),
-              const SizedBox(height: RangaSpacing.gap),
+              const SizedBox(height: RangaSpacing.screen),
               Center(
                 child: SizedBox.square(
                   dimension: 36,
@@ -301,7 +301,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                   ),
                 ),
               ),
-              const SizedBox(height: RangaSpacing.gap),
+              const SizedBox(height: RangaSpacing.screen),
               Center(child: _ExpiryPill(secondsLeft: _secondsLeft)),
             ],
             if (body != null) ...[
@@ -314,10 +314,10 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                 ),
               ),
             ],
-            const SizedBox(height: RangaSpacing.gap),
+            const SizedBox(height: RangaSpacing.screen),
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(RangaSpacing.inset),
+                padding: const EdgeInsets.all(RangaSpacing.screen),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: _withDividers([
@@ -371,7 +371,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
               ),
             ),
             if (isWaiting) ...[
-              const SizedBox(height: RangaSpacing.gap),
+              const SizedBox(height: RangaSpacing.screen),
               _NoMessageHint(provider: intent.provider),
             ],
           ],
@@ -579,7 +579,7 @@ class _ExpiryPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: RangaSpacing.inset,
+        horizontal: RangaSpacing.screen,
         vertical: RangaSpacing.base,
       ),
       decoration: BoxDecoration(
@@ -613,7 +613,7 @@ class _NoMessageHint extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Container(
-      padding: const EdgeInsets.all(RangaSpacing.inset),
+      padding: const EdgeInsets.all(RangaSpacing.screen),
       decoration: BoxDecoration(
         color: RangaColors.primary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),

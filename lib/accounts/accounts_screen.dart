@@ -112,7 +112,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 ),
                 children: [
                   _TotalBalanceCard(totals: _totals),
-                  const SizedBox(height: RangaSpacing.gap),
+                  const SizedBox(height: RangaSpacing.screen),
                   // Wraps onto two lines rather than overflowing at large text.
                   Wrap(
                     alignment: WrapAlignment.spaceBetween,
@@ -136,7 +136,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   if (_active.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(
-                        vertical: RangaSpacing.inset,
+                        vertical: RangaSpacing.screen,
                       ),
                       child: Text('All of your accounts are archived.'),
                     )
@@ -231,13 +231,13 @@ class _EmptyState extends StatelessWidget {
               size: 48,
               color: RangaColors.primary,
             ),
-            const SizedBox(height: RangaSpacing.gap),
+            const SizedBox(height: RangaSpacing.screen),
             Text(
               'Add your first account',
               style: text.titleLarge,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: RangaSpacing.gap),
+            const SizedBox(height: RangaSpacing.screen),
             FilledButton(onPressed: onAdd, child: const Text('Add account')),
           ],
         ),
@@ -257,7 +257,7 @@ class _TotalBalanceCard extends StatelessWidget {
     final amounts = totals.isEmpty ? const {'RWF': 0} : totals;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(RangaSpacing.inset),
+        padding: const EdgeInsets.all(RangaSpacing.screen),
         child: SizedBox(
           width: double.infinity,
           child: Column(
@@ -352,7 +352,7 @@ class _FeaturedAccountCard extends StatelessWidget {
                 child: InkWell(
                   onTap: onTap,
                   child: Padding(
-                    padding: const EdgeInsets.all(RangaSpacing.inset),
+                    padding: const EdgeInsets.all(RangaSpacing.screen),
                     child: AmountRow(
                       details: Row(
                         children: [
@@ -434,8 +434,8 @@ class AccountIcon extends StatelessWidget {
       return ProviderLogo(provider: institution!);
     }
     return Container(
-      width: RangaSpacing.iconBox,
-      height: RangaSpacing.iconBox,
+      width: 44,
+      height: 44,
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
@@ -470,7 +470,7 @@ class _AccountTile extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.all(RangaSpacing.tile),
+              padding: const EdgeInsets.all(12),
               child: AmountRow(
                 details: Row(
                   children: [

@@ -44,7 +44,7 @@ PersonColors personColorsOf(String name) {
 
 /// A person's initials in a circle of their soft color.
 class PersonAvatar extends StatelessWidget {
-  const PersonAvatar({super.key, required this.name, this.radius = 20});
+  const PersonAvatar({super.key, required this.name, this.radius = 24});
 
   final String name;
   final double radius;

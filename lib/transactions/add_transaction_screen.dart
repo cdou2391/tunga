@@ -139,7 +139,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.gap);
+    const gap = SizedBox(height: RangaSpacing.screen);
     final categories = widget.ledger.categories(_kind.categoryKind);
     return MenuBackGuard(
       menus: [_accountMenu, _categoryMenu],
@@ -246,7 +246,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     labelText: 'Description (optional)',
                   ),
                 ),
-                const SizedBox(height: RangaSpacing.gap * 1.5),
+                const SizedBox(height: RangaSpacing.screen * 1.5),
                 FilledButton(
                   onPressed: _saving ? null : _save,
                   child: const Text('Save transaction'),

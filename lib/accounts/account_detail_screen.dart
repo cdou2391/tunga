@@ -226,7 +226,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
           children: [
             if (archived) ...[
               Container(
-                padding: const EdgeInsets.all(RangaSpacing.tile),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: RangaColors.warningSurface,
                   borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
@@ -238,10 +238,10 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: RangaSpacing.gap),
+              const SizedBox(height: RangaSpacing.screen),
             ],
             _BalanceCard(account: account),
-            const SizedBox(height: RangaSpacing.gap),
+            const SizedBox(height: RangaSpacing.screen),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -271,7 +271,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: RangaSpacing.gap),
+            const SizedBox(height: RangaSpacing.screen),
             IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -353,7 +353,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                 child: const Text('Unarchive account'),
               ),
             ],
-            const SizedBox(height: RangaSpacing.gap),
+            const SizedBox(height: RangaSpacing.screen),
             Row(
               children: [
                 Expanded(
@@ -423,7 +423,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                   ],
                 ),
               ),
-            const SizedBox(height: RangaSpacing.gap),
+            const SizedBox(height: RangaSpacing.screen),
             Text(
               _paymentNote,
               style: text.bodySmall?.copyWith(color: RangaColors.secondaryText),
@@ -436,7 +436,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
 }
 
 /// How big the provider's logo or the account's icon is on the balance card.
-const double _logoSize = 56;
+const double _logoSize = 72;
 
 class _BalanceCard extends StatelessWidget {
   const _BalanceCard({required this.account});
@@ -448,7 +448,7 @@ class _BalanceCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final muted = Colors.white.withValues(alpha: 0.8);
     return Container(
-      padding: const EdgeInsets.all(RangaSpacing.inset),
+      padding: const EdgeInsets.all(RangaSpacing.screen),
       decoration: BoxDecoration(
         color: RangaColors.darkEvergreen,
         borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
@@ -511,7 +511,7 @@ class _IconTile extends StatelessWidget {
         color: RangaColors.iconTint,
         borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
       ),
-      child: Icon(icon, size: 28, color: RangaColors.primary),
+      child: Icon(icon, size: 36, color: RangaColors.primary),
     );
   }
 }
@@ -532,7 +532,7 @@ class _FlowCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(RangaSpacing.tile),
+        padding: const EdgeInsets.all(12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -589,7 +589,7 @@ class _ActionTiles extends StatelessWidget {
     }
     // Room for an icon and two lines of label, in every tile.
     return SizedBox(
-      height: 38 + 34 * scale,
+      height: 52 + 40 * scale,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

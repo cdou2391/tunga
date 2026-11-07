@@ -166,7 +166,7 @@ class _StartupError extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.lock_outline, size: 48, color: RangaColors.error),
-                const SizedBox(height: RangaSpacing.gap),
+                const SizedBox(height: RangaSpacing.screen),
                 Text(
                   'ranga can\'t open your data',
                   style: text.titleLarge,

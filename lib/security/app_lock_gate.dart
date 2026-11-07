@@ -82,13 +82,13 @@ class _LockScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.fingerprint, size: 64, color: RangaColors.primary),
-                const SizedBox(height: RangaSpacing.gap),
+                const SizedBox(height: RangaSpacing.screen),
                 Text(
                   'ranga is locked',
                   style: Theme.of(context).textTheme.titleLarge,
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: RangaSpacing.gap),
+                const SizedBox(height: RangaSpacing.screen),
                 FilledButton(onPressed: onUnlock, child: const Text('Unlock')),
               ],
             ),
