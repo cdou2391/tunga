@@ -136,7 +136,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.screen);
+    const gap = SizedBox(height: RangaSpacing.gap);
     return PopScope<Object?>(
       canPop: false,
       onPopInvokedWithResult: _handleBack,
@@ -287,7 +287,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                     },
                   ),
                 ],
-                const SizedBox(height: RangaSpacing.screen * 1.5),
+                const SizedBox(height: RangaSpacing.gap * 1.5),
                 FilledButton(
                   onPressed: _saving ? null : _save,
                   child: Text(_isEditing ? 'Save changes' : 'Add account'),

@@ -174,7 +174,7 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
           children: [
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(RangaSpacing.screen),
+                padding: const EdgeInsets.all(RangaSpacing.inset),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -195,7 +195,7 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: RangaSpacing.gap),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -249,7 +249,7 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: RangaSpacing.gap),
             // Wraps onto two lines rather than overflowing at large text.
             Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -313,10 +313,10 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                 ),
               ),
             if (note != null) ...[
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: RangaSpacing.gap),
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(RangaSpacing.screen),
+                  padding: const EdgeInsets.all(RangaSpacing.inset),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -386,7 +386,7 @@ class _Header extends StatelessWidget {
           child: Row(
             children: [
               PersonAvatar(name: beneficiary.displayName, radius: 28),
-              const VerticalDivider(width: RangaSpacing.screen * 1.5),
+              const VerticalDivider(width: RangaSpacing.gap * 1.5),
               Expanded(child: identity),
               if (!isLargeText) ...[
                 const SizedBox(width: RangaSpacing.base),

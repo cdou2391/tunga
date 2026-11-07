@@ -101,7 +101,7 @@ class _Key extends StatelessWidget {
           key: ValueKey('keypad-$keyId'),
           onTap: onTap,
           child: SizedBox(
-            height: 46,
+            height: 38,
             child: Center(
               child: IconTheme(
                 data: IconThemeData(color: color),

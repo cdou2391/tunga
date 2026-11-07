@@ -154,7 +154,7 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
             gap,
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(RangaSpacing.tile),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -258,7 +258,7 @@ class _RecipientCard extends StatelessWidget {
         provider;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(RangaSpacing.tile),
         child: IntrinsicHeight(
           child: Row(
             children: [
@@ -274,7 +274,7 @@ class _RecipientCard extends StatelessWidget {
                       ),
                     )
                   : PersonAvatar(name: name),
-              const VerticalDivider(width: RangaSpacing.screen * 1.5),
+              const VerticalDivider(width: RangaSpacing.gap * 1.5),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -328,7 +328,7 @@ class _IconCard extends StatelessWidget {
     final detail = subtitle;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(RangaSpacing.tile),
         child: Row(
           children: [
             logoAssetFor(logoProvider) != null

@@ -120,10 +120,13 @@ class _RangaDropdownFieldState<T> extends State<RangaDropdownField<T>> {
               for (final entry in widget.entries.entries)
                 MenuItemButton(
                   style: MenuItemButton.styleFrom(
-                    minimumSize: Size(constraints.maxWidth, 48),
+                    minimumSize: Size(
+                      constraints.maxWidth,
+                      RangaSpacing.buttonHeight,
+                    ),
                     maximumSize: Size(constraints.maxWidth, double.infinity),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: RangaSpacing.screen,
+                      horizontal: RangaSpacing.inset,
                     ),
                     iconColor: RangaColors.primary,
                   ),

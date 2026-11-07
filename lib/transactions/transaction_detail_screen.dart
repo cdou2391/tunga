@@ -261,10 +261,10 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               painter: const _ReceiptPainter(),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  RangaSpacing.screen,
-                  RangaSpacing.screen * 1.5,
-                  RangaSpacing.screen,
-                  RangaSpacing.screen * 1.5,
+                  RangaSpacing.inset,
+                  RangaSpacing.inset * 1.5,
+                  RangaSpacing.inset,
+                  RangaSpacing.inset * 1.5,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -299,7 +299,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: RangaSpacing.screen),
+                    const SizedBox(height: RangaSpacing.gap),
                     Wrap(
                       alignment: WrapAlignment.spaceBetween,
                       crossAxisAlignment: WrapCrossAlignment.center,
@@ -392,7 +392,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               ),
             ),
             if (_corrections.isNotEmpty) ...[
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: RangaSpacing.gap),
               Text(
                 'Corrections',
                 style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -597,7 +597,7 @@ class _EditDetailsDialogState extends State<_EditDetailsDialog> {
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(labelText: 'Description'),
           ),
-          const SizedBox(height: RangaSpacing.screen),
+          const SizedBox(height: RangaSpacing.gap),
           DateField(
             label: 'Date',
             value: _date,

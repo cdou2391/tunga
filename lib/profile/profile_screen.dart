@@ -171,7 +171,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           padding: const EdgeInsets.all(RangaSpacing.screen),
           children: [
             _ProfileCard(profile: _profile, onEdit: _edit),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: RangaSpacing.gap),
             Card(
               clipBehavior: Clip.antiAlias,
               child: ListenableBuilder(
@@ -211,7 +211,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                 ),
               ),
             ),
-            const SizedBox(height: RangaSpacing.screen * 2),
+            const SizedBox(height: RangaSpacing.gap * 2),
             Text(
               'ranga',
               textAlign: TextAlign.center,
@@ -247,7 +247,7 @@ class _ProfileCard extends StatelessWidget {
       child: InkWell(
         onTap: onEdit,
         child: Padding(
-          padding: const EdgeInsets.all(RangaSpacing.screen),
+          padding: const EdgeInsets.all(RangaSpacing.inset),
           child: Row(
             children: [
               if (saved == null)
@@ -258,7 +258,7 @@ class _ProfileCard extends StatelessWidget {
                 )
               else
                 PersonAvatar(name: saved.name, radius: 28),
-              const SizedBox(width: RangaSpacing.screen),
+              const SizedBox(width: RangaSpacing.inset),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -366,7 +366,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 validator: (value) =>
                     (value ?? '').trim().isEmpty ? 'Enter your name.' : null,
               ),
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: RangaSpacing.gap),
               TextFormField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
@@ -376,7 +376,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ? 'Enter a Rwandan mobile number, such as 0788 123 456.'
                     : null,
               ),
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: RangaSpacing.gap),
               FilledButton(
                 onPressed: _isSaving ? null : _save,
                 child: const Text('Save'),

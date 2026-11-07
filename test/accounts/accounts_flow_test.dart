@@ -480,7 +480,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(tester.getSize(find.byType(ProviderLogo)), const Size.square(72));
+      expect(tester.getSize(find.byType(ProviderLogo)), const Size.square(56));
       expect(find.text('In'), findsOneWidget);
       expect(find.text('Out'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -855,13 +855,13 @@ void main() {
       addAccountDirectly();
       await pumpScreen(tester);
 
-      // A 360 wide screen, less 14 of screen and 14 of card padding.
+      // A 360 wide screen, less 14 of screen and 10 of card padding.
       final right = tester.getTopRight(find.text('RWF 500,000').last).dx;
-      expect(right, moreOrLessEquals(332, epsilon: 2));
+      expect(right, moreOrLessEquals(336, epsilon: 2));
 
       await tapText(tester, 'Bank');
       final history = tester.getTopRight(find.text('+ RWF 500,000')).dx;
-      expect(history, moreOrLessEquals(334, epsilon: 2));
+      expect(history, moreOrLessEquals(338, epsilon: 2));
     });
 
     testWidgets('doesn\'t overflow at large text on a compact phone', (

@@ -275,7 +275,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: RangaSpacing.screen),
+                  const SizedBox(height: RangaSpacing.gap),
                   RangaDropdownField<String>(
                     label: 'Account',
                     value: _accountFilter,
@@ -290,7 +290,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                     },
                   ),
                   if (!widget.showsCalendar) ...[
-                    const SizedBox(height: RangaSpacing.screen),
+                    const SizedBox(height: RangaSpacing.gap),
                     Text('Period', style: text.labelLarge),
                     const SizedBox(height: RangaSpacing.base),
                     Wrap(
@@ -310,7 +310,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                       ],
                     ),
                   ],
-                  const SizedBox(height: RangaSpacing.screen),
+                  const SizedBox(height: RangaSpacing.gap),
                   FilledButton(
                     onPressed: () => Navigator.of(context).pop(),
                     child: const Text('Done'),
@@ -509,7 +509,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                 if (entries.any(
                   (entry) => ActivityDay.of(entry.occurredAt, now) == day,
                 )) ...[
-                  const SizedBox(height: RangaSpacing.screen),
+                  const SizedBox(height: RangaSpacing.gap),
                   // The calendar already says which earlier day this is.
                   if (!(_usesCalendar &&
                       _selectedDay != null &&
@@ -620,7 +620,7 @@ class _SummaryCard extends StatelessWidget {
     final isStacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(RangaSpacing.tile),
         child: isStacked
             ? Column(
                 children: [
@@ -633,7 +633,7 @@ class _SummaryCard extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(child: out),
-                    const VerticalDivider(width: RangaSpacing.screen),
+                    const VerticalDivider(width: RangaSpacing.gap),
                     Expanded(child: incoming),
                   ],
                 ),

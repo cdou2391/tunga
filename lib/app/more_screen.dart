@@ -97,7 +97,7 @@ class MoreScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: RangaSpacing.gap),
             Text(
               'Coming later',
               style: text.titleSmall?.copyWith(

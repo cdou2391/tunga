@@ -33,7 +33,7 @@ class PlaceholderScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(icon, size: 48, color: RangaColors.primary),
-                const SizedBox(height: RangaSpacing.screen),
+                const SizedBox(height: RangaSpacing.gap),
                 Text(
                   heading,
                   style: text.titleLarge,

@@ -41,13 +41,13 @@ class ActivityTile extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(RangaSpacing.tile),
           child: AmountRow(
             details: Row(
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: RangaSpacing.iconBox,
+                  height: RangaSpacing.iconBox,
                   decoration: BoxDecoration(
                     color: RangaColors.iconTint,
                     borderRadius: BorderRadius.circular(
