@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/app/ranga_app.dart';
+import 'package:ranga/app/ranga_nav_bar.dart';
 import 'package:ranga/data/database/app_database.dart';
 import 'package:ranga/onboarding/onboarding_screen.dart';
 import 'package:ranga/theme/app_theme.dart';
@@ -60,7 +61,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byType(RangaNavBar),
         matching: find.text('More'),
       ),
     );
@@ -123,7 +124,7 @@ void main() {
     for (final label in ['Pay', 'Insights', 'Activities', 'More', 'Home']) {
       await tester.tap(
         find.descendant(
-          of: find.byType(NavigationBar),
+          of: find.byType(RangaNavBar),
           matching: find.text(label),
         ),
       );

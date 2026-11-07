@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/app/app_shell.dart';
+import 'package:ranga/app/ranga_nav_bar.dart';
 import 'package:ranga/app/home_screen.dart';
 import 'package:ranga/beneficiaries/beneficiary_types.dart';
 import 'package:ranga/ledger/ledger.dart';
@@ -72,10 +73,7 @@ void main() {
 
   Future<void> openTab(WidgetTester tester, String label) async {
     await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text(label),
-      ),
+      find.descendant(of: find.byType(RangaNavBar), matching: find.text(label)),
     );
     await tester.pumpAndSettle();
   }
@@ -93,14 +91,17 @@ void main() {
   ) async {
     await pump(tester);
 
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    expect(
+      tester.widget<RangaNavBar>(find.byType(RangaNavBar)).items,
+      hasLength(5),
+    );
     final labels = ['Home', 'Insights', 'Pay', 'Activities', 'More'];
     final positions = [
       for (final label in labels)
         tester
             .getCenter(
               find.descendant(
-                of: find.byType(NavigationBar),
+                of: find.byType(RangaNavBar),
                 matching: find.text(label),
               ),
             )
@@ -108,9 +109,88 @@ void main() {
     ];
     expect(positions, orderedEquals([...positions]..sort()));
 
-    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    final bar = tester.widget<RangaNavBar>(find.byType(RangaNavBar));
     expect(bar.selectedIndex, 0);
     expect(find.text('Net worth'), findsOneWidget);
+  });
+
+  group('the Pay button in the bar', () {
+    Finder pill() => find
+        .ancestor(
+          of: find.descendant(
+            of: find.byType(RangaNavBar),
+            matching: find.text('Pay'),
+          ),
+          matching: find.byType(AnimatedContainer),
+        )
+        .first;
+
+    Color background(WidgetTester tester) =>
+        (tester.widget<AnimatedContainer>(pill()).decoration! as BoxDecoration)
+            .color!;
+
+    testWidgets('is wider than the other tabs', (tester) async {
+      await pump(tester);
+
+      final home = find
+          .ancestor(
+            of: find.descendant(
+              of: find.byType(RangaNavBar),
+              matching: find.text('Home'),
+            ),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first;
+      expect(
+        tester.getSize(pill()).width,
+        greaterThan(tester.getSize(home).width),
+      );
+    });
+
+    testWidgets('is solid green on other screens, and pale on Pay', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.pumpAndSettle();
+      expect(background(tester), RangaColors.primaryFill);
+
+      await openTab(tester, 'Pay');
+
+      expect(background(tester), RangaColors.mainActionSelected);
+
+      await openTab(tester, 'Activities');
+
+      expect(background(tester), RangaColors.primaryFill);
+    });
+
+    testWidgets('the open tab has a soft pill, and the others don\'t', (
+      tester,
+    ) async {
+      await pump(tester);
+      Color? tabColor(String label) =>
+          (tester
+                      .widget<AnimatedContainer>(
+                        find
+                            .ancestor(
+                              of: find.descendant(
+                                of: find.byType(RangaNavBar),
+                                matching: find.text(label),
+                              ),
+                              matching: find.byType(AnimatedContainer),
+                            )
+                            .first,
+                      )
+                      .decoration!
+                  as BoxDecoration)
+              .color;
+
+      expect(tabColor('Home'), isNot(Colors.transparent));
+      expect(tabColor('Insights'), Colors.transparent);
+
+      await openTab(tester, 'Pay');
+
+      expect(tabColor('Home'), Colors.transparent);
+    });
   });
 
   testWidgets('Pay has no back arrow when it is the first screen', (
@@ -160,7 +240,7 @@ void main() {
   }
 
   int selectedTab(WidgetTester tester) =>
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
+      tester.widget<RangaNavBar>(find.byType(RangaNavBar)).selectedIndex;
 
   testWidgets('Home shows net worth, assets and liabilities', (tester) async {
     addWallet('MoMo');
@@ -265,7 +345,7 @@ void main() {
     await tester.tap(find.text('Card'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(RangaNavBar), findsNothing);
     expect(find.text('Card'), findsWidgets);
   });
 
@@ -358,7 +438,7 @@ void main() {
       await tester.tap(find.text('Salary'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(RangaNavBar), findsNothing);
       expect(find.text('Salary'), findsWidgets);
     });
 
@@ -409,7 +489,7 @@ void main() {
 
     await tester.tap(find.text('MoMo'));
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(RangaNavBar), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
@@ -427,7 +507,7 @@ void main() {
 
     await tester.tap(find.text('Add account'));
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(RangaNavBar), findsNothing);
   });
 
   testWidgets('Home shows a new account straight away', (tester) async {
@@ -517,7 +597,7 @@ void main() {
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(RangaNavBar), findsNothing);
   });
 
   testWidgets('Home\'s Send money and Pay open that kind of payment', (
@@ -588,7 +668,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Fingerprint'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(RangaNavBar), findsNothing);
   });
 
   testWidgets('Insights is a placeholder with no made-up numbers', (
@@ -632,7 +712,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Add your first account'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(RangaNavBar), findsNothing);
   });
 
   testWidgets('a tab keeps its search when another tab opens', (tester) async {
@@ -672,7 +752,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    final bar = tester.widget<RangaNavBar>(find.byType(RangaNavBar));
     expect(bar.selectedIndex, 0);
     expect(find.text('Insights are coming'), findsNothing);
   });

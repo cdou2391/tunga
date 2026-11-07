@@ -12,6 +12,7 @@ import '../transactions/activities_screen.dart';
 import 'home_screen.dart';
 import 'more_screen.dart';
 import 'placeholder_screen.dart';
+import 'ranga_nav_bar.dart';
 
 /// The app's main tabs, with the bottom navigation bar.
 ///
@@ -161,34 +162,15 @@ class _AppShellState extends State<AppShell> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Divider(),
-            NavigationBar(
+            RangaNavBar(
               selectedIndex: _index,
               onDestinationSelected: _select,
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home),
-                  label: 'Home',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.bar_chart_outlined),
-                  selectedIcon: Icon(Icons.bar_chart),
-                  label: 'Insights',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.send_outlined),
-                  selectedIcon: Icon(Icons.send),
-                  label: 'Pay',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.schedule_outlined),
-                  selectedIcon: Icon(Icons.schedule),
-                  label: 'Activities',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.arrow_upward),
-                  label: 'More',
-                ),
+              items: const [
+                RangaNavItem('Home', Icons.home_outlined),
+                RangaNavItem('Insights', Icons.bar_chart_outlined),
+                RangaNavItem('Pay', Icons.send_outlined, isMain: true),
+                RangaNavItem('Activities', Icons.schedule_outlined),
+                RangaNavItem('More', Icons.arrow_upward),
               ],
             ),
           ],

@@ -22,7 +22,6 @@ void main() {
     expect(theme.popupMenuTheme.elevation, 0);
     expect(theme.datePickerTheme.elevation, 0);
     expect(theme.snackBarTheme.elevation, 0);
-    expect(theme.navigationBarTheme.elevation, 0);
     expect(theme.floatingActionButtonTheme.elevation, 0);
   });
 }

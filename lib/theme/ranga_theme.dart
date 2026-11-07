@@ -127,6 +127,10 @@ abstract final class RangaColors {
   static const Color liabilityCircle = Color(0xFFF7B9B5);
   static const Color liabilityCircleInk = Color(0xFFA3312A);
   static const Color favoriteStar = Color(0xFFE0A526);
+
+  // The main button of the bottom bar while its screen is open.
+  static const Color mainActionSelected = Color(0xFFA9EEC8);
+  static const Color mainActionInk = Color(0xFF0B4F3A);
 }
 
 abstract final class RangaSpacing {
@@ -267,33 +271,5 @@ ThemeData buildRangaTheme() {
       focusedErrorBorder: inputBorder(RangaColors.error),
     ),
     dividerTheme: DividerThemeData(color: RangaColors.border, space: 1),
-    navigationBarTheme: NavigationBarThemeData(
-      height: 64,
-      backgroundColor: RangaColors.background,
-      surfaceTintColor: Colors.transparent,
-      indicatorColor: Colors.transparent,
-      elevation: 0,
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      iconTheme: WidgetStateProperty.resolveWith(
-        (states) => IconThemeData(
-          color: states.contains(WidgetState.selected)
-              ? RangaColors.primary
-              : RangaColors.secondaryText,
-        ),
-      ),
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: RangaColors.primary,
-              )
-            : TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: RangaColors.secondaryText,
-              ),
-      ),
-    ),
   );
 }
