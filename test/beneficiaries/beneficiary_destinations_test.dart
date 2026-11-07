@@ -435,7 +435,7 @@ void main() {
 
       expect(find.text('Test Person'), findsOneWidget);
       expect(find.textContaining('00012345678'), findsOneWidget);
-      expect(find.text('Continue'), findsOneWidget);
+      expect(find.byKey(const ValueKey('keypad-next')), findsOneWidget);
     });
 
     testWidgets('the list shows there are more', (tester) async {

@@ -201,7 +201,7 @@ void main() {
     await openTab(tester, 'Pay');
 
     expect(find.byType(BackButton), findsNothing);
-    expect(find.text('Continue'), findsOneWidget);
+    expect(find.byKey(const ValueKey('keypad-next')), findsOneWidget);
   });
 
   testWidgets('Pay says where to add a wallet when there is none', (

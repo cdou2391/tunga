@@ -101,6 +101,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The keypad's arrow, which goes on to review.
+  Future<void> tapNext(WidgetTester tester) async {
+    final next = find.byKey(const ValueKey('keypad-next'));
+    await tester.ensureVisible(next);
+    await tester.pumpAndSettle();
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+  }
+
   Future<void> chooseCategory(WidgetTester tester, String name) async {
     if (find.text(name).evaluate().isEmpty) {
       await tapButton(tester, 'More');
@@ -115,7 +124,7 @@ void main() {
   }) async {
     await press(tester, number);
     await press(tester, amount);
-    await tapButton(tester, 'Continue');
+    await tapNext(tester);
   }
 
   String? selectedChannel(WidgetTester tester) {
@@ -179,7 +188,8 @@ void main() {
       }
       expect(find.byKey(const ValueKey('keypad-delete')), findsOneWidget);
       expect(find.byKey(const ValueKey('keypad-next')), findsOneWidget);
-      expect(find.text('Continue'), findsOneWidget);
+      // The keypad's arrow goes on, so there's no Continue as well.
+      expect(find.text('Continue'), findsNothing);
     });
 
     testWidgets('the keypad types the number, then the amount', (tester) async {
@@ -243,7 +253,7 @@ void main() {
         findsOneWidget,
       );
 
-      await tapButton(tester, 'Continue');
+      await tapNext(tester);
       expect(find.text('*182*1*2*0728123456*25000#'), findsOneWidget);
     });
 
@@ -264,13 +274,54 @@ void main() {
       expect(find.text('Review payment'), findsOneWidget);
     });
 
+    testWidgets('refuses more than the balance', (tester) async {
+      await pump(tester);
+      await fillIn(tester, amount: '100001');
+
+      expect(
+        find.text('More than the balance of RWF 100,000.'),
+        findsOneWidget,
+      );
+      expect(find.text('Review payment'), findsNothing);
+    });
+
+    testWidgets('refuses the whole balance when the fee does not fit', (
+      tester,
+    ) async {
+      await pump(tester);
+      await fillIn(tester, amount: '100000');
+
+      expect(
+        find.textContaining("fee, that's more than the balance"),
+        findsOneWidget,
+      );
+      expect(find.text('Review payment'), findsNothing);
+    });
+
+    testWidgets('allows an amount and fee that fit the balance', (
+      tester,
+    ) async {
+      await pump(tester);
+      await fillIn(tester, amount: '90000');
+
+      expect(find.textContaining('more than the balance'), findsNothing);
+      expect(find.text('Review payment'), findsOneWidget);
+    });
+
     testWidgets('refuses an invalid number or no amount', (tester) async {
       await pump(tester);
 
       await press(tester, '12345');
-      await tapButton(tester, 'Continue');
-
+      await tapNext(tester);
       expect(find.textContaining('Rwandan mobile number'), findsOneWidget);
+      expect(find.text('Review payment'), findsNothing);
+
+      // A complete number moves on to the amount, which can't be empty.
+      for (var i = 0; i < 5; i++) {
+        await pressKey(tester, 'delete');
+      }
+      await press(tester, '0788123456');
+      await tapNext(tester);
       expect(find.text('Enter an amount above zero.'), findsOneWidget);
       expect(find.text('Review payment'), findsNothing);
     });
@@ -304,7 +355,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(
-        tester.getBottomLeft(find.text('Continue')).dy,
+        tester.getBottomLeft(find.byKey(const ValueKey('keypad-next'))).dy,
         lessThanOrEqualTo(780),
       );
     });
@@ -360,10 +411,12 @@ void main() {
 
       expect(find.text('0728'), findsOneWidget);
       expect(selectedChannel(tester), 'Momo');
-      final button = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Continue'),
+      await tester.tap(
+        find.byKey(const ValueKey('keypad-next')),
+        warnIfMissed: false,
       );
-      expect(button.onPressed, isNull);
+      await tester.pumpAndSettle();
+      expect(find.text('Confirm & continue'), findsNothing);
 
       await tapButton(tester, 'Salary');
       await tester.tap(find.text('MoMo').last);
@@ -426,7 +479,7 @@ void main() {
 
       await tester.tap(find.text('eKash'));
       await tester.pumpAndSettle();
-      await tapButton(tester, 'Continue');
+      await tapNext(tester);
 
       expect(find.text(SendChannel.ekash.mismatch), findsOneWidget);
       expect(find.text('Review payment'), findsNothing);
@@ -439,13 +492,13 @@ void main() {
 
       await tester.tap(find.text('Momo'));
       await tester.pumpAndSettle();
-      await tapButton(tester, 'Continue');
+      await tapNext(tester);
       expect(find.text(SendChannel.momo.mismatch), findsOneWidget);
 
       await tester.tap(find.text('eKash'));
       await tester.pumpAndSettle();
       expect(find.text(SendChannel.momo.mismatch), findsNothing);
-      await tapButton(tester, 'Continue');
+      await tapNext(tester);
       expect(find.text('Review payment'), findsOneWidget);
     });
   });
@@ -466,7 +519,7 @@ void main() {
       expect(find.text('000123'), findsOneWidget);
       await pressKey(tester, 'next');
       await press(tester, '500');
-      await tapButton(tester, 'Continue');
+      await tapNext(tester);
 
       expect(find.text('*182*8*1*000123*500#'), findsOneWidget);
 
@@ -574,7 +627,7 @@ void main() {
       await paste(tester);
 
       await press(tester, '5000');
-      await tapButton(tester, 'Continue');
+      await tapNext(tester);
       await tapButton(tester, 'Confirm & continue');
 
       expect(dialer.opened.single, contains('0788123456'));
@@ -704,7 +757,7 @@ void main() {
       expect(find.text('500'), findsOneWidget);
 
       await press(tester, '1000');
-      await tapButton(tester, 'Continue');
+      await tapNext(tester);
       expect(find.textContaining('Your number'), findsWidgets);
       await tapButton(tester, 'Confirm & continue');
 
@@ -762,7 +815,7 @@ void main() {
         await open(tester);
 
         await press(tester, '1000');
-        await tapButton(tester, 'Continue');
+        await tapNext(tester);
         await tapButton(tester, 'Confirm & continue');
 
         expect(dialer.opened.single, '*182*2*1*1*1*1000#');
@@ -790,7 +843,7 @@ void main() {
         expect(find.text('Not added yet'), findsOneWidget);
 
         await press(tester, '1000');
-        await tapButton(tester, 'Continue');
+        await tapNext(tester);
         await tapButton(tester, 'Confirm & continue');
 
         expect(dialer.opened.single, '*182*2*1*1*1*1000#');
@@ -811,7 +864,7 @@ void main() {
 
       await press(tester, '0788123456');
       await press(tester, '500');
-      await tapButton(tester, 'Continue');
+      await tapNext(tester);
       await tapButton(tester, 'Confirm & continue');
 
       expect(dialer.opened.single, '*182*2*1*1*2*500*0788123456#');
@@ -823,7 +876,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await press(tester, '0788');
-      await tapButton(tester, 'Continue');
+      await tapNext(tester);
 
       expect(dialer.opened, isEmpty);
       expect(
@@ -849,7 +902,7 @@ void main() {
       await tester.tap(find.text('Annette Mukamana').last);
       await tester.pumpAndSettle();
       await press(tester, '500');
-      await tapButton(tester, 'Continue');
+      await tapNext(tester);
       await tapButton(tester, 'Confirm & continue');
 
       expect(dialer.opened.single, '*182*2*1*1*2*500*0788123456#');
@@ -858,7 +911,7 @@ void main() {
     testWidgets('it\'s recorded under airtime once confirmed', (tester) async {
       await openAirtime(tester);
       await press(tester, '1000');
-      await tapButton(tester, 'Continue');
+      await tapNext(tester);
       await tapButton(tester, 'Confirm & continue');
       final before = ledger.balanceOf(wallet);
       await tapButton(tester, 'Yes, it went through');
@@ -943,7 +996,7 @@ void main() {
       await tester.tap(find.text('Annette Mukamana'));
       await tester.pumpAndSettle();
       await press(tester, '5000');
-      await tapButton(tester, 'Continue');
+      await tapNext(tester);
 
       expect(find.text('AM'), findsOneWidget);
       expect(find.text('Annette Mukamana'), findsOneWidget);
@@ -1320,7 +1373,7 @@ void main() {
 
       // The keypad starts on the amount.
       await press(tester, '2000');
-      await tapButton(tester, 'Continue');
+      await tapNext(tester);
       expect(find.text('*182*1*1*0788123456*2000#'), findsOneWidget);
       await tapButton(tester, 'Confirm & continue');
       await tapButton(tester, 'Yes, it went through');
@@ -1367,7 +1420,7 @@ void main() {
       expect(selectedChannel(tester), 'eKash');
 
       await press(tester, '5000');
-      await tapButton(tester, 'Continue');
+      await tapNext(tester);
 
       expect(find.text('Review payment'), findsOneWidget);
       expect(find.text('BPR Bank • 4012345678'), findsOneWidget);
@@ -1400,7 +1453,7 @@ void main() {
       );
 
       await press(tester, '2000');
-      await tapButton(tester, 'Continue');
+      await tapNext(tester);
 
       expect(find.text('Review payment'), findsOneWidget);
       expect(find.text('*182*8*1*12345*2000#'), findsOneWidget);

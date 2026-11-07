@@ -267,8 +267,11 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     });
   }
 
+  /// The keypad's arrow: on to the amount, or on to review once there's a
+  /// number and an amount.
   void _onNext() {
-    if (_target == _Target.number) {
+    if (_target == _Target.number &&
+        (_typedDestination == null || _amount.isEmpty)) {
       setState(() {
         if (_typedDestination == null) {
           _recipientError = _destinationHint;
@@ -400,6 +403,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   String _balanceLine(TrackedAccount account) =>
       'Balance ${formatMoney(account.balanceMinor, account.currency)}';
 
+  String _overBalance(TrackedAccount account) =>
+      'More than the balance of '
+      '${formatMoney(account.balanceMinor, account.currency)}.';
+
   Future<void> _continue() async {
     final beneficiary = _beneficiary;
     final source = _source;
@@ -416,6 +423,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         ? null
         : SendChannel.of(kind, destination);
     final isWrongChannel = needed != null && needed != _channel;
+    final isOverBalance = amount != null && amount > source.balanceMinor;
     setState(() {
       _recipientError = destination == null
           ? _destinationHint
@@ -424,13 +432,16 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
           : null;
       _amountError = amount == null || amount == 0
           ? 'Enter an amount above zero.'
+          : isOverBalance
+          ? _overBalance(source)
           : null;
       if (destination == null) _target = _Target.number;
     });
     if (destination == null ||
         isWrongChannel ||
         amount == null ||
-        amount == 0) {
+        amount == 0 ||
+        isOverBalance) {
       return;
     }
 
@@ -450,6 +461,17 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     } on PaymentException catch (error) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error.message)));
+      return;
+    }
+    // The fee comes out of the same account, so it has to fit too.
+    final fee = preview.feeMinor ?? 0;
+    if (amount + fee > source.balanceMinor) {
+      setState(() {
+        _amountError =
+            'With the ${formatMoney(fee, source.currency)} fee, that\'s more '
+            'than the balance.';
+        _target = _Target.amount;
+      });
       return;
     }
     await Navigator.of(context).push<void>(
@@ -729,13 +751,6 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                       onDelete: _onDelete,
                       onNext: _onNext,
                     ),
-                  ),
-                  FilledButton(
-                    onPressed: canPay ? _continue : null,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: RangaColors.darkEvergreen,
-                    ),
-                    child: const Text('Continue'),
                   ),
                 ],
               ),
