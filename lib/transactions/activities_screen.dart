@@ -381,7 +381,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
         _Entry(
           item.occurredAt,
           () => ActivityTile(
-            icon: item.type.icon,
+            icon: _showsFees ? TransactionType.fee.icon : itemIcon(item),
             title: itemListTitle(item),
             subtitle: withConversion(
               formatActivityWhen(item.occurredAt, now),

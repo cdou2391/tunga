@@ -119,6 +119,13 @@ void main() {
       await tester.enterText(field('Amount'), '5,000');
       await tester.enterText(field('Paid to'), 'Moto driver');
       await choose(tester, 'Category', 'Transport');
+      expect(
+        find.descendant(
+          of: dropdown('Category'),
+          matching: find.byIcon(Icons.directions_car_outlined),
+        ),
+        findsOneWidget,
+      );
       await tester.enterText(field('Description (optional)'), 'Moto');
       await tapButton(tester, 'Save transaction');
 
@@ -400,6 +407,7 @@ void main() {
       expect(find.text('Moto'), findsOneWidget);
       expect(find.text('- RWF 5,000'), findsOneWidget);
       expect(find.text('Transport'), findsOneWidget);
+      expect(find.byIcon(Icons.directions_car_outlined), findsOneWidget);
       expect(find.text('Wallet'), findsOneWidget);
       expect(find.textContaining('10 Nov 2026, '), findsOneWidget);
       // Saved as an expense, it now reads as a payment.
@@ -428,6 +436,8 @@ void main() {
       await tapButton(tester, 'Health');
 
       expect(ledger.activityItem(expense).categoryName, 'Health');
+      expect(find.byIcon(Icons.medical_services_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.directions_car_outlined), findsNothing);
       expect(ledger.balanceOf(wallet), 95000);
     });
 
@@ -492,6 +502,7 @@ void main() {
       await pump(tester, screen(id));
 
       expect(find.text('Transfer details'), findsOneWidget);
+      expect(find.byIcon(Icons.swap_horiz), findsOneWidget);
       expect(find.text('Bank to Wallet'), findsOneWidget);
       expect(find.text('From account'), findsOneWidget);
       expect(find.text('To account'), findsOneWidget);

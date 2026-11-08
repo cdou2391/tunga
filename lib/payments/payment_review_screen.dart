@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import '../accounts/account_labels.dart';
 import '../beneficiaries/beneficiary_types.dart';
+import '../categories/category_icons.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
@@ -211,7 +212,11 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
               isTotal: true,
             ),
             gap,
-            _ValueRow(label: 'Category', value: _categoryName()),
+            _ValueRow(
+              label: 'Category',
+              value: _categoryName(),
+              icon: categoryIcon(request.categoryId),
+            ),
             const SizedBox(height: RangaSpacing.base + 4),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -385,16 +390,25 @@ class _ValueRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.isTotal = false,
+    this.icon,
   });
 
   final String label;
   final String value;
   final bool isTotal;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final color = isTotal ? RangaColors.primary : RangaColors.text;
+    final valueText = Text(
+      value,
+      style: (isTotal ? text.titleMedium : text.bodyMedium)?.copyWith(
+        fontWeight: FontWeight.w700,
+        color: color,
+      ),
+    );
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: 12,
@@ -420,13 +434,17 @@ class _ValueRow extends StatelessWidget {
               color: isTotal ? RangaColors.primary : RangaColors.secondaryText,
             ),
           ),
-          Text(
-            value,
-            style: (isTotal ? text.titleMedium : text.bodyMedium)?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: color,
+          if (icon == null)
+            valueText
+          else
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 20, color: RangaColors.primary),
+                const SizedBox(width: RangaSpacing.fine),
+                Flexible(child: valueText),
+              ],
             ),
-          ),
         ],
       ),
     );

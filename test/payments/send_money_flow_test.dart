@@ -1048,11 +1048,15 @@ void main() {
         matching: find.byIcon(icon),
       );
 
-      testWidgets('start with a plus, and none chosen', (tester) async {
+      testWidgets('start with category icons, and none chosen', (tester) async {
         await pump(tester);
 
         // Only the channel above has a check.
         expect(find.byIcon(Icons.check_circle), findsOneWidget);
+        expect(
+          pillIcon('Airtime and internet', Icons.wifi_outlined),
+          findsOneWidget,
+        );
         expect(find.text('Uncategorized'), findsNothing);
         expect(find.text('More'), findsOneWidget);
         expect(find.byType(DropdownMenu<String>), findsNothing);
@@ -1124,7 +1128,7 @@ void main() {
         await tapButton(tester, name);
 
         expect(pillIcon(name, Icons.check_circle), findsOneWidget);
-        expect(pillIcon(name, Icons.add), findsNothing);
+        expect(pillIcon(name, Icons.wifi_outlined), findsNothing);
         expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
       });
 
@@ -1138,7 +1142,7 @@ void main() {
         await tapButton(tester, names[0]);
         await tapButton(tester, names[1]);
 
-        expect(pillIcon(names[0], Icons.add), findsOneWidget);
+        expect(pillIcon(names[0], Icons.wifi_outlined), findsOneWidget);
         expect(pillIcon(names[1], Icons.check_circle), findsOneWidget);
       });
 
@@ -1188,6 +1192,7 @@ void main() {
 
       // The review shows it, with no way to change it there.
       expect(find.text('Transport'), findsOneWidget);
+      expect(find.byIcon(Icons.directions_car_outlined), findsOneWidget);
       await tapButton(tester, 'Confirm & continue');
       await tapButton(tester, 'Yes, it went through');
 

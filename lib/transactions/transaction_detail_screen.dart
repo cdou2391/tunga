@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import '../accounts/account_labels.dart';
 import '../beneficiaries/beneficiary_types.dart';
+import '../categories/category_icons.dart';
 import '../fx/exchange_rate.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
@@ -91,7 +92,13 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             SimpleDialogOption(
               onPressed: () => Navigator.of(context).pop(category.id),
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              child: Text(category.name),
+              child: Row(
+                children: [
+                  Icon(categoryIcon(category.id), color: RangaColors.primary),
+                  const SizedBox(width: 12),
+                  Flexible(child: Text(category.name)),
+                ],
+              ),
             ),
         ],
       ),
@@ -273,7 +280,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                     IntrinsicHeight(
                       child: Row(
                         children: [
-                          RowIcon(icon: item.type.icon, size: 56),
+                          RowIcon(icon: itemIcon(item), size: 56),
                           const VerticalDivider(
                             width: RangaSpacing.screen * 1.5,
                           ),

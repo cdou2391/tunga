@@ -1082,7 +1082,7 @@ class _RecentTransactions extends StatelessWidget {
           for (final (index, item) in items.indexed) ...[
             if (index > 0) const Divider(),
             ActivityTile(
-              icon: item.type.icon,
+              icon: itemIcon(item),
               title: itemListTitle(item),
               subtitle: withConversion(
                 formatActivityWhen(item.occurredAt, now),

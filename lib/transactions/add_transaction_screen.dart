@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../accounts/account_labels.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
+import '../categories/category_icons.dart';
 import '../fx/exchange_rate.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
@@ -262,6 +263,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   entries: {
                     for (final category in categories)
                       category.id: category.name,
+                  },
+                  icons: {
+                    for (final category in categories)
+                      category.id: categoryIcon(category.id),
                   },
                   onSelected: (value) => setState(() => _categoryId = value),
                 ),

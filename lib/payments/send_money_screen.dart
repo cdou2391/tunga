@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../accounts/account_labels.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
+import '../categories/category_icons.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
@@ -1546,6 +1547,7 @@ class _CategoryPillsState extends State<_CategoryPills> {
             for (final category in shown)
               _Pill(
                 label: category.name,
+                icon: categoryIcon(category.id),
                 isSelected: category.id == widget.selectedId,
                 onTap: () => widget.onChanged(
                   category.id == widget.selectedId ? null : category.id,

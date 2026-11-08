@@ -1,5 +1,8 @@
+import 'package:flutter/material.dart' show IconData;
+
 import '../accounts/account_labels.dart';
 import '../beneficiaries/beneficiary_types.dart';
+import '../categories/category_icons.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger_types.dart';
 
@@ -7,6 +10,15 @@ String? _clean(String? value) {
   final text = value?.trim();
   return text == null || text.isEmpty ? null : text;
 }
+
+/// Categories identify ordinary income and payments; other movements retain
+/// their type's icon so transfers and corrections remain recognizable.
+IconData itemIcon(ActivityItem item) => switch (item.type) {
+  TransactionType.income ||
+  TransactionType.expense ||
+  TransactionType.payment => categoryIcon(item.categoryId),
+  _ => item.type.icon,
+};
 
 /// The line a person recognizes a transaction by.
 String activityTitle({
