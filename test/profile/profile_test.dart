@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/fx/reporting_currency.dart';
 import 'package:ranga/payments/provider_messages.dart';
 import 'package:ranga/profile/profile_screen.dart';
 import 'package:ranga/profile/user_profile.dart';
@@ -33,7 +34,11 @@ void main() {
     readVersion = () async => '1.2.3';
   });
 
-  Future<void> pump(WidgetTester tester, {double textScale = 1}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    double textScale = 1,
+    ReportingCurrency? reporting,
+  }) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -49,6 +54,7 @@ void main() {
             messages: _NoMessages(),
             profileStore: store,
             readVersion: readVersion,
+            reportingCurrency: reporting,
           ),
         ),
       ),
@@ -75,20 +81,32 @@ void main() {
     expect(find.text('TP'), findsOneWidget);
   });
 
-  testWidgets('shows the app\'s name and version', (tester) async {
+  testWidgets('keeps the version in About, with no app footer', (tester) async {
     await pump(tester);
 
-    expect(find.text('ranga'), findsOneWidget);
-    expect(find.text('Version 1.2.3'), findsOneWidget);
+    expect(find.text('ranga'), findsNothing);
+    expect(find.widgetWithText(ListTile, 'Version 1.2.3'), findsOneWidget);
+    await tester.ensureVisible(find.text('About Ranga'));
+    await tester.tap(find.text('About Ranga'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutDialog), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AboutDialog),
+        matching: find.text('1.2.3'),
+      ),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('a problem finding the version still shows the name', (
+  testWidgets('a problem finding the version keeps About available', (
     tester,
   ) async {
     readVersion = () async => throw Exception('no version');
     await pump(tester);
 
-    expect(find.text('ranga'), findsOneWidget);
+    expect(find.text('About Ranga'), findsOneWidget);
+    expect(find.text('ranga'), findsNothing);
     expect(find.textContaining('Version'), findsNothing);
   });
 
@@ -98,6 +116,14 @@ void main() {
     expect(find.text('Dark mode'), findsOneWidget);
     expect(find.text('Fingerprint'), findsOneWidget);
     expect(find.text('Read MTN and BK messages'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('SECURITY')).dy,
+      lessThan(tester.getTopLeft(find.text('Fingerprint')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('APP PREFERENCES')).dy,
+      lessThan(tester.getTopLeft(find.text('Dark mode')).dy),
+    );
   });
 
   testWidgets('with no profile yet, it invites you to add one', (tester) async {
@@ -178,11 +204,35 @@ void main() {
       name: 'A Very Long Name That Keeps Going On And On',
       phone: '250788123456',
     );
-    await pump(tester, textScale: 2);
+    await pump(tester, textScale: 2, reporting: ReportingCurrency());
 
     expect(tester.takeException(), isNull);
     await tester.tap(find.byTooltip('Edit profile'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('dark profile stays usable at text scale $scale', (
+      tester,
+    ) async {
+      RangaColors.use(darkPalette);
+      addTearDown(() => RangaColors.use(lightPalette));
+      store.profile = const UserProfile(
+        name: 'Test Person',
+        phone: '250788123456',
+      );
+      await pump(tester, textScale: scale, reporting: ReportingCurrency());
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        find.text('About Ranga'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('ranga'), findsNothing);
+      expect(find.widgetWithText(ListTile, 'Version 1.2.3'), findsOneWidget);
+    });
+  }
 }

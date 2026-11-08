@@ -62,7 +62,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       final version = await widget.readVersion();
       if (mounted) setState(() => _version = version);
     } on Exception {
-      // The name still shows, without a version.
+      // About stays available even when the version can't be read.
     }
   }
 
@@ -194,6 +194,12 @@ class _ProfileScreenState extends State<ProfileScreen>
     if (mounted) setState(() => _isChanging = false);
   }
 
+  void _showAbout() => showAboutDialog(
+    context: context,
+    applicationName: 'ranga',
+    applicationVersion: _version,
+  );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -205,88 +211,183 @@ class _ProfileScreenState extends State<ProfileScreen>
         ),
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(RangaSpacing.screen),
-          children: [
-            _ProfileCard(profile: _profile, onEdit: _edit),
-            const SizedBox(height: RangaSpacing.screen),
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: ListenableBuilder(
+        child: ListTileTheme(
+          data: ListTileTheme.of(context).copyWith(
+            titleTextStyle: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.w500),
+            minLeadingWidth: 32,
+            horizontalTitleGap: 12,
+          ),
+          child: ListView(
+            padding: const EdgeInsets.all(RangaSpacing.screen),
+            children: [
+              _ProfileCard(profile: _profile, onEdit: _edit),
+              const SizedBox(height: RangaSpacing.screen),
+              ListenableBuilder(
                 listenable: Listenable.merge([
                   widget.appLock,
                   widget.appTheme,
                   ?widget.reportingCurrency,
                 ]),
                 builder: (context, _) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SwitchListTile(
-                      secondary: Icon(
-                        Icons.fingerprint,
-                        color: RangaColors.primary,
-                      ),
-                      title: const Text('Fingerprint'),
-                      value: widget.appLock.isEnabled,
-                      onChanged: _isChanging ? null : _change,
-                    ),
-                    const Divider(),
-                    SwitchListTile(
-                      secondary: Icon(
-                        Icons.dark_mode_outlined,
-                        color: RangaColors.primary,
-                      ),
-                      title: const Text('Dark mode'),
-                      value: widget.appTheme.isDark,
-                      onChanged: widget.appTheme.setDark,
-                    ),
-                    const Divider(),
-                    SwitchListTile(
-                      secondary: Icon(
-                        Icons.sms_outlined,
-                        color: RangaColors.primary,
-                      ),
-                      title: const Text('Read MTN and BK messages'),
-                      value: _readsMessages,
-                      onChanged: _changeMessageAccess,
-                    ),
-                    if (widget.reportingCurrency case final reporting?) ...[
-                      const Divider(),
-                      ListTile(
-                        leading: Icon(
-                          Icons.currency_exchange,
+                    const _SectionLabel('SECURITY'),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: SwitchListTile(
+                        minTileHeight: 56,
+                        secondary: Icon(
+                          Icons.fingerprint,
+                          size: 28,
                           color: RangaColors.primary,
                         ),
-                        title: const Text('Totals in'),
-                        trailing: Text(
-                          reporting.code,
-                          style: Theme.of(context).textTheme.titleSmall,
+                        title: const Text('Fingerprint'),
+                        subtitle: Text(
+                          'Unlock with your fingerprint',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: RangaColors.secondaryText),
                         ),
-                        onTap: () => _chooseReportingCurrency(reporting),
+                        value: widget.appLock.isEnabled,
+                        onChanged: _isChanging ? null : _change,
                       ),
-                    ],
+                    ),
+                    const SizedBox(height: RangaSpacing.screen),
+                    const _SectionLabel('APP PREFERENCES'),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          SwitchListTile(
+                            minTileHeight: 56,
+                            secondary: Icon(
+                              Icons.dark_mode_outlined,
+                              size: 28,
+                              color: RangaColors.primary,
+                            ),
+                            title: const Text('Dark mode'),
+                            subtitle: Text(
+                              'Use a dark theme',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: RangaColors.secondaryText),
+                            ),
+                            value: widget.appTheme.isDark,
+                            onChanged: widget.appTheme.setDark,
+                          ),
+                          const Divider(indent: 56, endIndent: 16),
+                          SwitchListTile(
+                            minTileHeight: 56,
+                            secondary: Icon(
+                              Icons.sms_outlined,
+                              size: 28,
+                              color: RangaColors.primary,
+                            ),
+                            title: const Text('Read MTN and BK messages'),
+                            subtitle: Text(
+                              'Auto-record transactions',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: RangaColors.secondaryText),
+                            ),
+                            value: _readsMessages,
+                            onChanged: _changeMessageAccess,
+                          ),
+                          if (widget.reportingCurrency
+                              case final reporting?) ...[
+                            const Divider(indent: 56, endIndent: 16),
+                            ListTile(
+                              minTileHeight: 56,
+                              leading: Icon(
+                                Icons.currency_exchange,
+                                size: 28,
+                                color: RangaColors.primary,
+                              ),
+                              title: const Text('Totals in'),
+                              subtitle: Text(
+                                'Currency for net worth and totals',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: RangaColors.secondaryText,
+                                    ),
+                              ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    reporting.code,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall,
+                                  ),
+                                  const SizedBox(width: RangaSpacing.base),
+                                  Icon(
+                                    Icons.chevron_right,
+                                    color: RangaColors.secondaryText,
+                                  ),
+                                ],
+                              ),
+                              onTap: () => _chooseReportingCurrency(reporting),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: RangaSpacing.screen * 2),
-            Text(
-              'ranga',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            if (_version != null)
-              Text(
-                'Version $_version',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: RangaColors.secondaryText),
+              const SizedBox(height: RangaSpacing.screen),
+              const _SectionLabel('ABOUT'),
+              Card(
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  minTileHeight: 56,
+                  leading: Icon(
+                    Icons.info_outline,
+                    size: 28,
+                    color: RangaColors.primary,
+                  ),
+                  title: const Text('About Ranga'),
+                  subtitle: _version == null
+                      ? null
+                      : Text(
+                          'Version $_version',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: RangaColors.secondaryText),
+                        ),
+                  trailing: Icon(
+                    Icons.chevron_right,
+                    color: RangaColors.secondaryText,
+                  ),
+                  onTap: _showAbout,
+                ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(
+      left: RangaSpacing.base,
+      bottom: RangaSpacing.base,
+    ),
+    child: Text(
+      label,
+      semanticsLabel: label,
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: RangaColors.secondaryText,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
 }
 
 class _ProfileCard extends StatelessWidget {
@@ -300,6 +401,14 @@ class _ProfileCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final saved = profile;
     return Card(
+      color: Color.alphaBlend(
+        RangaColors.primary.withValues(alpha: 0.08),
+        RangaColors.surface,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+        side: BorderSide(color: RangaColors.primary.withValues(alpha: 0.2)),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onEdit,
@@ -326,13 +435,15 @@ class _ProfileCard extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    if (saved != null)
+                    if (saved != null) ...[
+                      const SizedBox(height: RangaSpacing.fine),
                       Text(
                         formatDestination(saved.phone),
                         style: text.bodyMedium?.copyWith(
                           color: RangaColors.secondaryText,
                         ),
                       ),
+                    ],
                   ],
                 ),
               ),

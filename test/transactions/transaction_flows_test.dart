@@ -413,6 +413,16 @@ void main() {
       // Saved as an expense, it now reads as a payment.
       expect(find.text('Payment details'), findsOneWidget);
       expect(find.text('Recorded by you'), findsOneWidget);
+      // The amount remains fully visible above the evidence at narrow widths.
+      final amount = tester.getRect(find.text('- RWF 5,000'));
+      final recipient = tester.getRect(find.text('Moto'));
+      final category = tester.getRect(find.text('Transport'));
+      expect(amount.top, greaterThanOrEqualTo(recipient.top));
+      expect(amount.right, greaterThanOrEqualTo(category.right));
+      expect(
+        tester.getRect(find.text('Recorded by you')).top,
+        greaterThan(amount.bottom),
+      );
     });
 
     testWidgets('editing the description keeps the amount', (tester) async {
@@ -662,6 +672,34 @@ void main() {
 
       expect(find.byTooltip('More actions'), findsNothing);
     });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets(
+        'receipt remains readable in dark mode at text scale $scale',
+        (tester) async {
+          RangaColors.use(darkPalette);
+          addTearDown(() => RangaColors.use(lightPalette));
+          ledger.updateEvidence(
+            expense,
+            TransactionEvidence.confirmedByMessage,
+          );
+          await pump(tester, screen(), textScale: scale, height: 780);
+
+          expect(tester.takeException(), isNull);
+          expect(
+            Theme.of(tester.element(find.byType(Scaffold))).brightness,
+            Brightness.dark,
+          );
+          expect(find.text('- RWF 5,000'), findsOneWidget);
+          expect(find.text('Confirmed by message'), findsOneWidget);
+          expect(
+            find.text(ledger.activityItem(expense).reference),
+            findsOneWidget,
+          );
+          expect(find.text('Edit'), findsOneWidget);
+        },
+      );
+    }
   });
 
   group('activities', () {
