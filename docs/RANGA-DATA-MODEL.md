@@ -404,7 +404,7 @@ END;
 | `AWAITING_CONFIRMATION` or `FAILED` | `INITIATION_REQUESTED` | A retry, which becomes a new attempt | No |
 | `FAILED`, `CANCELLED`, or `EXPIRED` | `CONFIRMED_BY_MESSAGE` or `COMPLETED` | Stronger evidence that the money moved | **Yes** |
 | `FAILED` or `CANCELLED` | `USER_REPORTED_COMPLETED` | User corrects their answer; refused if the last attempt certainly failed | **Yes** |
-| `USER_REPORTED_COMPLETED` | `CONFIRMED_BY_MESSAGE` or `COMPLETED` | Stronger evidence arrives later | No; updates `evidence` only |
+| `USER_REPORTED_COMPLETED` | `CONFIRMED_BY_MESSAGE` or `COMPLETED` | Stronger evidence arrives later | Principal stays posted once; updates `evidence`, with a linked fee correction if a message confirms a different fee |
 | Any posted status | `REVERSED` | The whole transaction is reversed, from the payment or its receipt, or a message or provider shows it failed | Yes; a linked `REVERSAL` |
 
 A partial reversal or a refund leaves the status as it is, because the payment did happen. Each change writes its status event, updates the intent, and posts any ledger entries in **one database transaction**. An intent can wait in `AWAITING_CONFIRMATION` indefinitely. `EXPIRED` is reserved for future provider integrations.
@@ -412,6 +412,8 @@ A partial reversal or a refund leaves the status as it is, because the payment d
 ### 5.3 Payment rules
 
 - **Paying your own account is a transfer.** If the destination matches a tracked account, `destination_account_id` is set and the payment posts as a `TRANSFER`, so it doesn't count as spending.
+- **Confirmation preserves historical movements.** An initiated payment can post even if its source or destination was archived while it waited. The accounts stay archived and still reject new manual transactions.
+- **Confirmed fees replace estimates through corrections.** If a message arrives after a user report, any fee difference becomes one signed `FEE` transaction linked through `related_transaction_id`. A higher fee debits the source; a lower fee credits it, including a confirmed zero fee. The original entries stay sealed. The correction, confirmed fee, evidence, and status commit atomically, and replay adds nothing. A full reversal or refund also reverses the fee correction. Fee credits reduce spending rather than count as income.
 - **Double taps are harmless.** `client_key` is created when the review screen opens, so a repeated tap finds the existing intent. Only one attempt can be in progress at a time.
 - **A retry warns first.** The earlier attempt may have succeeded, so the app asks the user to check before dialling again. If both attempts really went through, the second is recorded as its own payment.
 - **Message matching can't guess.** A message posts automatically only if its amount, destination, and time window match exactly one waiting intent. Otherwise, the app asks the user. The rules are specified with RAN-031.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../accounts/accounts_screen.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
+import '../fx/reporting_currency.dart';
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
 import '../profile/profile_screen.dart';
@@ -19,6 +20,7 @@ class MoreScreen extends StatelessWidget {
     required this.appLock,
     required this.appTheme,
     this.profileStore = const SecureProfileStore(),
+    this.reportingCurrency,
   });
 
   final Ledger ledger;
@@ -26,6 +28,7 @@ class MoreScreen extends StatelessWidget {
   final AppLock appLock;
   final AppTheme appTheme;
   final ProfileStore profileStore;
+  final ReportingCurrency? reportingCurrency;
 
   @override
   Widget build(BuildContext context) {
@@ -90,6 +93,7 @@ class MoreScreen extends StatelessWidget {
                           appLock: appLock,
                           appTheme: appTheme,
                           profileStore: profileStore,
+                          reportingCurrency: reportingCurrency,
                         ),
                       ),
                     ),

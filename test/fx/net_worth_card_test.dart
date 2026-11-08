@@ -104,6 +104,38 @@ void main() {
     expect(find.text('USD 168.97'), findsWidgets);
   });
 
+  testWidgets('Profile through More changes Home reporting currency', (
+    tester,
+  ) async {
+    publish('1450');
+    await pump(tester);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Totals in'));
+    await tester.tap(find.text('Totals in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('USD'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('USD 168.97'), findsWidgets);
+    await tester.tap(find.byTooltip('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'Totals in'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListTile, 'Totals in'),
+        matching: find.text('USD'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('an account left out of net worth isn\'t in the total', (
     tester,
   ) async {

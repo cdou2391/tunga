@@ -174,6 +174,7 @@ class _AppShellState extends State<AppShell> {
               appLock: widget.appLock,
               appTheme: widget.appTheme,
               profileStore: widget.profileStore,
+              reportingCurrency: _reporting,
             ),
           ],
         ),

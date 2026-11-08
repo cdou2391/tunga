@@ -391,8 +391,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
             amount: _showsFees
                 ? itemFeeAmount(item, accountId: _accountId)
                 : itemAmount(item, accountId: _accountId),
-            isPositive:
-                !_showsFees && itemIsPositive(item, accountId: _accountId),
+            isPositive: itemIsPositive(item, accountId: _accountId),
             onTap: () => _push(
               TransactionDetailScreen(
                 ledger: widget.ledger,

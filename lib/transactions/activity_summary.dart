@@ -30,8 +30,11 @@ Map<String, MoneyFlow> summarizeActivity(
           (byCurrency[line.currency] ?? 0) + line.amountMinor;
     }
     byCurrency.forEach((currency, amount) {
-      // A correction undoes the original movement instead of being a new one.
-      if (isCorrection) {
+      // Signed fee corrections and their reversals change spending, never
+      // income, whichever direction the correction moves the money.
+      if (item.lines.every((line) => line.isFee)) {
+        outMinor[currency] = (outMinor[currency] ?? 0) - amount;
+      } else if (isCorrection) {
         if (amount > 0) {
           outMinor[currency] = (outMinor[currency] ?? 0) - amount;
         } else {

@@ -283,14 +283,15 @@ class Ledger {
       parameters.addAll(types.map((type) => type.wire));
     }
     if (withFeeOnly) {
-      // A fee paid from a tracked account, and not given back by a reversal.
+      // Fees and signed fee corrections, excluding those already reversed.
       conditions.add('''
         EXISTS (SELECT 1 FROM ledger_entries fee
                 JOIN tracked_accounts ft
                   ON ft.ledger_account_id = fee.ledger_account_id
                 WHERE fee.transaction_id = t.id
                   AND fee.line = 'FEE'
-                  AND fee.amount_minor < 0
+                  AND (fee.amount_minor < 0 OR t.type = 'FEE')
+                  AND t.type NOT IN ('REVERSAL', 'REFUND')
                   AND (? IS NULL OR fee.ledger_account_id = ?))
         AND NOT EXISTS (SELECT 1 FROM transactions back
                         JOIN ledger_entries be ON be.transaction_id = back.id
@@ -872,8 +873,8 @@ class Ledger {
   /// Posts a payment made through Ranga, once, with the payment's reference.
   ///
   /// Only the payment orchestrator calls this. Paying the person's own account
-  /// is a transfer, so it doesn't count as spending. It works on a source that
-  /// has since been archived, because the money has already moved.
+  /// is a transfer, so it doesn't count as spending. Either account may have
+  /// since been archived, because the money has already moved.
   String postInitiatedPayment({
     required String intentId,
     required String reference,
@@ -906,7 +907,7 @@ class Ledger {
         _uncategorizedExpense,
       );
     } else {
-      if (_requireActiveAccount(destinationAccountId) != currency) {
+      if (_trackedRow(destinationAccountId)['currency'] != currency) {
         throw const LedgerException(
           LedgerErrorCode.currencyMismatch,
           'A payment can only reach an account in the same currency.',
@@ -1020,6 +1021,53 @@ class Ledger {
       entries: [
         _NewEntry(accountId, -feeMinor, currency, isFee: true),
         _NewEntry(_fees, feeMinor, currency, isFee: true),
+      ],
+    );
+  });
+
+  /// Reconciles a posted payment's fee to the amount confirmed by a message.
+  /// The original stays sealed; a signed, linked fee correction records the
+  /// difference once. Archived accounts still receive this historical change.
+  void reconcileInitiatedPaymentFee({
+    required String intentId,
+    required int feeMinor,
+    required DateTime occurredAt,
+  }) => _inTransaction(() {
+    if (feeMinor < 0) {
+      throw const LedgerException(
+        LedgerErrorCode.invalidAmount,
+        'A fee can\'t be negative.',
+      );
+    }
+    final key = 'intent-fee:$intentId';
+    if (_existing(key) != null) return;
+    final intent = _db.select(
+      'SELECT source_account_id FROM payment_intents WHERE id = ?',
+      [intentId],
+    ).single;
+    final original =
+        _db.select('SELECT id FROM transactions WHERE payment_intent_id = ?', [
+              intentId,
+            ]).single['id']
+            as String;
+    final accountId = intent['source_account_id'] as String;
+    final fee = _entriesOf(original)
+        .where((entry) => entry.isFee && entry.ledgerAccountId == accountId)
+        .fold(0, (sum, entry) => sum - entry.amountMinor);
+    final delta = feeMinor - fee;
+    if (delta == 0) return;
+    final currency = _trackedRow(accountId)['currency'] as String;
+    _post(
+      type: TransactionType.fee,
+      occurredAt: occurredAt,
+      description: 'Payment fee correction',
+      relatedTransactionId: original,
+      idempotencyKey: key,
+      origin: TransactionOrigin.imported,
+      evidence: TransactionEvidence.confirmedByMessage,
+      entries: [
+        _NewEntry(accountId, -delta, currency, isFee: true),
+        _NewEntry(_fees, delta, currency, isFee: true),
       ],
     );
   });
@@ -1480,6 +1528,20 @@ class Ledger {
       entries: corrections,
     );
     final intentId = original['payment_intent_id'] as String?;
+    // A full correction returns the fee actually charged, including the
+    // difference learned after posting. Keep both original records intact.
+    if (clearsTheRest && intentId != null) {
+      final feeCorrection = _existing('intent-fee:$intentId');
+      if (feeCorrection != null &&
+          correctionOptions(feeCorrection).canReverse) {
+        reverse(
+          transactionId: feeCorrection,
+          idempotencyKey: 'intent-fee-reversal:$intentId',
+          occurredAt: occurredAt,
+          note: note,
+        );
+      }
+    }
     // A refund doesn't count: the payment did happen, and money came back.
     if (type == TransactionType.reversal && clearsTheRest && intentId != null) {
       onPaymentReversed?.call(intentId);

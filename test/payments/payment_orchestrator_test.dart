@@ -7,6 +7,7 @@ import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/payments/payment_orchestrator.dart';
 import 'package:ranga/payments/payment_rail.dart';
 import 'package:ranga/payments/payment_status.dart';
+import 'package:ranga/transactions/activity_summary.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../support/test_database.dart';
@@ -451,6 +452,52 @@ void main() {
       expect(transactionsFor(intent.id), 1);
     });
 
+    for (final byMessage in [false, true]) {
+      test(
+        'posts to an archived destination ${byMessage ? 'by message' : 'by user report'}',
+        () async {
+          final savings = ledger.createAccount(
+            name: 'Savings',
+            type: TrackedAccountType.savings,
+            openingBalanceMinor: 0,
+          );
+          final intent = create(from: request(destinationAccountId: savings));
+          await payments.send(intent.id);
+          ledger.archiveAccount(savings);
+
+          if (byMessage) {
+            handoff.message = RailMessage(
+              state: ProviderState.completed,
+              amountMinor: 5000,
+              destinationIdentifier: '250788123456',
+              occurredAt: now,
+              providerReference: 'archived-destination',
+            );
+            expect(payments.receiveMessage('MTN paid'), MessageResult.applied);
+          } else {
+            payments.reportCompleted(intent.id);
+          }
+
+          expect(posted(intent.id).type, TransactionType.transfer);
+          expect(ledger.balanceOf(wallet), 95000);
+          expect(ledger.balanceOf(savings), 5000);
+          expect(ledger.account(savings).isArchived, isTrue);
+          expect(ledger.accounts().map((a) => a.id), isNot(contains(savings)));
+          expect(
+            () => ledger.recordIncome(
+              accountId: savings,
+              amountMinor: 100,
+              idempotencyKey: 'new-income',
+            ),
+            throwsA(isA<LedgerException>()),
+          );
+          expect(ledger.integrityProblems(), isEmpty);
+          ledger.unarchiveAccount(savings);
+          expect(ledger.balanceOf(savings), 5000);
+        },
+      );
+    }
+
     test('reversing keeps the payment and adds a linked reversal', () async {
       final intent = create();
       await payments.send(intent.id);
@@ -816,12 +863,14 @@ void main() {
       String destination = '250788123456',
       String? reference = 'MSG-1',
       DateTime? at,
+      int? fee,
     }) => RailMessage(
       state: state,
       amountMinor: amount,
       destinationIdentifier: destination,
       occurredAt: at ?? now.add(const Duration(minutes: 1)),
       providerReference: reference,
+      feeMinor: fee,
     );
 
     test('a message no rail reads is left alone', () {
@@ -875,6 +924,170 @@ void main() {
         posted(intent.id).evidence,
         TransactionEvidence.confirmedByMessage,
       );
+    });
+
+    for (final (estimated, actual) in <(int?, int)>[
+      (null, 35),
+      (0, 20),
+      (20, 35),
+      (20, 5),
+      (20, 0),
+      (20, 20),
+    ]) {
+      test(
+        'a later message reconciles fee $estimated to $actual without changing history',
+        () async {
+          final intent = create(from: request(fee: estimated));
+          await payments.send(intent.id);
+          payments.reportCompleted(intent.id);
+          final original = posted(intent.id);
+          handoff.message = facts(fee: actual);
+
+          expect(payments.receiveMessage('MTN paid'), MessageResult.applied);
+          expect(payments.get(intent.id).knownFeeMinor, actual);
+          expect(ledger.balanceOf(wallet), 95000 - actual);
+          expect(
+            posted(intent.id).entries.map((e) => e.amountMinor),
+            original.entries.map((e) => e.amountMinor),
+          );
+          final corrections = ledger
+              .activities()
+              .where((item) => item.relatedTransactionId == original.id)
+              .toList();
+          final delta = actual - (estimated ?? 0);
+          expect(corrections, hasLength(delta == 0 ? 0 : 1));
+          if (delta != 0) {
+            expect(corrections.single.amountOn(wallet), -delta);
+            expect(
+              corrections.single.evidence,
+              TransactionEvidence.confirmedByMessage,
+            );
+          }
+          final flow = summarizeActivity(ledger.activities())['RWF']!;
+          expect(flow.inMinor, 0);
+          expect(flow.outMinor, 5000 + actual);
+          expect(
+            ledger
+                .activities(withFeeOnly: true)
+                .fold(
+                  0,
+                  (sum, item) =>
+                      sum +
+                      item.lines
+                          .where(
+                            (line) => line.isFee && line.accountId == wallet,
+                          )
+                          .fold(0, (total, line) => total + line.amountMinor),
+                ),
+            -actual,
+          );
+          expect(payments.receiveMessage('MTN paid'), MessageResult.duplicate);
+          expect(ledger.balanceOf(wallet), 95000 - actual);
+          expect(transactionsFor(intent.id), 1);
+          expect(ledger.integrityProblems(), isEmpty);
+        },
+      );
+    }
+
+    for (final actual in [0, 35]) {
+      for (final refund in [false, true]) {
+        test(
+          '${refund ? 'refunding' : 'reversing'} a payment also undoes its fee correction to $actual',
+          () async {
+            final intent = create(from: request(fee: 20));
+            ledger.recordIncome(
+              accountId: wallet,
+              amountMinor: 1000,
+              idempotencyKey: 'income',
+            );
+            await payments.send(intent.id);
+            payments.reportCompleted(intent.id);
+            handoff.message = facts(fee: actual);
+            payments.receiveMessage('MTN paid');
+
+            final transactionId = posted(intent.id).id;
+            if (refund) {
+              ledger.refund(
+                transactionId: transactionId,
+                idempotencyKey: 'refund',
+              );
+            } else {
+              payments.reverse(intent.id);
+            }
+
+            expect(ledger.balanceOf(wallet), 101000);
+            final flow = summarizeActivity(ledger.activities())['RWF']!;
+            expect(flow.inMinor, 1000);
+            expect(flow.outMinor, 0);
+            expect(ledger.correctionOptions(transactionId).canReverse, isFalse);
+            expect(ledger.activities(withFeeOnly: true), isEmpty);
+            expect(ledger.integrityProblems(), isEmpty);
+          },
+        );
+      }
+    }
+
+    test(
+      'a fee correction on an archived source survives restart and replay',
+      () async {
+        final intent = create(from: request(fee: 20));
+        await payments.send(intent.id);
+        payments.reportCompleted(intent.id);
+        ledger.archiveAccount(wallet);
+        handoff.message = facts(fee: 35);
+        expect(payments.receiveMessage('MTN paid'), MessageResult.applied);
+        final count = ledger.activities().length;
+
+        database.reopen();
+        ledger = Ledger(db(), now: () => now);
+        payments = PaymentOrchestrator(
+          db(),
+          ledger,
+          RailRegistry([handoff]),
+          now: () => now,
+        );
+
+        expect(payments.receiveMessage('MTN paid'), MessageResult.duplicate);
+        expect(payments.get(intent.id).knownFeeMinor, 35);
+        expect(ledger.balanceOf(wallet), 94965);
+        expect(ledger.activities(), hasLength(count));
+        expect(ledger.integrityProblems(), isEmpty);
+      },
+    );
+
+    test('a fee correction rolls back with a failed confirmation', () async {
+      final intent = create(from: request(fee: 20));
+      await payments.send(intent.id);
+      payments.reportCompleted(intent.id);
+      handoff.message = facts(fee: 35);
+      db().execute('''
+        CREATE TRIGGER reject_confirmation BEFORE INSERT ON payment_status_events
+        WHEN NEW.to_status = 'CONFIRMED_BY_MESSAGE'
+        BEGIN SELECT RAISE(ABORT, 'test failure'); END
+      ''');
+
+      expect(
+        () => payments.receiveMessage('MTN paid'),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(
+        payments.get(intent.id).status,
+        PaymentStatus.userReportedCompleted,
+      );
+      expect(payments.get(intent.id).knownFeeMinor, 20);
+      expect(ledger.balanceOf(wallet), 94980);
+      expect(posted(intent.id).evidence, TransactionEvidence.userReported);
+      expect(
+        ledger.activities().where(
+          (item) => item.relatedTransactionId == posted(intent.id).id,
+        ),
+        isEmpty,
+      );
+
+      db().execute('DROP TRIGGER reject_confirmation');
+      expect(payments.receiveMessage('MTN paid'), MessageResult.applied);
+      expect(ledger.balanceOf(wallet), 94965);
+      expect(ledger.integrityProblems(), isEmpty);
     });
 
     test('it can overrule the person\'s report of a failure', () async {
@@ -951,11 +1164,11 @@ void main() {
       final savings = ledger.createAccount(
         name: 'Savings',
         type: TrackedAccountType.savings,
+        currency: 'USD',
         openingBalanceMinor: 0,
       );
       final intent = create(from: request(destinationAccountId: savings));
       await payments.send(intent.id);
-      ledger.archiveAccount(savings);
 
       expect(() => payments.reportCompleted(intent.id), throwsA(anything));
 

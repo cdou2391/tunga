@@ -584,9 +584,16 @@ class PaymentOrchestrator {
         final matched = _intentFrom(matches.single);
         final attemptId = matches.single['attempt_id'] as String;
         final fee = facts.feeMinor;
-        // Records what the provider charged, not what Ranga expected. If it's
-        // already posted, the person has seen that amount, so it stays.
-        if (fee != null && !matched.status.isPosted) {
+        // Records what the provider charged. A posted estimate is reconciled
+        // through a linked correction, preserving the original amounts.
+        if (fee != null && facts.state == ProviderState.completed) {
+          if (matched.status.isPosted) {
+            _ledger.reconcileInitiatedPaymentFee(
+              intentId: matched.id,
+              feeMinor: fee,
+              occurredAt: facts.occurredAt,
+            );
+          }
           _db.execute(
             'UPDATE payment_intents SET known_fee_minor = ? WHERE id = ?',
             [fee, matched.id],
