@@ -1,3 +1,5 @@
+import '../fx/exchange_rate.dart';
+
 /// The kinds of account the ledger can post to.
 enum LedgerAccountKind {
   asset('ASSET'),
@@ -133,7 +135,12 @@ class TrackedAccount {
     this.archivedAt,
     this.fundingProvider,
     this.isFavorite = false,
+    this.countsInNetWorth = true,
   });
+
+  /// Whether its balance is part of net worth and the total balance. An
+  /// account holding someone else's money, say, can be left out.
+  final bool countsInNetWorth;
 
   /// Whether this is the account the person chose to feature.
   final bool isFavorite;
@@ -242,9 +249,14 @@ class ActivityItem {
     this.categoryName,
     this.reversesTransactionId,
     this.relatedTransactionId,
+    this.conversion,
   });
 
   final String id;
+
+  /// Its conversion between currencies, when it had one: a transfer between
+  /// currencies, or a purchase made in one currency and paid from another.
+  final Conversion? conversion;
 
   /// The short reference a person sees.
   final String reference;

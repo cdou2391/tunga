@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show immutable;
+
 /// A currency Ranga can track, and how many decimals its amounts have.
 class Currency {
   const Currency(this.code, this.name, this.decimals);
@@ -7,11 +9,67 @@ class Currency {
   final int decimals;
 }
 
+/// The ISO 4217 currencies Ranga supports, with their decimal places. Adding
+/// one here is all a new currency needs.
 const List<Currency> supportedCurrencies = [
   Currency('RWF', 'Rwandan franc', 0),
   Currency('USD', 'US dollar', 2),
   Currency('EUR', 'Euro', 2),
+  Currency('GBP', 'British pound', 2),
+  Currency('KES', 'Kenyan shilling', 2),
 ];
+
+bool isSupportedCurrency(String code) =>
+    supportedCurrencies.any((currency) => currency.code == code);
+
+/// An exact amount of one currency, in its smallest unit. Amounts in different
+/// currencies are never added together.
+@immutable
+class Money {
+  const Money(this.minor, this.currency);
+
+  /// Zero in [currency].
+  const Money.zero(this.currency) : minor = 0;
+
+  final int minor;
+  final String currency;
+
+  bool get isZero => minor == 0;
+  bool get isNegative => minor < 0;
+
+  Money operator +(Money other) {
+    _sameCurrency(other);
+    return Money(minor + other.minor, currency);
+  }
+
+  Money operator -(Money other) {
+    _sameCurrency(other);
+    return Money(minor - other.minor, currency);
+  }
+
+  Money operator -() => Money(-minor, currency);
+
+  void _sameCurrency(Money other) {
+    if (other.currency != currency) {
+      throw ArgumentError(
+        "Can't combine $currency and ${other.currency} without a rate.",
+      );
+    }
+  }
+
+  /// Such as `RWF 50,000` or `-USD 12.50`.
+  String format() => formatMoney(minor, currency);
+
+  @override
+  bool operator ==(Object other) =>
+      other is Money && other.minor == minor && other.currency == currency;
+
+  @override
+  int get hashCode => Object.hash(minor, currency);
+
+  @override
+  String toString() => format();
+}
 
 Currency currencyFor(String code) => supportedCurrencies.firstWhere(
   (currency) => currency.code == code,

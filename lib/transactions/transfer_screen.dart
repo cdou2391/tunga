@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import '../fx/exchange_rate.dart';
 import '../accounts/account_labels.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
@@ -34,6 +35,12 @@ class _TransferScreenState extends State<TransferScreen> {
   final _formKey = GlobalKey<FormState>();
   final _amount = TextEditingController();
   final _received = TextEditingController();
+  final _rate = TextEditingController();
+  final _fee = TextEditingController();
+
+  /// Whether the amount received was worked out from a typed rate, rather than
+  /// typed itself.
+  bool _receivedFromRate = false;
   final _description = TextEditingController();
   final _fromMenu = MenuController();
   final _toMenu = MenuController();
@@ -52,6 +59,8 @@ class _TransferScreenState extends State<TransferScreen> {
   void dispose() {
     _amount.dispose();
     _received.dispose();
+    _rate.dispose();
+    _fee.dispose();
     _description.dispose();
     super.dispose();
   }
@@ -67,6 +76,66 @@ class _TransferScreenState extends State<TransferScreen> {
     for (final account in _accounts) account.id: account.type.icon,
   };
 
+  /// The amount sent, or null until it's a valid one.
+  Money? _sent(TrackedAccount from) {
+    final minor = parseAmount(_amount.text, from.currency);
+    return minor == null || minor == 0 ? null : Money(minor, from.currency);
+  }
+
+  /// The currency a typed rate is "per one" of: the way round people quote it,
+  /// such as RWF per USD, whichever way the money goes.
+  String _rateBase(TrackedAccount from, TrackedAccount to) {
+    final cached = widget.ledger.rates.latest(from.currency, to.currency);
+    final fromIsSmaller = cached == null
+        ? currencyFor(from.currency).decimals == 0
+        : cached.rate.isBelowOne;
+    return fromIsSmaller ? to.currency : from.currency;
+  }
+
+  /// The typed rate, read the way round the field asks for it.
+  ExchangeRate? _typedRate(TrackedAccount from, TrackedAccount to) {
+    final base = _rateBase(from, to);
+    final quote = base == from.currency ? to.currency : from.currency;
+    return ExchangeRate.tryParse(base, quote, _rate.text);
+  }
+
+  /// With a rate typed, works out the amount received from it.
+  void _applyRate(TrackedAccount from, TrackedAccount to) {
+    final sent = _sent(from);
+    final typed = _typedRate(from, to);
+    setState(() {
+      if (sent == null || typed == null) {
+        if (_receivedFromRate) _received.clear();
+        return;
+      }
+      final rate = typed.base == from.currency ? typed : typed.inverse;
+      _received.text = formatAmount(
+        rate.convert(sent).minor,
+        to.currency,
+      ).replaceAll(',', '');
+      _receivedFromRate = true;
+    });
+  }
+
+  /// The rate the two amounts make, once both are typed.
+  String? _actualRate(TrackedAccount from, TrackedAccount to) {
+    final sent = _sent(from);
+    final received = parseAmount(_received.text, to.currency);
+    if (sent == null || received == null || received == 0) return null;
+    return ExchangeRate.fromAmounts(
+      sent,
+      Money(received, to.currency),
+    ).readable.describe();
+  }
+
+  /// The newest published rate, as a guide, with its date.
+  String? _referenceRate(TrackedAccount from, TrackedAccount to) {
+    final cached = widget.ledger.rates.latest(from.currency, to.currency);
+    if (cached == null) return null;
+    return 'Reference ${cached.rate.readable.describe()}, '
+        '${formatDate(cached.effectiveAt.toLocal())}';
+  }
+
   void _save() {
     if (_saving || !_formKey.currentState!.validate()) return;
     final from = _find(_fromId)!;
@@ -81,6 +150,15 @@ class _TransferScreenState extends State<TransferScreen> {
         receivedMinor: from.currency == to.currency
             ? null
             : parseAmount(_received.text, to.currency),
+        feeMinor: parseAmount(_fee.text, from.currency) ?? 0,
+        // A rate typed by the person is kept as theirs; otherwise the rate is
+        // the one the two amounts make.
+        manualRate: from.currency != to.currency && _receivedFromRate
+            ? _rate.text.trim()
+            : null,
+        manualRateBase: from.currency != to.currency
+            ? _rateBase(from, to)
+            : null,
         idempotencyKey: _idempotencyKey,
         occurredAt: occurredAtOn(_date, widget.now()),
         description: description.isEmpty ? null : description,
@@ -149,15 +227,53 @@ class _TransferScreenState extends State<TransferScreen> {
                         label: crossCurrency ? 'Amount sent' : 'Amount',
                         controller: _amount,
                         currency: from?.currency ?? 'RWF',
+                        onChanged: (_) => crossCurrency && _receivedFromRate
+                            ? _applyRate(from, to)
+                            : setState(() {}),
                       ),
                       if (crossCurrency) ...[
+                        gap,
+                        TextFormField(
+                          controller: _rate,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          onChanged: (_) => _applyRate(from, to),
+                          decoration: InputDecoration(
+                            labelText: _rateBase(from, to) == from.currency
+                                ? 'Rate, ${to.currency} per ${from.currency} '
+                                      '(optional)'
+                                : 'Rate, ${from.currency} per ${to.currency} '
+                                      '(optional)',
+                            helperText: _referenceRate(from, to),
+                          ),
+                          validator: (value) {
+                            final text = value?.trim() ?? '';
+                            if (text.isEmpty) return null;
+                            return _typedRate(from, to) == null
+                                ? 'Enter the rate as a number above zero.'
+                                : null;
+                          },
+                        ),
                         gap,
                         AmountField(
                           label: 'Amount received',
                           controller: _received,
                           currency: to.currency,
+                          onChanged: (_) =>
+                              setState(() => _receivedFromRate = false),
+                          helperText: _receivedFromRate
+                              ? null
+                              : _actualRate(from, to),
                         ),
                       ],
+                      gap,
+                      AmountField(
+                        label: 'Fee (optional)',
+                        controller: _fee,
+                        currency: from?.currency ?? 'RWF',
+                        required: false,
+                      ),
                       gap,
                       DateField(
                         label: 'Date',

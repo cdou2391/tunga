@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/accounts/account_detail_screen.dart';
+import 'package:ranga/fx/exchange_rate.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/theme/ranga_theme.dart';
@@ -292,6 +293,56 @@ void main() {
       expect(ledger.balanceOf(bank), 485500);
       final dollars = ledger.accounts().firstWhere((a) => a.currency == 'USD');
       expect(dollars.balanceMinor, 1000);
+    });
+
+    testWidgets('between currencies, a typed rate works out the amount', (
+      tester,
+    ) async {
+      ledger.createAccount(
+        name: 'Dollars',
+        type: TrackedAccountType.cash,
+        currency: 'USD',
+        openingBalanceMinor: 0,
+      );
+      await pump(tester, screen());
+
+      await choose(tester, 'To', 'Dollars');
+      await tester.enterText(field('Amount sent'), '14500');
+      await tester.enterText(field('Rate, RWF per USD (optional)'), '1450');
+      await tester.pump();
+      expect(
+        tester.widget<TextFormField>(field('Amount received')).controller!.text,
+        '10.00',
+      );
+      await tester.enterText(field('Fee (optional)'), '100');
+      await tapButton(tester, 'Save transfer');
+
+      expect(ledger.balanceOf(bank), 485400);
+      final dollars = ledger.accounts().firstWhere((a) => a.currency == 'USD');
+      expect(dollars.balanceMinor, 1000);
+      final item = ledger.activities(types: {TransactionType.transfer}).first;
+      expect(item.conversion!.kind, RateKind.manual);
+      expect(item.conversion!.rate.toDecimalString(), '1450');
+      expect(item.conversion!.rate.base, 'USD');
+    });
+
+    testWidgets('between currencies, shows the rate two amounts make', (
+      tester,
+    ) async {
+      ledger.createAccount(
+        name: 'Dollars',
+        type: TrackedAccountType.cash,
+        currency: 'USD',
+        openingBalanceMinor: 0,
+      );
+      await pump(tester, screen());
+
+      await choose(tester, 'To', 'Dollars');
+      await tester.enterText(field('Amount sent'), '14500');
+      await tester.enterText(field('Amount received'), '10.00');
+      await tester.pump();
+
+      expect(find.text('1 USD = 1,450 RWF'), findsOneWidget);
     });
 
     testWidgets('repaying a credit card lowers what is owed', (tester) async {

@@ -9,9 +9,14 @@ class PaymentKeypad extends StatelessWidget {
     required this.onDigit,
     required this.onDelete,
     required this.onNext,
+    this.onDecimal,
   });
 
   final ValueChanged<String> onDigit;
+
+  /// Types the decimal point. Only given for a currency with decimals, such as
+  /// USD; RWF has none, so its keypad has no point.
+  final VoidCallback? onDecimal;
   final VoidCallback onDelete;
   final VoidCallback onNext;
 
@@ -27,11 +32,10 @@ class PaymentKeypad extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: RangaSpacing.base),
       child: Row(
         children: [
-          Expanded(child: keys[0]),
-          const SizedBox(width: RangaSpacing.base),
-          Expanded(child: keys[1]),
-          const SizedBox(width: RangaSpacing.base),
-          Expanded(child: keys[2]),
+          for (final (index, key) in keys.indexed) ...[
+            if (index > 0) const SizedBox(width: RangaSpacing.base),
+            Expanded(child: key),
+          ],
         ],
       ),
     );
@@ -51,6 +55,13 @@ class PaymentKeypad extends StatelessWidget {
               onTap: onDelete,
               child: const Icon(Icons.backspace_outlined),
             ),
+            if (onDecimal case final decimal?)
+              _Key(
+                keyId: 'decimal',
+                label: 'Decimal point',
+                onTap: decimal,
+                child: const Text('.'),
+              ),
             digit('0'),
             _Key(
               keyId: 'next',

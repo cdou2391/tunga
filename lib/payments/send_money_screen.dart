@@ -247,9 +247,21 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       } else {
         _amountError = null;
         if (_amount.isEmpty && digit == '0') return;
-        if (_amount.length < _maxAmountDigits) _amount += digit;
+        // No more decimals than the currency has.
+        final point = _amount.indexOf('.');
+        final decimals = currencyFor(_source.currency).decimals;
+        if (point >= 0 && _amount.length - point - 1 >= decimals) return;
+        final whole = point >= 0 ? point : _amount.length;
+        if (point < 0 && whole >= _maxAmountDigits) return;
+        _amount += digit;
       }
     });
+  }
+
+  /// Starts the decimals, for a currency that has them.
+  void _onDecimal() {
+    if (_target != _Target.amount || _amount.contains('.')) return;
+    setState(() => _amount = _amount.isEmpty ? '0.' : '$_amount.');
   }
 
   void _onDelete() {
@@ -697,7 +709,11 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                           current: _amount,
                           currency: source.currency,
                           onSelected: (amount) => setState(() {
-                            _amount = '$amount';
+                            // In the currency's own form, such as 12.50.
+                            _amount = formatAmount(
+                              amount,
+                              source.currency,
+                            ).replaceAll(',', '');
                             _amountError = null;
                             if (_beneficiary != null ||
                                 _typedDestination != null) {
@@ -750,6 +766,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                       onDigit: _onDigit,
                       onDelete: _onDelete,
                       onNext: _onNext,
+                      onDecimal: currencyFor(source.currency).decimals > 0
+                          ? _onDecimal
+                          : null,
                     ),
                   ),
                 ],
@@ -1152,9 +1171,7 @@ class _AmountDisplay extends StatelessWidget {
       fontWeight: FontWeight.w800,
       color: amount.isEmpty ? RangaColors.secondaryText : RangaColors.text,
     );
-    final shown = amount.isEmpty
-        ? '0'
-        : formatAmount(int.parse(amount), currency);
+    final shown = amount.isEmpty ? '0' : _typedAmount(amount, currency);
     return InkWell(
       key: const ValueKey('amount-display'),
       borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
@@ -1182,6 +1199,17 @@ class _AmountDisplay extends StatelessWidget {
   }
 }
 
+/// What's been typed, grouped, keeping a point or decimals still being typed,
+/// such as `1,250.5`.
+String _typedAmount(String typed, String currency) {
+  final parts = typed.split('.');
+  final whole = formatAmount(
+    int.parse(parts.first.isEmpty ? '0' : parts.first),
+    'RWF',
+  );
+  return parts.length == 1 ? whole : '$whole.${parts[1]}';
+}
+
 class _SuggestedAmounts extends StatelessWidget {
   const _SuggestedAmounts({
     required this.amounts,
@@ -1205,14 +1233,14 @@ class _SuggestedAmounts extends StatelessWidget {
           Expanded(
             child: Semantics(
               button: true,
-              selected: current == '$amount',
+              selected: parseAmount(current, currency) == amount,
               child: Material(
-                color: current == '$amount'
+                color: parseAmount(current, currency) == amount
                     ? RangaColors.iconTint
                     : RangaColors.background,
                 shape: StadiumBorder(
                   side: BorderSide(
-                    color: current == '$amount'
+                    color: parseAmount(current, currency) == amount
                         ? RangaColors.primary
                         : RangaColors.border,
                   ),
@@ -1233,7 +1261,7 @@ class _SuggestedAmounts extends StatelessWidget {
                           child: Text(
                             formatAmount(amount, currency),
                             style: text.labelLarge?.copyWith(
-                              color: current == '$amount'
+                              color: parseAmount(current, currency) == amount
                                   ? RangaColors.primary
                                   : RangaColors.text,
                             ),

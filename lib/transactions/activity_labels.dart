@@ -119,3 +119,15 @@ extension TransactionEvidenceLabels on TransactionEvidence {
     TransactionEvidence.providerConfirmed => 'Confirmed by provider',
   };
 }
+
+/// [subtitle], with what a transaction was in another currency when it had a
+/// conversion: what a purchase cost in the currency it was made in, or what a
+/// transfer between currencies arrived as.
+String withConversion(String subtitle, ActivityItem item) {
+  final conversion = item.conversion;
+  if (conversion == null) return subtitle;
+  final other = item.type == TransactionType.transfer
+      ? '→ ${conversion.settled.format()}'
+      : conversion.original.format();
+  return '$subtitle · $other';
+}

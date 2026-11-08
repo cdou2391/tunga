@@ -1,4 +1,9 @@
 import 'package:sqlite3/sqlite3.dart';
+
+import '../fx/exchange_rate.dart';
+import '../fx/rate_book.dart';
+import 'currency.dart';
+
 import 'package:uuid/uuid.dart';
 
 import '../beneficiaries/beneficiary_book.dart';
@@ -52,6 +57,10 @@ class Ledger {
   final String Function() _newId;
   final String Function() _newReference;
 
+  /// Published exchange rates, cached for reporting in one currency. They never
+  /// change what's been posted.
+  late final RateBook rates = RateBook(_db);
+
   /// The saved recipients. They aren't ledger accounts: a payment only copies
   /// their details.
   late final BeneficiaryBook beneficiaries = BeneficiaryBook(
@@ -75,6 +84,7 @@ class Ledger {
     String? maskedIdentifier,
     String? fundingProvider,
     DateTime? openedAt,
+    bool countsInNetWorth = true,
   }) {
     final cleanName = _requireName(name);
     final id = _newId();
@@ -87,8 +97,16 @@ class Ledger {
       );
       _db.execute(
         'INSERT INTO tracked_accounts (ledger_account_id, account_type, '
-        'institution, masked_identifier, updated_at) VALUES (?, ?, ?, ?, ?)',
-        [id, type.wire, institution, maskedIdentifier, at],
+        'institution, masked_identifier, in_net_worth, updated_at) '
+        'VALUES (?, ?, ?, ?, ?, ?)',
+        [
+          id,
+          type.wire,
+          institution,
+          maskedIdentifier,
+          countsInNetWorth ? 1 : 0,
+          at,
+        ],
       );
       if (fundingProvider != null) {
         _db.execute(
@@ -120,11 +138,23 @@ class Ledger {
     required String name,
     String? institution,
     String? maskedIdentifier,
+    bool? countsInNetWorth,
   }) {
     final cleanName = _requireName(name);
     _inTransaction(() {
       final current = account(accountId);
       final at = _timestamp();
+      final counts = countsInNetWorth ?? current.countsInNetWorth;
+      if (current.countsInNetWorth != counts) {
+        _audit(
+          'account',
+          accountId,
+          'in_net_worth',
+          current.countsInNetWorth ? '1' : '0',
+          counts ? '1' : '0',
+          at,
+        );
+      }
       if (current.name != cleanName) {
         _db.execute('UPDATE ledger_accounts SET name = ? WHERE id = ?', [
           cleanName,
@@ -154,8 +184,8 @@ class Ledger {
       }
       _db.execute(
         'UPDATE tracked_accounts SET institution = ?, masked_identifier = ?, '
-        'updated_at = ? WHERE ledger_account_id = ?',
-        [institution, maskedIdentifier, at, accountId],
+        'in_net_worth = ?, updated_at = ? WHERE ledger_account_id = ?',
+        [institution, maskedIdentifier, counts ? 1 : 0, at, accountId],
       );
     });
   }
@@ -314,8 +344,16 @@ class Ledger {
               WHERE ev.intent_id = t.payment_intent_id
                 AND ev.provider_reference IS NOT NULL
               ORDER BY ev.rowid DESC
-              LIMIT 1) AS provider_reference
+              LIMIT 1) AS provider_reference,
+             cv.original_amount_minor AS cv_original_minor,
+             cv.original_currency AS cv_original_currency,
+             cv.settled_amount_minor AS cv_settled_minor,
+             cv.settled_currency AS cv_settled_currency,
+             cv.rate AS cv_rate,
+             cv.rate_base AS cv_rate_base,
+             cv.rate_kind AS cv_rate_kind
       FROM transactions t
+      LEFT JOIN transaction_conversions cv ON cv.transaction_id = t.id
       $where
       ORDER BY t.occurred_at DESC, t.id DESC
       $page
@@ -437,6 +475,25 @@ class Ledger {
       categoryName: row['category_name'] as String?,
       reversesTransactionId: row['reverses_transaction_id'] as String?,
       relatedTransactionId: row['related_transaction_id'] as String?,
+      conversion: _conversionFrom(row),
+    );
+  }
+
+  Conversion? _conversionFrom(Row row) {
+    final originalCurrency = row['cv_original_currency'] as String?;
+    if (originalCurrency == null) return null;
+    final settledCurrency = row['cv_settled_currency'] as String;
+    return Conversion(
+      original: Money(row['cv_original_minor'] as int, originalCurrency),
+      settled: Money(row['cv_settled_minor'] as int, settledCurrency),
+      rate: ExchangeRate.tryParse(
+        row['cv_rate_base'] as String,
+        row['cv_rate_base'] == originalCurrency
+            ? settledCurrency
+            : originalCurrency,
+        row['cv_rate'] as String,
+      )!,
+      kind: RateKind.fromWire(row['cv_rate_kind'] as String),
     );
   }
 
@@ -529,7 +586,8 @@ class Ledger {
   ]) {
     final rows = _db.select('''
       SELECT a.id, a.name, a.kind, a.currency, t.account_type, t.institution,
-             t.masked_identifier, t.archived_at, t.is_favorite, f.provider,
+             t.masked_identifier, t.archived_at, t.is_favorite, t.in_net_worth,
+             f.provider,
              COALESCE((SELECT SUM(e.amount_minor) FROM ledger_entries e
                        WHERE e.ledger_account_id = a.id), 0) AS total
       FROM tracked_accounts t
@@ -556,6 +614,7 @@ class Ledger {
           archivedAt: _parseTime(row['archived_at'] as String?),
           fundingProvider: row['provider'] as String?,
           isFavorite: row['is_favorite'] == 1,
+          countsInNetWorth: row['in_net_worth'] == 1,
         ),
     ];
   }
@@ -580,7 +639,8 @@ class Ledger {
   int _displayBalance(LedgerAccountKind kind, int total) =>
       kind == LedgerAccountKind.liability ? -total : total;
 
-  /// Net worth per currency, excluding archived accounts. Amounts in different
+  /// Net worth per currency, leaving out archived accounts and those marked
+  /// not to count. Amounts in different
   /// currencies aren't added together. A liability's negative entries reduce
   /// the total.
   Map<String, int> netWorth() {
@@ -590,7 +650,7 @@ class Ledger {
       FROM tracked_accounts t
       JOIN ledger_accounts a ON a.id = t.ledger_account_id
       LEFT JOIN ledger_entries e ON e.ledger_account_id = a.id
-      WHERE t.archived_at IS NULL
+      WHERE t.archived_at IS NULL AND t.in_net_worth = 1
       GROUP BY a.currency
       ORDER BY a.currency
     ''');
@@ -599,8 +659,8 @@ class Ledger {
     };
   }
 
-  /// What the person holds per currency, leaving out money owed and archived
-  /// accounts.
+  /// What the person holds per currency, leaving out money owed, archived
+  /// accounts, and those marked not to count in net worth.
   Map<String, int> totalBalance() {
     final rows = _db.select(
       '''
@@ -609,7 +669,7 @@ class Ledger {
       FROM tracked_accounts t
       JOIN ledger_accounts a ON a.id = t.ledger_account_id
       LEFT JOIN ledger_entries e ON e.ledger_account_id = a.id
-      WHERE t.archived_at IS NULL AND a.kind = ?
+      WHERE t.archived_at IS NULL AND t.in_net_worth = 1 AND a.kind = ?
       GROUP BY a.currency
       ORDER BY a.currency
       ''',
@@ -721,11 +781,17 @@ class Ledger {
     String? counterpartyName,
     String? counterpartyIdentifier,
     int feeMinor = 0,
+    Money? originalAmount,
+    String? manualRate,
+    String? manualRateBase,
     DateTime? occurredAt,
     String? description,
     String? note,
   }) => _postOutgoing(
     type: TransactionType.payment,
+    originalAmount: originalAmount,
+    manualRate: manualRate,
+    manualRateBase: manualRateBase,
     accountId: accountId,
     amountMinor: amountMinor,
     idempotencyKey: idempotencyKey,
@@ -749,6 +815,9 @@ class Ledger {
     String? counterpartyName,
     String? counterpartyIdentifier,
     int feeMinor = 0,
+    Money? originalAmount,
+    String? manualRate,
+    String? manualRateBase,
     DateTime? occurredAt,
     String? description,
     String? note,
@@ -768,7 +837,17 @@ class Ledger {
       LedgerAccountKind.expense,
       _uncategorizedExpense,
     );
-    return _post(
+    // Paid in another currency: the account is charged in its own, and what it
+    // was in the other is kept with the rate.
+    final conversion = originalAmount == null
+        ? null
+        : _conversion(
+            original: originalAmount,
+            settled: Money(amountMinor, currency),
+            manualRate: manualRate,
+            manualRateBase: manualRateBase,
+          );
+    final id = _post(
       type: type,
       occurredAt: occurredAt,
       description: description,
@@ -786,6 +865,8 @@ class Ledger {
         ],
       ],
     );
+    if (conversion != null) _recordConversion(id, conversion);
+    return id;
   });
 
   /// Posts a payment made through Ranga, once, with the payment's reference.
@@ -1042,13 +1123,19 @@ class Ledger {
   ///
   /// Between different currencies, [receivedMinor] is the amount that arrived.
   /// The ledger stays balanced per currency through an internal exchange
-  /// account, and no exchange rate is stored.
+  /// account, and the conversion is kept with its rate: [manualRate] if one was
+  /// typed, or else the rate the two amounts make. A [feeMinor], in the sending
+  /// account's currency, is a fee, so it counts as spending and the transfer
+  /// itself doesn't.
   String recordTransfer({
     required String fromAccountId,
     required String toAccountId,
     required int amountMinor,
     required String idempotencyKey,
     int? receivedMinor,
+    int feeMinor = 0,
+    String? manualRate,
+    String? manualRateBase,
     DateTime? occurredAt,
     String? description,
     String? note,
@@ -1056,6 +1143,12 @@ class Ledger {
     final existing = _existing(idempotencyKey);
     if (existing != null) return existing;
     _requirePositive(amountMinor);
+    if (feeMinor < 0) {
+      throw const LedgerException(
+        LedgerErrorCode.invalidAmount,
+        'A fee can\'t be negative.',
+      );
+    }
     if (fromAccountId == toAccountId) {
       throw const LedgerException(
         LedgerErrorCode.sameAccount,
@@ -1066,6 +1159,7 @@ class Ledger {
     final to = _requireActiveAccount(toAccountId);
 
     final List<_NewEntry> entries;
+    Conversion? conversion;
     if (from == to) {
       if (receivedMinor != null && receivedMinor != amountMinor) {
         throw const LedgerException(
@@ -1085,6 +1179,12 @@ class Ledger {
         );
       }
       _requirePositive(receivedMinor);
+      conversion = _conversion(
+        original: Money(amountMinor, from),
+        settled: Money(receivedMinor, to),
+        manualRate: manualRate,
+        manualRateBase: manualRateBase,
+      );
       entries = [
         _NewEntry(fromAccountId, -amountMinor, from),
         _NewEntry(_currencyExchange, amountMinor, from),
@@ -1093,15 +1193,100 @@ class Ledger {
       ];
     }
 
-    return _post(
+    final id = _post(
       type: TransactionType.transfer,
       occurredAt: occurredAt,
       description: description,
       note: note,
       idempotencyKey: idempotencyKey,
-      entries: entries,
+      entries: [
+        ...entries,
+        if (feeMinor > 0) ...[
+          _NewEntry(fromAccountId, -feeMinor, from, isFee: true),
+          _NewEntry(_fees, feeMinor, from, isFee: true),
+        ],
+      ],
     );
+    if (conversion != null) _recordConversion(id, conversion);
+    return id;
   });
+
+  /// The conversion between [original] and [settled], at [manualRate] if one
+  /// was typed, checked before anything is posted. A typed rate is how many of
+  /// the other currency one [manualRateBase] buys, the original currency
+  /// unless said otherwise, and it's kept as typed.
+  Conversion _conversion({
+    required Money original,
+    required Money settled,
+    String? manualRate,
+    String? manualRateBase,
+  }) {
+    _requirePositive(original.minor);
+    if (original.currency == settled.currency) {
+      throw const LedgerException(
+        LedgerErrorCode.currencyMismatch,
+        'A conversion is between two different currencies.',
+      );
+    }
+    if (!isSupportedCurrency(original.currency)) {
+      throw LedgerException(
+        LedgerErrorCode.currencyMismatch,
+        '${original.currency} isn\'t a supported currency.',
+      );
+    }
+    if (manualRate == null) {
+      return Conversion(
+        original: original,
+        settled: settled,
+        rate: ExchangeRate.fromAmounts(original, settled).readable,
+        kind: RateKind.actual,
+      );
+    }
+    final base = manualRateBase ?? original.currency;
+    if (base != original.currency && base != settled.currency) {
+      throw const LedgerException(
+        LedgerErrorCode.currencyMismatch,
+        'A rate is between the two currencies converted.',
+      );
+    }
+    final rate = ExchangeRate.tryParse(
+      base,
+      base == original.currency ? settled.currency : original.currency,
+      manualRate,
+    );
+    if (rate == null) {
+      throw const LedgerException(
+        LedgerErrorCode.invalidAmount,
+        'Enter the rate as a number above zero.',
+      );
+    }
+    return Conversion(
+      original: original,
+      settled: settled,
+      rate: rate,
+      kind: RateKind.manual,
+    );
+  }
+
+  void _recordConversion(String transactionId, Conversion conversion) {
+    _db.execute(
+      'INSERT INTO transaction_conversions (transaction_id, '
+      'original_amount_minor, original_currency, settled_amount_minor, '
+      'settled_currency, rate, rate_base, rate_kind, created_at) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        transactionId,
+        conversion.original.minor,
+        conversion.original.currency,
+        conversion.settled.minor,
+        conversion.settled.currency,
+        conversion.rate.toDecimalString(),
+        conversion.rate.base,
+        conversion.kind.wire,
+        _timestamp(),
+      ],
+    );
+  }
 
   /// Changes a balance by [deltaMinor] without counting as income or spending.
   /// The change is to the balance as a person reads it, so a positive amount

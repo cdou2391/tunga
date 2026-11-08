@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../fx/consolidated_total.dart';
 import '../accounts/account_detail_screen.dart';
 import '../accounts/account_form_screen.dart';
 import '../accounts/account_labels.dart';
@@ -64,6 +65,7 @@ class HomeScreen extends StatefulWidget {
     required this.onViewActivities,
     this.privacyStore = const SecureBalancePrivacyStore(),
     this.refreshCount = 0,
+    this.reportingCurrency = 'RWF',
   });
 
   final Ledger ledger;
@@ -79,6 +81,9 @@ class HomeScreen extends StatefulWidget {
   /// When this changes, the screen loads its data again.
   final int refreshCount;
 
+  /// The currency net worth is shown in.
+  final String reportingCurrency;
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -91,8 +96,8 @@ class _HomeScreenState extends State<HomeScreen> {
   List<TrackedAccount> _accounts = const [];
   List<Beneficiary> _recipients = const [];
   List<ActivityItem> _recent = const [];
-  Map<String, int> _netWorth = const {};
-  Map<String, int> _assets = const {};
+  ConsolidatedTotal? _netWorth;
+  ConsolidatedTotal? _assets;
   bool _isHidden = false;
 
   @override
@@ -105,7 +110,10 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void didUpdateWidget(HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.refreshCount != widget.refreshCount) _load();
+    if (oldWidget.refreshCount != widget.refreshCount ||
+        oldWidget.reportingCurrency != widget.reportingCurrency) {
+      _load();
+    }
   }
 
   void _load() {
@@ -114,8 +122,19 @@ class _HomeScreenState extends State<HomeScreen> {
       ...accounts.where((account) => account.isFavorite),
       ...accounts.where((account) => !account.isFavorite),
     ].take(_carouselSize).toList();
-    _netWorth = widget.ledger.netWorth();
-    _assets = widget.ledger.totalBalance();
+    // In one currency, with the cached rates. What can't be converted is
+    // listed rather than guessed.
+    final currency = widget.reportingCurrency;
+    _netWorth = consolidate(
+      widget.ledger.netWorth(),
+      currency,
+      widget.ledger.rates,
+    );
+    _assets = consolidate(
+      widget.ledger.totalBalance(),
+      currency,
+      widget.ledger.rates,
+    );
     // An opening balance is where an account started, not something that
     // happened.
     _recent = widget.ledger.activities(
@@ -188,8 +207,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           children: [
             _NetWorthCard(
-              netWorth: _netWorth,
-              assets: _assets,
+              netWorth: _netWorth!,
+              assets: _assets!,
               isHidden: _isHidden,
               onTogglePrivacy: _togglePrivacy,
             ),
@@ -371,8 +390,8 @@ class _NetWorthCard extends StatelessWidget {
     required this.onTogglePrivacy,
   });
 
-  final Map<String, int> netWorth;
-  final Map<String, int> assets;
+  final ConsolidatedTotal netWorth;
+  final ConsolidatedTotal assets;
   final bool isHidden;
   final VoidCallback onTogglePrivacy;
 
@@ -382,8 +401,17 @@ class _NetWorthCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final totals = netWorth.isEmpty ? const {'RWF': 0} : netWorth;
-    final currencies = totals.keys;
+    final total = netWorth.total;
+    final liabilities = assets.total - total;
+    final missing = {...netWorth.missing, ...assets.missing}.toList()..sort();
+    final ratesAsOf = netWorth.ratesAsOf;
+    // Converted totals say how old their rates are, and an incomplete one says
+    // what it leaves out.
+    final note = missing.isNotEmpty
+        ? 'Leaves out ${missing.join(', ')}: no rate yet'
+        : ratesAsOf == null
+        ? null
+        : 'Rates from ${formatDate(ratesAsOf.toLocal())}';
     return Material(
       color: RangaColors.primaryFill,
       borderRadius: BorderRadius.circular(RangaSpacing.cardRadius + 4),
@@ -447,13 +475,19 @@ class _NetWorthCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                for (final entry in totals.entries)
-                  _FitLine(
-                    _money(entry.value, entry.key),
-                    style: text.headlineMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                _FitLine(
+                  _money(total.minor, total.currency),
+                  style: text.headlineMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                if (note != null)
+                  Text(
+                    note,
+                    style: text.bodySmall?.copyWith(
+                      color: Colors.white.withValues(alpha: 0.85),
                     ),
                   ),
                 const SizedBox(height: RangaSpacing.screen),
@@ -467,8 +501,7 @@ class _NetWorthCard extends StatelessWidget {
                           iconColor: RangaColors.assetCircleInk,
                           iconBackground: RangaColors.assetCircle,
                           amounts: [
-                            for (final currency in currencies)
-                              _money(assets[currency] ?? 0, currency),
+                            _money(assets.total.minor, assets.total.currency),
                           ],
                         ),
                       ),
@@ -483,11 +516,7 @@ class _NetWorthCard extends StatelessWidget {
                           iconColor: RangaColors.liabilityCircleInk,
                           iconBackground: RangaColors.liabilityCircle,
                           amounts: [
-                            for (final entry in totals.entries)
-                              _money(
-                                (assets[entry.key] ?? 0) - entry.value,
-                                entry.key,
-                              ),
+                            _money(liabilities.minor, liabilities.currency),
                           ],
                         ),
                       ),
@@ -1055,7 +1084,10 @@ class _RecentTransactions extends StatelessWidget {
             ActivityTile(
               icon: item.type.icon,
               title: itemListTitle(item),
-              subtitle: formatActivityWhen(item.occurredAt, now),
+              subtitle: withConversion(
+                formatActivityWhen(item.occurredAt, now),
+                item,
+              ),
               status: item.evidence.label,
               amount: isHidden ? '••••••' : itemAmount(item),
               isPositive: itemIsPositive(item),

@@ -298,7 +298,10 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                         title: item.description?.trim().isNotEmpty == true
                             ? item.description!.trim()
                             : item.type.label,
-                        subtitle: formatDate(item.occurredAt),
+                        subtitle: withConversion(
+                          formatDate(item.occurredAt),
+                          item,
+                        ),
                         amount: itemAmount(item),
                         isPositive: itemIsPositive(item),
                         onTap: () => _push(

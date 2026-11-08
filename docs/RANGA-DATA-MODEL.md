@@ -226,7 +226,9 @@ Amounts are signed. Internal accounts are in italics.
 | Payment of RWF 50,000 to a beneficiary | `PAYMENT` | Wallet −50,000; *Rent* +50,000 |
 | The same payment with a known RWF 250 fee | `PAYMENT` | Wallet −50,000; *Rent* +50,000; Wallet −250 (`FEE`); *Fees* +250 (`FEE`) |
 | Transfer of RWF 50,000, bank to wallet | `TRANSFER` | Bank −50,000; Wallet +50,000 |
-| Transfer of USD 100 to a wallet that received RWF 145,000 | `TRANSFER` | USD bank −100.00; *Currency exchange* +100.00 USD; *Currency exchange* −145,000 RWF; Wallet +145,000 |
+| Transfer of USD 100 to a wallet that received RWF 145,000 | `TRANSFER` | USD bank −100.00; *Currency exchange* +100.00 USD; *Currency exchange* −145,000 RWF; Wallet +145,000; plus a conversion row: USD 100.00 → RWF 145,000 at 1,450 (`ACTUAL`) |
+| The same transfer with a USD 1.50 fee | `TRANSFER` | As above, plus USD bank −1.50 (`FEE`); *Fees* +1.50 USD (`FEE`) |
+| A USD 20 purchase charged RWF 29,000 to a wallet | `PAYMENT` | Wallet −29,000; *Shopping* +29,000; plus a conversion row: USD 20.00 → RWF 29,000 at 1,450 |
 | Balance adjustment of −RWF 3,000 | `ADJUSTMENT` | Wallet −3,000; *Balance adjustments* +3,000 |
 | Refund of RWF 20,000 from a merchant | `REFUND` | Wallet +20,000; *Groceries* −20,000 |
 | Reversal of the RWF 25,000 expense | `REVERSAL` | Bank +25,000; *Groceries* −25,000 |
@@ -238,6 +240,34 @@ Amounts are signed. Internal accounts are in italics.
 - **A fee learned after posting** becomes a separate `FEE` transaction with `related_transaction_id` set, because posted transactions are sealed.
 - **Changing a category** moves the internal entry and writes to `audit_log`. Tracked balances don't change.
 - **Changing a description, note, or date** updates the transaction and writes to `audit_log`.
+
+### 3.5 Currencies and exchange rates
+
+Ranga supports RWF, USD, EUR, GBP and KES, listed with their decimal places in `supportedCurrencies`; adding a code there is all a new ISO 4217 currency needs. Amounts are integers in each currency's smallest unit, and a `Money` value never adds two currencies without a rate.
+
+**Conversions** (schema version 7). A transaction that crosses currencies keeps one permanent `transaction_conversions` row: the original amount and currency, the settled amount and currency, the rate as exact decimal text, and where the rate came from: `ACTUAL` (worked out from the two amounts), `MANUAL` (typed by the person) or `REFERENCE`. `rate_base` says which way round the rate is: a typed rate is kept exactly as typed, such as 1,453.27 RWF per USD, and a worked-out rate is stored the way people quote it, at least 1. Rows can't be updated or deleted. The ledger entries themselves are unchanged: each stays in its account's currency, and a transfer between currencies still balances per currency through *Currency exchange*.
+
+```sql
+CREATE TABLE transaction_conversions (
+  transaction_id        TEXT NOT NULL PRIMARY KEY REFERENCES transactions(id),
+  original_amount_minor INTEGER NOT NULL CHECK (original_amount_minor > 0),
+  original_currency     TEXT NOT NULL,
+  settled_amount_minor  INTEGER NOT NULL CHECK (settled_amount_minor > 0),
+  settled_currency      TEXT NOT NULL CHECK (settled_currency <> original_currency),
+  rate                  TEXT NOT NULL,
+  rate_base             TEXT NOT NULL CHECK (rate_base IN (original_currency, settled_currency)),
+  rate_kind             TEXT NOT NULL CHECK (rate_kind IN ('ACTUAL','MANUAL','REFERENCE')),
+  created_at            TEXT NOT NULL
+) STRICT;
+```
+
+**Rates.** Published reference rates are cached in `exchange_rates`: base and quote currency, rate as decimal text, provider, when it applied and when it was fetched. They come from ExchangeRate-API's open endpoint, fetched at most every 12 hours, and only currency codes are sent. Offline, the cached rates are used with their age shown. A rate between two currencies is found directly, the other way round, or through a currency both were published against at the same time.
+
+**Arithmetic.** Rates are exact fractions held in big integers; no floating point is used for money or rates. A conversion rounds to the nearest smallest unit, halves away from zero, so the same conversion always gives the same amount. A rate worked out from two amounts is stored to 10 decimal places; the amounts are what count.
+
+**Reporting.** Net worth is per currency in the ledger. Home converts it to the reporting currency (a setting, RWF by default) with the newest cached rates, shows how old they are, and lists any currency without a rate instead of guessing. Changing the reporting currency never touches the ledger.
+
+**Left out of net worth** (schema version 6). `tracked_accounts.in_net_worth` is 1 unless the person turns *Count in net worth* off for an account, which then stays out of net worth and the total balance while keeping its balance and history.
 
 ## 4. Beneficiaries
 

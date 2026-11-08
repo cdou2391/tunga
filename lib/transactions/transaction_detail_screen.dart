@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import '../accounts/account_labels.dart';
 import '../beneficiaries/beneficiary_types.dart';
+import '../fx/exchange_rate.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
@@ -328,6 +329,25 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                       value: formatDateTime(item.occurredAt),
                     ),
                     ..._accountRows(item),
+                    // What it was in each currency, and the rate it was at.
+                    if (item.conversion case final conversion?) ...[
+                      DetailRow(
+                        icon: Icons.currency_exchange,
+                        label: 'Converted',
+                        value:
+                            '${conversion.original.format()} → '
+                            '${conversion.settled.format()}',
+                      ),
+                      DetailRow(
+                        icon: Icons.percent,
+                        label: switch (conversion.kind) {
+                          RateKind.manual => 'Rate, as typed',
+                          RateKind.reference => 'Reference rate',
+                          RateKind.actual => 'Rate',
+                        },
+                        value: conversion.rate.describe(),
+                      ),
+                    ],
                     if (item.counterpartyName != null)
                       DetailRow(
                         icon: Icons.person_outline,

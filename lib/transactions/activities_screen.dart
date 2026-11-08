@@ -383,7 +383,10 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
           () => ActivityTile(
             icon: item.type.icon,
             title: itemListTitle(item),
-            subtitle: formatActivityWhen(item.occurredAt, now),
+            subtitle: withConversion(
+              formatActivityWhen(item.occurredAt, now),
+              item,
+            ),
             status: item.evidence.label,
             amount: _showsFees
                 ? itemFeeAmount(item, accountId: _accountId)

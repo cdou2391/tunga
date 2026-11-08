@@ -4,6 +4,8 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../data/database/app_database.dart';
 import '../data/database/database_key.dart';
+import '../fx/rate_provider.dart';
+import '../fx/reporting_currency.dart';
 import '../ledger/ledger.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../payments/payment_orchestrator.dart';
@@ -29,6 +31,8 @@ class RangaApp extends StatefulWidget {
     this.appTheme,
     this.messages = const AndroidProviderMessages(),
     this.profileStore = const SecureProfileStore(),
+    this.reportingCurrency,
+    this.rateProvider,
   });
 
   /// How the database is opened. Tests can provide their own.
@@ -52,6 +56,12 @@ class RangaApp extends StatefulWidget {
   /// Keeps the person's name and number. Tests can provide their own.
   final ProfileStore profileStore;
 
+  /// The currency totals are shown in, already loaded.
+  final ReportingCurrency? reportingCurrency;
+
+  /// Where exchange rates come from. Without one, only cached rates are used.
+  final RateProvider? rateProvider;
+
   @override
   State<RangaApp> createState() => _RangaAppState();
 }
@@ -65,6 +75,9 @@ class _RangaAppState extends State<RangaApp> {
   Ledger? _ledger;
   PaymentOrchestrator? _payments;
   MessageWatcher? _watcher;
+  RateRefresher? _rates;
+  late final ReportingCurrency _reporting =
+      widget.reportingCurrency ?? ReportingCurrency();
 
   @override
   void initState() {
@@ -76,6 +89,7 @@ class _RangaAppState extends State<RangaApp> {
   void dispose() {
     _appTheme.removeListener(_rebuildEverything);
     _watcher?.stop();
+    _rates?.stop();
     super.dispose();
   }
 
@@ -127,6 +141,9 @@ class _RangaAppState extends State<RangaApp> {
             const RailRegistry([UssdRail(AndroidUssdDialer())]),
           );
           _watcher ??= MessageWatcher(widget.messages, payments)..start();
+          if (widget.rateProvider case final provider?) {
+            _rates ??= RateRefresher(ledger.rates, provider)..start();
+          }
           return OnboardingGate(
             ledger: ledger,
             appLock: _appLock,
@@ -138,6 +155,8 @@ class _RangaAppState extends State<RangaApp> {
               appLock: _appLock,
               appTheme: _appTheme,
               profileStore: widget.profileStore,
+              reportingCurrency: _reporting,
+              ratesUpdated: _rates?.updated,
             ),
           );
         },

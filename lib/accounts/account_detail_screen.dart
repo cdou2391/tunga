@@ -153,10 +153,10 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
   }
 
   String get _paymentNote {
-    if (_account.fundingProvider != null) {
-      return 'Pays through ${_account.fundingProvider}';
-    }
-    return 'Tracking only';
+    final pays = _account.fundingProvider == null
+        ? 'Tracking only'
+        : 'Pays through ${_account.fundingProvider}';
+    return _account.countsInNetWorth ? pays : '$pays · Not in net worth';
   }
 
   /// Opens a screen, then refreshes in case it changed something.

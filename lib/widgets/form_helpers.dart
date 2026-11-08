@@ -89,19 +89,30 @@ class AmountField extends StatelessWidget {
     required this.controller,
     required this.currency,
     this.required = true,
+    this.onChanged,
+    this.helperText,
   });
 
   final String label;
   final TextEditingController controller;
   final String currency;
   final bool required;
+  final ValueChanged<String>? onChanged;
+
+  /// A line under the field, such as the rate two amounts make.
+  final String? helperText;
 
   @override
   Widget build(BuildContext context) {
     return TextFormField(
       controller: controller,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      decoration: InputDecoration(labelText: label, prefixText: '$currency '),
+      onChanged: onChanged,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixText: '$currency ',
+        helperText: helperText,
+      ),
       validator: (value) {
         final text = value?.trim() ?? '';
         if (text.isEmpty) {

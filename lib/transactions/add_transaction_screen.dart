@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../accounts/account_labels.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
+import '../fx/exchange_rate.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
@@ -48,6 +49,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   final _formKey = GlobalKey<FormState>();
   final _amount = TextEditingController();
   final _fee = TextEditingController();
+
+  // A payment made in another currency, such as USD charged to an RWF account.
+  final _original = TextEditingController();
+  final _originalMenu = MenuController();
+  bool _isForeign = false;
+  String? _originalCurrency;
   final _recipient = TextEditingController();
   final _description = TextEditingController();
   final _accountMenu = MenuController();
@@ -96,6 +103,27 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     });
   }
 
+  /// What a payment in another currency was, once it's been typed.
+  Money? get _foreignAmount {
+    final currency = _originalCurrency;
+    if (!_isForeign || currency == null || currency == _account.currency) {
+      return null;
+    }
+    final minor = parseAmount(_original.text, currency);
+    return minor == null || minor == 0 ? null : Money(minor, currency);
+  }
+
+  /// The rate the two amounts make, once both are typed.
+  String? get _foreignRate {
+    final original = _foreignAmount;
+    final charged = parseAmount(_amount.text, _account.currency);
+    if (original == null || charged == null || charged == 0) return null;
+    return ExchangeRate.fromAmounts(
+      original,
+      Money(charged, _account.currency),
+    ).readable.describe();
+  }
+
   void _save() {
     if (_saving || !_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
@@ -116,9 +144,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           );
         case _Kind.payment:
           final fee = _fee.text.trim();
+          final original = _foreignAmount;
           widget.ledger.recordManualPayment(
             accountId: _accountId,
             amountMinor: amount,
+            originalAmount: original,
             feeMinor: fee.isEmpty ? 0 : parseAmount(fee, currency)!,
             idempotencyKey: _idempotencyKey,
             categoryId: _categoryId,
@@ -142,7 +172,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     const gap = SizedBox(height: RangaSpacing.screen);
     final categories = widget.ledger.categories(_kind.categoryKind);
     return MenuBackGuard(
-      menus: [_accountMenu, _categoryMenu],
+      menus: [_accountMenu, _categoryMenu, _originalMenu],
       child: Scaffold(
         appBar: AppBar(title: const Text('Add transaction')),
         body: SafeArea(
@@ -164,11 +194,48 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   }),
                 ),
                 gap,
+                if (_kind == _Kind.payment && _isForeign) ...[
+                  RangaDropdownField<String>(
+                    label: 'Paid in',
+                    menuController: _originalMenu,
+                    value: _originalCurrency,
+                    entries: {
+                      for (final currency in supportedCurrencies)
+                        if (currency.code != _account.currency)
+                          currency.code: '${currency.code} · ${currency.name}',
+                    },
+                    onSelected: (value) =>
+                        setState(() => _originalCurrency = value),
+                    validator: (value) =>
+                        value == null ? 'Choose a currency.' : null,
+                  ),
+                  gap,
+                  AmountField(
+                    label: 'Amount in ${_originalCurrency ?? 'that currency'}',
+                    controller: _original,
+                    currency: _originalCurrency ?? '',
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  gap,
+                ],
                 AmountField(
-                  label: 'Amount',
+                  label: _kind == _Kind.payment && _isForeign
+                      ? 'Charged to the account'
+                      : 'Amount',
                   controller: _amount,
                   currency: _account.currency,
+                  onChanged: (_) => setState(() {}),
+                  helperText: _kind == _Kind.payment && _isForeign
+                      ? _foreignRate
+                      : null,
                 ),
+                if (_kind == _Kind.payment)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Paid in another currency'),
+                    value: _isForeign,
+                    onChanged: (value) => setState(() => _isForeign = value),
+                  ),
                 gap,
                 RangaDropdownField<String>(
                   label: 'Account',

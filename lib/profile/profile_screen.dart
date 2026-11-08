@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../beneficiaries/beneficiary_types.dart';
+import '../fx/reporting_currency.dart';
+import '../ledger/currency.dart';
 import '../payments/provider_messages.dart';
 import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
@@ -18,6 +20,7 @@ class ProfileScreen extends StatefulWidget {
     this.messages = const AndroidProviderMessages(),
     this.profileStore = const SecureProfileStore(),
     this.readVersion = _installedVersion,
+    this.reportingCurrency,
   });
 
   static Future<String> _installedVersion() async =>
@@ -27,6 +30,9 @@ class ProfileScreen extends StatefulWidget {
   final AppTheme appTheme;
   final ProviderMessages messages;
   final ProfileStore profileStore;
+
+  /// The currency totals are shown in, when it can be changed here.
+  final ReportingCurrency? reportingCurrency;
 
   /// How the installed version is found. Tests can provide their own.
   final Future<String> Function() readVersion;
@@ -104,6 +110,38 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   /// Android only lets the person change this in its own settings. Turning it
   /// on says first what it gives Ranga.
+  /// Only changes what totals are shown in: no balance is converted.
+  Future<void> _chooseReportingCurrency(ReportingCurrency reporting) async {
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final currency in supportedCurrencies)
+              ListTile(
+                title: Text(currency.code),
+                subtitle: Text(currency.name),
+                trailing: currency.code == reporting.code
+                    ? Icon(Icons.check, color: RangaColors.primary)
+                    : null,
+                onTap: () => Navigator.of(context).pop(currency.code),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(RangaSpacing.screen),
+              child: Text(
+                'Rates by ExchangeRate-API',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: RangaColors.secondaryText),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (chosen != null) await reporting.set(chosen);
+  }
+
   Future<void> _changeMessageAccess(bool enable) async {
     if (enable) {
       final agreed = await showDialog<bool>(
@@ -175,7 +213,11 @@ class _ProfileScreenState extends State<ProfileScreen>
             Card(
               clipBehavior: Clip.antiAlias,
               child: ListenableBuilder(
-                listenable: Listenable.merge([widget.appLock, widget.appTheme]),
+                listenable: Listenable.merge([
+                  widget.appLock,
+                  widget.appTheme,
+                  ?widget.reportingCurrency,
+                ]),
                 builder: (context, _) => Column(
                   children: [
                     SwitchListTile(
@@ -207,6 +249,21 @@ class _ProfileScreenState extends State<ProfileScreen>
                       value: _readsMessages,
                       onChanged: _changeMessageAccess,
                     ),
+                    if (widget.reportingCurrency case final reporting?) ...[
+                      const Divider(),
+                      ListTile(
+                        leading: Icon(
+                          Icons.currency_exchange,
+                          color: RangaColors.primary,
+                        ),
+                        title: const Text('Totals in'),
+                        trailing: Text(
+                          reporting.code,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        onTap: () => _chooseReportingCurrency(reporting),
+                      ),
+                    ],
                   ],
                 ),
               ),

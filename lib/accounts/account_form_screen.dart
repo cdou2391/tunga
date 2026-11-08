@@ -52,6 +52,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
   }
 
   bool get _isEditing => widget.account != null;
+  late bool _countsInNetWorth;
 
   @override
   void initState() {
@@ -62,6 +63,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
     _name = TextEditingController(text: account?.name);
     _identifier = TextEditingController(text: account?.maskedIdentifier);
     _institution = TextEditingController(text: account?.institution);
+    _countsInNetWorth = account?.countsInNetWorth ?? true;
     if (_type.providerChoices?.contains(account?.institution) ?? false) {
       _provider = account?.institution;
     }
@@ -105,6 +107,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
           name: _name.text,
           institution: institution,
           maskedIdentifier: identifier.isEmpty ? null : identifier,
+          countsInNetWorth: _countsInNetWorth,
         );
       } else {
         widget.ledger.createAccount(
@@ -113,6 +116,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
           currency: _currency,
           institution: institution,
           maskedIdentifier: identifier.isEmpty ? null : identifier,
+          countsInNetWorth: _countsInNetWorth,
           openingBalanceMinor: parseAmount(
             _opening.text,
             _currency,
@@ -287,7 +291,15 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                     },
                   ),
                 ],
-                const SizedBox(height: RangaSpacing.screen * 1.5),
+                gap,
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Count in net worth'),
+                  value: _countsInNetWorth,
+                  onChanged: (value) =>
+                      setState(() => _countsInNetWorth = value),
+                ),
+                const SizedBox(height: RangaSpacing.screen),
                 FilledButton(
                   onPressed: _saving ? null : _save,
                   child: Text(_isEditing ? 'Save changes' : 'Add account'),

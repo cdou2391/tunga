@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../fx/reporting_currency.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
@@ -27,6 +29,8 @@ class AppShell extends StatefulWidget {
     required this.appTheme,
     this.privacyStore = const SecureBalancePrivacyStore(),
     this.profileStore = const SecureProfileStore(),
+    this.reportingCurrency,
+    this.ratesUpdated,
   });
 
   final Ledger ledger;
@@ -37,6 +41,12 @@ class AppShell extends StatefulWidget {
   /// Remembers whether Home hides balances. Tests can provide their own.
   final BalancePrivacyStore privacyStore;
   final ProfileStore profileStore;
+
+  /// The currency totals are shown in. Without one, totals are in RWF.
+  final ReportingCurrency? reportingCurrency;
+
+  /// Goes up when new exchange rates arrive.
+  final ValueListenable<int>? ratesUpdated;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -64,11 +74,18 @@ class _AppShellState extends State<AppShell> {
     // A payment may have been interrupted when the app last stopped.
     widget.payments.recover();
     widget.payments.settledByMessage.addListener(_refreshTabs);
+    _reporting.addListener(_refreshTabs);
+    widget.ratesUpdated?.addListener(_refreshTabs);
   }
+
+  late final ReportingCurrency _reporting =
+      widget.reportingCurrency ?? ReportingCurrency();
 
   @override
   void dispose() {
     widget.payments.settledByMessage.removeListener(_refreshTabs);
+    _reporting.removeListener(_refreshTabs);
+    widget.ratesUpdated?.removeListener(_refreshTabs);
     super.dispose();
   }
 
@@ -121,12 +138,14 @@ class _AppShellState extends State<AppShell> {
                     appLock: widget.appLock,
                     appTheme: widget.appTheme,
                     profileStore: widget.profileStore,
+                    reportingCurrency: _reporting,
                   ),
                 ),
               ),
               onViewActivities: () => _select(_activitiesIndex),
               privacyStore: widget.privacyStore,
               refreshCount: _refreshCount,
+              reportingCurrency: _reporting.code,
             ),
             const PlaceholderScreen(
               title: 'Insights',
