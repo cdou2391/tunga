@@ -87,6 +87,19 @@ final RegExp _receivedReference = RegExp(r'FT Id:\s*(\d+)');
 final RegExp _receivedFromAccount = RegExp(r'AcctId:(\d+)');
 final RegExp _receivedFromBank = RegExp(r'FSP:([^.,]+)');
 
+/// An SMS notification can contain several complete provider messages. Split
+/// at message starts before parsing, so each incoming transfer uses its own
+/// FT ID rather than the first one in the notification.
+Iterable<String> providerMessageParts(String notification) => notification
+    .split(
+      RegExp(
+        r'(?=^\s*(?:You\s+have\s+received\b|\*16[245]\*|TransactionId:|TxId:|TRANSFER\s*-\s*EKASH\b))',
+        multiLine: true,
+      ),
+    )
+    .map((part) => part.replaceAll(RegExp(r'\s+'), ' ').trim())
+    .where((part) => part.isNotEmpty);
+
 /// Money that a message says moved, as it affected the account the message is
 /// about.
 class MoneyMovement {
@@ -156,6 +169,7 @@ MoneyMovement? _movementFromRequest(String message) {
 }
 
 MoneyMovement? _movementFromReceived(String message) {
+  message = message.replaceAll(RegExp(r'\s+'), ' ').trim();
   final match = _received.firstMatch(message);
   final amount = match == null ? null : _wholeFrancs(match.group(1)!);
   final reference = _receivedReference.firstMatch(message)?.group(1);

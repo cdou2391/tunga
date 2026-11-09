@@ -5,6 +5,7 @@ import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/payments/payment_orchestrator.dart';
 import 'package:ranga/payments/payment_rail.dart';
 import 'package:ranga/payments/payment_status.dart';
+import 'package:ranga/payments/provider_messages.dart';
 import 'package:ranga/payments/rails/mtn_messages.dart';
 import 'package:ranga/payments/rails/ussd_rail.dart';
 
@@ -25,6 +26,34 @@ String receivedFromSomeone({int amount = 5000, String id = '30000000002'}) =>
     'You have received $amount RWF from SOME ONE (*********111) at '
     '2026-11-06 15:19:27. Message from sender: Thanks. Balance:42210 RWF. '
     'FT Id: $id.';
+
+// Same amounts and timing as a reported batch; names and references are made up.
+final incomingBatch = [
+  for (final (amount, time, balance, id) in [
+    (160000, '16:01:23', 194400, '30000000011'),
+    (160000, '16:02:06', 354400, '30000000012'),
+    (160000, '16:02:47', 514400, '30000000013'),
+    (100000, '16:03:52', 614400, '30000000014'),
+    (160000, '16:04:02', 774400, '30000000015'),
+  ])
+    'You have received $amount RWF from TEST SENDER $id (*********111) at '
+        '2026-11-09 $time. Balance:$balance RWF. FT Id: $id',
+];
+
+class _ShowingMessages implements ProviderMessages {
+  _ShowingMessages(this.messages);
+
+  final List<String> messages;
+
+  @override
+  Future<bool> isEnabled() async => true;
+  @override
+  Future<void> openSettings() async {}
+  @override
+  Future<List<String>> active() async => messages;
+  @override
+  Stream<String> get incoming => const Stream.empty();
+}
 
 String bankToMoMo({
   String event = 'FT000000001',
@@ -167,6 +196,110 @@ void main() {
   });
 
   group('money received', () {
+    for (final grouped in [false, true]) {
+      test('five incoming FT IDs count once, grouped=$grouped', () async {
+        now = DateTime.parse('2026-11-09T16:00:00+02:00');
+        final wallet = addWallet();
+        final showing = grouped ? [incomingBatch.join('\n\n')] : incomingBatch;
+        final watcher = MessageWatcher(_ShowingMessages(showing), payments);
+
+        await watcher.check();
+        expect(ledger.balanceOf(wallet), 790000);
+        expect(
+          ledger.activities().where(
+            (item) => item.type == TransactionType.income,
+          ),
+          hasLength(5),
+        );
+        await watcher.check();
+        expect(ledger.balanceOf(wallet), 790000);
+        expect(ledger.integrityProblems(), isEmpty);
+      });
+    }
+
+    test('a wrapped incoming message keeps its FT ID and amount', () {
+      final message = incomingBatch.first.replaceAll(' ', '\n');
+      final movement = readMoneyMovement(message);
+      expect(movement?.reference, '30000000011');
+      expect(movement?.amount, 160000);
+    });
+
+    test(
+      'wrapped and overlapping notification views count each FT ID once',
+      () async {
+        now = DateTime.parse('2026-11-09T16:00:00+02:00');
+        final wallet = addWallet();
+        final showing = [
+          incomingBatch.first,
+          incomingBatch
+              .map((message) => message.replaceAll(' ', '\n'))
+              .join('\n\n'),
+          incomingBatch.last,
+        ];
+        final watcher = MessageWatcher(_ShowingMessages(showing), payments);
+
+        await watcher.check();
+        await watcher.check();
+        expect(ledger.balanceOf(wallet), 790000);
+        for (var i = 11; i <= 15; i++) {
+          expect(ledger.hasTransactionWithKey('message:300000000$i'), isTrue);
+        }
+        expect(ledger.integrityProblems(), isEmpty);
+      },
+    );
+
+    test(
+      'an incomplete message cannot borrow the next transfer\'s FT ID',
+      () async {
+        now = DateTime.parse('2026-11-09T16:00:00+02:00');
+        final wallet = addWallet();
+        final truncated = incomingBatch.first.split('FT Id:').first;
+        final watcher = MessageWatcher(
+          _ShowingMessages(['$truncated\n${incomingBatch[1]}']),
+          payments,
+        );
+
+        await watcher.check();
+        expect(ledger.balanceOf(wallet), 210000);
+        expect(ledger.hasTransactionWithKey('message:30000000011'), isFalse);
+        expect(ledger.hasTransactionWithKey('message:30000000012'), isTrue);
+        expect(
+          payments.receiveMessage(incomingBatch.first),
+          MessageResult.recorded,
+        );
+        expect(ledger.balanceOf(wallet), 370000);
+      },
+    );
+
+    test('FT ID deduplication survives restarting the database', () async {
+      now = DateTime.parse('2026-11-09T16:00:00+02:00');
+      final wallet = addWallet();
+      await MessageWatcher(
+        _ShowingMessages([incomingBatch.join('\n')]),
+        payments,
+      ).check();
+      database.reopen();
+      final reopenedLedger = Ledger(database.db, now: () => now);
+      final reopenedPayments = PaymentOrchestrator(
+        database.db,
+        reopenedLedger,
+        RailRegistry([UssdRail(_Dialer())]),
+        now: () => now,
+      );
+
+      await MessageWatcher(
+        _ShowingMessages(incomingBatch),
+        reopenedPayments,
+      ).check();
+      expect(reopenedLedger.balanceOf(wallet), 790000);
+      expect(
+        reopenedLedger.activities().where(
+          (item) => item.type == TransactionType.income,
+        ),
+        hasLength(5),
+      );
+    });
+
     test('adds to the wallet, with who sent it', () {
       final wallet = addWallet();
 
@@ -251,6 +384,27 @@ void main() {
   });
 
   group('from your bank to your MoMo', () {
+    test('grouped bank and wallet messages still make one transfer', () async {
+      final wallet = addWallet();
+      final bank = addBank();
+      final watcher = MessageWatcher(
+        _ShowingMessages(['${bankToMoMo()}\n${received()}']),
+        payments,
+      );
+
+      await watcher.check();
+      await watcher.check();
+      expect(ledger.balanceOf(bank), 189980);
+      expect(ledger.balanceOf(wallet), 60000);
+      expect(
+        ledger.activities().where(
+          (item) => item.type == TransactionType.transfer,
+        ),
+        hasLength(1),
+      );
+      expect(ledger.integrityProblems(), isEmpty);
+    });
+
     test('the bank\'s message, then M-Money\'s, make one transfer', () {
       final wallet = addWallet();
       final bank = addBank();

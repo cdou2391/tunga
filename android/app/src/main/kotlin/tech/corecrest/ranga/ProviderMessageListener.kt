@@ -44,6 +44,8 @@ class ProviderMessageListener : NotificationListenerService() {
             extras.getCharSequence(Notification.EXTRA_TEXT),
             extras.getCharSequence(Notification.EXTRA_BIG_TEXT),
         )
+        // Inbox-style notifications keep each SMS in a separate text line.
+        extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.let { texts.addAll(it) }
         // A conversation's messages are listed separately.
         @Suppress("DEPRECATION")
         extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.forEach { message ->
@@ -51,7 +53,10 @@ class ProviderMessageListener : NotificationListenerService() {
         }
         return texts
             .mapNotNull { it?.toString()?.trim() }
-            .filter { text -> prefixes.any { text.startsWith(it) } }
+            .filter { text ->
+                val plain = text.replace(Regex("\\s+"), " ")
+                prefixes.any { plain.startsWith(it) }
+            }
             .distinct()
     }
 

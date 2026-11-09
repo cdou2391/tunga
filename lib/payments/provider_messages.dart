@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'payment_orchestrator.dart';
+import 'rails/mtn_messages.dart';
 
 /// Providers' messages, as they show in the phone's notifications.
 abstract class ProviderMessages {
@@ -89,10 +90,12 @@ class MessageWatcher with WidgetsBindingObserver {
   }
 
   void _receive(String message) {
-    try {
-      payments.receiveMessage(message);
-    } on Exception {
-      // A message is only extra evidence. The person can still answer.
+    for (final part in providerMessageParts(message)) {
+      try {
+        payments.receiveMessage(part);
+      } on Exception {
+        // A message is only extra evidence. The person can still answer.
+      }
     }
   }
 }
