@@ -23,6 +23,11 @@ class MainActivity : FlutterFragmentActivity() {
             when (call.method) {
                 "isEnabled" -> result.success(ProviderMessageListener.isEnabled(this))
                 "active" -> result.success(ProviderMessageListener.active())
+                "activeNotices" -> result.success(ProviderMessageListener.activeNotices(this))
+                "acknowledgeNotice" -> {
+                    call.argument<String>("body")?.let { ServiceNoticeQueue.acknowledge(this, it) }
+                    result.success(null)
+                }
                 "openSettings" -> {
                     startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                     result.success(null)
@@ -31,6 +36,7 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
         ProviderMessageListener.onMessage = { messages.invokeMethod("message", it) }
+        ProviderMessageListener.onNotice = { messages.invokeMethod("notice", it) }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "tech.corecrest.ranga/ussd",
@@ -56,6 +62,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         ProviderMessageListener.onMessage = null
+        ProviderMessageListener.onNotice = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

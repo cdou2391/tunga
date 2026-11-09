@@ -150,9 +150,10 @@ class _ProfileScreenState extends State<ProfileScreen>
         builder: (context) => AlertDialog(
           title: const Text('Read MTN and BK messages?'),
           content: const Text(
-            'ranga will read MTN\'s and BK\'s messages about money from your '
-            'notifications, to confirm payments and update your balances. It '
-            'ignores everything else, and nothing leaves your phone.',
+            'ranga will read MTN\'s and BK\'s transaction messages, plus MoMo '
+            'service notices, from your notifications. This helps confirm '
+            'payments, update balances and show service announcements. Other '
+            'notifications are ignored, and nothing leaves your phone.',
           ),
           actions: [
             TextButton(
@@ -283,7 +284,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                             ),
                             title: const Text('Read MTN and BK messages'),
                             subtitle: Text(
-                              'Auto-record transactions',
+                              'Transactions and service notices',
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: RangaColors.secondaryText),
                             ),

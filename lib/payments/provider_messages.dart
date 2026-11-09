@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../notifications/service_notice_book.dart';
 import 'payment_orchestrator.dart';
 import 'rails/mtn_messages.dart';
 
@@ -21,9 +22,17 @@ abstract class ProviderMessages {
   Stream<String> get incoming;
 }
 
+/// Informational messages use a separate channel and never reach payments.
+abstract class ProviderServiceMessages {
+  Future<List<ServiceNoticeMessage>> activeNotices();
+  Stream<ServiceNoticeMessage> get incomingNotices;
+  Future<void> acknowledgeNotice(ServiceNoticeMessage notice);
+}
+
 /// The Android side only passes on what looks like a provider's message, from
 /// the phone's SMS app. Nothing else in any notification reaches Ranga.
-class AndroidProviderMessages implements ProviderMessages {
+class AndroidProviderMessages
+    implements ProviderMessages, ProviderServiceMessages {
   const AndroidProviderMessages();
 
   static const MethodChannel _channel = MethodChannel(
@@ -31,11 +40,19 @@ class AndroidProviderMessages implements ProviderMessages {
   );
 
   static final StreamController<String> _incoming =
-      StreamController<String>.broadcast(
-        onListen: () => _channel.setMethodCallHandler((call) async {
-          if (call.method == 'message') _incoming.add(call.arguments as String);
-        }),
-      );
+      StreamController<String>.broadcast(onListen: _listen);
+  static final _notices = StreamController<ServiceNoticeMessage>.broadcast(
+    onListen: _listen,
+  );
+
+  static void _listen() => _channel.setMethodCallHandler((call) async {
+    if (call.method == 'message' && call.arguments is String) {
+      _incoming.add(call.arguments as String);
+    } else if (call.method == 'notice') {
+      final notice = ServiceNoticeMessage.fromPlatform(call.arguments);
+      if (notice != null) _notices.add(notice);
+    }
+  });
 
   @override
   Future<bool> isEnabled() async =>
@@ -50,26 +67,52 @@ class AndroidProviderMessages implements ProviderMessages {
 
   @override
   Stream<String> get incoming => _incoming.stream;
+
+  @override
+  Future<List<ServiceNoticeMessage>> activeNotices() async =>
+      (await _channel.invokeListMethod<Object?>('activeNotices') ?? const [])
+          .map(ServiceNoticeMessage.fromPlatform)
+          .whereType<ServiceNoticeMessage>()
+          .toList();
+
+  @override
+  Stream<ServiceNoticeMessage> get incomingNotices => _notices.stream;
+
+  @override
+  Future<void> acknowledgeNotice(ServiceNoticeMessage notice) =>
+      _channel.invokeMethod<void>('acknowledgeNotice', {'body': notice.body});
 }
 
-/// Gives every provider's message to [payments]: as it arrives, and when the
-/// person comes back to Ranga, in case it arrived while Ranga wasn't running.
+/// Routes transactions to [payments] and service notices to their own inbox,
+/// both live and when the person returns to Ranga.
 class MessageWatcher with WidgetsBindingObserver {
-  MessageWatcher(this.messages, this.payments);
+  MessageWatcher(this.messages, this.payments, {this.serviceNotices});
 
   final ProviderMessages messages;
   final PaymentOrchestrator payments;
+  final ServiceNoticeBook? serviceNotices;
   StreamSubscription<String>? _subscription;
+  StreamSubscription<ServiceNoticeMessage>? _noticeSubscription;
+  bool _stopped = false;
 
   void start() {
+    _stopped = false;
     WidgetsBinding.instance.addObserver(this);
     _subscription = messages.incoming.listen(_receive, onError: (Object _) {});
+    if (messages case final ProviderServiceMessages source) {
+      _noticeSubscription = source.incomingNotices.listen(
+        _receiveNotice,
+        onError: (Object _) {},
+      );
+    }
     unawaited(check());
   }
 
   void stop() {
+    _stopped = true;
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_subscription?.cancel());
+    unawaited(_noticeSubscription?.cancel());
   }
 
   @override
@@ -80,22 +123,50 @@ class MessageWatcher with WidgetsBindingObserver {
   /// Without notification access there's nothing to read, and the person
   /// answers for themselves as usual.
   Future<void> check() async {
-    final List<String> showing;
     try {
-      showing = await messages.active();
+      final showing = await messages.active();
+      showing.forEach(_receive);
     } on Exception {
-      return;
+      // A failure reading transactions must not discard service notices.
     }
-    showing.forEach(_receive);
+    if (messages case final ProviderServiceMessages source) {
+      try {
+        final showing = await source.activeNotices();
+        for (final notice in showing) {
+          await _receiveNotice(notice);
+        }
+      } on Exception {
+        // Older Android builds may not have the service-notice channel yet.
+      }
+    }
   }
 
   void _receive(String message) {
+    if (_stopped) return;
     for (final part in providerMessageParts(message)) {
       try {
         payments.receiveMessage(part);
       } on Exception {
         // A message is only extra evidence. The person can still answer.
       }
+    }
+  }
+
+  Future<void> _receiveNotice(ServiceNoticeMessage notice) async {
+    final book = serviceNotices;
+    if (_stopped ||
+        book == null ||
+        notice.sender.trim().toLowerCase() != 'momo' ||
+        notice.body.trim().isEmpty) {
+      return;
+    }
+    try {
+      book.record(notice);
+      if (messages case final ProviderServiceMessages source) {
+        await source.acknowledgeNotice(notice);
+      }
+    } on Exception {
+      // A failed notice must not interfere with transaction capture.
     }
   }
 }

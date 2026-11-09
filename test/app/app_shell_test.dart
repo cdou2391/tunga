@@ -6,6 +6,8 @@ import 'package:ranga/app/home_screen.dart';
 import 'package:ranga/beneficiaries/beneficiary_types.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
+import 'package:ranga/notifications/service_notice_book.dart';
+import 'package:ranga/notifications/service_notices_screen.dart';
 import 'package:ranga/payments/payment_orchestrator.dart';
 import 'package:ranga/payments/payment_rail.dart';
 import 'package:ranga/theme/app_theme.dart';
@@ -641,11 +643,45 @@ void main() {
       await tester.pumpAndSettle();
       expect(selectedTab(tester), 0);
     }
-    final bell = tester.widget<IconButton>(
-      find.widgetWithIcon(IconButton, Icons.notifications_none),
-    );
-    expect(bell.onPressed, isNull);
   });
+
+  testWidgets(
+    'Home bell shows unread notices and opening one clears its badge',
+    (tester) async {
+      await pump(tester);
+      await tester.tap(find.byTooltip('Notifications'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ServiceNoticesScreen), findsOneWidget);
+      expect(find.text('No service notices yet'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      const message = 'MoMo services will be unavailable for maintenance.';
+      ledger.serviceNotices.record(
+        ServiceNoticeMessage(
+          sender: 'MoMo',
+          body: message,
+          receivedAt: DateTime.now(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(Badge), findsOneWidget);
+      await tester.tap(find.byTooltip('Notifications'));
+      await tester.pumpAndSettle();
+      expect(find.text('Unread'), findsOneWidget);
+      await tester.tap(find.text('MoMo'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SelectableText>(find.byType(SelectableText)).data,
+        message,
+      );
+      expect(ledger.serviceNotices.unreadCount, 0);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(Badge), findsNothing);
+    },
+  );
 
   testWidgets('Home\'s Airtime opens buying airtime', (tester) async {
     addWallet('MoMo');

@@ -7,6 +7,7 @@ import 'currency.dart';
 import 'package:uuid/uuid.dart';
 
 import '../beneficiaries/beneficiary_book.dart';
+import '../notifications/service_notice_book.dart';
 import 'ledger_types.dart';
 import 'reference.dart';
 
@@ -60,6 +61,12 @@ class Ledger {
   /// Published exchange rates, cached for reporting in one currency. They never
   /// change what's been posted.
   late final RateBook rates = RateBook(_db);
+
+  /// Provider announcements, separate from balances and financial activity.
+  late final ServiceNoticeBook serviceNotices = ServiceNoticeBook(
+    _db,
+    now: _now,
+  );
 
   /// The saved recipients. They aren't ledger accounts: a payment only copies
   /// their details.

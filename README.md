@@ -50,6 +50,12 @@ flutter test integration_test -d <device-id>
 
 The design behind these is in the [data model](docs/RANGA-DATA-MODEL.md).
 
+## MoMo service notices
+
+With notification access enabled, Ranga captures informational messages from the exact sender `MoMo` in the default SMS app. Home's notification bell shows an unread badge and opens the saved notices. Opening a notice marks it read; the inbox also offers **Mark all read**. The complete provider text is preserved, without interpreting maintenance windows or changing balances.
+
+Android keeps up to 100 pending notices in an Android Keystore-encrypted backlog while Flutter is closed. A notice is acknowledged only after it is saved in the SQLCipher database. Repeated deliveries preserve the original notice and its read state. Service notices never enter the financial message parser or ledger. This uses notification access, not SMS inbox/history access, and requires an APK containing the native capture support.
+
 ## Continuous integration
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) checks formatting, runs the analyzer, and runs the tests on every push to `main` and every pull request.

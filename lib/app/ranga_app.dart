@@ -90,6 +90,7 @@ class _RangaAppState extends State<RangaApp> {
     _appTheme.removeListener(_rebuildEverything);
     _watcher?.stop();
     _rates?.stop();
+    _ledger?.serviceNotices.dispose();
     super.dispose();
   }
 
@@ -140,7 +141,11 @@ class _RangaAppState extends State<RangaApp> {
             ledger,
             const RailRegistry([UssdRail(AndroidUssdDialer())]),
           );
-          _watcher ??= MessageWatcher(widget.messages, payments)..start();
+          _watcher ??= MessageWatcher(
+            widget.messages,
+            payments,
+            serviceNotices: ledger.serviceNotices,
+          )..start();
           if (widget.rateProvider case final provider?) {
             _rates ??= RateRefresher(ledger.rates, provider)..start();
           }

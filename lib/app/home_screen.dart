@@ -17,6 +17,7 @@ import '../beneficiaries/destination_picker.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../notifications/service_notices_screen.dart';
 import '../payments/payment_orchestrator.dart';
 import '../theme/ranga_theme.dart';
 import '../transactions/activity_labels.dart';
@@ -184,9 +185,16 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: RangaWordmark(height: 28),
         actions: [
-          const _HeaderButton(
-            icon: Icons.notifications_none,
-            tooltip: 'Notifications',
+          ListenableBuilder(
+            listenable: widget.ledger.serviceNotices,
+            builder: (context, _) => _HeaderButton(
+              icon: Icons.notifications_none,
+              tooltip: 'Notifications',
+              unreadCount: widget.ledger.serviceNotices.unreadCount,
+              onPressed: () => _push(
+                ServiceNoticesScreen(notices: widget.ledger.serviceNotices),
+              ),
+            ),
           ),
           const SizedBox(width: RangaSpacing.base),
           _HeaderButton(
@@ -320,18 +328,25 @@ class _HeaderButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     this.onPressed,
+    this.unreadCount = 0,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
+  final int unreadCount;
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
       onPressed: onPressed,
       tooltip: tooltip,
-      icon: Icon(icon),
+      icon: unreadCount == 0
+          ? Icon(icon)
+          : Semantics(
+              label: '$unreadCount unread service notices',
+              child: Badge.count(count: unreadCount, child: Icon(icon)),
+            ),
       style: IconButton.styleFrom(
         backgroundColor: RangaColors.iconTint,
         foregroundColor: RangaColors.text,
