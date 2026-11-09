@@ -1,0 +1,124 @@
+import 'package:flutter/material.dart';
+
+import '../theme/ranga_theme.dart';
+
+/// A short introduction to what Ranga does and how it keeps records.
+class AboutScreen extends StatelessWidget {
+  const AboutScreen({super.key, this.version});
+
+  final String? version;
+
+  static const _features = [
+    'Start MTN MoMo transfers, merchant payments and airtime purchases.',
+    'Track bank accounts, mobile money, cash and other balances in multiple currencies.',
+    'Record income and spending, and transfer money between your own accounts.',
+    'Review transaction history, payment details and net worth.',
+    'Save beneficiaries for quicker payments.',
+  ];
+
+  static const _sections = [
+    (
+      'Clear records',
+      'Find your transactions and payment details in Activities. With notification '
+          'access enabled, Ranga uses MTN MoMo and Bank of Kigali messages to help '
+          'confirm payments and update your balances.',
+    ),
+    (
+      'Privacy on your phone',
+      'Your financial records stay encrypted on your phone. Turn on fingerprint '
+          'access in Profile to protect access to Ranga.',
+    ),
+    (
+      'Need a hand?',
+      'For a payment problem, check its details in Activities and contact your '
+          'mobile money provider or bank.',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    Widget heading(String title) => Semantics(
+      header: true,
+      child: Text(
+        title,
+        style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+      ),
+    );
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          'About Ranga',
+          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ),
+      body: SafeArea(
+        child: DefaultTextStyle.merge(
+          style: text.bodyLarge?.copyWith(height: 1.5),
+          child: ListView(
+            padding: const EdgeInsets.all(RangaSpacing.screen),
+            children: [
+              Text('Ranga', style: text.headlineLarge),
+              if (version != null) ...[
+                const SizedBox(height: RangaSpacing.fine),
+                Text(
+                  'Version $version',
+                  style: text.bodySmall?.copyWith(
+                    color: RangaColors.secondaryText,
+                  ),
+                ),
+              ],
+              const SizedBox(height: RangaSpacing.screen),
+              const Text(
+                'Ranga brings everyday payments and your financial records '
+                'together in one place. Send money, pay merchants, buy airtime, '
+                'and keep a clear view of your accounts and transactions — '
+                'built for everyday use in Rwanda.',
+              ),
+              const SizedBox(height: RangaSpacing.screen * 2),
+              heading('What you can do'),
+              const SizedBox(height: RangaSpacing.screen),
+              for (final feature in _features)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const ExcludeSemantics(child: Text('•')),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(feature)),
+                    ],
+                  ),
+                ),
+              for (final (title, body) in _sections) ...[
+                const SizedBox(height: RangaSpacing.screen * 2),
+                heading(title),
+                const SizedBox(height: RangaSpacing.screen),
+                Text(body),
+              ],
+              const SizedBox(height: RangaSpacing.screen * 2),
+              Text(
+                'Built for Rwanda.',
+                style: text.bodyMedium?.copyWith(
+                  color: RangaColors.secondaryText,
+                ),
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: () => showLicensePage(
+                    context: context,
+                    applicationName: 'ranga',
+                    applicationVersion: version,
+                  ),
+                  child: const Text('Open-source licences'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

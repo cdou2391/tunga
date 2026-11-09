@@ -9,6 +9,7 @@ import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/person_avatar.dart';
+import 'about_screen.dart';
 import 'user_profile.dart';
 
 /// Who's using the app, and how the app behaves for them.
@@ -194,10 +195,8 @@ class _ProfileScreenState extends State<ProfileScreen>
     if (mounted) setState(() => _isChanging = false);
   }
 
-  void _showAbout() => showAboutDialog(
-    context: context,
-    applicationName: 'ranga',
-    applicationVersion: _version,
+  void _showAbout() => Navigator.of(context).push<void>(
+    MaterialPageRoute(builder: (_) => AboutScreen(version: _version)),
   );
 
   @override

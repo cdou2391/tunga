@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/fx/reporting_currency.dart';
 import 'package:ranga/payments/provider_messages.dart';
+import 'package:ranga/profile/about_screen.dart';
 import 'package:ranga/profile/profile_screen.dart';
 import 'package:ranga/profile/user_profile.dart';
 import 'package:ranga/theme/app_theme.dart';
@@ -45,17 +46,18 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildRangaTheme(),
-        home: MediaQuery.withClampedTextScaling(
+        builder: (context, child) => MediaQuery.withClampedTextScaling(
           minScaleFactor: textScale,
           maxScaleFactor: textScale,
-          child: ProfileScreen(
-            appLock: unlockedAppLock(),
-            appTheme: AppTheme(store: FakeAppThemeStore()),
-            messages: _NoMessages(),
-            profileStore: store,
-            readVersion: readVersion,
-            reportingCurrency: reporting,
-          ),
+          child: child!,
+        ),
+        home: ProfileScreen(
+          appLock: unlockedAppLock(),
+          appTheme: AppTheme(store: FakeAppThemeStore()),
+          messages: _NoMessages(),
+          profileStore: store,
+          readVersion: readVersion,
+          reportingCurrency: reporting,
         ),
       ),
     );
@@ -89,14 +91,12 @@ void main() {
     await tester.ensureVisible(find.text('About Ranga'));
     await tester.tap(find.text('About Ranga'));
     await tester.pumpAndSettle();
-    expect(find.byType(AboutDialog), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(AboutDialog),
-        matching: find.text('1.2.3'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.byType(AboutScreen), findsOneWidget);
+    expect(find.text('Version 1.2.3'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutScreen), findsNothing);
+    expect(find.text('Profile'), findsOneWidget);
   });
 
   testWidgets('a problem finding the version keeps About available', (
@@ -107,6 +107,11 @@ void main() {
 
     expect(find.text('About Ranga'), findsOneWidget);
     expect(find.text('ranga'), findsNothing);
+    expect(find.textContaining('Version'), findsNothing);
+    await tester.ensureVisible(find.text('About Ranga'));
+    await tester.tap(find.text('About Ranga'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutScreen), findsOneWidget);
     expect(find.textContaining('Version'), findsNothing);
   });
 
@@ -233,6 +238,19 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('ranga'), findsNothing);
       expect(find.widgetWithText(ListTile, 'Version 1.2.3'), findsOneWidget);
+      await tester.tap(find.text('About Ranga'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AboutScreen), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Open-source licences'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Open-source licences'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LicensePage), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   }
 }
