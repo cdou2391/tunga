@@ -94,7 +94,10 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               child: Row(
                 children: [
-                  Icon(categoryIcon(category.id), color: RangaColors.primary),
+                  Icon(
+                    categoryIcon(category.id, iconKey: category.iconKey),
+                    color: RangaColors.primary,
+                  ),
                   const SizedBox(width: 12),
                   Flexible(child: Text(category.name)),
                 ],

@@ -5,6 +5,7 @@ import '../accounts/account_labels.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../categories/category_icons.dart';
+import '../categories/category_keys.dart';
 import '../fx/exchange_rate.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
@@ -172,6 +173,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   Widget build(BuildContext context) {
     const gap = SizedBox(height: RangaSpacing.screen);
     final categories = widget.ledger.categories(_kind.categoryKind);
+    if (_categoryId != null && !categories.any((c) => c.id == _categoryId)) {
+      _categoryId = null;
+    }
     return MenuBackGuard(
       menus: [_accountMenu, _categoryMenu, _originalMenu],
       child: Scaffold(
@@ -259,14 +263,19 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   key: ValueKey(_kind),
                   label: 'Category',
                   menuController: _categoryMenu,
-                  value: _categoryId ?? categories.last.id,
+                  value: categories.any((c) => c.id == _categoryId)
+                      ? _categoryId
+                      : uncategorizedCategoryId(_kind == _Kind.income),
                   entries: {
                     for (final category in categories)
                       category.id: category.name,
                   },
                   icons: {
                     for (final category in categories)
-                      category.id: categoryIcon(category.id),
+                      category.id: categoryIcon(
+                        category.id,
+                        iconKey: category.iconKey,
+                      ),
                   },
                   onSelected: (value) => setState(() => _categoryId = value),
                 ),

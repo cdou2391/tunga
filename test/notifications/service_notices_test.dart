@@ -175,7 +175,10 @@ void main() {
       final current = Ledger(upgraded);
       expect(current.balanceOf(wallet), 12345);
       expect(current.serviceNotices.all(), isEmpty);
-      expect(File(migrationBackupPath(path, 8)).existsSync(), isTrue);
+      expect(
+        File(migrationBackupPath(path, appMigrations.length)).existsSync(),
+        isTrue,
+      );
       expect(current.integrityProblems(), isEmpty);
     } finally {
       upgraded.close();

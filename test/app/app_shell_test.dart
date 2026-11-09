@@ -731,13 +731,13 @@ void main() {
     expect(find.text('Fingerprint'), findsOneWidget);
   });
 
-  testWidgets('More opens Accounts and marks the rest unavailable', (
+  testWidgets('More opens Accounts and marks data export unavailable', (
     tester,
   ) async {
     await pump(tester);
     await openTab(tester, 'More');
 
-    for (final label in ['Categories', 'Data export']) {
+    for (final label in ['Data export']) {
       final row = tester.widget<ListTile>(
         find.ancestor(of: find.text(label), matching: find.byType(ListTile)),
       );
@@ -748,6 +748,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Add your first account'), findsOneWidget);
+    expect(find.byType(RangaNavBar), findsNothing);
+  });
+
+  testWidgets('More opens category management', (tester) async {
+    await pump(tester);
+    await openTab(tester, 'More');
+    await tester.tap(find.text('Categories'));
+    await tester.pumpAndSettle();
+    expect(find.text('Expense categories'), findsOneWidget);
+    expect(find.text('Add category'), findsOneWidget);
+    await tester.tap(find.text('Income'));
+    await tester.pumpAndSettle();
+    expect(find.text('Salary'), findsOneWidget);
     expect(find.byType(RangaNavBar), findsNothing);
   });
 

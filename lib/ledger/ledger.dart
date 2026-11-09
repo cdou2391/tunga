@@ -2,6 +2,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../fx/exchange_rate.dart';
 import '../fx/rate_book.dart';
+import '../categories/category_keys.dart';
 import 'currency.dart';
 
 import 'package:uuid/uuid.dart';
@@ -343,6 +344,7 @@ class Ledger {
       SELECT t.*,
              ${category.replaceFirst('%s', 'ca.name')} AS category_name,
              ${category.replaceFirst('%s', 'cc.id')} AS category_id,
+             ${category.replaceFirst('%s', 'cc.icon_key')} AS category_icon_key,
              (SELECT COALESCE(SUM(re.amount_minor), 0)
               FROM ledger_entries re
               JOIN transactions r ON r.id = re.transaction_id
@@ -411,26 +413,56 @@ class Ledger {
   }
 
   /// Active categories of one kind, with Uncategorized last.
-  List<LedgerCategory> categories(LedgerAccountKind kind) {
+  List<LedgerCategory> categories(
+    LedgerAccountKind kind, {
+    bool includeArchived = false,
+  }) {
     final rows = _db.select(
       '''
-      SELECT c.id, a.name
+      SELECT c.id, a.name, a.kind, a.system_key, c.icon_key, c.archived_at
       FROM categories c
       JOIN ledger_accounts a ON a.id = c.ledger_account_id
-      WHERE a.kind = ? AND c.archived_at IS NULL AND a.id <> ?
+      WHERE a.kind = ? AND (? OR c.archived_at IS NULL) AND a.id <> ?
       ORDER BY a.system_key IS NOT NULL, a.name
       ''',
-      [kind.wire, _fees],
+      [kind.wire, includeArchived ? 1 : 0, _fees],
     );
-    return [
-      for (final row in rows)
-        LedgerCategory(
-          id: row['id'] as String,
-          name: row['name'] as String,
-          kind: kind,
-        ),
-    ];
+    return [for (final row in rows) _categoryFrom(row)];
   }
+
+  /// Reads a category even when archived, so history can still display it.
+  LedgerCategory category(String id) {
+    final rows = _db.select(
+      '''
+      SELECT c.id, a.name, a.kind, a.system_key, c.icon_key, c.archived_at
+      FROM categories c JOIN ledger_accounts a ON a.id = c.ledger_account_id
+      WHERE c.id = ?
+    ''',
+      [id],
+    );
+    if (rows.isEmpty) {
+      throw const LedgerException(
+        LedgerErrorCode.categoryNotFound,
+        'This category no longer exists.',
+      );
+    }
+    return _categoryFrom(rows.single);
+  }
+
+  LedgerCategory _categoryFrom(Row row) => LedgerCategory(
+    id: row['id'] as String,
+    name: row['name'] as String,
+    kind: LedgerAccountKind.fromWire(row['kind'] as String),
+    iconKey: row['icon_key'] as String,
+    archivedAt: row['archived_at'] == null
+        ? null
+        : DateTime.parse(row['archived_at'] as String),
+    isProtected: row['system_key'] != null,
+  );
+
+  /// Validates a new selection. Already-saved payments retain their category.
+  void validatePaymentCategory(String? id) =>
+      _categoryAccount(id, LedgerAccountKind.expense, _uncategorizedExpense);
 
   Map<String, List<ActivityLine>> _linesFor(List<String> transactionIds) {
     final lines = <String, List<ActivityLine>>{};
@@ -481,6 +513,7 @@ class Ledger {
       counterpartyIdentifier: row['counterparty_identifier'] as String?,
       categoryId: row['category_id'] as String?,
       categoryName: row['category_name'] as String?,
+      categoryIconKey: row['category_icon_key'] as String?,
       reversesTransactionId: row['reverses_transaction_id'] as String?,
       relatedTransactionId: row['related_transaction_id'] as String?,
       conversion: _conversionFrom(row),
@@ -694,6 +727,7 @@ class Ledger {
   String createCategory({
     required String name,
     required LedgerAccountKind kind,
+    String iconKey = 'category',
   }) {
     if (kind != LedgerAccountKind.income && kind != LedgerAccountKind.expense) {
       throw const LedgerException(
@@ -705,18 +739,112 @@ class Ledger {
     final accountId = _newId();
     final at = _timestamp();
     _inTransaction(() {
+      final cleanName = _categoryName(name, kind);
+      _requireCategoryIcon(iconKey);
       _db.execute(
         'INSERT INTO ledger_accounts (id, kind, name, created_at) '
         'VALUES (?, ?, ?, ?)',
-        [accountId, kind.wire, name, at],
+        [accountId, kind.wire, cleanName, at],
       );
       _db.execute(
-        'INSERT INTO categories (id, ledger_account_id, updated_at) '
-        'VALUES (?, ?, ?)',
-        [id, accountId, at],
+        'INSERT INTO categories (id, ledger_account_id, updated_at, icon_key) '
+        'VALUES (?, ?, ?, ?)',
+        [id, accountId, at, iconKey],
       );
+      _audit('category', id, 'name', null, cleanName, at);
+      _audit('category', id, 'icon_key', null, iconKey, at);
     });
     return id;
+  }
+
+  void updateCategory({
+    required String categoryId,
+    required String name,
+    required String iconKey,
+  }) => _inTransaction(() {
+    final current = category(categoryId);
+    _requireEditableCategory(current);
+    final cleanName = _categoryName(name, current.kind, except: categoryId);
+    _requireCategoryIcon(iconKey);
+    final at = _timestamp();
+    if (current.name != cleanName) {
+      _db.execute(
+        'UPDATE ledger_accounts SET name = ? WHERE id = '
+        '(SELECT ledger_account_id FROM categories WHERE id = ?)',
+        [cleanName, categoryId],
+      );
+      _audit('category', categoryId, 'name', current.name, cleanName, at);
+    }
+    if (current.iconKey != iconKey) {
+      _audit('category', categoryId, 'icon_key', current.iconKey, iconKey, at);
+    }
+    _db.execute(
+      'UPDATE categories SET icon_key = ?, updated_at = ? WHERE id = ?',
+      [iconKey, at, categoryId],
+    );
+  });
+
+  void archiveCategory(String id) => _setCategoryArchived(id, true);
+  void restoreCategory(String id) => _setCategoryArchived(id, false);
+
+  void _setCategoryArchived(String id, bool archived) => _inTransaction(() {
+    final current = category(id);
+    _requireEditableCategory(current);
+    if (current.isArchived == archived) return;
+    if (!archived) _categoryName(current.name, current.kind, except: id);
+    final at = _timestamp();
+    final value = archived ? at : null;
+    _db.execute(
+      'UPDATE categories SET archived_at = ?, updated_at = ? WHERE id = ?',
+      [value, at, id],
+    );
+    _audit(
+      'category',
+      id,
+      'archived_at',
+      current.archivedAt?.toUtc().toIso8601String(),
+      value,
+      at,
+    );
+  });
+
+  void _requireEditableCategory(LedgerCategory category) {
+    if (category.isProtected) {
+      throw const LedgerException(
+        LedgerErrorCode.protectedCategory,
+        'This built-in fallback category cannot be changed.',
+      );
+    }
+  }
+
+  void _requireCategoryIcon(String key) {
+    if (!categoryIconKeys.contains(key)) {
+      throw const LedgerException(
+        LedgerErrorCode.invalidCategoryIcon,
+        'Choose an icon from the collection.',
+      );
+    }
+  }
+
+  String _categoryName(String name, LedgerAccountKind kind, {String? except}) {
+    final clean = name.trim();
+    if (clean.isEmpty) {
+      throw const LedgerException(
+        LedgerErrorCode.invalidName,
+        'A category needs a name.',
+      );
+    }
+    // Check archived categories too: restoring must never create ambiguity.
+    if (categories(kind, includeArchived: true).any(
+      (c) =>
+          c.id != except && c.name.trim().toLowerCase() == clean.toLowerCase(),
+    )) {
+      throw const LedgerException(
+        LedgerErrorCode.duplicateCategoryName,
+        'A category with this name already exists, including archived categories.',
+      );
+    }
+    return clean;
   }
 
   // ----------------------------------------------------------------- Posting
@@ -912,6 +1040,7 @@ class Ledger {
         categoryId,
         LedgerAccountKind.expense,
         _uncategorizedExpense,
+        allowArchived: true,
       );
     } else {
       if (_trackedRow(destinationAccountId)['currency'] != currency) {
@@ -1855,8 +1984,9 @@ class Ledger {
   String _categoryAccount(
     String? categoryId,
     LedgerAccountKind kind,
-    String fallback,
-  ) {
+    String fallback, {
+    bool allowArchived = false,
+  }) {
     if (categoryId == null) return fallback;
     final rows = _db.select(
       '''
@@ -1874,7 +2004,7 @@ class Ledger {
       );
     }
     final row = rows.first;
-    if (row['archived_at'] != null) {
+    if (row['archived_at'] != null && !allowArchived) {
       throw const LedgerException(
         LedgerErrorCode.categoryArchived,
         'An archived category can\'t be used.',

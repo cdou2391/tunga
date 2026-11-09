@@ -101,6 +101,9 @@ enum LedgerErrorCode {
   categoryNotFound,
   categoryArchived,
   categoryKindMismatch,
+  duplicateCategoryName,
+  protectedCategory,
+  invalidCategoryIcon,
   transactionNotFound,
   cannotReverse,
   reversalExceedsOriginal,
@@ -203,11 +206,18 @@ class LedgerCategory {
     required this.id,
     required this.name,
     required this.kind,
+    this.iconKey = 'category',
+    this.archivedAt,
+    this.isProtected = false,
   });
 
   final String id;
   final String name;
   final LedgerAccountKind kind;
+  final String iconKey;
+  final DateTime? archivedAt;
+  final bool isProtected;
+  bool get isArchived => archivedAt != null;
 }
 
 /// A posted transaction's effect on one tracked account.
@@ -247,6 +257,7 @@ class ActivityItem {
     this.counterpartyIdentifier,
     this.categoryId,
     this.categoryName,
+    this.categoryIconKey,
     this.reversesTransactionId,
     this.relatedTransactionId,
     this.conversion,
@@ -277,6 +288,7 @@ class ActivityItem {
   final String? counterpartyIdentifier;
   final String? categoryId;
   final String? categoryName;
+  final String? categoryIconKey;
   final String? reversesTransactionId;
   final String? relatedTransactionId;
 

@@ -140,6 +140,7 @@ void main() {
     String? source,
     int amount = 5000,
     int? fee,
+    String? categoryId,
     String? destinationAccountId,
   }) => PaymentRequest(
     sourceAccountId: source ?? wallet,
@@ -148,6 +149,7 @@ void main() {
     recipientName: 'Annette',
     amountMinor: amount,
     knownFeeMinor: fee,
+    categoryId: categoryId,
     destinationAccountId: destinationAccountId,
   );
 
@@ -185,6 +187,20 @@ void main() {
   );
 
   group('creating', () {
+    test('new payments reject archived or wrong-kind categories', () {
+      ledger.archiveCategory('category:food');
+      for (final id in ['category:food', 'category:salary', 'missing']) {
+        expect(
+          () => payments.preview(request(categoryId: id)),
+          throwsA(isA<PaymentException>()),
+        );
+        expect(
+          () => create(from: request(categoryId: id)),
+          throwsA(isA<PaymentException>()),
+        );
+      }
+      expect(db().select('SELECT * FROM payment_intents'), isEmpty);
+    });
     test('saves a payment with a reference, and posts nothing', () {
       final intent = create();
 
@@ -451,6 +467,43 @@ void main() {
 
       expect(transactionsFor(intent.id), 1);
     });
+
+    for (final byMessage in [false, true]) {
+      test(
+        'saved payment keeps archived category, byMessage=$byMessage',
+        () async {
+          final intent = create(from: request(categoryId: 'category:food'));
+          await payments.send(intent.id);
+          ledger.updateCategory(
+            categoryId: 'category:food',
+            name: 'Meals',
+            iconKey: 'food',
+          );
+          ledger.archiveCategory('category:food');
+          if (byMessage) {
+            handoff.message = RailMessage(
+              state: ProviderState.completed,
+              amountMinor: 5000,
+              destinationIdentifier: '250788123456',
+              occurredAt: now,
+              providerReference: 'archived-category',
+            );
+            expect(payments.receiveMessage('MTN paid'), MessageResult.applied);
+            expect(
+              payments.receiveMessage('MTN paid'),
+              MessageResult.duplicate,
+            );
+          } else {
+            payments.reportCompleted(intent.id);
+          }
+          final item = ledger.activityItem(posted(intent.id).id);
+          expect(item.categoryId, 'category:food');
+          expect(item.categoryName, 'Meals');
+          expect(ledger.balanceOf(wallet), 95000);
+          expect(transactionsFor(intent.id), 1);
+        },
+      );
+    }
 
     for (final byMessage in [false, true]) {
       test(

@@ -16,7 +16,10 @@ String? _clean(String? value) {
 IconData itemIcon(ActivityItem item) => switch (item.type) {
   TransactionType.income ||
   TransactionType.expense ||
-  TransactionType.payment => categoryIcon(item.categoryId),
+  TransactionType.payment => categoryIcon(
+    item.categoryId,
+    iconKey: item.categoryIconKey,
+  ),
   _ => item.type.icon,
 };
 

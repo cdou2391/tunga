@@ -148,6 +148,38 @@ void main() {
       expect(ledger.balanceOf(wallet), 180000);
     });
 
+    testWidgets('custom icons appear and an archived draft selection resets', (
+      tester,
+    ) async {
+      final id = ledger.createCategory(
+        name: 'Trips',
+        kind: LedgerAccountKind.expense,
+        iconKey: 'travel',
+      );
+      await pump(tester, screen());
+      await choose(tester, 'Category', 'Trips');
+      final categoryField = tester.widget<RangaDropdownField<String>>(
+        dropdown('Category'),
+      );
+      expect(categoryField.icons![id], Icons.flight_outlined);
+      ledger.archiveCategory(id);
+      await pump(tester, screen());
+      final refreshed = tester.widget<RangaDropdownField<String>>(
+        dropdown('Category'),
+      );
+      expect(refreshed.entries.containsKey(id), isFalse);
+      expect(refreshed.value, 'category:uncategorized_expense');
+      await tester.enterText(field('Amount'), '5000');
+      await tester.enterText(field('Paid to'), 'Moto');
+      await tapButton(tester, 'Save transaction');
+      expect(
+        ledger.activities(types: {TransactionType.payment}).single.categoryId,
+        'category:uncategorized_expense',
+      );
+      expect(ledger.balanceOf(wallet), 95000);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('switching kind offers the right categories', (tester) async {
       await pump(tester, screen());
 

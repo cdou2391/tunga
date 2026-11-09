@@ -1,3 +1,4 @@
+import '../categories/category_keys.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import 'rails/mtn_messages.dart';
@@ -85,7 +86,7 @@ class MessageCapture {
 
   String? _airtimeCategory() => _ledger
       .categories(LedgerAccountKind.expense)
-      .where((category) => category.name == 'Airtime and internet')
+      .where((category) => category.id == airtimeCategoryId)
       .firstOrNull
       ?.id;
 

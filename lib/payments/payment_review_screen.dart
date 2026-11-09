@@ -75,9 +75,10 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
 
   String _categoryName() {
     final id = widget.request.categoryId;
-    final categories = widget.ledger.categories(LedgerAccountKind.expense);
-    if (id == null) return categories.last.name;
-    return categories.firstWhere((category) => category.id == id).name;
+    final category = widget.ledger.category(
+      id ?? 'category:uncategorized_expense',
+    );
+    return category.isArchived ? '${category.name} (archived)' : category.name;
   }
 
   @override
@@ -215,7 +216,14 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
             _ValueRow(
               label: 'Category',
               value: _categoryName(),
-              icon: categoryIcon(request.categoryId),
+              icon: categoryIcon(
+                request.categoryId,
+                iconKey: widget.ledger
+                    .category(
+                      request.categoryId ?? 'category:uncategorized_expense',
+                    )
+                    .iconKey,
+              ),
             ),
             const SizedBox(height: RangaSpacing.base + 4),
             Row(

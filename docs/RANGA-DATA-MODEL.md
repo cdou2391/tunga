@@ -105,6 +105,7 @@ CREATE TABLE tracked_accounts (
 CREATE TABLE categories (
   id                TEXT NOT NULL PRIMARY KEY,
   ledger_account_id TEXT NOT NULL UNIQUE REFERENCES ledger_accounts(id),
+  icon_key          TEXT NOT NULL DEFAULT 'category',  -- added by schema v9
   archived_at       TEXT,
   updated_at        TEXT NOT NULL
 ) STRICT;

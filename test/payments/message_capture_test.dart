@@ -645,6 +645,29 @@ void main() {
       expect(item.evidence, TransactionEvidence.confirmedByMessage);
     });
 
+    test('renaming airtime retains automatic categorisation', () {
+      addWallet();
+      ledger.updateCategory(
+        categoryId: 'category:airtime',
+        name: 'Connectivity',
+        iconKey: 'airtime',
+      );
+      expect(payments.receiveMessage(bought), MessageResult.recorded);
+      expect(ledger.activities().first.categoryId, 'category:airtime');
+      expect(ledger.activities().first.categoryName, 'Connectivity');
+    });
+
+    test('archived airtime falls back to Uncategorized without losing SMS', () {
+      final wallet = addWallet();
+      ledger.archiveCategory('category:airtime');
+      expect(payments.receiveMessage(bought), MessageResult.recorded);
+      expect(
+        ledger.activities().first.categoryId,
+        'category:uncategorized_expense',
+      );
+      expect(ledger.balanceOf(wallet), 49000);
+    });
+
     test('reading it again doesn\'t count it twice', () {
       final wallet = addWallet();
 

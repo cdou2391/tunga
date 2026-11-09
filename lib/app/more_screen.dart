@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../accounts/accounts_screen.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
+import '../categories/categories_screen.dart';
 import '../fx/reporting_currency.dart';
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
@@ -65,6 +66,20 @@ class MoreScreen extends StatelessWidget {
                   const Divider(),
                   ListTile(
                     leading: Icon(
+                      Icons.category_outlined,
+                      color: RangaColors.primary,
+                    ),
+                    title: const Text('Categories'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => CategoriesScreen(ledger: ledger),
+                      ),
+                    ),
+                  ),
+                  const Divider(),
+                  ListTile(
+                    leading: Icon(
                       Icons.people_outline,
                       color: RangaColors.primary,
                     ),
@@ -113,8 +128,6 @@ class MoreScreen extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
-                  _UnavailableRow(Icons.category_outlined, 'Categories'),
-                  Divider(),
                   _UnavailableRow(Icons.file_upload_outlined, 'Data export'),
                 ],
               ),

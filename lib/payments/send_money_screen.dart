@@ -5,6 +5,7 @@ import '../accounts/account_labels.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../categories/category_icons.dart';
+import '../categories/category_keys.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
@@ -27,7 +28,6 @@ const List<int> _suggestedAmounts = [5000, 10000, 25000, 50000];
 const int _numberLength = 10;
 const int _merchantCodeLength = 30;
 const List<int> _airtimeAmounts = [500, 1000, 2000, 5000];
-const String _airtimeCategory = 'Airtime and internet';
 const int _maxAmountDigits = 9;
 
 /// What the keypad is typing into.
@@ -160,7 +160,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     if (isAirtime && _categoryId == null) {
       _categoryId = widget.ledger
           .categories(LedgerAccountKind.expense)
-          .where((category) => category.name == _airtimeCategory)
+          .where((category) => category.id == airtimeCategoryId)
           .firstOrNull
           ?.id;
     }
@@ -591,6 +591,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     final source = _source;
     final canPay = source.fundingProvider != null;
     final categories = widget.ledger.categories(LedgerAccountKind.expense);
+    if (_categoryId != null && !categories.any((c) => c.id == _categoryId)) {
+      _categoryId = null;
+    }
     const gap = SizedBox(height: RangaSpacing.base);
     // Everything but the choice of account, when that account can't pay yet.
     Widget blockable(Widget child) => canPay
@@ -740,7 +743,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                         _CategoryPills(
                           // With none chosen, it's recorded as uncategorized.
                           categories: categories
-                              .where((c) => c.id != categories.last.id)
+                              .where(
+                                (c) => c.id != 'category:uncategorized_expense',
+                              )
                               .toList(),
                           selectedId: _categoryId,
                           onChanged: (id) => setState(() => _categoryId = id),
@@ -1547,7 +1552,7 @@ class _CategoryPillsState extends State<_CategoryPills> {
             for (final category in shown)
               _Pill(
                 label: category.name,
-                icon: categoryIcon(category.id),
+                icon: categoryIcon(category.id, iconKey: category.iconKey),
                 isSelected: category.id == widget.selectedId,
                 onTap: () => widget.onChanged(
                   category.id == widget.selectedId ? null : category.id,

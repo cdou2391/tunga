@@ -1,21 +1,31 @@
 import 'package:flutter/material.dart';
 
-/// Presentation for the built-in categories. IDs keep icons stable if names
-/// change; custom categories use the generic fallback.
-IconData categoryIcon(String? categoryId) => switch (categoryId) {
-  'category:food' => Icons.restaurant_outlined,
-  'category:housing' => Icons.home_outlined,
-  'category:transport' => Icons.directions_car_outlined,
-  'category:utilities' => Icons.lightbulb_outline,
-  'category:airtime' => Icons.wifi_outlined,
-  'category:health' => Icons.medical_services_outlined,
-  'category:education' => Icons.school_outlined,
-  'category:family' => Icons.family_restroom_outlined,
-  'category:shopping' => Icons.shopping_bag_outlined,
-  'category:entertainment' => Icons.movie_outlined,
-  'category:salary' => Icons.payments_outlined,
-  'category:business' => Icons.storefront_outlined,
-  'category:gift_received' => Icons.card_giftcard_outlined,
-  'category:fees' => Icons.receipt_long_outlined,
-  _ => Icons.category_outlined,
+import 'category_keys.dart';
+
+/// A fixed collection uses named keys rather than platform icon code points.
+const categoryIcons = <String, (String, IconData)>{
+  'category': ('General', Icons.category_outlined),
+  'food': ('Food', Icons.restaurant_outlined),
+  'housing': ('Home', Icons.home_outlined),
+  'transport': ('Transport', Icons.directions_car_outlined),
+  'utilities': ('Utilities', Icons.lightbulb_outline),
+  'airtime': ('Internet', Icons.wifi_outlined),
+  'health': ('Health', Icons.medical_services_outlined),
+  'education': ('Education', Icons.school_outlined),
+  'family': ('Family', Icons.family_restroom_outlined),
+  'shopping': ('Shopping', Icons.shopping_bag_outlined),
+  'entertainment': ('Entertainment', Icons.movie_outlined),
+  'salary': ('Income', Icons.payments_outlined),
+  'business': ('Business', Icons.storefront_outlined),
+  'gift': ('Gift', Icons.card_giftcard_outlined),
+  'fees': ('Receipt', Icons.receipt_long_outlined),
+  'travel': ('Travel', Icons.flight_outlined),
+  'fitness': ('Fitness', Icons.fitness_center_outlined),
+  'pets': ('Pets', Icons.pets_outlined),
+  'savings': ('Savings', Icons.savings_outlined),
 };
+
+IconData categoryIcon(String? categoryId, {String? iconKey}) =>
+    (categoryIcons[iconKey ?? defaultCategoryIconKey(categoryId)] ??
+            categoryIcons['category']!)
+        .$2;

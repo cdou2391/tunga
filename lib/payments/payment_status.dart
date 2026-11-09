@@ -95,6 +95,7 @@ enum StatusEvidence {
 }
 
 enum PaymentErrorCode {
+  invalidCategory,
   notFound,
   invalidAmount,
   sourceNotEligible,

@@ -1201,6 +1201,29 @@ void main() {
         'Transport',
       );
     });
+
+    testWidgets(
+      'review shows custom icons and rejects a newly archived category',
+      (tester) async {
+        final id = ledger.createCategory(
+          name: 'Trips',
+          kind: LedgerAccountKind.expense,
+          iconKey: 'travel',
+        );
+        await pump(tester);
+        await chooseCategory(tester, 'Trips');
+        await fillIn(tester);
+        expect(find.byIcon(Icons.flight_outlined), findsOneWidget);
+        ledger.archiveCategory(id);
+        await tapButton(tester, 'Confirm & continue');
+        expect(find.text('Trips (archived)'), findsOneWidget);
+        expect(find.textContaining('archived category'), findsOneWidget);
+        expect(dialer.opened, isEmpty);
+        expect(ledger.balanceOf(wallet), 100000);
+        expect(database.db.select('SELECT * FROM payment_intents'), isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('after dialling', () {

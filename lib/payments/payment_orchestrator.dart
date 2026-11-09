@@ -90,6 +90,13 @@ class PaymentOrchestrator {
   }
 
   (String, String, PaymentRail) _validated(PaymentRequest request) {
+    if (request.destinationAccountId == null) {
+      try {
+        _ledger.validatePaymentCategory(request.categoryId);
+      } on LedgerException catch (error) {
+        throw PaymentException(PaymentErrorCode.invalidCategory, error.message);
+      }
+    }
     if (request.amountMinor <= 0 || (request.knownFeeMinor ?? 0) < 0) {
       throw const PaymentException(
         PaymentErrorCode.invalidAmount,

@@ -9,6 +9,15 @@ Ranga is a separate codebase. Menya/Montra is a working example to learn from, s
 
 ## Development
 
+Category management is available under **More → Categories**, with separate
+expense and income lists. Categories can be added, renamed, assigned an icon,
+archived, and restored. Names are trimmed and must be unique within their type,
+including archived categories. Uncategorized and the internal Fees category are
+protected. Archiving hides a category from new selections while preserving its
+transactions and already-saved payments. Automatic airtime capture uses the
+built-in category's ID; if archived, new captures use Uncategorized. Schema v9
+adds stable icon keys and preserves existing categories and their icons.
+
 Requires Flutter 3.47.8 and Java 17.
 
 ```bash

@@ -476,7 +476,7 @@ void main() {
         kind: LedgerAccountKind.expense,
       );
       salary = ledger.createCategory(
-        name: 'Salary',
+        name: 'Other salary',
         kind: LedgerAccountKind.income,
       );
     });
