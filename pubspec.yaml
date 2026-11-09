@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.24.6+61
+version: 0.24.7+62
 
 environment:
   sdk: ^3.13.7
@@ -72,6 +72,7 @@ flutter:
     - assets/brand/ranga-wordmark.svg
     - assets/brand/ranga-wordmark-light.svg
     - assets/images/welcome.png
+    - shorebird.yaml
 
   # To add assets to your application, add an assets section, like this:
   # assets:

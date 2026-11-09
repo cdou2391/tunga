@@ -1,0 +1,128 @@
+name: Shorebird patch
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Stage a new Dart patch, or promote a tested patch to stable
+        type: choice
+        required: true
+        default: stage
+        options: [stage, promote]
+      release_version:
+        description: Installed Shorebird release, including build number (e.g. 0.24.7+62)
+        type: string
+        required: true
+      patch_number:
+        description: Existing staged patch number (promote only)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shorebird-patch-android-${{ inputs.release_version }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: '3.47.8'
+  JAVA_VERSION: '17'
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    env:
+      OPERATION: ${{ inputs.operation }}
+      RELEASE_VERSION: ${{ inputs.release_version }}
+      PATCH_NUMBER: ${{ inputs.patch_number }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate the request and authentication
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: |
+          if [[ ! "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?\+[0-9]+$ ]]; then
+            echo "::error::Use an exact installed release, including its build number, such as 0.24.7+62."
+            exit 1
+          fi
+          case "$OPERATION" in
+            stage) ;;
+            promote)
+              if [[ ! "$PATCH_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+                echo "::error::Promotion requires the number of the staged patch you tested."
+                exit 1
+              fi
+              ;;
+            *) echo "::error::Unknown patch operation."; exit 1 ;;
+          esac
+          if [ -z "$SHOREBIRD_TOKEN" ]; then
+            echo "::error::Add the SHOREBIRD_TOKEN repository secret. See 'Shorebird' in README.md."
+            exit 1
+          fi
+
+      - uses: subosito/flutter-action@v2
+        if: inputs.operation == 'stage'
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Check the Dart changes
+        if: inputs.operation == 'stage'
+        run: |
+          flutter pub get
+          dart format --output=none --set-exit-if-changed lib test integration_test
+          flutter analyze
+          flutter test
+
+      - uses: actions/setup-java@v6
+        if: inputs.operation == 'stage'
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+
+      - name: Install the signing key
+        if: inputs.operation == 'stage'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Signing secrets are missing. See 'Releases' in README.md."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/release.jks
+          {
+            printf 'storeFile=release.jks\n'
+            printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+          } > android/key.properties
+
+      - name: Publish to staging
+        if: inputs.operation == 'stage'
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: shorebird patch android --release-version="$RELEASE_VERSION" --track=staging --no-tree-shake-icons
+
+      - name: Promote the tested patch to stable
+        if: inputs.operation == 'promote'
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: shorebird patches promote --release-version="$RELEASE_VERSION" --patch-number="$PATCH_NUMBER"
+
+      - name: Summarize the result
+        run: |
+          if [ "$OPERATION" = stage ]; then
+            printf 'Staged an Android patch for `%s`. Find its patch number in the publish log or Shorebird Console. Test it before running this workflow with `promote`.\n' "$RELEASE_VERSION" >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'Promoted Android patch `%s` for `%s` to stable.\n' "$PATCH_NUMBER" "$RELEASE_VERSION" >> "$GITHUB_STEP_SUMMARY"
+          fi

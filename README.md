@@ -56,7 +56,7 @@ The design behind these is in the [data model](docs/RANGA-DATA-MODEL.md).
 
 ## Releases
 
-Pushing a version tag runs those checks, builds a signed APK and app bundle, and creates a GitHub release with generated notes.
+Pushing a version tag runs those checks, builds a signed Shorebird APK and app bundle, registers the baseline release with Shorebird, and creates a GitHub release with generated notes. Distribute the APK from that workflow: patches only apply to the Shorebird build.
 
 1. Update `version` in `pubspec.yaml`, and raise the build number after the `+`. Android refuses to install a lower build number over a higher one, so it must only ever go up.
 2. Commit the change to `main`.
@@ -71,6 +71,39 @@ git push origin v0.2.0
 ```
 
 A version with a suffix, such as `0.2.0-beta.1`, is published as a pre-release.
+
+### Shorebird
+
+Ranga is linked to Shorebird through `shorebird.yaml`, which is bundled as an asset. Its app ID is public. Automatic update checks remain enabled: the app downloads available patches in the background on launch and runs them on a later launch.
+
+Create a Developer service account/API key in the Shorebird organization and store the key as the GitHub repository secret `SHOREBIRD_TOKEN`. Keep it out of source control. This is separate from the Android signing key below; full releases and patches both reuse the existing Android signing secrets.
+
+The release workflow pins Flutter 3.47.8 and runs:
+
+```bash
+shorebird release android --flutter-version=3.47.8 --artifact apk --no-tree-shake-icons
+```
+
+This generates both the AAB and APK. Keeping all icon glyphs makes the APK slightly larger, but allows Dart patches to use additional Material icons without changing the bundled font. Keep the same flag on every patch.
+
+The first Shorebird-enabled build must have a higher version/build number than the installed release (next after `0.24.6+61`: `0.24.7+62`). Install its signed GitHub APK as a normal update; older, regular Flutter APKs cannot receive patches.
+
+For a Dart update:
+
+1. Commit and push the code, keeping the installed baseline's version/build number for that patch. Do not create a new version tag for a patch.
+2. In GitHub Actions, run **Shorebird patch** on the branch containing the change. Choose `stage` and enter the exact installed baseline, including the build number, such as `0.24.7+62`. Leave the patch number blank. The workflow checks formatting, analysis and tests, then publishes only to `staging`.
+3. Test the staged patch on a spare device or emulator. `shorebird preview --release-version=0.24.7+62 --track=staging` can reinstall the app and erase its data, so do not use it on a phone whose Ranga data you need to keep.
+4. Run **Shorebird patch** again with `promote`, the same release version, and the tested patch number from the log or Shorebird Console. This moves that existing patch to `stable` without rebuilding it.
+
+Patch builds automatically use the Flutter version of their target release. Native/Android changes, new native plugins, Flutter upgrades, and new or changed bundled assets need a full release and a new APK. The workflow keeps Shorebird's native/asset compatibility checks enabled; do not bypass them to force a patch through.
+
+If a patch needs to be withdrawn, use the Shorebird Console or:
+
+```bash
+shorebird patches rollback --release-version=0.24.7+62 --patch-number=1
+```
+
+See the official [release](https://docs.shorebird.dev/code-push/release/), [patch](https://docs.shorebird.dev/code-push/patch/), and [GitHub authentication](https://docs.shorebird.dev/code-push/ci/github/) guides.
 
 ### Signing key
 

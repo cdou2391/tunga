@@ -69,6 +69,19 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
+      - name: Check Shorebird authentication
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: |
+          if [ -z "$SHOREBIRD_TOKEN" ]; then
+            echo "::error::Add the SHOREBIRD_TOKEN repository secret. See 'Shorebird' in README.md."
+            exit 1
+          fi
+
+      - uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+
       - name: Install the signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -88,10 +101,10 @@ jobs:
             printf 'keyPassword=%s\n' "$KEY_PASSWORD"
           } > android/key.properties
 
-      - name: Build
-        run: |
-          flutter build apk --release
-          flutter build appbundle --release
+      - name: Build and register the Shorebird release
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: shorebird release android --flutter-version="${{ env.FLUTTER_VERSION }}" --artifact apk --no-tree-shake-icons
 
       - name: Collect release files
         env:
