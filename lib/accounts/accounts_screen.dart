@@ -254,30 +254,128 @@ class _TotalBalanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final amounts = totals.isEmpty ? const {'RWF': 0} : totals;
+    final amounts = (totals.isEmpty ? const {'RWF': 0} : totals).entries
+        .toList();
+    final amountStyle = text.headlineMedium?.copyWith(
+      color: Colors.white,
+      height: 1.1,
+      fontWeight: FontWeight.w700,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final currencyStyle = text.titleMedium?.copyWith(
+      color: darkPalette.primary,
+      fontWeight: FontWeight.w700,
+      height: 1.25,
+    );
     return Card(
+      color: Color.alphaBlend(
+        Colors.black.withValues(alpha: 0.35),
+        RangaColors.darkEvergreen,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(RangaSpacing.screen),
+        padding: const EdgeInsets.symmetric(
+          horizontal: RangaSpacing.screen + RangaSpacing.base,
+          vertical: RangaSpacing.screen,
+        ),
         child: SizedBox(
           width: double.infinity,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Total balance',
-                style: text.labelLarge?.copyWith(
-                  color: RangaColors.secondaryText,
+                'Balances by currency',
+                style: text.bodySmall?.copyWith(
+                  color: Colors.white.withValues(alpha: 0.72),
                 ),
               ),
-              const SizedBox(height: RangaSpacing.fine),
-              for (final entry in amounts.entries)
-                Text(
-                  formatMoney(entry.value, entry.key),
-                  style: text.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
+              const SizedBox(height: RangaSpacing.base),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  // Keep full-sized amounts. Use one column when two won't fit.
+                  final columnSpace = constraints.maxWidth / 2 - 25;
+                  bool fits(String value, TextStyle? style) {
+                    final painter = TextPainter(
+                      text: TextSpan(text: value, style: style),
+                      textDirection: Directionality.of(context),
+                      textScaler: MediaQuery.textScalerOf(context),
+                    )..layout();
+                    final result = painter.width <= columnSpace;
+                    painter.dispose();
+                    return result;
+                  }
+
+                  final twoColumns =
+                      amounts.length > 1 &&
+                      amounts.every(
+                        (entry) =>
+                            fits(
+                              formatAmount(entry.value, entry.key),
+                              amountStyle,
+                            ) &&
+                            fits(entry.key, currencyStyle),
+                      );
+                  return Wrap(
+                    runSpacing: RangaSpacing.screen + RangaSpacing.base,
+                    children: [
+                      for (var i = 0; i < amounts.length; i++)
+                        Container(
+                          width: twoColumns
+                              ? constraints.maxWidth / 2
+                              : constraints.maxWidth,
+                          padding: EdgeInsetsDirectional.only(
+                            start: twoColumns && i.isOdd ? 24 : 0,
+                            end: twoColumns && i.isEven ? 24 : 0,
+                          ),
+                          decoration: BoxDecoration(
+                            border: twoColumns && i.isOdd
+                                ? BorderDirectional(
+                                    start: BorderSide(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.15,
+                                      ),
+                                    ),
+                                  )
+                                : null,
+                          ),
+                          child: Semantics(
+                            container: true,
+                            label: formatMoney(
+                              amounts[i].value,
+                              amounts[i].key,
+                            ),
+                            excludeSemantics: true,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(amounts[i].key, style: currencyStyle),
+                                const SizedBox(height: RangaSpacing.fine),
+                                Text(
+                                  formatAmount(
+                                    amounts[i].value,
+                                    amounts[i].key,
+                                  ),
+                                  style: amountStyle,
+                                ),
+                                const SizedBox(height: RangaSpacing.base),
+                                Container(
+                                  width: 36,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: darkPalette.primary,
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
             ],
           ),
         ),

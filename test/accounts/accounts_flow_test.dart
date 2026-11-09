@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/accounts/account_detail_screen.dart';
 import 'package:ranga/accounts/accounts_screen.dart';
 import 'package:ranga/accounts/account_labels.dart';
+import 'package:ranga/ledger/currency.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/payments/payment_orchestrator.dart';
@@ -102,7 +103,7 @@ void main() {
       await pumpScreen(tester);
 
       expect(find.text('Add your first account'), findsOneWidget);
-      expect(find.text('Total balance'), findsNothing);
+      expect(find.text('Balances by currency'), findsNothing);
     });
   });
 
@@ -118,7 +119,8 @@ void main() {
       await tapText(tester, 'Add account');
 
       expect(find.text('My MoMo'), findsOneWidget);
-      expect(find.text('RWF 200,000'), findsNWidgets(2));
+      expect(find.text('RWF 200,000'), findsOneWidget);
+      expect(find.text('200,000'), findsOneWidget);
 
       final account = ledger.accounts().single;
       expect(account.balanceMinor, 200000);
@@ -569,7 +571,8 @@ void main() {
 
       expect(find.text('Liabilities'), findsOneWidget);
       expect(find.text('RWF 80,000'), findsOneWidget);
-      expect(find.text('RWF 500,000'), findsNWidgets(2));
+      expect(find.text('RWF 500,000'), findsOneWidget);
+      expect(find.text('500,000'), findsOneWidget);
       expect(ledger.netWorth(), {'RWF': 420000});
 
       await tapText(tester, 'Visa');
@@ -611,7 +614,8 @@ void main() {
       await pumpScreen(tester);
 
       expect(find.text('No accounts holding money yet.'), findsOneWidget);
-      expect(find.text('RWF 0'), findsOneWidget);
+      expect(find.text('RWF'), findsOneWidget);
+      expect(find.text('0'), findsOneWidget);
       expect(find.text('Liabilities'), findsOneWidget);
     });
 
@@ -663,7 +667,8 @@ void main() {
       await tapText(tester, 'Add account');
 
       expect(ledger.accounts().single.balanceMinor, 1250);
-      expect(find.text('USD 12.50'), findsNWidgets(2));
+      expect(find.text('USD 12.50'), findsOneWidget);
+      expect(find.text('12.50'), findsOneWidget);
     });
   });
 
@@ -819,7 +824,7 @@ void main() {
       addAccountDirectly();
       await pumpScreen(tester);
 
-      expect(find.text('Total balance'), findsOneWidget);
+      expect(find.text('Balances by currency'), findsOneWidget);
       expect(find.textContaining('this month'), findsNothing);
     });
 
@@ -836,6 +841,7 @@ void main() {
     });
 
     testWidgets('shows the total per currency, kept separate', (tester) async {
+      final semantics = tester.ensureSemantics();
       await useCompactPhone(tester);
       addAccountDirectly();
       ledger.createAccount(
@@ -846,9 +852,50 @@ void main() {
       );
       await pumpScreen(tester);
 
-      expect(find.text('RWF 500,000'), findsNWidgets(2));
-      expect(find.text('USD 12.50'), findsNWidgets(2));
+      expect(find.text('RWF'), findsOneWidget);
+      expect(find.text('500,000'), findsOneWidget);
+      expect(find.text('USD'), findsOneWidget);
+      expect(find.text('12.50'), findsOneWidget);
+      expect(find.text('RWF 500,000'), findsOneWidget);
+      expect(find.text('USD 12.50'), findsOneWidget);
+      expect(find.bySemanticsLabel('RWF 500,000'), findsOneWidget);
+      expect(find.bySemanticsLabel('USD 12.50'), findsOneWidget);
+      semantics.dispose();
     });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets(
+        'all currency totals stay readable in dark mode at scale $scale',
+        (tester) async {
+          await useCompactPhone(tester);
+          RangaColors.use(darkPalette);
+          addTearDown(() => RangaColors.use(lightPalette));
+          for (final currency in supportedCurrencies) {
+            ledger.createAccount(
+              name: '${currency.code} cash',
+              type: TrackedAccountType.cash,
+              currency: currency.code,
+              openingBalanceMinor: currency.code == 'RWF' ? -999999999999 : 0,
+            );
+          }
+          await pumpScreen(tester, textScale: scale);
+          expect(tester.takeException(), isNull);
+          for (final entry in ledger.totalBalance().entries) {
+            await tester.scrollUntilVisible(
+              find.text(entry.key),
+              200,
+              scrollable: find.byType(Scrollable).first,
+            );
+            await tester.pumpAndSettle();
+            expect(
+              find.text(formatAmount(entry.value, entry.key)),
+              findsWidgets,
+            );
+            expect(tester.takeException(), isNull);
+          }
+        },
+      );
+    }
 
     testWidgets('lines amounts up on the right edge', (tester) async {
       await useCompactPhone(tester);
