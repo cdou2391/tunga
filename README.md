@@ -22,6 +22,13 @@ adds stable icon keys and preserves existing categories and their icons.
 choice applies immediately across the app, is saved independently of dark mode,
 and is restored on launch. Financial status colours retain their meaning.
 
+**Profile → Check for updates** checks the installed release's stable Shorebird
+track and downloads an available patch. It shows checking/downloading status,
+the running patch number, and restart instructions only once an update is ready
+on disk. Automatic launch-time updates remain enabled. Restarting is manual:
+Android Settings → Apps → Ranga → Force stop, then reopen Ranga. The checker
+never clears app data, and does not check for newer full APK releases.
+
 Requires Flutter 3.47.8 and Java 17.
 
 ```bash

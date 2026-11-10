@@ -8,6 +8,7 @@ import '../payments/provider_messages.dart';
 import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
 import '../theme/ranga_theme.dart';
+import '../updates/app_updates_screen.dart';
 import '../widgets/person_avatar.dart';
 import 'about_screen.dart';
 import 'user_profile.dart';
@@ -397,26 +398,54 @@ class _ProfileScreenState extends State<ProfileScreen>
               const _SectionLabel('ABOUT'),
               Card(
                 clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  minTileHeight: 56,
-                  leading: Icon(
-                    Icons.info_outline,
-                    size: 28,
-                    color: RangaColors.primary,
-                  ),
-                  title: const Text('About Ranga'),
-                  subtitle: _version == null
-                      ? null
-                      : Text(
-                          'Version $_version',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: RangaColors.secondaryText),
+                child: Column(
+                  children: [
+                    ListTile(
+                      minTileHeight: 56,
+                      leading: Icon(
+                        Icons.info_outline,
+                        size: 28,
+                        color: RangaColors.primary,
+                      ),
+                      title: const Text('About Ranga'),
+                      subtitle: _version == null
+                          ? null
+                          : Text(
+                              'Version $_version',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: RangaColors.secondaryText),
+                            ),
+                      trailing: Icon(
+                        Icons.chevron_right,
+                        color: RangaColors.secondaryText,
+                      ),
+                      onTap: _showAbout,
+                    ),
+                    const Divider(indent: 56, endIndent: 16),
+                    ListTile(
+                      minTileHeight: 56,
+                      leading: Icon(
+                        Icons.system_update_alt,
+                        size: 28,
+                        color: RangaColors.primary,
+                      ),
+                      title: const Text('Check for updates'),
+                      subtitle: Text(
+                        'Get the latest improvements',
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: RangaColors.secondaryText),
+                      ),
+                      trailing: Icon(
+                        Icons.chevron_right,
+                        color: RangaColors.secondaryText,
+                      ),
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => const AppUpdatesScreen(),
                         ),
-                  trailing: Icon(
-                    Icons.chevron_right,
-                    color: RangaColors.secondaryText,
-                  ),
-                  onTap: _showAbout,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

@@ -7,6 +7,7 @@ import 'package:ranga/profile/profile_screen.dart';
 import 'package:ranga/profile/user_profile.dart';
 import 'package:ranga/theme/app_theme.dart';
 import 'package:ranga/theme/ranga_theme.dart';
+import 'package:ranga/updates/app_updates_screen.dart';
 
 import '../support/fake_app_lock.dart';
 import '../support/fake_app_theme.dart';
@@ -129,6 +130,17 @@ void main() {
       tester.getTopLeft(find.text('APP PREFERENCES')).dy,
       lessThan(tester.getTopLeft(find.text('Dark mode')).dy),
     );
+  });
+
+  testWidgets('Profile opens the update checker', (tester) async {
+    await pump(tester);
+    await tester.ensureVisible(find.text('Check for updates'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check for updates'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppUpdatesScreen), findsOneWidget);
+    expect(find.text('Updates unavailable'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('with no profile yet, it invites you to add one', (tester) async {
