@@ -1,34 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/profile/profile_screen.dart';
-import 'package:ranga/payments/provider_messages.dart';
+import 'package:ranga/payments/message_senders.dart';
 import 'package:ranga/theme/app_theme.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 
 import '../support/fake_app_lock.dart';
 import '../support/fake_app_theme.dart';
-
-class _FakeMessages implements ProviderMessages {
-  _FakeMessages({this.enabled = false});
-
-  bool enabled;
-  int opened = 0;
-
-  @override
-  Future<bool> isEnabled() async => enabled;
-
-  @override
-  Future<void> openSettings() async => opened++;
-
-  @override
-  Future<List<String>> active() async => const [];
-
-  @override
-  Stream<String> get incoming => const Stream.empty();
-}
+import '../support/fake_message_source.dart';
 
 void main() {
-  Future<void> pump(WidgetTester tester, _FakeMessages messages) async {
+  Future<void> pump(WidgetTester tester, FakeMessageSource messages) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         theme: buildRangaTheme(),
@@ -40,64 +25,83 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Read Messages'));
+    await tester.tap(find.text('Read Messages'));
+    await tester.pumpAndSettle();
   }
 
-  bool isOn(WidgetTester tester) => tester
-      .widget<SwitchListTile>(
-        find.widgetWithText(SwitchListTile, 'Read MTN and BK messages'),
-      )
-      .value;
+  Future<void> openAccess(WidgetTester tester) async {
+    await tester.scrollUntilVisible(
+      find.text('Enable notification access'),
+      250,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enable notification access'));
+    await tester.pumpAndSettle();
+  }
 
   testWidgets('it says what it reads before opening the phone\'s settings', (
     tester,
   ) async {
-    final messages = _FakeMessages();
+    final messages = FakeMessageSource();
     await pump(tester, messages);
-    expect(isOn(tester), isFalse);
-
-    await tester.tap(find.text('Read MTN and BK messages'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('nothing leaves your phone'), findsOneWidget);
-    expect(messages.opened, 0);
-
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(messages.opened, 1);
+    expect(find.text('M-Money'), findsOneWidget);
+    expect(find.text('BKeBANK'), findsOneWidget);
+    expect(find.text('MoMo'), findsOneWidget);
+    expect(
+      find.textContaining('It does not scan your SMS inbox'),
+      findsOneWidget,
+    );
+    expect(messages.opens, 0);
+    await openAccess(tester);
+    expect(
+      find.textContaining('Android grants access to notifications broadly'),
+      findsOneWidget,
+    );
+    expect(messages.opens, 1);
   });
 
-  testWidgets('saying not now opens nothing', (tester) async {
-    final messages = _FakeMessages();
-    await pump(tester, messages);
-
-    await tester.tap(find.text('Read MTN and BK messages'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Not now'));
-    await tester.pumpAndSettle();
-
-    expect(messages.opened, 0);
-  });
-
-  testWidgets('turning it off goes straight to the phone\'s settings', (
+  testWidgets('leaving sender choices does not request Android access', (
     tester,
   ) async {
-    final messages = _FakeMessages(enabled: true);
+    final messages = FakeMessageSource();
     await pump(tester, messages);
-    expect(isOn(tester), isTrue);
 
-    await tester.tap(find.text('Read MTN and BK messages'));
+    await tester.pageBack();
     await tester.pumpAndSettle();
 
-    expect(messages.opened, 1);
+    expect(find.text('Profile'), findsOneWidget);
+    expect(messages.opens, 0);
+  });
+
+  testWidgets('disabling one sender stays in Ranga and preserves the others', (
+    tester,
+  ) async {
+    final messages = FakeMessageSource()..access = true;
+    messages.senders.updateAll((sender, enabled) => true);
+    await pump(tester, messages);
+    final mMoney = find.widgetWithText(SwitchListTile, 'M-Money');
+    await tester.ensureVisible(mMoney);
+    await tester.tap(mMoney);
+    await tester.pumpAndSettle();
+
+    expect(messages.senders[MessageSender.mMoney], isFalse);
+    expect(messages.senders[MessageSender.bk], isTrue);
+    expect(messages.senders[MessageSender.momo], isTrue);
+    expect(messages.opens, 0);
   });
 
   testWidgets('it shows the new choice on coming back', (tester) async {
-    final messages = _FakeMessages();
+    final messages = FakeMessageSource();
     await pump(tester, messages);
 
-    messages.enabled = true;
+    await openAccess(tester);
+    messages.access = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
 
-    expect(isOn(tester), isTrue);
+    expect(find.text('Notification access is enabled'), findsOneWidget);
+    expect(messages.senders.values, everyElement(isFalse));
   });
 }

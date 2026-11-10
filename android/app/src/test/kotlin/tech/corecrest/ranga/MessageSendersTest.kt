@@ -1,0 +1,42 @@
+package tech.corecrest.ranga
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class MessageSendersTest {
+    @Test fun newUsersStartWithNoSendersSelected() {
+        assertTrue(MessageSenders.initialSelection(false).isEmpty())
+    }
+
+    @Test fun existingAccessPreservesThePreviouslySupportedSenders() {
+        assertEquals(setOf("M-Money", "BKeBANK", "MoMo"), MessageSenders.initialSelection(true))
+    }
+
+    @Test fun eachSenderCanBeDisabledIndependently() {
+        MessageSenders.ids.forEach { disabled ->
+            val enabled = MessageSenders.ids.toSet() - disabled
+            assertNull(MessageSenders.senderIn(listOf(disabled), enabled))
+            enabled.forEach { id ->
+                assertEquals(id, MessageSenders.senderIn(listOf(id), enabled))
+            }
+        }
+    }
+
+    @Test fun unrelatedAndPrefixLookalikeSendersAreRejected() {
+        val enabled = MessageSenders.ids.toSet()
+        listOf("M-Money offers", "BKeBANK-fake", "MoMo offers", "Someone", "", null).forEach { title ->
+            assertNull(MessageSenders.senderIn(listOf(title), enabled))
+        }
+        assertNull(MessageSenders.senderIn(listOf("M-Money"), emptySet()))
+    }
+
+    @Test fun senderMatchingAllowsCaseAndWhitespaceButNeverSearchesTheBody() {
+        assertEquals("M-Money", MessageSenders.senderIn(listOf(null, " m-money "), setOf("M-Money")))
+        assertNull(MessageSenders.senderIn(listOf("You have received money from M-Money"), MessageSenders.ids.toSet()))
+    }
+
+    @Test fun serviceNoticesCannotEnterTheTransactionPath() {
+        assertFalse(MessageSenders.transactionPrefixes.containsKey("MoMo"))
+        assertEquals(setOf("M-Money", "BKeBANK"), MessageSenders.transactionPrefixes.keys)
+    }
+}

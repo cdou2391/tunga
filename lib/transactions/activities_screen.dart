@@ -608,13 +608,13 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final out = _Total(
       icon: Icons.file_upload_outlined,
-      label: 'Total out ($periodLabel)',
+      label: 'Spent ($periodLabel)',
       value: _totals((flow) => flow.outMinor),
-      color: RangaColors.text,
+      color: RangaColors.error,
     );
     final incoming = _Total(
       icon: Icons.file_download_outlined,
-      label: 'Total in ($periodLabel)',
+      label: 'Received ($periodLabel)',
       value: _totals((flow) => flow.inMinor),
       color: RangaColors.positive,
     );

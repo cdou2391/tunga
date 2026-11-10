@@ -13,6 +13,7 @@ import '../updates/app_update_scope.dart';
 import '../updates/app_restart.dart';
 import '../widgets/person_avatar.dart';
 import 'about_screen.dart';
+import 'message_settings_screen.dart';
 import 'user_profile.dart';
 
 /// Who's using the app, and how the app behaves for them.
@@ -45,18 +46,14 @@ class ProfileScreen extends StatefulWidget {
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen>
-    with WidgetsBindingObserver {
+class _ProfileScreenState extends State<ProfileScreen> {
   bool _isChanging = false;
-  bool _readsMessages = false;
   UserProfile? _profile;
   String? _version;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _loadMessageAccess();
     _loadProfile();
     _loadVersion();
   }
@@ -90,30 +87,6 @@ class _ProfileScreenState extends State<ProfileScreen>
     if (saved != null && mounted) setState(() => _profile = saved);
   }
 
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  /// The choice is made in the phone's settings, so it's read on coming back.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _loadMessageAccess();
-  }
-
-  Future<void> _loadMessageAccess() async {
-    bool isEnabled;
-    try {
-      isEnabled = await widget.messages.isEnabled();
-    } on Exception {
-      isEnabled = false;
-    }
-    if (mounted) setState(() => _readsMessages = isEnabled);
-  }
-
-  /// Android only lets the person change this in its own settings. Turning it
-  /// on says first what it gives Ranga.
   /// Only changes what totals are shown in: no balance is converted.
   Future<void> _chooseReportingCurrency(ReportingCurrency reporting) async {
     final chosen = await showModalBottomSheet<String>(
@@ -183,42 +156,6 @@ class _ProfileScreenState extends State<ProfileScreen>
       ),
     );
     if (chosen != null) await widget.appTheme.setAccent(chosen);
-  }
-
-  Future<void> _changeMessageAccess(bool enable) async {
-    if (enable) {
-      final agreed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Read MTN and BK messages?'),
-          content: const Text(
-            'ranga will read MTN\'s and BK\'s transaction messages, plus MoMo '
-            'service notices, from your notifications. This helps confirm '
-            'payments, update balances and show service announcements. Other '
-            'notifications are ignored, and nothing leaves your phone.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Not now'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Continue'),
-            ),
-          ],
-        ),
-      );
-      if (agreed != true) return;
-    }
-    try {
-      await widget.messages.openSettings();
-    } on Exception {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Couldn\'t open your phone\'s settings.')),
-      );
-    }
   }
 
   Future<void> _change(bool enabled) async {
@@ -337,21 +274,30 @@ class _ProfileScreenState extends State<ProfileScreen>
                             onTap: _chooseAccent,
                           ),
                           const Divider(indent: 56, endIndent: 16),
-                          SwitchListTile(
+                          ListTile(
                             minTileHeight: 56,
-                            secondary: Icon(
+                            leading: Icon(
                               Icons.sms_outlined,
                               size: 28,
                               color: RangaColors.primary,
                             ),
-                            title: const Text('Read MTN and BK messages'),
+                            title: const Text('Read Messages'),
                             subtitle: Text(
-                              'Transactions and service notices',
+                              'Choose sender IDs',
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: RangaColors.secondaryText),
                             ),
-                            value: _readsMessages,
-                            onChanged: _changeMessageAccess,
+                            trailing: Icon(
+                              Icons.chevron_right,
+                              color: RangaColors.secondaryText,
+                            ),
+                            onTap: () => Navigator.of(context).push<void>(
+                              MaterialPageRoute(
+                                builder: (_) => MessageSettingsScreen(
+                                  messages: widget.messages,
+                                ),
+                              ),
+                            ),
                           ),
                           if (widget.reportingCurrency
                               case final reporting?) ...[

@@ -36,6 +36,17 @@ APK baseline. The checker does not check for newer full APK releases.
 
 Requires Flutter 3.47.8 and Java 17.
 
+**Profile → Read Messages** lists the exact supported sender IDs: `M-Money`
+(MTN transactions), `BKeBANK` (Bank of Kigali transactions), and `MoMo` (service
+notices). Each has an independent switch saved in native Android preferences.
+Android filters disabled senders before extracting message content, including
+while Flutter is closed. Notification access is a separate Android permission;
+the screen explains its broad scope and Ranga's sender filtering. New users
+start with no selected senders. On upgrade, people who already granted access
+retain the three previously supported senders. Turning a sender off leaves
+saved transactions and notices intact; queued MoMo notices are held while that
+sender or notification access is disabled. This requires a new APK.
+
 ```bash
 flutter pub get
 ```
@@ -77,7 +88,7 @@ The design behind these is in the [data model](docs/RANGA-DATA-MODEL.md).
 
 ## MoMo service notices
 
-With notification access enabled, Ranga captures informational messages from the exact sender `MoMo` in the default SMS app. Home's notification bell shows an unread badge and opens the saved notices. Opening a notice marks it read; the inbox also offers **Mark all read**. The complete provider text is preserved, without interpreting maintenance windows or changing balances.
+With notification access and the `MoMo` sender enabled, Ranga captures informational messages from the exact sender `MoMo` in the default SMS app. Home's notification bell shows an unread badge and opens the saved notices. Opening a notice marks it read; the inbox also offers **Mark all read**. The complete provider text is preserved, without interpreting maintenance windows or changing balances.
 
 Android keeps up to 100 pending notices in an Android Keystore-encrypted backlog while Flutter is closed. A notice is acknowledged only after it is saved in the SQLCipher database. Repeated deliveries preserve the original notice and its read state. Service notices never enter the financial message parser or ledger. This uses notification access, not SMS inbox/history access, and requires an APK containing the native capture support.
 

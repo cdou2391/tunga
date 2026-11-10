@@ -18,6 +18,9 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Remember the initial choices before access can be granted elsewhere.
+        // A settings failure is closed to capture and remains visible in Profile.
+        MessageSenderPreferences.enabled(this)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "tech.corecrest.ranga/updates",
@@ -50,6 +53,27 @@ class MainActivity : FlutterFragmentActivity() {
         messages.setMethodCallHandler { call, result ->
             when (call.method) {
                 "isEnabled" -> result.success(ProviderMessageListener.isEnabled(this))
+                "senderSettings" -> {
+                    try {
+                        result.success(MessageSenderPreferences.read(this))
+                    } catch (_: Exception) {
+                        result.error("settings_unavailable", "Could not read sender settings.", null)
+                    }
+                }
+                "setSenderEnabled" -> {
+                    val sender = call.argument<String>("sender")
+                    val enabled = call.argument<Boolean>("enabled")
+                    if (sender !in MessageSenders.ids || enabled == null) {
+                        result.error("invalid_sender", "Choose a supported sender ID.", null)
+                    } else {
+                        try {
+                            MessageSenderPreferences.setEnabled(this, sender!!, enabled)
+                            result.success(null)
+                        } catch (_: Exception) {
+                            result.error("not_saved", "Could not save sender settings.", null)
+                        }
+                    }
+                }
                 "active" -> result.success(ProviderMessageListener.active())
                 "activeNotices" -> result.success(ProviderMessageListener.activeNotices(this))
                 "acknowledgeNotice" -> {

@@ -183,14 +183,14 @@ void main() {
   testWidgets('the totals follow the month, and not the day', (tester) async {
     await pump(tester);
 
-    expect(find.text('Total out (This month)'), findsOneWidget);
+    expect(find.text('Spent (This month)'), findsOneWidget);
     expect(find.text('RWF 7,000'), findsOneWidget);
 
     await tapDay(tester, 3);
     expect(find.text('RWF 7,000'), findsOneWidget);
 
     await tap(tester, find.byTooltip('Previous month'));
-    expect(find.text('Total out (October 2026)'), findsOneWidget);
+    expect(find.text('Spent (October 2026)'), findsOneWidget);
     expect(find.text('RWF 8,000'), findsWidgets);
     expect(find.text('RWF 7,000'), findsNothing);
   });

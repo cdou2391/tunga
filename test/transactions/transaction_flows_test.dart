@@ -907,11 +907,24 @@ void main() {
     ) async {
       await pump(tester, screen());
 
-      expect(find.text('Total out (This month)'), findsOneWidget);
-      expect(find.text('Total in (This month)'), findsOneWidget);
+      expect(find.text('Spent (This month)'), findsOneWidget);
+      expect(find.text('Received (This month)'), findsOneWidget);
       // Only the 5,000 moto counts: the transfer stays within own accounts.
       expect(find.text('RWF 5,000'), findsWidgets);
       expect(find.text('RWF 0'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.text('RWF 0')).style?.color,
+        RangaColors.positive,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              widget.data == 'RWF 5,000' &&
+              widget.style?.color == RangaColors.error,
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('account filter can widen to all accounts', (tester) async {

@@ -1,0 +1,195 @@
+import 'package:flutter/material.dart';
+
+import '../payments/message_senders.dart';
+import '../payments/provider_messages.dart';
+import '../theme/ranga_theme.dart';
+
+class MessageSettingsScreen extends StatefulWidget {
+  const MessageSettingsScreen({super.key, required this.messages});
+  final ProviderMessages messages;
+
+  @override
+  State<MessageSettingsScreen> createState() => _MessageSettingsScreenState();
+}
+
+class _MessageSettingsScreenState extends State<MessageSettingsScreen>
+    with WidgetsBindingObserver {
+  Map<MessageSender, bool>? _senders;
+  bool _access = false;
+  bool _loading = false;
+  MessageSender? _saving;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _load();
+  }
+
+  Future<void> _load() async {
+    if (_loading || _saving != null) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final source = widget.messages;
+      if (source is! MessageSenderSettings) {
+        throw const FormatException('Sender settings unavailable');
+      }
+      final senders = await (source as MessageSenderSettings)
+          .readSenderSettings();
+      final access = await source.isEnabled();
+      if (mounted) {
+        setState(() {
+          _senders = senders;
+          _access = access;
+        });
+      }
+    } on Exception {
+      if (mounted) {
+        setState(() {
+          _senders = null;
+          _error = 'Couldn’t load message settings. Please try again.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _setSender(MessageSender sender, bool enabled) async {
+    if (_loading || _saving != null) return;
+    setState(() => _saving = sender);
+    try {
+      await (widget.messages as MessageSenderSettings).setSenderEnabled(
+        sender,
+        enabled,
+      );
+      if (mounted) setState(() => _senders = {..._senders!, sender: enabled});
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Couldn’t save that sender choice. Please try again.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = null);
+    }
+  }
+
+  Future<void> _openAccess() async {
+    try {
+      await widget.messages.openSettings();
+      // The lifecycle observer reloads when Android settings closes.
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Couldn’t open your phone’s settings.')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Read Messages')),
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(RangaSpacing.screen),
+        children: [
+          Text(
+            'Choose which sender IDs to read',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: RangaSpacing.base),
+          const Text(
+            'Ranga uses message notifications only from the sender IDs you enable below. '
+            'It does not scan your SMS inbox. Other messages are ignored, '
+            'and captured messages stay on your phone.',
+          ),
+          const SizedBox(height: RangaSpacing.screen),
+          if (_loading) const LinearProgressIndicator(),
+          if (_error case final error?) ...[
+            Text(error),
+            TextButton(onPressed: _load, child: const Text('Try again')),
+          ],
+          if (_senders case final senders?) ...[
+            Card(
+              child: Column(
+                children: [
+                  for (final sender in MessageSender.values) ...[
+                    if (sender != MessageSender.values.first)
+                      const Divider(indent: 16, endIndent: 16),
+                    SwitchListTile(
+                      title: Text(sender.id),
+                      subtitle: Text(sender.description),
+                      value: senders[sender]!,
+                      onChanged: _loading || _saving != null
+                          ? null
+                          : (enabled) => _setSender(sender, enabled),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: RangaSpacing.base),
+            const Text(
+              'Turning a sender off does not remove saved transactions or notices.',
+            ),
+            const SizedBox(height: RangaSpacing.screen),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(RangaSpacing.screen),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      _access
+                          ? 'Notification access is enabled'
+                          : 'Notification access is needed',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: RangaSpacing.base),
+                    const Text(
+                      'Android grants access to notifications broadly. Ranga filters them '
+                      'to the sender IDs you select before processing message content. '
+                      'A selected sender is read only while notification access is enabled.',
+                    ),
+                    const SizedBox(height: RangaSpacing.base),
+                    OutlinedButton(
+                      onPressed: _loading || _saving != null
+                          ? null
+                          : _openAccess,
+                      child: Text(
+                        _access
+                            ? 'Manage notification access'
+                            : 'Enable notification access',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+}

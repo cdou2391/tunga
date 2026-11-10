@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../notifications/service_notice_book.dart';
+import 'message_senders.dart';
 import 'payment_orchestrator.dart';
 import 'rails/mtn_messages.dart';
 
@@ -32,7 +33,10 @@ abstract class ProviderServiceMessages {
 /// The Android side only passes on what looks like a provider's message, from
 /// the phone's SMS app. Nothing else in any notification reaches Ranga.
 class AndroidProviderMessages
-    implements ProviderMessages, ProviderServiceMessages {
+    implements
+        ProviderMessages,
+        ProviderServiceMessages,
+        MessageSenderSettings {
   const AndroidProviderMessages();
 
   static const MethodChannel _channel = MethodChannel(
@@ -60,6 +64,27 @@ class AndroidProviderMessages
 
   @override
   Future<void> openSettings() => _channel.invokeMethod<void>('openSettings');
+
+  @override
+  Future<Map<MessageSender, bool>> readSenderSettings() async {
+    final saved = await _channel.invokeMapMethod<String, bool>(
+      'senderSettings',
+    );
+    if (saved == null ||
+        MessageSender.values.any((s) => !saved.containsKey(s.id))) {
+      throw const FormatException('Missing sender settings');
+    }
+    return {
+      for (final sender in MessageSender.values) sender: saved[sender.id]!,
+    };
+  }
+
+  @override
+  Future<void> setSenderEnabled(MessageSender sender, bool enabled) =>
+      _channel.invokeMethod<void>('setSenderEnabled', {
+        'sender': sender.id,
+        'enabled': enabled,
+      });
 
   @override
   Future<List<String>> active() async =>

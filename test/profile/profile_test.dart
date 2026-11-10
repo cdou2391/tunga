@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/fx/reporting_currency.dart';
-import 'package:ranga/payments/provider_messages.dart';
 import 'package:ranga/profile/about_screen.dart';
 import 'package:ranga/profile/profile_screen.dart';
+import 'package:ranga/profile/message_settings_screen.dart';
 import 'package:ranga/profile/user_profile.dart';
 import 'package:ranga/theme/app_theme.dart';
 import 'package:ranga/theme/ranga_theme.dart';
@@ -16,20 +16,7 @@ import '../support/fake_app_theme.dart';
 import '../support/fake_profile_store.dart';
 import '../support/fake_app_restarter.dart';
 import '../support/fake_updater.dart';
-
-class _NoMessages implements ProviderMessages {
-  @override
-  Future<bool> isEnabled() async => false;
-
-  @override
-  Future<void> openSettings() async {}
-
-  @override
-  Future<List<String>> active() async => const [];
-
-  @override
-  Stream<String> get incoming => const Stream.empty();
-}
+import '../support/fake_message_source.dart';
 
 void main() {
   late FakeProfileStore store;
@@ -64,7 +51,7 @@ void main() {
           child: ProfileScreen(
             appLock: unlockedAppLock(),
             appTheme: AppTheme(store: FakeAppThemeStore()),
-            messages: _NoMessages(),
+            messages: FakeMessageSource(),
             profileStore: store,
             readVersion: readVersion,
             reportingCurrency: reporting,
@@ -131,7 +118,7 @@ void main() {
 
     expect(find.text('Dark mode'), findsOneWidget);
     expect(find.text('Fingerprint'), findsOneWidget);
-    expect(find.text('Read MTN and BK messages'), findsOneWidget);
+    expect(find.text('Read Messages'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('SECURITY')).dy,
       lessThan(tester.getTopLeft(find.text('Fingerprint')).dy),
@@ -140,6 +127,19 @@ void main() {
       tester.getTopLeft(find.text('APP PREFERENCES')).dy,
       lessThan(tester.getTopLeft(find.text('Dark mode')).dy),
     );
+  });
+
+  testWidgets('Read Messages opens the supported sender choices', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.ensureVisible(find.text('Read Messages'));
+    await tester.tap(find.text('Read Messages'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MessageSettingsScreen), findsOneWidget);
+    expect(find.text('M-Money'), findsOneWidget);
+    expect(find.text('BKeBANK'), findsOneWidget);
+    expect(find.text('MoMo'), findsOneWidget);
   });
 
   testWidgets('Profile opens the update checker', (tester) async {

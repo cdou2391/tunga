@@ -1,0 +1,153 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/payments/message_senders.dart';
+import 'package:ranga/profile/message_settings_screen.dart';
+import 'package:ranga/theme/ranga_theme.dart';
+
+import '../support/fake_message_source.dart';
+
+void main() {
+  Future<void> pump(
+    WidgetTester tester,
+    FakeMessageSource source, {
+    double scale = 1,
+  }) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildRangaTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: MessageSettingsScreen(messages: source),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder senderTile(MessageSender sender) =>
+      find.widgetWithText(SwitchListTile, sender.id);
+
+  testWidgets(
+    'sender choices are independent and survive reopening the screen',
+    (tester) async {
+      final source = FakeMessageSource();
+      await pump(tester, source);
+      expect(
+        find.textContaining('It does not scan your SMS inbox'),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(senderTile(MessageSender.mMoney));
+      await tester.tap(senderTile(MessageSender.mMoney));
+      await tester.pumpAndSettle();
+      expect(source.senders, {
+        MessageSender.mMoney: true,
+        MessageSender.bk: false,
+        MessageSender.momo: false,
+      });
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, source);
+      expect(
+        tester.widget<SwitchListTile>(senderTile(MessageSender.mMoney)).value,
+        isTrue,
+      );
+      expect(
+        tester.widget<SwitchListTile>(senderTile(MessageSender.bk)).value,
+        isFalse,
+      );
+      expect(
+        tester.widget<SwitchListTile>(senderTile(MessageSender.momo)).value,
+        isFalse,
+      );
+      expect(source.opens, 0);
+    },
+  );
+
+  testWidgets('a failed save leaves the previous sender choice in place', (
+    tester,
+  ) async {
+    final source = FakeMessageSource()..failSave = true;
+    await pump(tester, source);
+    await tester.ensureVisible(senderTile(MessageSender.mMoney));
+    await tester.tap(senderTile(MessageSender.mMoney));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Couldn’t save that sender choice'),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<SwitchListTile>(senderTile(MessageSender.mMoney)).value,
+      isFalse,
+    );
+    expect(find.textContaining('private write failure'), findsNothing);
+  });
+
+  testWidgets(
+    'access is separate from selected IDs and refreshes on returning',
+    (tester) async {
+      final source = FakeMessageSource()..senders[MessageSender.momo] = true;
+      await pump(tester, source);
+      final enable = find.text('Enable notification access');
+      await tester.scrollUntilVisible(enable, 250);
+      await tester.pumpAndSettle();
+      await tester.tap(enable);
+      await tester.pumpAndSettle();
+      expect(source.opens, 1);
+      source.access = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('Notification access is enabled'), findsOneWidget);
+      expect(source.senders[MessageSender.momo], isTrue);
+      expect(source.senders[MessageSender.mMoney], isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('a failed settings read can be retried without assuming access', (
+    tester,
+  ) async {
+    final source = FakeMessageSource()..failRead = true;
+    await pump(tester, source);
+    expect(
+      find.textContaining('Couldn’t load message settings'),
+      findsOneWidget,
+    );
+    expect(find.byType(SwitchListTile), findsNothing);
+    source.failRead = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SwitchListTile), findsNWidgets(3));
+  });
+
+  for (final dark in [false, true]) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('sender settings fit dark=$dark text=$scale', (tester) async {
+        RangaColors.use(dark ? steelBlueDarkPalette : steelBlueLightPalette);
+        addTearDown(() => RangaColors.use(lightPalette));
+        final source = FakeMessageSource();
+        await pump(tester, source, scale: scale);
+        for (final sender in MessageSender.values) {
+          await tester.scrollUntilVisible(senderTile(sender), 250);
+          expect(
+            tester.widget<SwitchListTile>(senderTile(sender)).value,
+            isFalse,
+          );
+        }
+        await tester.scrollUntilVisible(
+          find.text('Enable notification access'),
+          250,
+        );
+        expect(
+          find.textContaining('Android grants access to notifications broadly'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+}

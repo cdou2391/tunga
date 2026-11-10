@@ -32,6 +32,7 @@ class ProviderMessageListener : NotificationListenerService() {
     }
 
     private fun noticesIn(notification: StatusBarNotification): List<Map<String, Any>> {
+        if ("MoMo" !in MessageSenderPreferences.enabled(this)) return emptyList()
         if (notification.packageName != Telephony.Sms.getDefaultSmsPackage(this)) {
             return emptyList()
         }
@@ -79,9 +80,10 @@ class ProviderMessageListener : NotificationListenerService() {
             extras.getCharSequence(Notification.EXTRA_TITLE),
             extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE),
         )
-        val prefixes = SENDERS.entries.firstOrNull { (name, _) ->
-            sender.any { it?.toString()?.trim()?.startsWith(name, ignoreCase = true) == true }
-        }?.value ?: return emptyList()
+        // Decide from the sender header before extracting any message bodies.
+        val id = MessageSenders.senderIn(sender, MessageSenderPreferences.enabled(this))
+            ?: return emptyList()
+        val prefixes = MessageSenders.transactionPrefixes[id] ?: return emptyList()
         val texts = mutableListOf(
             extras.getCharSequence(Notification.EXTRA_TEXT),
             extras.getCharSequence(Notification.EXTRA_BIG_TEXT),
@@ -117,12 +119,6 @@ class ProviderMessageListener : NotificationListenerService() {
         }
 
     companion object {
-        /** Who to read, and how their messages about money start. */
-        private val SENDERS = mapOf(
-            "M-Money" to listOf("*162*", "*164*", "*165*", "TransactionId:", "TxId:", "You have received"),
-            "BKeBANK" to listOf("TRANSFER - EKASH"),
-        )
-
         private var connected: ProviderMessageListener? = null
 
         /** Told about each provider's message as it arrives. */
@@ -131,6 +127,9 @@ class ProviderMessageListener : NotificationListenerService() {
 
         fun active(): List<String> = connected?.showing().orEmpty()
         fun activeNotices(context: Context): List<Map<String, Any>> {
+            if (!isEnabled(context) || "MoMo" !in MessageSenderPreferences.enabled(context)) {
+                return emptyList()
+            }
             val showing = connected?.showingNotices().orEmpty()
             ServiceNoticeQueue.add(context, showing)
             return (ServiceNoticeQueue.pending(context) + showing).distinctBy { it["body"] }
