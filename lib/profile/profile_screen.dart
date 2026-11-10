@@ -143,6 +143,45 @@ class _ProfileScreenState extends State<ProfileScreen>
     if (chosen != null) await reporting.set(chosen);
   }
 
+  Future<void> _chooseAccent() async {
+    final chosen = await showModalBottomSheet<AppAccent>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(RangaSpacing.screen),
+              child: Text(
+                'Accent colour',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            for (final accent in AppAccent.values)
+              ListTile(
+                leading: CircleAvatar(
+                  radius: 12,
+                  backgroundColor: paletteFor(
+                    isDark: widget.appTheme.isDark,
+                    accent: accent,
+                  ).primary,
+                ),
+                title: Text(accent.label),
+                selected: accent == widget.appTheme.accent,
+                trailing: accent == widget.appTheme.accent
+                    ? Icon(Icons.check, color: RangaColors.primary)
+                    : null,
+                onTap: () => Navigator.of(context).pop(accent),
+              ),
+            const SizedBox(height: RangaSpacing.base),
+          ],
+        ),
+      ),
+    );
+    if (chosen != null) await widget.appTheme.setAccent(chosen);
+  }
+
   Future<void> _changeMessageAccess(bool enable) async {
     if (enable) {
       final agreed = await showDialog<bool>(
@@ -273,6 +312,26 @@ class _ProfileScreenState extends State<ProfileScreen>
                             ),
                             value: widget.appTheme.isDark,
                             onChanged: widget.appTheme.setDark,
+                          ),
+                          const Divider(indent: 56, endIndent: 16),
+                          ListTile(
+                            minTileHeight: 56,
+                            leading: Icon(
+                              Icons.palette_outlined,
+                              size: 28,
+                              color: RangaColors.primary,
+                            ),
+                            title: const Text('Accent colour'),
+                            subtitle: Text(
+                              widget.appTheme.accent.label,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: RangaColors.secondaryText),
+                            ),
+                            trailing: Icon(
+                              Icons.chevron_right,
+                              color: RangaColors.secondaryText,
+                            ),
+                            onTap: _chooseAccent,
                           ),
                           const Divider(indent: 56, endIndent: 16),
                           SwitchListTile(

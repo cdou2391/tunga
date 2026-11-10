@@ -1,6 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+enum AppAccent {
+  green('Green'),
+  steelBlue('Steel blue');
+
+  const AppAccent(this.label);
+  final String label;
+}
+
 /// One complete set of the app's colors.
 class RangaPalette {
   const RangaPalette({
@@ -22,14 +30,16 @@ class RangaPalette {
     required this.error,
     required this.warningSurface,
     required this.warningText,
+    this.accent = AppAccent.green,
   });
 
   final bool isDark;
+  final AppAccent accent;
 
   /// For icons, links, and anything else drawn on the background.
   final Color primary;
 
-  /// For large areas of green, with white on top.
+  /// For large areas of the accent color, with white on top.
   final Color primaryFill;
   final Color onPrimary;
   final Color darkEvergreen;
@@ -91,6 +101,57 @@ const RangaPalette darkPalette = RangaPalette(
   warningText: Color(0xFFF0D08A),
 );
 
+const RangaPalette steelBlueLightPalette = RangaPalette(
+  isDark: false,
+  accent: AppAccent.steelBlue,
+  primary: Color(0xFF356E9B),
+  primaryFill: Color(0xFF32658E),
+  onPrimary: Colors.white,
+  darkEvergreen: Color(0xFF173D59),
+  stackMiddle: Color(0xFF8EADC4),
+  stackBack: Color(0xFFCCDBE6),
+  iconTint: Color(0xFFE5EFF6),
+  peekBlue: Color(0xFFE8F0FB),
+  peekLilac: Color(0xFFF1E9F6),
+  background: Color(0xFFFAF9F6),
+  text: Color(0xFF14241D),
+  secondaryText: Color(0xFF66736B),
+  positive: Color(0xFF137B51),
+  border: Color(0xFFEFEDE8),
+  error: Color(0xFFA3312A),
+  warningSurface: Color(0xFFFBF1DC),
+  warningText: Color(0xFF6B4A0B),
+);
+
+const RangaPalette steelBlueDarkPalette = RangaPalette(
+  isDark: true,
+  accent: AppAccent.steelBlue,
+  primary: Color(0xFF8DB9DD),
+  primaryFill: Color(0xFF32658E),
+  onPrimary: Color(0xFF0B263B),
+  darkEvergreen: Color(0xFF193F5E),
+  stackMiddle: Color(0xFF36536A),
+  stackBack: Color(0xFF243D50),
+  iconTint: Color(0xFF232323),
+  peekBlue: Color(0xFF232323),
+  peekLilac: Color(0xFF1C1C1C),
+  background: Color(0xFF121212),
+  text: Color(0xFFEDEDED),
+  secondaryText: Color(0xFFA3A3A3),
+  positive: Color(0xFF6FD0A3),
+  border: Color(0xFF2A2A2A),
+  error: Color(0xFFF08A83),
+  warningSurface: Color(0xFF3A2E12),
+  warningText: Color(0xFFF0D08A),
+);
+
+RangaPalette paletteFor({required bool isDark, required AppAccent accent}) =>
+    switch (accent) {
+      AppAccent.green => isDark ? darkPalette : lightPalette,
+      AppAccent.steelBlue =>
+        isDark ? steelBlueDarkPalette : steelBlueLightPalette,
+    };
+
 /// The design values from section 13.3 of the PRD, in the current palette.
 abstract final class RangaColors {
   static RangaPalette _palette = lightPalette;
@@ -99,6 +160,7 @@ abstract final class RangaColors {
   static void use(RangaPalette palette) => _palette = palette;
 
   static bool get isDark => _palette.isDark;
+  static AppAccent get accent => _palette.accent;
 
   static Color get primary => _palette.primary;
   static Color get primaryFill => _palette.primaryFill;
@@ -119,9 +181,13 @@ abstract final class RangaColors {
   static Color get warningSurface => _palette.warningSurface;
   static Color get warningText => _palette.warningText;
 
-  // The same in both palettes, as they sit on the same green or bright circles.
-  static const Color heroShapeLight = Color(0xFF2E8B45);
-  static const Color heroShapeDark = Color(0xFF1C7A45);
+  // Decorative colors follow the accent; financial status colors keep their meaning.
+  static Color get heroShapeLight => accent == AppAccent.steelBlue
+      ? const Color(0xFF5B9CC5)
+      : const Color(0xFF2E8B45);
+  static Color get heroShapeDark => accent == AppAccent.steelBlue
+      ? const Color(0xFF35648A)
+      : const Color(0xFF1C7A45);
   static const Color assetCircle = Color(0xFF8FE0A0);
   static const Color assetCircleInk = Color(0xFF073D2C);
   static const Color liabilityCircle = Color(0xFFF7B9B5);
@@ -129,8 +195,12 @@ abstract final class RangaColors {
   static const Color favoriteStar = Color(0xFFE0A526);
 
   // The main button of the bottom bar while its screen is open.
-  static const Color mainActionSelected = Color(0xFFA9EEC8);
-  static const Color mainActionInk = Color(0xFF0B4F3A);
+  static Color get mainActionSelected => accent == AppAccent.steelBlue
+      ? const Color(0xFFC0D9EB)
+      : const Color(0xFFA9EEC8);
+  static Color get mainActionInk => accent == AppAccent.steelBlue
+      ? const Color(0xFF173B56)
+      : const Color(0xFF0B4F3A);
 }
 
 abstract final class RangaSpacing {

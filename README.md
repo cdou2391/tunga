@@ -18,6 +18,10 @@ transactions and already-saved payments. Automatic airtime capture uses the
 built-in category's ID; if archived, new captures use Uncategorized. Schema v9
 adds stable icon keys and preserves existing categories and their icons.
 
+**Profile → Accent colour** offers Green (the default) and Steel blue. The
+choice applies immediately across the app, is saved independently of dark mode,
+and is restored on launch. Financial status colours retain their meaning.
+
 Requires Flutter 3.47.8 and Java 17.
 
 ```bash

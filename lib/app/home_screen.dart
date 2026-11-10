@@ -434,12 +434,12 @@ class _NetWorthCard extends StatelessWidget {
       child: Stack(
         children: [
           // The corner shapes, in solid colors.
-          const Positioned(
+          Positioned(
             right: -30,
             bottom: -70,
             child: _Circle(diameter: 150, color: RangaColors.heroShapeLight),
           ),
-          const Positioned(
+          Positioned(
             right: 50,
             bottom: -60,
             child: _Circle(diameter: 100, color: RangaColors.heroShapeDark),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:ranga/theme/app_theme.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 
@@ -60,6 +61,96 @@ void main() {
     expect(theme.isDark, isTrue);
   });
 
+  for (final dark in [false, true]) {
+    test(
+      'saved steel blue loads independently of brightness, dark=$dark',
+      () async {
+        final store = FakeAppThemeStore()
+          ..dark = dark
+          ..accent = AppAccent.steelBlue;
+        final theme = AppTheme(store: store);
+        await theme.load();
+        expect(theme.isDark, dark);
+        expect(theme.accent, AppAccent.steelBlue);
+        expect(
+          RangaColors.primary,
+          paletteFor(isDark: dark, accent: AppAccent.steelBlue).primary,
+        );
+        await theme.setDark(!dark);
+        expect(theme.accent, AppAccent.steelBlue);
+        expect(store.accent, AppAccent.steelBlue);
+        expect(theme.isDark, !dark);
+      },
+    );
+  }
+
+  test(
+    'accent changes immediately, persists, and notifies listeners',
+    () async {
+      final store = FakeAppThemeStore();
+      final theme = AppTheme(store: store);
+      var changes = 0;
+      theme.addListener(() => changes++);
+      await theme.setAccent(AppAccent.steelBlue);
+      expect(changes, 1);
+      expect(store.accent, AppAccent.steelBlue);
+      final reopened = AppTheme(store: store);
+      await reopened.load();
+      expect(reopened.accent, AppAccent.steelBlue);
+      await reopened.setAccent(AppAccent.green);
+      expect(RangaColors.primary, lightPalette.primary);
+    },
+  );
+
+  test('failed accent read retains dark mode and defaults to green', () async {
+    final theme = AppTheme(
+      store: FakeAppThemeStore()
+        ..dark = true
+        ..failsOnAccentRead = true,
+    );
+    await theme.load();
+    expect(theme.isDark, isTrue);
+    expect(theme.accent, AppAccent.green);
+  });
+
+  test('failed brightness read still loads the saved accent', () async {
+    final theme = AppTheme(
+      store: FakeAppThemeStore()
+        ..failsOnRead = true
+        ..accent = AppAccent.steelBlue,
+    );
+    await theme.load();
+    expect(theme.isDark, isFalse);
+    expect(theme.accent, AppAccent.steelBlue);
+  });
+
+  test('failed accent write applies until restart', () async {
+    final store = FakeAppThemeStore()..failsOnWrite = true;
+    final theme = AppTheme(store: store);
+    await theme.setAccent(AppAccent.steelBlue);
+    expect(theme.accent, AppAccent.steelBlue);
+    expect(store.accent, AppAccent.green);
+  });
+
+  test(
+    'secure preferences preserve existing dark mode and default missing accent',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({'ranga_dark_mode_v1': 'yes'});
+      final theme = AppTheme();
+      await theme.load();
+      expect(theme.isDark, isTrue);
+      expect(theme.accent, AppAccent.green);
+      await theme.setAccent(AppAccent.steelBlue);
+      final reopened = AppTheme();
+      await reopened.load();
+      expect(reopened.accent, AppAccent.steelBlue);
+      expect(reopened.isDark, isTrue);
+      FlutterSecureStorage.setMockInitialValues({'ranga_accent_v1': 'unknown'});
+      await reopened.load();
+      expect(reopened.accent, AppAccent.green);
+    },
+  );
+
   test('dark mode\'s black has no tint', () {
     expect(_isNeutral(darkPalette.background), isTrue);
     expect(_isNeutral(darkPalette.iconTint), isTrue);
@@ -89,7 +180,12 @@ void main() {
   });
 
   test('text and icons are readable in both palettes', () {
-    for (final palette in [lightPalette, darkPalette]) {
+    for (final palette in [
+      lightPalette,
+      darkPalette,
+      steelBlueLightPalette,
+      steelBlueDarkPalette,
+    ]) {
       for (final (background, foreground) in [
         (palette.background, palette.text),
         (palette.background, palette.secondaryText),
@@ -121,4 +217,28 @@ void main() {
     expect(theme.dialogTheme.elevation, 0);
     expect(theme.bottomSheetTheme.modalElevation, 0);
   });
+
+  test(
+    'steel blue updates decoration and navigation, with readable selection',
+    () {
+      RangaColors.use(steelBlueDarkPalette);
+      expect(
+        RangaColors.heroShapeLight.b,
+        greaterThan(RangaColors.heroShapeLight.g),
+      );
+      expect(
+        RangaColors.heroShapeDark.b,
+        greaterThan(RangaColors.heroShapeDark.g),
+      );
+      expect(
+        _contrast(RangaColors.mainActionSelected, RangaColors.mainActionInk),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(RangaColors.positive, darkPalette.positive);
+      expect(RangaColors.error, darkPalette.error);
+      final scheme = buildRangaTheme().colorScheme;
+      expect(_isNeutral(scheme.surface), isTrue);
+      expect(_isNeutral(scheme.surfaceContainerHighest), isTrue);
+    },
+  );
 }
