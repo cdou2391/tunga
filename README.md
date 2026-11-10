@@ -23,11 +23,16 @@ choice applies immediately across the app, is saved independently of dark mode,
 and is restored on launch. Financial status colours retain their meaning.
 
 **Profile → Check for updates** checks the installed release's stable Shorebird
-track and downloads an available patch. It shows checking/downloading status,
-the running patch number, and restart instructions only once an update is ready
-on disk. Automatic launch-time updates remain enabled. Restarting is manual:
-Android Settings → Apps → Ranga → Force stop, then reopen Ranga. The checker
-never clears app data, and does not check for newer full APK releases.
+track and downloads an available patch. The same update controller checks once
+after the first frame of each fresh app opening, without waiting before showing
+Home or opening the database. There are no resume-triggered or periodic network
+checks. A download already running in the engine is observed through local
+metadata for up to a minute. Native launch-time updates remain enabled for
+rollback recovery. Home shows a dismissible notice when an update is ready;
+Profile shows the installed patch and supports manual checks. **Restart to apply**
+asks for confirmation, then uses a private Android helper process to restart the
+main process without clearing app data. This native restart support needs a new
+APK baseline. The checker does not check for newer full APK releases.
 
 Requires Flutter 3.47.8 and Java 17.
 

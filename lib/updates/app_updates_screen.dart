@@ -4,6 +4,8 @@ import 'package:shorebird_code_push/shorebird_code_push.dart';
 
 import '../theme/ranga_theme.dart';
 import 'app_updates.dart';
+import 'app_restart.dart';
+import 'restart_update_button.dart';
 
 Future<String> _installedVersion() async {
   final info = await PackageInfo.fromPlatform();
@@ -15,17 +17,25 @@ class AppUpdatesScreen extends StatefulWidget {
     super.key,
     this.updater,
     this.readVersion = _installedVersion,
+    this.updates,
+    this.restarter = const AndroidAppRestarter(),
   });
 
   final ShorebirdUpdater? updater;
   final Future<String> Function() readVersion;
+  final AppUpdates? updates;
+  final AppRestarter restarter;
 
   @override
   State<AppUpdatesScreen> createState() => _AppUpdatesScreenState();
 }
 
 class _AppUpdatesScreenState extends State<AppUpdatesScreen> {
-  late final _updates = AppUpdates(widget.updater ?? ShorebirdUpdater());
+  late final _updates =
+      widget.updates ??
+      (widget.updater == null
+          ? AppUpdates.platform()
+          : AppUpdates(widget.updater));
   String? _version;
 
   @override
@@ -46,7 +56,7 @@ class _AppUpdatesScreenState extends State<AppUpdatesScreen> {
 
   @override
   void dispose() {
-    _updates.dispose();
+    if (widget.updates == null) _updates.dispose();
     super.dispose();
   }
 
@@ -133,16 +143,14 @@ class _AppUpdatesScreenState extends State<AppUpdatesScreen> {
                 Text('Patch $patch installed', textAlign: TextAlign.center),
               if (ready) ...[
                 const SizedBox(height: RangaSpacing.screen),
-                const Text(
-                  'How to restart',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                RestartUpdateButton(
+                  updates: _updates,
+                  restarter: widget.restarter,
                 ),
                 const SizedBox(height: RangaSpacing.base),
                 const Text(
-                  '1. Open Android Settings, then Apps and Ranga.\n'
-                  '2. Tap Force stop.\n'
-                  '3. Open Ranga again.\n\n'
-                  'Your accounts and transactions will stay in place.',
+                  'Your accounts and transactions will stay in place. '
+                  'Ranga restarts only when you confirm.',
                 ),
               ],
               const SizedBox(height: RangaSpacing.screen),

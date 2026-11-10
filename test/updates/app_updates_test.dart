@@ -24,6 +24,75 @@ void main() {
     expect(updates.busy, isFalse);
   });
 
+  test('launch runs once while a later manual check can still run', () async {
+    await updates.checkOnLaunch();
+    final checks = updater.checks;
+    await updates.checkOnLaunch();
+    expect(updater.checks, checks);
+    await updates.check();
+    expect(updater.checks, greaterThan(checks));
+  });
+
+  test('offline launch is quiet and is not retried automatically', () async {
+    updater.checkError = Exception('offline');
+    await updates.checkOnLaunch();
+    expect(updates.state, AppUpdateState.failed);
+    final checks = updater.checks;
+    updater.checkError = null;
+    await updates.checkOnLaunch();
+    expect(updater.checks, checks);
+    await updates.check();
+    expect(updates.state, AppUpdateState.upToDate);
+  });
+
+  test(
+    'SDK parallel metadata failures do not escape the launch check',
+    () async {
+      updater.checkError = ParallelWaitError(
+        (null, null),
+        (
+          AsyncError(
+            const ReadPatchException(message: 'private diagnostic'),
+            StackTrace.empty,
+          ),
+          null,
+        ),
+      );
+      await updates.checkOnLaunch();
+      expect(updates.state, AppUpdateState.failed);
+      expect(updates.busy, isFalse);
+      expect(updates.error, isNot(contains('private diagnostic')));
+      updater.checkError = null;
+      await updates.check();
+      expect(updates.state, AppUpdateState.upToDate);
+    },
+  );
+
+  test('platform SDK can be created outside the UI isolate', () async {
+    final platform = AppUpdates.platform();
+    addTearDown(platform.dispose);
+    await platform.checkOnLaunch();
+    expect(platform.state, AppUpdateState.unavailable);
+  });
+
+  testWidgets(
+    'launch observes an existing download without repeat network checks',
+    (tester) async {
+      updater.status = UpdateStatus.outdated;
+      updater.finishesDownload = false;
+      final operation = updates.checkOnLaunch();
+      await tester.pump();
+      expect(updates.state, AppUpdateState.retry);
+      final checks = updater.checks;
+      updater.next = const Patch(number: 2);
+      await tester.pump(const Duration(seconds: 1));
+      await operation;
+      expect(updates.state, AppUpdateState.restartRequired);
+      expect(updater.checks, checks);
+      expect(updater.downloads, 1);
+    },
+  );
+
   test(
     'a pending background download needs only a restart, even offline',
     () async {

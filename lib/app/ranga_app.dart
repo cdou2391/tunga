@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -17,6 +19,9 @@ import '../security/app_lock.dart';
 import '../security/app_lock_gate.dart';
 import '../theme/app_theme.dart';
 import '../theme/ranga_theme.dart';
+import '../updates/app_restart.dart';
+import '../updates/app_update_scope.dart';
+import '../updates/app_updates.dart';
 import 'app_shell.dart';
 import 'splash_gate.dart';
 
@@ -33,6 +38,8 @@ class RangaApp extends StatefulWidget {
     this.profileStore = const SecureProfileStore(),
     this.reportingCurrency,
     this.rateProvider,
+    this.updates,
+    this.restarter = const AndroidAppRestarter(),
   });
 
   /// How the database is opened. Tests can provide their own.
@@ -61,6 +68,8 @@ class RangaApp extends StatefulWidget {
 
   /// Where exchange rates come from. Without one, only cached rates are used.
   final RateProvider? rateProvider;
+  final AppUpdates? updates;
+  final AppRestarter restarter;
 
   @override
   State<RangaApp> createState() => _RangaAppState();
@@ -76,6 +85,7 @@ class _RangaAppState extends State<RangaApp> {
   PaymentOrchestrator? _payments;
   MessageWatcher? _watcher;
   RateRefresher? _rates;
+  late final AppUpdates _updates = widget.updates ?? AppUpdates.platform();
   late final ReportingCurrency _reporting =
       widget.reportingCurrency ?? ReportingCurrency();
 
@@ -83,6 +93,9 @@ class _RangaAppState extends State<RangaApp> {
   void initState() {
     super.initState();
     _appTheme.addListener(_rebuildEverything);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_updates.checkOnLaunch());
+    });
   }
 
   @override
@@ -91,6 +104,7 @@ class _RangaAppState extends State<RangaApp> {
     _watcher?.stop();
     _rates?.stop();
     _ledger?.serviceNotices.dispose();
+    if (widget.updates == null) _updates.dispose();
     super.dispose();
   }
 
@@ -116,12 +130,16 @@ class _RangaAppState extends State<RangaApp> {
       // Colors change all at once, so the theme shouldn't fade behind them.
       themeAnimationDuration: Duration.zero,
       // Above the navigator, so the lock covers every screen.
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: rangaOverlayStyle(),
-        child: SplashGate(
-          ready: _database,
-          minimum: widget.splashMinimum,
-          child: AppLockGate(lock: _appLock, child: child!),
+      builder: (context, child) => AppUpdateScope(
+        updates: _updates,
+        restarter: widget.restarter,
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: rangaOverlayStyle(),
+          child: SplashGate(
+            ready: _database,
+            minimum: widget.splashMinimum,
+            child: AppLockGate(lock: _appLock, child: child!),
+          ),
         ),
       ),
       home: FutureBuilder<Database>(

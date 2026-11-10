@@ -8,10 +8,14 @@ import 'package:ranga/profile/user_profile.dart';
 import 'package:ranga/theme/app_theme.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 import 'package:ranga/updates/app_updates_screen.dart';
+import 'package:ranga/updates/app_update_scope.dart';
+import 'package:ranga/updates/app_updates.dart';
 
 import '../support/fake_app_lock.dart';
 import '../support/fake_app_theme.dart';
 import '../support/fake_profile_store.dart';
+import '../support/fake_app_restarter.dart';
+import '../support/fake_updater.dart';
 
 class _NoMessages implements ProviderMessages {
   @override
@@ -41,6 +45,8 @@ void main() {
     double textScale = 1,
     ReportingCurrency? reporting,
   }) async {
+    final updates = AppUpdates(FakeUpdater()..isAvailable = false);
+    addTearDown(updates.dispose);
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -52,13 +58,17 @@ void main() {
           maxScaleFactor: textScale,
           child: child!,
         ),
-        home: ProfileScreen(
-          appLock: unlockedAppLock(),
-          appTheme: AppTheme(store: FakeAppThemeStore()),
-          messages: _NoMessages(),
-          profileStore: store,
-          readVersion: readVersion,
-          reportingCurrency: reporting,
+        home: AppUpdateScope(
+          updates: updates,
+          restarter: FakeAppRestarter(),
+          child: ProfileScreen(
+            appLock: unlockedAppLock(),
+            appTheme: AppTheme(store: FakeAppThemeStore()),
+            messages: _NoMessages(),
+            profileStore: store,
+            readVersion: readVersion,
+            reportingCurrency: reporting,
+          ),
         ),
       ),
     );

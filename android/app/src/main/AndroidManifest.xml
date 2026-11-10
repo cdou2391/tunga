@@ -35,6 +35,12 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity
+            android:name=".UpdateRestartActivity"
+            android:exported="false"
+            android:process=":update_restart"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- Only runs once the person gives Ranga notification access. -->
         <service
             android:name=".ProviderMessageListener"

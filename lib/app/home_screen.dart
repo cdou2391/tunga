@@ -20,6 +20,7 @@ import '../ledger/ledger_types.dart';
 import '../notifications/service_notices_screen.dart';
 import '../payments/payment_orchestrator.dart';
 import '../theme/ranga_theme.dart';
+import '../updates/app_update_notice.dart';
 import '../transactions/activity_labels.dart';
 import '../transactions/activity_summary.dart';
 import '../transactions/activity_tile.dart';
@@ -214,6 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
             RangaSpacing.screen,
           ),
           children: [
+            const AppUpdateNotice(),
             _NetWorthCard(
               netWorth: _netWorth!,
               assets: _assets!,

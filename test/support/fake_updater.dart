@@ -8,7 +8,7 @@ class FakeUpdater implements ShorebirdUpdater {
   Patch? current = const Patch(number: 1);
   Patch? next = const Patch(number: 1);
   UpdateStatus status = UpdateStatus.upToDate;
-  Exception? checkError;
+  Object? checkError;
   Exception? updateError;
   Exception? readError;
   Completer<void>? checkGate;

@@ -9,6 +9,8 @@ import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
 import '../theme/ranga_theme.dart';
 import '../updates/app_updates_screen.dart';
+import '../updates/app_update_scope.dart';
+import '../updates/app_restart.dart';
 import '../widgets/person_avatar.dart';
 import 'about_screen.dart';
 import 'user_profile.dart';
@@ -441,7 +443,15 @@ class _ProfileScreenState extends State<ProfileScreen>
                       ),
                       onTap: () => Navigator.of(context).push<void>(
                         MaterialPageRoute(
-                          builder: (_) => const AppUpdatesScreen(),
+                          builder: (_) {
+                            final scope = AppUpdateScope.maybeOf(context);
+                            return AppUpdatesScreen(
+                              updates: scope?.updates,
+                              restarter:
+                                  scope?.restarter ??
+                                  const AndroidAppRestarter(),
+                            );
+                          },
                         ),
                       ),
                     ),

@@ -6,15 +6,43 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import android.os.Process
+import androidx.lifecycle.Lifecycle
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
     private var waitingForPermission: Pair<String, MethodChannel.Result>? = null
+    private var restartingForUpdate = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "tech.corecrest.ranga/updates",
+        ).setMethodCallHandler { call, result ->
+            when {
+                call.method != "restart" -> result.notImplemented()
+                !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ->
+                    result.error("not_foreground", "Open Ranga before restarting.", null)
+                restartingForUpdate -> result.success(null)
+                else -> {
+                    try {
+                        restartingForUpdate = true
+                        startActivity(
+                            Intent(this, UpdateRestartActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                .putExtra(UpdateRestartActivity.ORIGINAL_PID, Process.myPid()),
+                        )
+                        result.success(null)
+                    } catch (_: RuntimeException) {
+                        restartingForUpdate = false
+                        result.error("restart_failed", "Could not restart Ranga.", null)
+                    }
+                }
+            }
+        }
         val messages = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "tech.corecrest.ranga/messages",
