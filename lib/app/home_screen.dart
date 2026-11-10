@@ -429,23 +429,15 @@ class _NetWorthCard extends StatelessWidget {
         : ratesAsOf == null
         ? null
         : 'Rates from ${formatDate(ratesAsOf.toLocal())}';
+    final faint = Colors.white.withValues(alpha: 0.18);
     return Material(
       color: RangaColors.primaryFill,
       borderRadius: BorderRadius.circular(RangaSpacing.cardRadius + 4),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          // The corner shapes, in solid colors.
-          Positioned(
-            right: -30,
-            bottom: -70,
-            child: _Circle(diameter: 150, color: RangaColors.heroShapeLight),
-          ),
-          Positioned(
-            right: 50,
-            bottom: -60,
-            child: _Circle(diameter: 100, color: RangaColors.heroShapeDark),
-          ),
+          // Two waves in the corner, in solid colors: the design is flat.
+          const Positioned.fill(child: CustomPaint(painter: _WavesPainter())),
           Padding(
             padding: const EdgeInsets.all(RangaSpacing.screen + 4),
             child: Column(
@@ -453,28 +445,37 @@ class _NetWorthCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        border: Border.all(color: faint),
+                        borderRadius: BorderRadius.circular(
+                          RangaSpacing.smallRadius,
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.layers_outlined,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: RangaSpacing.base + 4),
+                    Container(width: 1, height: 28, color: faint),
+                    const SizedBox(width: RangaSpacing.base + 4),
                     Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              'Net worth',
-                              style: text.titleSmall?.copyWith(
-                                color: Colors.white,
-                              ),
-                            ),
+                      child: Tooltip(
+                        message: 'Assets minus liabilities',
+                        triggerMode: TooltipTriggerMode.tap,
+                        child: Text(
+                          'Net worth',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleLarge?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
                           ),
-                          const SizedBox(width: RangaSpacing.base),
-                          const Tooltip(
-                            message: 'Assets minus liabilities',
-                            triggerMode: TooltipTriggerMode.tap,
-                            child: Icon(
-                              Icons.info_outline,
-                              size: 18,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                     IconButton(
@@ -492,24 +493,37 @@ class _NetWorthCard extends StatelessWidget {
                     ),
                   ],
                 ),
+                const SizedBox(height: RangaSpacing.screen),
                 _FitLine(
                   _money(total.minor, total.currency),
-                  style: text.headlineMedium?.copyWith(
+                  style: text.headlineLarge?.copyWith(
                     color: Colors.white,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-                if (note != null)
+                const SizedBox(height: RangaSpacing.fine + 2),
+                Container(
+                  width: 56,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: RangaColors.assetCircle,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                if (note != null) ...[
+                  const SizedBox(height: RangaSpacing.base),
                   Text(
                     note,
                     style: text.bodySmall?.copyWith(
                       color: Colors.white.withValues(alpha: 0.85),
                     ),
                   ),
-                const SizedBox(height: RangaSpacing.screen),
+                ],
+                const SizedBox(height: RangaSpacing.screen + 4),
                 IntrinsicHeight(
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
                         child: _NetWorthPart(
@@ -517,24 +531,23 @@ class _NetWorthCard extends StatelessWidget {
                           icon: Icons.arrow_upward,
                           iconColor: RangaColors.assetCircleInk,
                           iconBackground: RangaColors.assetCircle,
-                          amounts: [
-                            _money(assets.total.minor, assets.total.currency),
-                          ],
+                          amount: _money(
+                            assets.total.minor,
+                            assets.total.currency,
+                          ),
                         ),
                       ),
-                      VerticalDivider(
-                        width: RangaSpacing.screen + 1,
-                        color: Colors.white.withValues(alpha: 0.4),
-                      ),
+                      const SizedBox(width: RangaSpacing.base + 4),
                       Expanded(
                         child: _NetWorthPart(
                           label: 'Liabilities',
                           icon: Icons.arrow_downward,
                           iconColor: RangaColors.liabilityCircleInk,
                           iconBackground: RangaColors.liabilityCircle,
-                          amounts: [
-                            _money(liabilities.minor, liabilities.currency),
-                          ],
+                          amount: _money(
+                            liabilities.minor,
+                            liabilities.currency,
+                          ),
                         ),
                       ),
                     ],
@@ -549,18 +562,32 @@ class _NetWorthCard extends StatelessWidget {
   }
 }
 
-class _Circle extends StatelessWidget {
-  const _Circle({required this.diameter, required this.color});
-
-  final double diameter;
-  final Color color;
+/// The card's corner: two overlapping waves rising to the right.
+class _WavesPainter extends CustomPainter {
+  const _WavesPainter();
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: diameter,
-    height: diameter,
-    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-  );
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final back = Path()
+      ..moveTo(w * 0.55, h)
+      ..cubicTo(w * 0.78, h * 0.96, w * 0.86, h * 0.70, w, h * 0.64)
+      ..lineTo(w, h)
+      ..close();
+    final front = Path()
+      ..moveTo(w * 0.70, h)
+      ..cubicTo(w * 0.86, h * 0.97, w * 0.93, h * 0.86, w, h * 0.82)
+      ..lineTo(w, h)
+      ..close();
+    canvas
+      ..drawPath(back, Paint()..color = RangaColors.heroShapeDark)
+      ..drawPath(front, Paint()..color = RangaColors.heroShapeLight);
+  }
+
+  // The colors come from the palette, which can change with the theme.
+  @override
+  bool shouldRepaint(_WavesPainter oldDelegate) => true;
 }
 
 /// One line of text, scaled down rather than cut off when it's too wide.
@@ -578,43 +605,55 @@ class _FitLine extends StatelessWidget {
   );
 }
 
+/// Assets or liabilities: an outlined tile with a square icon.
 class _NetWorthPart extends StatelessWidget {
   const _NetWorthPart({
     required this.label,
     required this.icon,
     required this.iconColor,
     required this.iconBackground,
-    required this.amounts,
+    required this.amount,
   });
 
   final String label;
   final IconData icon;
   final Color iconColor;
   final Color iconBackground;
-  final List<String> amounts;
+  final String amount;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 14,
-          backgroundColor: iconBackground,
-          child: Icon(icon, size: 16, color: iconColor),
-        ),
-        const SizedBox(width: RangaSpacing.base),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _FitLine(
-                label,
-                style: text.bodySmall?.copyWith(
-                  color: Colors.white.withValues(alpha: 0.85),
+    return Container(
+      padding: const EdgeInsets.all(RangaSpacing.base + 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+        borderRadius: BorderRadius.circular(RangaSpacing.smallRadius + 4),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: iconBackground,
+              borderRadius: BorderRadius.circular(RangaSpacing.smallRadius - 2),
+            ),
+            child: Icon(icon, size: 20, color: iconColor),
+          ),
+          const SizedBox(width: RangaSpacing.base + 2),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _FitLine(
+                  label,
+                  style: text.bodySmall?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
                 ),
-              ),
-              for (final amount in amounts)
                 _FitLine(
                   amount,
                   style: text.titleSmall?.copyWith(
@@ -623,10 +662,11 @@ class _NetWorthPart extends StatelessWidget {
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
