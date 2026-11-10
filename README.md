@@ -86,6 +86,26 @@ flutter test integration_test -d <device-id>
 
 The design behind these is in the [data model](docs/RANGA-DATA-MODEL.md).
 
+## CSV export
+
+**More → Data export** saves a CSV through Android's document picker or opens
+the share sheet. Choose one or more accounts (including archived accounts),
+all time, this month, or inclusive custom dates, and whether to include opening
+balances. Only posted transactions are exported. Each selected tracked-account
+entry has a row, with fees separate from principal; transfers keep each side's
+own currency and signed amount. References, UTC timestamps, categories, notes,
+recipients, evidence, and correction links are included. Stored incoming-message
+FT IDs are available as provider references. Amounts use exact decimal text,
+Unicode is UTF-8, and text that could become a spreadsheet formula is escaped.
+
+CSV generation uses a detached read-only snapshot and formats it in a worker
+isolate. Android writes through a background worker, exposes only its CSV cache
+through a private FileProvider with temporary read grants, and requests no
+storage permission. Saved documents stay where the user chooses; temporary
+shared CSVs are cleaned after 24 hours when another export is created. CSV is
+unencrypted and is not a restorable database backup. Native save/share support
+requires a new APK.
+
 ## MoMo service notices
 
 With notification access and the `MoMo` sender enabled, Ranga captures informational messages from the exact sender `MoMo` in the default SMS app. Home's notification bell shows an unread badge and opens the saved notices. Opening a notice marks it read; the inbox also offers **Mark all read**. The complete provider text is preserved, without interpreting maintenance windows or changing balances.

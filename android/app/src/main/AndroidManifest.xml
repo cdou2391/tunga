@@ -41,6 +41,15 @@
             android:process=":update_restart"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <provider
+            android:name=".ExportFileProvider"
+            android:authorities="${applicationId}.exports"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/csv_export_paths" />
+        </provider>
         <!-- Only runs once the person gives Ranga notification access. -->
         <service
             android:name=".ProviderMessageListener"

@@ -350,11 +350,13 @@ class Ledger {
               JOIN transactions r ON r.id = re.transaction_id
               WHERE r.reverses_transaction_id = t.id
                 AND re.amount_minor > 0) AS reversed_minor,
-             (SELECT ev.provider_reference FROM payment_status_events ev
+             COALESCE((SELECT ev.provider_reference FROM payment_status_events ev
               WHERE ev.intent_id = t.payment_intent_id
                 AND ev.provider_reference IS NOT NULL
               ORDER BY ev.rowid DESC
-              LIMIT 1) AS provider_reference,
+              LIMIT 1),
+              CASE WHEN t.origin = 'IMPORTED' AND substr(t.idempotency_key, 1, 8) = 'message:'
+                   THEN NULLIF(substr(t.idempotency_key, 9), '') END) AS provider_reference,
              cv.original_amount_minor AS cv_original_minor,
              cv.original_currency AS cv_original_currency,
              cv.settled_amount_minor AS cv_settled_minor,

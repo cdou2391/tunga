@@ -321,7 +321,8 @@ Own-account transfers choose source and destination rather than an expense categ
 - [x] Edit non-financial metadata.
 - [x] Correct financial records through audit-preserving entries.
 - [x] See reversals and linked records.
-- [ ] CSV export.
+- [x] CSV export: account/date filters, optional opening balances, exact amounts,
+  separate account/fee rows, saved references and audit links; Android save/share.
 
 ### Acceptance Criteria
 

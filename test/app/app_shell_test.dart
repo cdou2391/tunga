@@ -4,6 +4,7 @@ import 'package:ranga/app/app_shell.dart';
 import 'package:ranga/app/ranga_nav_bar.dart';
 import 'package:ranga/app/home_screen.dart';
 import 'package:ranga/beneficiaries/beneficiary_types.dart';
+import 'package:ranga/export/data_export_screen.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/notifications/service_notice_book.dart';
@@ -731,18 +732,19 @@ void main() {
     expect(find.text('Fingerprint'), findsOneWidget);
   });
 
-  testWidgets('More opens Accounts and marks data export unavailable', (
-    tester,
-  ) async {
+  testWidgets('More opens Accounts and data export', (tester) async {
     await pump(tester);
     await openTab(tester, 'More');
 
-    for (final label in ['Data export']) {
-      final row = tester.widget<ListTile>(
-        find.ancestor(of: find.text(label), matching: find.byType(ListTile)),
-      );
-      expect(row.enabled, isFalse);
-    }
+    await tester.tap(find.text('Data export'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DataExportScreen), findsOneWidget);
+    expect(
+      find.text('Add an account before exporting transactions.'),
+      findsOneWidget,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Accounts'));
     await tester.pumpAndSettle();

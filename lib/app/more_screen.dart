@@ -4,6 +4,7 @@ import '../accounts/accounts_screen.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
 import '../categories/categories_screen.dart';
 import '../fx/reporting_currency.dart';
+import '../export/data_export_screen.dart';
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
 import '../profile/profile_screen.dart';
@@ -66,6 +67,20 @@ class MoreScreen extends StatelessWidget {
                   const Divider(),
                   ListTile(
                     leading: Icon(
+                      Icons.file_upload_outlined,
+                      color: RangaColors.primary,
+                    ),
+                    title: const Text('Data export'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => DataExportScreen(ledger: ledger),
+                      ),
+                    ),
+                  ),
+                  const Divider(),
+                  ListTile(
+                    leading: Icon(
                       Icons.category_outlined,
                       color: RangaColors.primary,
                     ),
@@ -116,36 +131,9 @@ class MoreScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: RangaSpacing.screen),
-            Text(
-              'Coming later',
-              style: text.titleSmall?.copyWith(
-                color: RangaColors.secondaryText,
-              ),
-            ),
-            const SizedBox(height: RangaSpacing.base),
-            const Card(
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  _UnavailableRow(Icons.file_upload_outlined, 'Data export'),
-                ],
-              ),
-            ),
           ],
         ),
       ),
     );
   }
-}
-
-class _UnavailableRow extends StatelessWidget {
-  const _UnavailableRow(this.icon, this.label);
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) =>
-      ListTile(enabled: false, leading: Icon(icon), title: Text(label));
 }
