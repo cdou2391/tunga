@@ -16,10 +16,12 @@ class MainActivity : FlutterFragmentActivity() {
     private var waitingForPermission: Pair<String, MethodChannel.Result>? = null
     private var restartingForUpdate = false
     private var csvExports: CsvExports? = null
+    private var backupFiles: BackupFiles? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         csvExports = CsvExports(this, flutterEngine.dartExecutor.binaryMessenger)
+        backupFiles = BackupFiles(this, flutterEngine.dartExecutor.binaryMessenger)
         // Remember the initial choices before access can be granted elsewhere.
         // A settings failure is closed to capture and remains visible in Profile.
         MessageSenderPreferences.enabled(this)
@@ -117,6 +119,8 @@ class MainActivity : FlutterFragmentActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         csvExports?.close()
         csvExports = null
+        backupFiles?.close()
+        backupFiles = null
         ProviderMessageListener.onMessage = null
         ProviderMessageListener.onNotice = null
         super.cleanUpFlutterEngine(flutterEngine)

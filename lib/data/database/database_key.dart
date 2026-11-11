@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../../backup/backup.dart';
 import 'app_database.dart';
 
 const String _keyName = 'ranga_database_key_v1';
@@ -44,10 +45,30 @@ String generateDatabaseKey([Random? random]) {
   return buffer.toString();
 }
 
-/// Opens the app's database using its key from Android Keystore-backed storage.
-Future<Database> openDeviceDatabase() async {
+/// Where the app's database lives on this device.
+Future<String> deviceDatabasePath() async {
   final directory = await getApplicationSupportDirectory();
-  final path = p.join(directory.path, _databaseFileName);
+  return p.join(directory.path, _databaseFileName);
+}
+
+/// Checks a backup and stages it to replace this device's data on the next
+/// start. Returns the backup's schema version.
+Future<int> stageDeviceRestore(String backupPath, String password) async {
+  final path = await deviceDatabasePath();
+  final key = await loadDatabaseKey(databaseExists: File(path).existsSync());
+  return stageRestore(
+    backupPath: backupPath,
+    password: password,
+    stagedPath: stagedRestorePath(path),
+    keyHex: key,
+  );
+}
+
+/// Opens the app's database using its key from Android Keystore-backed storage.
+/// A restore staged earlier takes the data's place first.
+Future<Database> openDeviceDatabase() async {
+  final path = await deviceDatabasePath();
+  applyStagedRestore(path);
   final key = await loadDatabaseKey(databaseExists: File(path).existsSync());
   return openAppDatabase(path: path, keyHex: key);
 }

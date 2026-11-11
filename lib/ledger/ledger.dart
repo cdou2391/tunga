@@ -7,6 +7,7 @@ import 'currency.dart';
 
 import 'package:uuid/uuid.dart';
 
+import '../backup/backup.dart' as backup;
 import '../beneficiaries/beneficiary_book.dart';
 import '../notifications/service_notice_book.dart';
 import 'ledger_types.dart';
@@ -58,6 +59,11 @@ class Ledger {
   final DateTime Function() _now;
   final String Function() _newId;
   final String Function() _newReference;
+
+  /// Writes an encrypted copy of all the data to [path], opened with
+  /// [password] instead of this device's key.
+  void writeBackup(String path, String password) =>
+      backup.writeBackup(_db, path, password);
 
   /// Published exchange rates, cached for reporting in one currency. They never
   /// change what's been posted.

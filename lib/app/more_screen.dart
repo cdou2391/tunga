@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../accounts/accounts_screen.dart';
+import '../backup/backup_screen.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
 import '../categories/categories_screen.dart';
 import '../fx/reporting_currency.dart';
@@ -12,6 +13,7 @@ import '../profile/user_profile.dart';
 import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
 import '../theme/ranga_theme.dart';
+import '../updates/app_update_scope.dart';
 
 /// The directory of secondary features, as flat rows under hairlines.
 class MoreScreen extends StatelessWidget {
@@ -70,6 +72,18 @@ class MoreScreen extends StatelessWidget {
         icon: Icons.file_upload_outlined,
         label: 'Data export',
         onTap: () => open(DataExportScreen(ledger: ledger)),
+      ),
+      _MoreRow(
+        icon: Icons.settings_backup_restore,
+        label: 'Backup',
+        onTap: () {
+          final restarter = AppUpdateScope.maybeOf(context)?.restarter;
+          open(
+            restarter == null
+                ? BackupScreen(ledger: ledger)
+                : BackupScreen(ledger: ledger, restarter: restarter),
+          );
+        },
       ),
     ];
     return Scaffold(
