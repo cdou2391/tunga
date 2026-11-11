@@ -235,7 +235,7 @@ void main() {
       expect(upgradedLedger.category('custom').iconKey, 'category');
       expect(upgradedLedger.category('custom').isArchived, isTrue);
       final backup = openAppDatabase(
-        path: migrationBackupPath(path, 9),
+        path: migrationBackupPath(path, appMigrations.length),
         keyHex: testKey,
         migrations: appMigrations.take(8).toList(),
       );

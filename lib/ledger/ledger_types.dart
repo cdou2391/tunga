@@ -112,6 +112,7 @@ enum LedgerErrorCode {
   accountAlreadyArchived,
   accountNotArchived,
   cannotBeFavorite,
+  invalidCreditLimit,
 }
 
 class LedgerException implements Exception {
@@ -139,7 +140,18 @@ class TrackedAccount {
     this.fundingProvider,
     this.isFavorite = false,
     this.countsInNetWorth = true,
+    this.creditLimitMinor,
   });
+
+  /// A credit card's limit, if saved.
+  final int? creditLimitMinor;
+
+  /// What a credit card can still spend: its limit less what's owed. Null
+  /// without a limit.
+  int? get availableCreditMinor {
+    final limit = creditLimitMinor;
+    return limit == null ? null : limit - balanceMinor;
+  }
 
   /// Whether its balance is part of net worth and the total balance. An
   /// account holding someone else's money, say, can be left out.

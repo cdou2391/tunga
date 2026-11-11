@@ -493,6 +493,59 @@ class _BalanceCard extends StatelessWidget {
             ),
           ),
         ),
+        if (account.availableCreditMinor != null) ...[
+          const SizedBox(height: RangaSpacing.base + 4),
+          _CreditLimit(account: account),
+        ],
+      ],
+    );
+  }
+}
+
+/// How much of a credit card's limit is used, and what's left to spend.
+class _CreditLimit extends StatelessWidget {
+  const _CreditLimit({required this.account});
+
+  final TrackedAccount account;
+
+  @override
+  Widget build(BuildContext context) {
+    final limit = account.creditLimitMinor!;
+    final available = account.availableCreditMinor!;
+    final over = available < 0;
+    final used = (account.balanceMinor / limit).clamp(0.0, 1.0);
+    final left = over
+        ? 'Over limit by ${formatMoney(-available, account.currency)}'
+        : '${formatMoney(available, account.currency)} available';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: LinearProgressIndicator(
+            value: used,
+            minHeight: 6,
+            backgroundColor: RangaColors.raised,
+            color: over ? RangaColors.warningText : RangaColors.primary,
+          ),
+        ),
+        const SizedBox(height: RangaSpacing.base),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: RangaSpacing.base,
+          children: [
+            Text(
+              left,
+              style: RangaText.body.copyWith(
+                color: over ? RangaColors.warningText : RangaColors.text,
+              ),
+            ),
+            Text(
+              'of ${formatMoney(limit, account.currency)}',
+              style: RangaText.bodySmall,
+            ),
+          ],
+        ),
       ],
     );
   }

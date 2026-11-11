@@ -93,8 +93,10 @@ class Ledger {
     String? fundingProvider,
     DateTime? openedAt,
     bool countsInNetWorth = true,
+    int? creditLimitMinor,
   }) {
     final cleanName = _requireName(name);
+    _checkCreditLimit(type, creditLimitMinor);
     final id = _newId();
     final at = _timestamp();
     _inTransaction(() {
@@ -116,6 +118,13 @@ class Ledger {
           at,
         ],
       );
+      if (creditLimitMinor != null) {
+        _db.execute(
+          'UPDATE tracked_accounts SET credit_limit_minor = ? '
+          'WHERE ledger_account_id = ?',
+          [creditLimitMinor, id],
+        );
+      }
       if (fundingProvider != null) {
         _db.execute(
           'INSERT INTO funding_sources (ledger_account_id, provider, '
@@ -196,6 +205,45 @@ class Ledger {
         [institution, maskedIdentifier, counts ? 1 : 0, at, accountId],
       );
     });
+  }
+
+  /// Saves or clears a credit card's limit, keeping an audit trail.
+  void setCreditLimit(String accountId, int? limitMinor) {
+    _inTransaction(() {
+      final current = account(accountId);
+      _checkCreditLimit(current.type, limitMinor);
+      if (current.creditLimitMinor == limitMinor) return;
+      final at = _timestamp();
+      _audit(
+        'account',
+        accountId,
+        'credit_limit_minor',
+        current.creditLimitMinor?.toString(),
+        limitMinor?.toString(),
+        at,
+      );
+      _db.execute(
+        'UPDATE tracked_accounts SET credit_limit_minor = ?, updated_at = ? '
+        'WHERE ledger_account_id = ?',
+        [limitMinor, at, accountId],
+      );
+    });
+  }
+
+  void _checkCreditLimit(TrackedAccountType type, int? limitMinor) {
+    if (limitMinor == null) return;
+    if (type != TrackedAccountType.creditCard) {
+      throw const LedgerException(
+        LedgerErrorCode.invalidCreditLimit,
+        'Only a credit card has a limit.',
+      );
+    }
+    if (limitMinor <= 0) {
+      throw const LedgerException(
+        LedgerErrorCode.invalidCreditLimit,
+        'A limit must be more than zero.',
+      );
+    }
   }
 
   String _requireName(String name) {
@@ -630,7 +678,7 @@ class Ledger {
     final rows = _db.select('''
       SELECT a.id, a.name, a.kind, a.currency, t.account_type, t.institution,
              t.masked_identifier, t.archived_at, t.is_favorite, t.in_net_worth,
-             f.provider,
+             t.credit_limit_minor, f.provider,
              COALESCE((SELECT SUM(e.amount_minor) FROM ledger_entries e
                        WHERE e.ledger_account_id = a.id), 0) AS total
       FROM tracked_accounts t
@@ -658,6 +706,7 @@ class Ledger {
           fundingProvider: row['provider'] as String?,
           isFavorite: row['is_favorite'] == 1,
           countsInNetWorth: row['in_net_worth'] == 1,
+          creditLimitMinor: row['credit_limit_minor'] as int?,
         ),
     ];
   }

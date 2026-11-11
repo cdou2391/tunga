@@ -28,6 +28,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
   late final TextEditingController _institution;
   late final TextEditingController _identifier;
   final TextEditingController _opening = TextEditingController();
+  late final TextEditingController _limit;
 
   late TrackedAccountType _type;
   late String _currency;
@@ -52,6 +53,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
   }
 
   bool get _isEditing => widget.account != null;
+  bool get _hasLimit => _type == TrackedAccountType.creditCard;
   late bool _countsInNetWorth;
 
   @override
@@ -64,6 +66,10 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
     _identifier = TextEditingController(text: account?.maskedIdentifier);
     _institution = TextEditingController(text: account?.institution);
     _countsInNetWorth = account?.countsInNetWorth ?? true;
+    final limit = account?.creditLimitMinor;
+    _limit = TextEditingController(
+      text: limit == null ? null : formatAmount(limit, account!.currency),
+    );
     if (_type.providerChoices?.contains(account?.institution) ?? false) {
       _provider = account?.institution;
     }
@@ -75,6 +81,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
     _institution.dispose();
     _identifier.dispose();
     _opening.dispose();
+    _limit.dispose();
     super.dispose();
   }
 
@@ -98,6 +105,10 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
     if (_saving || !_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     final identifier = _type.hasIdentifier ? _identifier.text.trim() : '';
+    final limitText = _limit.text.trim();
+    final creditLimit = _hasLimit && limitText.isNotEmpty
+        ? parseAmount(limitText, _currency)
+        : null;
     try {
       final institution = _currentInstitution();
       final account = widget.account;
@@ -109,6 +120,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
           maskedIdentifier: identifier.isEmpty ? null : identifier,
           countsInNetWorth: _countsInNetWorth,
         );
+        if (_hasLimit) widget.ledger.setCreditLimit(account.id, creditLimit);
       } else {
         widget.ledger.createAccount(
           name: _name.text,
@@ -117,6 +129,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
           institution: institution,
           maskedIdentifier: identifier.isEmpty ? null : identifier,
           countsInNetWorth: _countsInNetWorth,
+          creditLimitMinor: creditLimit,
           openingBalanceMinor: parseAmount(
             _opening.text,
             _currency,
@@ -286,6 +299,27 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                                 allowNegative: true,
                               ) ==
                               null
+                          ? 'Enter a valid amount in $_currency.'
+                          : null;
+                    },
+                  ),
+                ],
+                if (_hasLimit) ...[
+                  gap,
+                  TextFormField(
+                    controller: _limit,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Credit limit (optional)',
+                      prefixText: '$_currency ',
+                    ),
+                    validator: (value) {
+                      final text = value?.trim() ?? '';
+                      if (text.isEmpty) return null;
+                      final amount = parseAmount(text, _currency);
+                      return amount == null || amount <= 0
                           ? 'Enter a valid amount in $_currency.'
                           : null;
                     },
