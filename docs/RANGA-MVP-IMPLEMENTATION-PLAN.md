@@ -146,7 +146,7 @@ Use Menya as a working example: study its behavior, edge cases, and past mistake
 - [x] Create the Ranga Flutter project and repository.
 - [x] Add a CI workflow that tests every change and creates GitHub releases.
 - [x] Create the Ranga release signing key and add it to the repository's secrets.
-- [ ] Study Menya's USSD, payment lifecycle, ledger, and beneficiary behavior as reference.
+- [x] ~~Study Menya's USSD, payment lifecycle, ledger, and beneficiary behavior as reference.~~ Dropped: not needed.
 - [x] Verify each supported USSD menu on a physical device. Phone numbers and merchant codes both work.
 - [x] Design the domain model and SQLite schema for Ranga ([RANGA-DATA-MODEL.md](./RANGA-DATA-MODEL.md)).
 - [x] Establish a database backup and migration strategy for Ranga's own versions. Upgrades copy the data first, and More → Backup saves and restores an encrypted copy.
@@ -314,9 +314,10 @@ Own-account transfers choose source and destination rather than an expense categ
 
 - [x] Chronological transactions.
 - [x] Income, expenses, transfers, refunds, reversals.
-- [ ] Payment attempts with accurate statuses.
+- [x] Payment attempts with accurate statuses: pending, failed and cancelled show in Activities.
 - [x] Transaction detail view.
-- [x] Filter by account, date, and type. Status filters arrive with payment attempts in Stage 4.
+- [x] Filter by account, date, and type.
+- [ ] Filter by payment status.
 - [x] Search.
 - [x] Edit non-financial metadata.
 - [x] Correct financial records through audit-preserving entries.
@@ -440,7 +441,7 @@ Unconfirmed initiation shall **never** automatically become a completed ledger m
 - [x] Build the payment orchestrator and rail contract, tested with a fake API-style rail. See section 5.4 of the data model.
 - [x] Give every transaction and payment a short reference.
 - [x] Build the USSD rail for MTN MoMo phone numbers and merchant codes. Tested with a real SIM.
-- [ ] Support known eligible wallet providers.
+- [ ] Support known eligible wallet providers. Airtel waits on a SIM for testing.
 - [x] Funding source selection.
 - [x] Saved/unsaved recipients.
 - [x] Suggestions, centered amount, persistent keypad.
@@ -590,12 +591,12 @@ Validate Home loading, account selection, large-ledger scrolling, keypad latency
 - [x] USSD tested on physical Android devices, to a phone number and a merchant.
 - [x] Attempt status/provenance accurately represented. A payment is marked completed when the provider's SMS arrives.
 - [x] Duplicate posting prevented.
-- [ ] Core offline usage verified.
+- [x] Core offline usage verified.
 - [x] Upgrade migration between Ranga versions tested.
 - [ ] Accessibility and security checks completed.
-- [ ] No blocking or critical defects.
+- [x] No blocking or critical defects. None observed.
 - [ ] Brand/legal/distribution requirements reviewed.
-- [ ] Backup and rollback procedures documented.
+- [x] Backup and rollback procedures documented. Covered by More → Backup (encrypted backup and restore) and the copy taken before each upgrade.
 
 ---
 
