@@ -53,7 +53,6 @@ class RangaNavBar extends StatelessWidget {
           ),
           child: Container(
             height: RangaSpacing.navHeight,
-            padding: const EdgeInsets.symmetric(horizontal: RangaSpacing.base),
             decoration: BoxDecoration(
               color: RangaColors.navSurface,
               borderRadius: BorderRadius.circular(RangaSpacing.navHeight / 2),
@@ -68,10 +67,13 @@ class RangaNavBar extends StatelessWidget {
                 ),
               ],
             ),
+            // Each item is as wide as it needs, with the same space between
+            // every one and at both ends.
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
                 for (final (index, item) in items.indexed)
-                  Expanded(
+                  Flexible(
                     flex: item.isMain ? 2 : 1,
                     child: _Item(
                       item: item,
@@ -110,40 +112,44 @@ class _Item extends StatelessWidget {
           ? RangaColors.text
           : RangaColors.onPrimaryFill;
       final shape = BorderRadius.circular(_mainHeight / 2);
-      content = Center(
-        child: SizedBox(
-          height: _mainHeight,
-          child: Material(
-            color: isSelected ? Colors.transparent : RangaColors.primaryFill,
-            shape: RoundedRectangleBorder(
-              borderRadius: shape,
-              side: isSelected
-                  ? BorderSide(color: RangaColors.primary)
-                  : BorderSide.none,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: RangaSpacing.base + 4,
-                ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(item.icon, size: 20, color: foreground),
-                      const SizedBox(width: RangaSpacing.base),
-                      Text(
-                        item.label,
-                        maxLines: 1,
-                        style: RangaText.body.copyWith(
-                          color: foreground,
-                          fontWeight: FontWeight.w600,
+      content = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Center(
+          widthFactor: 1,
+          child: SizedBox(
+            height: _mainHeight,
+            child: Material(
+              color: isSelected ? Colors.transparent : RangaColors.primaryFill,
+              shape: RoundedRectangleBorder(
+                borderRadius: shape,
+                side: isSelected
+                    ? BorderSide(color: RangaColors.primary)
+                    : BorderSide.none,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: RangaSpacing.base + 4,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(item.icon, size: 20, color: foreground),
+                        const SizedBox(width: RangaSpacing.base),
+                        Text(
+                          item.label,
+                          maxLines: 1,
+                          style: RangaText.body.copyWith(
+                            color: foreground,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -156,22 +162,34 @@ class _Item extends StatelessWidget {
       content = InkWell(
         onTap: onTap,
         customBorder: const StadiumBorder(),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(item.icon, size: 22, color: color),
-              const SizedBox(height: 2),
-              Text(
-                item.label,
-                maxLines: 1,
-                style: RangaText.caption.copyWith(
-                  color: color,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+        // A padded tap area, the same on every item so the gaps stay even.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: RangaSpacing.navHeight),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Center(
+              widthFactor: 1,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(item.icon, size: 22, color: color),
+                    const SizedBox(height: 2),
+                    Text(
+                      item.label,
+                      maxLines: 1,
+                      style: RangaText.caption.copyWith(
+                        color: color,
+                        fontWeight: isSelected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
       );
