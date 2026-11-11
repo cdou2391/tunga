@@ -46,6 +46,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "ranga"
     }
 
     signingConfigs {
@@ -63,6 +64,7 @@ android {
         debug {
             // Lets a development build sit beside an installed release.
             applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "ranga-debug"
         }
         release {
             if (hasReleaseKey) {
