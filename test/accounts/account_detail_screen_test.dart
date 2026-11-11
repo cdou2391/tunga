@@ -183,7 +183,7 @@ void main() {
       ledger.archiveAccount(accountId);
       await pumpDetail(tester);
 
-      expect(find.text('Add transaction'), findsNothing);
+      expect(find.text('Record'), findsNothing);
       expect(find.text('Transfer'), findsNothing);
       expect(find.byTooltip('More actions'), findsNothing);
       expect(find.text('Edit'), findsOneWidget);
@@ -221,7 +221,7 @@ void main() {
     ) async {
       await pumpDetail(tester);
       expect(
-        tester.getTopLeft(find.text('Add transaction')).dx,
+        tester.getTopLeft(find.text('Record')).dx,
         lessThan(tester.getTopLeft(find.text('Edit')).dx),
       );
 

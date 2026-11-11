@@ -994,12 +994,12 @@ void main() {
     ) async {
       await pump(tester, screen());
 
-      await tapButton(tester, 'Add transaction');
+      await tapButton(tester, 'Record');
       await tester.enterText(field('Amount'), '5,000');
       await tester.enterText(field('Paid to'), 'Shop');
       await tapButton(tester, 'Save transaction');
 
-      expect(find.text('RWF 95,000'), findsOneWidget);
+      expect(find.text('95,000'), findsOneWidget);
       expect(find.text('RWF 5,000'), findsOneWidget);
       expect(find.text('−RWF 5,000'), findsOneWidget);
     });

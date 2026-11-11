@@ -377,13 +377,7 @@ void main() {
       testWidgets('are the five, in order, on one row', (tester) async {
         await open(tester);
 
-        final labels = [
-          'Add transaction',
-          'Pay',
-          'Transfer',
-          'Reconcile',
-          'Edit',
-        ];
+        final labels = ['Record', 'Pay', 'Transfer', 'Reconcile', 'Edit'];
         final positions = [
           for (final label in labels) tester.getCenter(find.text(label)).dx,
         ];
@@ -482,7 +476,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(tester.getSize(find.byType(ProviderLogo)), const Size.square(72));
+      expect(tester.getSize(find.byType(ProviderLogo)), const Size.square(32));
       expect(find.text('In'), findsOneWidget);
       expect(find.text('Out'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -576,7 +570,7 @@ void main() {
       expect(ledger.netWorth(), {'RWF': 420000});
 
       await tapText(tester, 'Visa');
-      expect(find.text('Amount owed'), findsOneWidget);
+      expect(find.text('AMOUNT OWED'), findsOneWidget);
 
       await tapText(tester, 'Archive account');
       expect(
@@ -915,7 +909,8 @@ void main() {
 
       await tapText(tester, 'Bank');
       final history = tester.getTopRight(find.text('+RWF 500,000')).dx;
-      expect(history, moreOrLessEquals(332, epsilon: 2));
+      // Activity rows run to the 22 gutter.
+      expect(history, moreOrLessEquals(338, epsilon: 2));
     });
 
     testWidgets('doesn\'t overflow at large text on a compact phone', (
@@ -1065,7 +1060,7 @@ void main() {
 
       expect(find.text('Archived'), findsWidgets);
       expect(find.text('Reconcile'), findsNothing);
-      expect(find.text('RWF 500,000'), findsOneWidget);
+      expect(find.text('500,000'), findsOneWidget);
 
       await tester.pageBack();
       await tester.pumpAndSettle();

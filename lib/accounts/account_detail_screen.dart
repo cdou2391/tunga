@@ -17,6 +17,7 @@ import '../transactions/transfer_screen.dart';
 import 'account_form_screen.dart';
 import 'account_labels.dart';
 import 'account_period.dart';
+import 'accounts_screen.dart' show RangaBackButton;
 
 /// One account: its balance, history, and management actions.
 class AccountDetailScreen extends StatefulWidget {
@@ -174,20 +175,13 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     final flow = MoneyFlow.of(_activity, _period, widget.now());
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: 64,
-        leading: Center(
-          child: BackButton(
-            style: IconButton.styleFrom(
-              backgroundColor: RangaColors.darkEvergreen,
-              foregroundColor: Colors.white,
-            ),
-          ),
+        leadingWidth: RangaSpacing.gutter + RangaSpacing.tapTarget,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: RangaSpacing.gutter),
+          child: RangaBackButton(),
         ),
-        titleSpacing: 0,
-        title: Text(
-          account.name,
-          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-        ),
+        titleSpacing: 14,
+        title: Text(account.name, style: RangaText.screenTitle),
         actions: [
           if (!archived && !account.type.isLiability)
             IconButton(
@@ -197,7 +191,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
               isSelected: account.isFavorite,
               icon: Icon(
                 account.isFavorite ? Icons.star : Icons.star_border,
-                color: account.isFavorite ? RangaColors.favoriteStar : null,
+                color: account.isFavorite ? RangaColors.primary : null,
               ),
               onPressed: _toggleFavorite,
             ),
@@ -217,12 +211,17 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                 ),
               ],
             ),
-          const SizedBox(width: RangaSpacing.fine),
+          const SizedBox(width: RangaSpacing.base),
         ],
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(RangaSpacing.screen),
+          padding: const EdgeInsets.fromLTRB(
+            RangaSpacing.gutter,
+            RangaSpacing.base,
+            RangaSpacing.gutter,
+            RangaSpacing.screen,
+          ),
           children: [
             if (archived) ...[
               Container(
@@ -251,18 +250,18 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                       label: Text(period.label),
                       showCheckmark: false,
                       selected: period == _period,
-                      selectedColor: RangaColors.iconTint,
-                      backgroundColor: RangaColors.background,
+                      selectedColor: RangaColors.raised,
+                      backgroundColor: Colors.transparent,
                       side: BorderSide(
                         color: period == _period
                             ? RangaColors.primary
                             : RangaColors.border,
                       ),
                       shape: const StadiumBorder(),
-                      labelStyle: text.labelLarge?.copyWith(
+                      labelStyle: RangaText.chip.copyWith(
                         color: period == _period
-                            ? RangaColors.primary
-                            : RangaColors.text,
+                            ? RangaColors.text
+                            : RangaColors.softText,
                       ),
                       onSelected: (_) => setState(() => _period = period),
                     ),
@@ -272,35 +271,39 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
               ),
             ),
             const SizedBox(height: RangaSpacing.screen),
+            Divider(color: RangaColors.border),
+            const SizedBox(height: 14),
             IntrinsicHeight(
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
                     child: _FlowCard(
-                      icon: Icons.file_download_outlined,
                       title: 'In',
                       amount: formatMoney(flow.inMinor, account.currency),
+                      color: RangaColors.positive,
                     ),
                   ),
-                  const SizedBox(width: RangaSpacing.base),
+                  VerticalDivider(width: 33, color: RangaColors.border),
                   Expanded(
                     child: _FlowCard(
-                      icon: Icons.file_upload_outlined,
                       title: 'Out',
                       amount: formatMoney(flow.outMinor, account.currency),
+                      color: RangaColors.text,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: RangaSpacing.base),
+            const SizedBox(height: 14),
+            Divider(color: RangaColors.border),
+            const SizedBox(height: RangaSpacing.screen),
             _ActionTiles(
               tiles: [
                 if (!archived) ...[
                   _ActionTile(
-                    icon: Icons.add,
-                    label: 'Add transaction',
+                    icon: Icons.add_circle_outline,
+                    label: 'Record',
+                    semanticLabel: 'Record a transaction',
                     onTap: () => _push(
                       AddTransactionScreen(
                         ledger: widget.ledger,
@@ -323,7 +326,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                       ),
                     ),
                   _ActionTile(
-                    icon: Icons.send_outlined,
+                    icon: Icons.swap_horiz,
                     label: 'Transfer',
                     onTap: () => _push(
                       TransferScreen(
@@ -357,17 +360,16 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    'Recent activity',
-                    style: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  child: Text('Recent activity', style: RangaText.sectionTitle),
                 ),
                 if (_activity.isNotEmpty)
                   TextButton.icon(
                     iconAlignment: IconAlignment.end,
-                    icon: const Icon(Icons.chevron_right),
+                    style: TextButton.styleFrom(
+                      foregroundColor: RangaColors.secondaryText,
+                      textStyle: RangaText.bodySmall,
+                    ),
+                    icon: const Icon(Icons.chevron_right, size: 20),
                     label: const Text('See all'),
                     onPressed: () => _push(
                       ActivitiesScreen(
@@ -388,46 +390,42 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                 ),
               )
             else
-              Card(
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [
-                    for (final (index, item) in _activity.take(5).indexed) ...[
-                      if (index > 0) const Divider(),
-                      ActivityTile(
-                        icon: item.type.icon,
-                        title: activityTitle(
-                          type: item.type,
-                          description: item.description,
-                          counterpartyName: item.counterpartyName,
-                          counterpartyIdentifier: item.counterpartyIdentifier,
-                          categoryName: item.categoryName,
-                          transferTitle: item.otherAccountName == null
-                              ? null
-                              : item.amountMinor < 0
-                              ? 'To ${item.otherAccountName}'
-                              : 'From ${item.otherAccountName}',
-                        ),
-                        subtitle: formatDate(item.occurredAt),
-                        amount: signedMoney(item.amountMinor, account.currency),
-                        isPositive: item.amountMinor > 0,
-                        onTap: () => _push(
-                          TransactionDetailScreen(
-                            ledger: widget.ledger,
-                            transactionId: item.transactionId,
-                            now: widget.now,
-                          ),
+              Column(
+                children: [
+                  for (final item in _activity.take(5)) ...[
+                    Divider(color: RangaColors.border),
+                    ActivityTile(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      icon: item.type.icon,
+                      title: activityTitle(
+                        type: item.type,
+                        description: item.description,
+                        counterpartyName: item.counterpartyName,
+                        counterpartyIdentifier: item.counterpartyIdentifier,
+                        categoryName: item.categoryName,
+                        transferTitle: item.otherAccountName == null
+                            ? null
+                            : item.amountMinor < 0
+                            ? 'To ${item.otherAccountName}'
+                            : 'From ${item.otherAccountName}',
+                      ),
+                      subtitle: formatDate(item.occurredAt),
+                      amount: signedMoney(item.amountMinor, account.currency),
+                      isPositive: item.amountMinor > 0,
+                      onTap: () => _push(
+                        TransactionDetailScreen(
+                          ledger: widget.ledger,
+                          transactionId: item.transactionId,
+                          now: widget.now,
                         ),
                       ),
-                    ],
+                    ),
                   ],
-                ),
+                  Divider(color: RangaColors.border),
+                ],
               ),
             const SizedBox(height: RangaSpacing.screen),
-            Text(
-              _paymentNote,
-              style: text.bodySmall?.copyWith(color: RangaColors.secondaryText),
-            ),
+            Text(_paymentNote, style: RangaText.caption),
           ],
         ),
       ),
@@ -435,9 +433,11 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
   }
 }
 
-/// How big the provider's logo or the account's icon is on the balance card.
-const double _logoSize = 72;
+/// How big the provider's logo or the account's icon is above the balance.
+const double _logoSize = 32;
 
+/// The balance on the ground: the account's logo and details, then the
+/// figure beside its accent currency.
 class _BalanceCard extends StatelessWidget {
   const _BalanceCard({required this.account});
 
@@ -445,54 +445,55 @@ class _BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final muted = Colors.white.withValues(alpha: 0.8);
-    return Container(
-      padding: const EdgeInsets.all(RangaSpacing.screen),
-      decoration: BoxDecoration(
-        color: RangaColors.darkEvergreen,
-        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
-      ),
-      child: IntrinsicHeight(
-        child: Row(
+    final balance = formatMoney(account.balanceMinor, account.currency);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
             if (logoAssetFor(account.institution) != null)
               ProviderLogo(provider: account.institution!, size: _logoSize)
             else
               _IconTile(icon: account.type.icon),
-            VerticalDivider(
-              width: RangaSpacing.screen * 2,
-              color: Colors.white.withValues(alpha: 0.3),
-            ),
+            const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    formatMoney(account.balanceMinor, account.currency),
-                    style: text.headlineSmall?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  // A balance needs no label, but what's owed does.
-                  if (account.type.isLiability)
-                    Text(
-                      'Amount owed',
-                      style: text.bodySmall?.copyWith(color: muted),
-                    ),
-                  Text(
-                    accountSubtitle(account),
-                    style: text.bodySmall?.copyWith(color: muted),
-                  ),
-                ],
-              ),
+              child: Text(accountSubtitle(account), style: RangaText.bodySmall),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: RangaSpacing.base + 4),
+        // A balance needs no label, but what's owed does.
+        if (account.type.isLiability)
+          Text(
+            'AMOUNT OWED',
+            semanticsLabel: 'Amount owed',
+            style: RangaText.overline,
+          ),
+        Semantics(
+          label: balance,
+          excludeSemantics: true,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, right: 6),
+                  child: Text(
+                    account.currency,
+                    style: RangaText.currencyPrefix,
+                  ),
+                ),
+                Text(
+                  formatAmount(account.balanceMinor, account.currency),
+                  style: RangaText.hero,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -509,59 +510,38 @@ class _IconTile extends StatelessWidget {
       height: _logoSize,
       decoration: BoxDecoration(
         color: RangaColors.iconTint,
-        borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
+        borderRadius: BorderRadius.circular(RangaSpacing.base),
       ),
-      child: Icon(icon, size: 36, color: RangaColors.primary),
+      child: Icon(icon, size: 18, color: RangaColors.primary),
     );
   }
 }
 
+/// Money in or out over the chosen period, as one labelled figure.
 class _FlowCard extends StatelessWidget {
   const _FlowCard({
-    required this.icon,
     required this.title,
     required this.amount,
+    required this.color,
   });
 
-  final IconData icon;
   final String title;
   final String amount;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: RangaColors.primary),
-            const SizedBox(width: RangaSpacing.base),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: text.bodySmall?.copyWith(
-                      color: RangaColors.secondaryText,
-                    ),
-                  ),
-                  const SizedBox(height: RangaSpacing.fine),
-                  Text(
-                    amount,
-                    style: text.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: RangaText.caption),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(amount, style: RangaText.figure.copyWith(color: color)),
         ),
-      ),
+      ],
     );
   }
 }
@@ -587,9 +567,9 @@ class _ActionTiles extends StatelessWidget {
         ],
       );
     }
-    // Room for an icon and two lines of label, in every tile.
+    // Room for the tile and a line of label.
     return SizedBox(
-      height: 52 + 40 * scale,
+      height: 60 + 26 * scale,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -603,60 +583,65 @@ class _ActionTiles extends StatelessWidget {
   }
 }
 
+/// One of the account's actions: an accent icon in a rounded tile, with its
+/// label below.
 class _ActionTile extends StatelessWidget {
   const _ActionTile({
     required this.icon,
     required this.label,
     required this.onTap,
+    this.semanticLabel,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-
-  static const double _labelWidth = 84;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final isStacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    final radius = BorderRadius.circular(RangaSpacing.cardRadius);
+    final tile = Container(
+      width: 52,
+      height: 52,
+      decoration: BoxDecoration(
+        color: RangaColors.iconTint,
+        border: Border.all(color: RangaColors.border),
+        borderRadius: radius,
+      ),
+      child: Icon(icon, size: 22, color: RangaColors.primary),
+    );
     final labelText = Text(
       label,
       textAlign: TextAlign.center,
-      style: text.labelLarge?.copyWith(color: RangaColors.text),
+      maxLines: isStacked ? null : 1,
+      style: RangaText.caption.copyWith(color: RangaColors.softText),
     );
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Semantics(
-        button: true,
-        label: label,
-        excludeSemantics: true,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: RangaSpacing.fine,
-              vertical: 12,
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, color: RangaColors.primary),
-                const SizedBox(height: RangaSpacing.fine),
-                if (isStacked)
-                  labelText
-                else
-                  // Wider than some tiles, so that every label shrinks alike.
+    return Semantics(
+      button: true,
+      label: semanticLabel ?? label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: isStacked
+            ? Row(
+                children: [
+                  tile,
+                  const SizedBox(width: 12),
+                  Expanded(child: labelText),
+                ],
+              )
+            : Column(
+                children: [
+                  tile,
+                  const SizedBox(height: RangaSpacing.base),
                   Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: SizedBox(width: _labelWidth, child: labelText),
-                    ),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: labelText),
                   ),
-              ],
-            ),
-          ),
-        ),
+                ],
+              ),
       ),
     );
   }
