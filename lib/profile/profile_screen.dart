@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../accounts/accounts_screen.dart' show RangaBackButton;
 import '../beneficiaries/beneficiary_types.dart';
 import '../fx/reporting_currency.dart';
 import '../ledger/currency.dart';
@@ -11,7 +12,6 @@ import '../theme/ranga_theme.dart';
 import '../updates/app_updates_screen.dart';
 import '../updates/app_update_scope.dart';
 import '../updates/app_restart.dart';
-import '../widgets/person_avatar.dart';
 import 'about_screen.dart';
 import 'message_settings_screen.dart';
 import 'user_profile.dart';
@@ -183,25 +183,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Profile',
-          style: Theme.of(context).textTheme.titleLarge
-              ?.copyWith(fontWeight: FontWeight.w700),
+        leadingWidth: RangaSpacing.gutter + RangaSpacing.tapTarget,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: RangaSpacing.gutter),
+          child: RangaBackButton(),
         ),
+        titleSpacing: 14,
+        title: Text('Profile', style: RangaText.screenTitle),
       ),
       body: SafeArea(
         child: ListTileTheme(
           data: ListTileTheme.of(context).copyWith(
-            titleTextStyle: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(fontWeight: FontWeight.w500),
-            minLeadingWidth: 32,
-            horizontalTitleGap: 12,
+            titleTextStyle: RangaText.body.copyWith(fontSize: 16),
+            subtitleTextStyle: RangaText.bodySmall,
+            contentPadding: EdgeInsets.zero,
+            minTileHeight: 64,
+            minLeadingWidth: 40,
+            horizontalTitleGap: 14,
           ),
           child: ListView(
-            padding: const EdgeInsets.all(RangaSpacing.screen),
+            padding: const EdgeInsets.fromLTRB(
+              RangaSpacing.gutter,
+              RangaSpacing.base,
+              RangaSpacing.gutter,
+              RangaSpacing.screen,
+            ),
             children: [
               _ProfileCard(profile: _profile, onEdit: _edit),
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: RangaSpacing.screen + 4),
               ListenableBuilder(
                 listenable: Listenable.merge([
                   widget.appLock,
@@ -212,15 +221,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const _SectionLabel('SECURITY'),
-                    Card(
-                      clipBehavior: Clip.antiAlias,
+                    _Group(
                       child: SwitchListTile(
                         minTileHeight: 56,
-                        secondary: Icon(
-                          Icons.fingerprint,
-                          size: 28,
-                          color: RangaColors.primary,
-                        ),
+                        secondary: _IconTile(Icons.fingerprint),
                         title: const Text('Fingerprint'),
                         subtitle: Text(
                           'Unlock with your fingerprint',
@@ -231,19 +235,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         onChanged: _isChanging ? null : _change,
                       ),
                     ),
-                    const SizedBox(height: RangaSpacing.screen),
+                    const SizedBox(height: RangaSpacing.screen + 4),
                     const _SectionLabel('APP PREFERENCES'),
-                    Card(
-                      clipBehavior: Clip.antiAlias,
+                    _Group(
                       child: Column(
                         children: [
                           SwitchListTile(
                             minTileHeight: 56,
-                            secondary: Icon(
-                              Icons.dark_mode_outlined,
-                              size: 28,
-                              color: RangaColors.primary,
-                            ),
+                            secondary: _IconTile(Icons.dark_mode_outlined),
                             title: const Text('Dark mode'),
                             subtitle: Text(
                               'Use a dark theme',
@@ -253,34 +252,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             value: widget.appTheme.isDark,
                             onChanged: widget.appTheme.setDark,
                           ),
-                          const Divider(indent: 56, endIndent: 16),
+                          Divider(color: RangaColors.border),
                           ListTile(
                             minTileHeight: 56,
-                            leading: Icon(
-                              Icons.palette_outlined,
-                              size: 28,
-                              color: RangaColors.primary,
-                            ),
+                            leading: _IconTile(Icons.palette_outlined),
                             title: const Text('Accent colour'),
                             subtitle: Text(
                               widget.appTheme.accent.label,
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: RangaColors.secondaryText),
                             ),
-                            trailing: Icon(
-                              Icons.chevron_right,
-                              color: RangaColors.secondaryText,
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 16,
+                                  height: 16,
+                                  decoration: BoxDecoration(
+                                    color: RangaColors.primary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: RangaSpacing.base + 4),
+                                Icon(
+                                  Icons.chevron_right,
+                                  color: RangaColors.tertiaryText,
+                                ),
+                              ],
                             ),
                             onTap: _chooseAccent,
                           ),
-                          const Divider(indent: 56, endIndent: 16),
+                          Divider(color: RangaColors.border),
                           ListTile(
                             minTileHeight: 56,
-                            leading: Icon(
-                              Icons.sms_outlined,
-                              size: 28,
-                              color: RangaColors.primary,
-                            ),
+                            leading: _IconTile(Icons.sms_outlined),
                             title: const Text('Read Messages'),
                             subtitle: Text(
                               'Choose sender IDs',
@@ -289,7 +294,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             trailing: Icon(
                               Icons.chevron_right,
-                              color: RangaColors.secondaryText,
+                              color: RangaColors.tertiaryText,
                             ),
                             onTap: () => Navigator.of(context).push<void>(
                               MaterialPageRoute(
@@ -301,14 +306,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           if (widget.reportingCurrency
                               case final reporting?) ...[
-                            const Divider(indent: 56, endIndent: 16),
+                            Divider(color: RangaColors.border),
                             ListTile(
                               minTileHeight: 56,
-                              leading: Icon(
-                                Icons.currency_exchange,
-                                size: 28,
-                                color: RangaColors.primary,
-                              ),
+                              leading: _IconTile(Icons.currency_exchange),
                               title: const Text('Totals in'),
                               subtitle: Text(
                                 'Currency for net worth and totals',
@@ -329,7 +330,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   const SizedBox(width: RangaSpacing.base),
                                   Icon(
                                     Icons.chevron_right,
-                                    color: RangaColors.secondaryText,
+                                    color: RangaColors.tertiaryText,
                                   ),
                                 ],
                               ),
@@ -342,19 +343,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: RangaSpacing.screen + 4),
               const _SectionLabel('ABOUT'),
-              Card(
-                clipBehavior: Clip.antiAlias,
+              _Group(
                 child: Column(
                   children: [
                     ListTile(
                       minTileHeight: 56,
-                      leading: Icon(
-                        Icons.info_outline,
-                        size: 28,
-                        color: RangaColors.primary,
-                      ),
+                      leading: _IconTile(Icons.info_outline),
                       title: const Text('About Ranga'),
                       subtitle: _version == null
                           ? null
@@ -365,18 +361,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                       trailing: Icon(
                         Icons.chevron_right,
-                        color: RangaColors.secondaryText,
+                        color: RangaColors.tertiaryText,
                       ),
                       onTap: _showAbout,
                     ),
-                    const Divider(indent: 56, endIndent: 16),
+                    Divider(color: RangaColors.border),
                     ListTile(
                       minTileHeight: 56,
-                      leading: Icon(
-                        Icons.system_update_alt,
-                        size: 28,
-                        color: RangaColors.primary,
-                      ),
+                      leading: _IconTile(Icons.system_update_alt),
                       title: const Text('Check for updates'),
                       subtitle: Text(
                         'Get the latest improvements',
@@ -385,7 +377,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       trailing: Icon(
                         Icons.chevron_right,
-                        color: RangaColors.secondaryText,
+                        color: RangaColors.tertiaryText,
                       ),
                       onTap: () => Navigator.of(context).push<void>(
                         MaterialPageRoute(
@@ -412,6 +404,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
+/// Settings with no card around them: rows separated by hairlines.
+class _Group extends StatelessWidget {
+  const _Group({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
+/// A setting's icon, in the accent on a tile.
+class _IconTile extends StatelessWidget {
+  const _IconTile(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 40,
+    height: 40,
+    decoration: BoxDecoration(
+      color: RangaColors.iconTint,
+      border: Border.all(color: RangaColors.border),
+      borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
+    ),
+    child: Icon(icon, size: 20, color: RangaColors.primary),
+  );
+}
+
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.label);
 
@@ -419,21 +440,13 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(
-      left: RangaSpacing.base,
-      bottom: RangaSpacing.base,
-    ),
-    child: Text(
-      label,
-      semanticsLabel: label,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-        color: RangaColors.secondaryText,
-        fontWeight: FontWeight.w600,
-      ),
-    ),
+    padding: const EdgeInsets.only(bottom: RangaSpacing.fine),
+    child: Text(label, semanticsLabel: label, style: RangaText.overline),
   );
 }
 
+/// Who's using the app: an initial in an accent ring, the name and number,
+/// and a pencil to change them, over a hairline.
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({required this.profile, required this.onEdit});
 
@@ -442,65 +455,66 @@ class _ProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final saved = profile;
-    return Card(
-      color: Color.alphaBlend(
-        RangaColors.primary.withValues(alpha: 0.08),
-        RangaColors.surface,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
-        side: BorderSide(color: RangaColors.primary.withValues(alpha: 0.2)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onEdit,
-        child: Padding(
-          padding: const EdgeInsets.all(RangaSpacing.screen),
-          child: Row(
-            children: [
-              if (saved == null)
-                CircleAvatar(
-                  radius: 28,
-                  backgroundColor: RangaColors.iconTint,
-                  child: Icon(Icons.person_outline, color: RangaColors.primary),
-                )
-              else
-                PersonAvatar(name: saved.name, radius: 28),
-              const SizedBox(width: RangaSpacing.screen),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      saved?.name ?? 'Add your name',
-                      style: text.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (saved != null) ...[
-                      const SizedBox(height: RangaSpacing.fine),
-                      Text(
-                        formatDestination(saved.phone),
-                        style: text.bodyMedium?.copyWith(
-                          color: RangaColors.secondaryText,
+    return Column(
+      children: [
+        InkWell(
+          onTap: onEdit,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: RangaSpacing.base),
+            child: Row(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: RangaColors.raised,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: RangaColors.primary),
+                  ),
+                  child: saved == null
+                      ? Icon(Icons.person_outline, color: RangaColors.primary)
+                      : Text(
+                          initialsOf(saved.name),
+                          style: RangaText.initials.copyWith(
+                            fontSize: 20,
+                            color: RangaColors.text,
+                          ),
                         ),
-                      ),
-                    ],
-                  ],
                 ),
-              ),
-              IconButton(
-                onPressed: onEdit,
-                tooltip: 'Edit profile',
-                color: RangaColors.primary,
-                icon: const Icon(Icons.edit_outlined),
-              ),
-            ],
+                const SizedBox(width: RangaSpacing.screen),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        saved?.name ?? 'Add your name',
+                        style: RangaText.sectionTitle.copyWith(fontSize: 20),
+                      ),
+                      if (saved != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          formatDestination(saved.phone),
+                          style: RangaText.bodySmall,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: onEdit,
+                  tooltip: 'Edit profile',
+                  color: RangaColors.secondaryText,
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
+        const SizedBox(height: RangaSpacing.base),
+        Divider(color: RangaColors.border),
+      ],
     );
   }
 }
