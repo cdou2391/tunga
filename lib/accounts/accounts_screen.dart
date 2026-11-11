@@ -11,6 +11,22 @@ import 'account_form_screen.dart';
 import 'account_labels.dart';
 import 'amount_row.dart';
 
+/// The round outlined back button of the redesigned screens.
+class RangaBackButton extends StatelessWidget {
+  const RangaBackButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: BackButton(
+      style: IconButton.styleFrom(
+        fixedSize: const Size.square(RangaSpacing.tapTarget),
+        foregroundColor: RangaColors.text,
+        side: BorderSide(color: RangaColors.border),
+      ),
+    ),
+  );
+}
+
 /// The directory of tracked accounts, with the total balance.
 class AccountsScreen extends StatefulWidget {
   const AccountsScreen({super.key, required this.ledger, this.payments});
@@ -95,39 +111,44 @@ class _AccountsScreenState extends State<AccountsScreen> {
     ];
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Accounts',
-          style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+        leadingWidth: RangaSpacing.gutter + RangaSpacing.tapTarget,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: RangaSpacing.gutter),
+          child: RangaBackButton(),
         ),
+        titleSpacing: 14,
+        title: Text('Accounts', style: RangaText.screenTitle),
       ),
       body: SafeArea(
         child: isEmpty
             ? _EmptyState(onAdd: _addAccount)
             : ListView(
                 padding: const EdgeInsets.fromLTRB(
-                  RangaSpacing.screen,
+                  RangaSpacing.gutter,
                   RangaSpacing.base,
-                  RangaSpacing.screen,
+                  RangaSpacing.gutter,
                   RangaSpacing.screen,
                 ),
                 children: [
                   _TotalBalanceCard(totals: _totals),
-                  const SizedBox(height: RangaSpacing.screen),
+                  const SizedBox(height: RangaSpacing.base + 4),
                   // Wraps onto two lines rather than overflowing at large text.
                   Wrap(
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(
-                        'Your accounts',
-                        style: text.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      Text('Your accounts', style: RangaText.sectionTitle),
                       TextButton.icon(
                         onPressed: _addAccount,
-                        iconAlignment: IconAlignment.end,
-                        icon: const Icon(Icons.add),
+                        style: TextButton.styleFrom(
+                          foregroundColor: RangaColors.primary,
+                          textStyle: RangaText.body,
+                          minimumSize: const Size(0, RangaSpacing.tapTarget),
+                          padding: const EdgeInsets.only(
+                            left: RangaSpacing.base,
+                          ),
+                        ),
+                        icon: const Icon(Icons.add, size: 20),
                         label: const Text('Add account'),
                       ),
                     ],
@@ -155,7 +176,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   else ...[
                     _FeaturedAccountCard(
                       account: featured,
-                      layersBehind: (holdings.length - 1).clamp(0, 2),
                       onTap: () => _open(featured),
                     ),
                     for (final account in holdings)
@@ -164,6 +184,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                           account: account,
                           onTap: () => _open(account),
                         ),
+                    Divider(color: RangaColors.border),
                   ],
                   if (owed.isNotEmpty) ...[
                     const SizedBox(height: RangaSpacing.base),
@@ -171,22 +192,22 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       padding: const EdgeInsets.symmetric(
                         vertical: RangaSpacing.base,
                       ),
-                      child: Text(
-                        'Liabilities',
-                        style: text.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      child: Text('Liabilities', style: RangaText.sectionTitle),
                     ),
                     for (final account in owed)
                       _AccountTile(
                         account: account,
                         onTap: () => _open(account),
                       ),
+                    Divider(color: RangaColors.border),
                   ],
                   if (_archived.isNotEmpty) ...[
                     const SizedBox(height: RangaSpacing.fine),
                     TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: RangaColors.secondaryText,
+                        textStyle: RangaText.body,
+                      ),
                       onPressed: () =>
                           setState(() => _showArchived = !_showArchived),
                       icon: Icon(
@@ -246,6 +267,8 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
+/// What's held in each currency, on the ground: an overline, then each
+/// currency's figure beside its accent prefix, split by a vertical hairline.
 class _TotalBalanceCard extends StatelessWidget {
   const _TotalBalanceCard({required this.totals});
 
@@ -253,263 +276,113 @@ class _TotalBalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final amounts = (totals.isEmpty ? const {'RWF': 0} : totals).entries
         .toList();
-    final amountStyle = text.headlineMedium?.copyWith(
-      color: Colors.white,
-      height: 1.1,
-      fontWeight: FontWeight.w700,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    final currencyStyle = text.titleMedium?.copyWith(
-      color: darkPalette.primary,
-      fontWeight: FontWeight.w700,
-      height: 1.25,
-    );
-    return Card(
-      color: Color.alphaBlend(
-        Colors.black.withValues(alpha: 0.35),
-        RangaColors.darkEvergreen,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: RangaSpacing.screen + RangaSpacing.base,
-          vertical: RangaSpacing.screen,
+    final amountStyle = RangaText.hero.copyWith(fontSize: 40);
+    final currencyStyle = RangaText.currencyPrefix;
+    Widget figure(MapEntry<String, int> entry) => Semantics(
+      container: true,
+      label: formatMoney(entry.value, entry.key),
+      excludeSemantics: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 6, right: 6),
+              child: Text(entry.key, style: currencyStyle),
+            ),
+            Text(formatAmount(entry.value, entry.key), style: amountStyle),
+          ],
         ),
-        child: SizedBox(
-          width: double.infinity,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Balances by currency',
-                style: text.bodySmall?.copyWith(
-                  color: Colors.white.withValues(alpha: 0.72),
-                ),
-              ),
-              const SizedBox(height: RangaSpacing.base),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  // Keep full-sized amounts. Use one column when two won't fit.
-                  final columnSpace = constraints.maxWidth / 2 - 25;
-                  bool fits(String value, TextStyle? style) {
-                    final painter = TextPainter(
-                      text: TextSpan(text: value, style: style),
-                      textDirection: Directionality.of(context),
-                      textScaler: MediaQuery.textScalerOf(context),
-                    )..layout();
-                    final result = painter.width <= columnSpace;
-                    painter.dispose();
-                    return result;
-                  }
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'BALANCES BY CURRENCY',
+          semanticsLabel: 'Balances by currency',
+          style: RangaText.overline,
+        ),
+        const SizedBox(height: RangaSpacing.base),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            // Keep full-sized amounts. Use one column when two won't fit.
+            final columnSpace = constraints.maxWidth / 2 - 50;
+            bool fits(String value) {
+              final painter = TextPainter(
+                text: TextSpan(text: value, style: amountStyle),
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+              )..layout();
+              final result = painter.width <= columnSpace;
+              painter.dispose();
+              return result;
+            }
 
-                  final twoColumns =
-                      amounts.length > 1 &&
-                      amounts.every(
-                        (entry) =>
-                            fits(
-                              formatAmount(entry.value, entry.key),
-                              amountStyle,
-                            ) &&
-                            fits(entry.key, currencyStyle),
-                      );
-                  return Wrap(
-                    runSpacing: RangaSpacing.screen + RangaSpacing.base,
-                    children: [
-                      for (var i = 0; i < amounts.length; i++)
-                        Container(
-                          width: twoColumns
-                              ? constraints.maxWidth / 2
-                              : constraints.maxWidth,
-                          padding: EdgeInsetsDirectional.only(
-                            start: twoColumns && i.isOdd ? 24 : 0,
-                            end: twoColumns && i.isEven ? 24 : 0,
-                          ),
-                          decoration: BoxDecoration(
-                            border: twoColumns && i.isOdd
-                                ? BorderDirectional(
-                                    start: BorderSide(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.15,
-                                      ),
-                                    ),
-                                  )
-                                : null,
-                          ),
-                          child: Semantics(
-                            container: true,
-                            label: formatMoney(
-                              amounts[i].value,
-                              amounts[i].key,
-                            ),
-                            excludeSemantics: true,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(amounts[i].key, style: currencyStyle),
-                                const SizedBox(height: RangaSpacing.fine),
-                                Text(
-                                  formatAmount(
-                                    amounts[i].value,
-                                    amounts[i].key,
-                                  ),
-                                  style: amountStyle,
-                                ),
-                                const SizedBox(height: RangaSpacing.base),
-                                Container(
-                                  width: 36,
-                                  height: 4,
-                                  decoration: BoxDecoration(
-                                    color: darkPalette.primary,
-                                    borderRadius: BorderRadius.circular(2),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
+            final twoColumns =
+                amounts.length > 1 &&
+                amounts.every(
+                  (entry) => fits(formatAmount(entry.value, entry.key)),
+                );
+            return Wrap(
+              runSpacing: RangaSpacing.base,
+              children: [
+                for (var i = 0; i < amounts.length; i++)
+                  Container(
+                    width: twoColumns
+                        ? constraints.maxWidth / 2
+                        : constraints.maxWidth,
+                    padding: EdgeInsetsDirectional.only(
+                      start: twoColumns && i.isOdd ? 20 : 0,
+                      end: twoColumns && i.isEven ? 20 : 0,
+                    ),
+                    decoration: BoxDecoration(
+                      border: twoColumns && i.isOdd
+                          ? BorderDirectional(
+                              start: BorderSide(color: RangaColors.border),
+                            )
+                          : null,
+                    ),
+                    child: figure(amounts[i]),
+                  ),
+              ],
+            );
+          },
         ),
-      ),
+        const SizedBox(height: RangaSpacing.screen),
+        Divider(color: RangaColors.border),
+      ],
     );
   }
 }
 
-/// The featured account as a solid evergreen card. Layers behind it show that
-/// there are more accounts.
+/// The featured account, raised on a card above the flat rows.
 class _FeaturedAccountCard extends StatelessWidget {
-  const _FeaturedAccountCard({
-    required this.account,
-    required this.layersBehind,
-    required this.onTap,
-  });
+  const _FeaturedAccountCard({required this.account, required this.onTap});
 
   final TrackedAccount account;
-  final int layersBehind;
   final VoidCallback onTap;
-
-  static const double _layerOffset = 10;
-
-  Widget _layer(Color color, double right, double left, double top) =>
-      Positioned(
-        top: top,
-        bottom: 0,
-        left: left,
-        right: right,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
-          ),
-        ),
-      );
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final subtitle = accountSubtitle(account);
-    final balance = formatMoney(account.balanceMinor, account.currency);
-    final radius = BorderRadius.circular(RangaSpacing.cardRadius);
     return Padding(
-      padding: const EdgeInsets.only(bottom: RangaSpacing.base),
-      child: Stack(
-        children: [
-          if (layersBehind >= 2)
-            _layer(RangaColors.stackBack, 0, _layerOffset * 4, _layerOffset),
-          if (layersBehind >= 1)
-            _layer(
-              RangaColors.stackMiddle,
-              layersBehind >= 2 ? _layerOffset : 0,
-              _layerOffset * 3,
-              _layerOffset / 2,
-            ),
-          Padding(
-            padding: EdgeInsets.only(
-              right: _layerOffset * layersBehind,
-              bottom: layersBehind > 0 ? _layerOffset / 2 : 0,
-            ),
-            child: Material(
-              color: RangaColors.darkEvergreen,
-              borderRadius: radius,
-              clipBehavior: Clip.antiAlias,
-              child: Semantics(
-                button: true,
-                label:
-                    '${account.name}${account.isFavorite ? ', favorite' : ''}, '
-                    '$subtitle, balance $balance',
-                excludeSemantics: true,
-                child: InkWell(
-                  onTap: onTap,
-                  child: Padding(
-                    padding: const EdgeInsets.all(RangaSpacing.screen),
-                    child: AmountRow(
-                      details: Row(
-                        children: [
-                          AccountIcon(
-                            account: account,
-                            background: RangaColors.iconTint,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        account.name,
-                                        style: text.titleMedium?.copyWith(
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                    if (account.isFavorite) ...[
-                                      const SizedBox(width: RangaSpacing.fine),
-                                      const Icon(
-                                        Icons.star,
-                                        size: 16,
-                                        color: RangaColors.favoriteStar,
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                Text(
-                                  subtitle,
-                                  style: text.bodySmall?.copyWith(
-                                    color: Colors.white.withValues(alpha: 0.8),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      amount: Text(
-                        balance,
-                        textAlign: TextAlign.end,
-                        style: text.titleSmall?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+      padding: const EdgeInsets.only(bottom: RangaSpacing.fine),
+      child: Material(
+        color: RangaColors.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+          side: BorderSide(color: RangaColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: _AccountRowContent(
+          account: account,
+          onTap: onTap,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        ),
       ),
     );
   }
@@ -543,6 +416,7 @@ class AccountIcon extends StatelessWidget {
   }
 }
 
+/// An account as a flat row under a hairline.
 class _AccountTile extends StatelessWidget {
   const _AccountTile({required this.account, required this.onTap});
 
@@ -550,60 +424,89 @@ class _AccountTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Divider(color: RangaColors.border),
+      _AccountRowContent(
+        account: account,
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      ),
+    ],
+  );
+}
+
+/// An account's icon, name, details and balance.
+class _AccountRowContent extends StatelessWidget {
+  const _AccountRowContent({
+    required this.account,
+    required this.onTap,
+    required this.padding,
+  });
+
+  final TrackedAccount account;
+  final VoidCallback onTap;
+  final EdgeInsets padding;
+
+  @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final subtitle = accountSubtitle(account);
     final balance = formatMoney(account.balanceMinor, account.currency);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: RangaSpacing.base),
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        child: Semantics(
-          button: true,
-          label:
-              '${account.name}, $subtitle, '
-              '${account.kind == LedgerAccountKind.liability ? 'amount owed' : 'balance'} '
-              '$balance${account.isArchived ? ', archived' : ''}',
-          excludeSemantics: true,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: AmountRow(
-                details: Row(
-                  children: [
-                    AccountIcon(
-                      account: account,
-                      background: RangaColors.iconTint,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+    return Semantics(
+      button: true,
+      label:
+          '${account.name}${account.isFavorite ? ', favorite' : ''}, '
+          '$subtitle, '
+          '${account.kind == LedgerAccountKind.liability ? 'amount owed' : 'balance'} '
+          '$balance${account.isArchived ? ', archived' : ''}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: padding,
+          child: AmountRow(
+            details: Row(
+              children: [
+                AccountIcon(account: account, background: RangaColors.iconTint),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Text(account.name, style: text.titleMedium),
-                          Text(
-                            account.isArchived
-                                ? '$subtitle · Archived'
-                                : subtitle,
-                            style: text.bodySmall?.copyWith(
-                              color: RangaColors.secondaryText,
+                          Flexible(
+                            child: Text(
+                              account.name,
+                              style: RangaText.body.copyWith(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
+                          if (account.isFavorite) ...[
+                            const SizedBox(width: 6),
+                            Icon(
+                              Icons.star,
+                              size: 16,
+                              color: RangaColors.primary,
+                            ),
+                          ],
                         ],
                       ),
-                    ),
-                  ],
-                ),
-                amount: Text(
-                  balance,
-                  textAlign: TextAlign.end,
-                  style: text.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                      Text(
+                        account.isArchived ? '$subtitle · Archived' : subtitle,
+                        style: RangaText.bodySmall,
+                      ),
+                    ],
                   ),
                 ),
-              ),
+              ],
+            ),
+            amount: Text(
+              balance,
+              textAlign: TextAlign.end,
+              style: RangaText.figure.copyWith(fontSize: 16),
             ),
           ),
         ),

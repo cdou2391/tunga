@@ -103,7 +103,7 @@ void main() {
       await pumpScreen(tester);
 
       expect(find.text('Add your first account'), findsOneWidget);
-      expect(find.text('Balances by currency'), findsNothing);
+      expect(find.text('BALANCES BY CURRENCY'), findsNothing);
     });
   });
 
@@ -688,7 +688,7 @@ void main() {
           of: find.byType(AppBar),
           matching: find.byType(IconButton),
         ),
-        findsNothing,
+        findsOneWidget,
       );
     });
 
@@ -711,11 +711,15 @@ void main() {
       addAccountDirectly(name: 'Beta', opening: 200);
       await pumpScreen(tester);
 
-      Color? nameColor(String name) =>
-          tester.widget<Text>(find.text(name)).style?.color;
+      // The featured account sits on a raised card; the rest are flat rows.
+      bool isRaised(String name) => tester
+          .widgetList<Material>(
+            find.ancestor(of: find.text(name), matching: find.byType(Material)),
+          )
+          .any((m) => m.color == RangaColors.card);
 
-      expect(nameColor('Alpha'), Colors.white);
-      expect(nameColor('Beta'), isNot(Colors.white));
+      expect(isRaised('Alpha'), isTrue);
+      expect(isRaised('Beta'), isFalse);
       expect(find.byIcon(Icons.star), findsNothing);
 
       await tapText(tester, 'Beta');
@@ -725,8 +729,8 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      expect(nameColor('Beta'), Colors.white);
-      expect(nameColor('Alpha'), isNot(Colors.white));
+      expect(isRaised('Beta'), isTrue);
+      expect(isRaised('Alpha'), isFalse);
       expect(find.byIcon(Icons.star), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('Beta')).dy,
@@ -739,7 +743,7 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      expect(nameColor('Alpha'), Colors.white);
+      expect(isRaised('Alpha'), isTrue);
       expect(find.byIcon(Icons.star), findsNothing);
     });
 
@@ -806,10 +810,13 @@ void main() {
       addAccountDirectly(name: 'Gamma', opening: 300);
       await pumpScreen(tester);
 
-      final alpha = tester.widget<Text>(find.text('Alpha'));
-      final beta = tester.widget<Text>(find.text('Beta'));
-      expect(alpha.style?.color, Colors.white);
-      expect(beta.style?.color, isNot(Colors.white));
+      bool isRaised(String name) => tester
+          .widgetList<Material>(
+            find.ancestor(of: find.text(name), matching: find.byType(Material)),
+          )
+          .any((m) => m.color == RangaColors.card);
+      expect(isRaised('Alpha'), isTrue);
+      expect(isRaised('Beta'), isFalse);
       expect(
         tester.getTopLeft(find.text('Alpha')).dy,
         lessThan(tester.getTopLeft(find.text('Beta')).dy),
@@ -824,7 +831,7 @@ void main() {
       addAccountDirectly();
       await pumpScreen(tester);
 
-      expect(find.text('Balances by currency'), findsOneWidget);
+      expect(find.text('BALANCES BY CURRENCY'), findsOneWidget);
       expect(find.textContaining('this month'), findsNothing);
     });
 
@@ -902,9 +909,9 @@ void main() {
       addAccountDirectly();
       await pumpScreen(tester);
 
-      // A 360 wide screen, less 16 of screen and 16 of card padding.
+      // A 360 wide screen, less the 22 gutter and 14 of row padding.
       final right = tester.getTopRight(find.text('RWF 500,000').last).dx;
-      expect(right, moreOrLessEquals(328, epsilon: 2));
+      expect(right, moreOrLessEquals(324, epsilon: 2));
 
       await tapText(tester, 'Bank');
       final history = tester.getTopRight(find.text('+RWF 500,000')).dx;
