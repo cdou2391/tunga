@@ -175,14 +175,15 @@ void main() {
       await pump(tester);
 
       expect(find.text('Pay'), findsNWidgets(2));
-      expect(find.text('Amount / RWF'), findsOneWidget);
+      expect(find.text('AMOUNT'), findsOneWidget);
       for (final chip in ['5,000', '10,000', '25,000', '50,000']) {
         expect(find.text(chip), findsOneWidget);
       }
-      expect(find.text('From account'), findsOneWidget);
-      expect(find.text('Category'), findsOneWidget);
+      expect(find.text('FROM'), findsOneWidget);
+      expect(find.text('TO'), findsOneWidget);
+      expect(find.text('More'), findsOneWidget);
       expect(find.text('MoMo'), findsOneWidget);
-      expect(find.text('Balance RWF 100,000'), findsOneWidget);
+      expect(find.text('RWF 100,000'), findsOneWidget);
       for (var digit = 0; digit <= 9; digit++) {
         expect(find.byKey(ValueKey('keypad-$digit')), findsOneWidget);
       }
@@ -341,7 +342,7 @@ void main() {
       await tester.tap(find.text('Second').last);
       await tester.pumpAndSettle();
 
-      expect(find.text('Balance RWF 7,000'), findsOneWidget);
+      expect(find.text('RWF 7,000'), findsOneWidget);
 
       await fillIn(tester, amount: '1000');
       await tapButton(tester, 'Confirm & continue');
@@ -391,7 +392,7 @@ void main() {
       await chooseSalary(tester);
 
       expect(find.text('Salary'), findsOneWidget);
-      expect(find.text('Balance RWF 7,000'), findsOneWidget);
+      expect(find.text('RWF 7,000'), findsOneWidget);
       expect(find.text(comingSoon), findsOneWidget);
     });
 
@@ -512,7 +513,7 @@ void main() {
       expect(find.text('Momo'), findsNothing);
       expect(find.text('Merchant'), findsOneWidget);
       expect(selectedChannel(tester), isNull);
-      expect(find.text('Merchant code'), findsOneWidget);
+      expect(find.text('MERCHANT CODE'), findsOneWidget);
       expect(find.text('Enter code'), findsOneWidget);
 
       await press(tester, '000123');
@@ -752,7 +753,7 @@ void main() {
       tester,
     ) async {
       await openAirtime(tester);
-      expect(find.text('Your number'), findsOneWidget);
+      expect(find.text('YOUR NUMBER'), findsOneWidget);
       expect(find.text('Not added yet'), findsOneWidget);
       expect(find.text('500'), findsOneWidget);
 
@@ -793,7 +794,7 @@ void main() {
       testWidgets('is filled in from the profile', (tester) async {
         await open(tester);
 
-        expect(find.text('Your number'), findsOneWidget);
+        expect(find.text('YOUR NUMBER'), findsOneWidget);
         expect(find.text('0788 123 456'), findsOneWidget);
       });
 
@@ -828,7 +829,7 @@ void main() {
 
         await tester.tap(find.text('Someone else'));
         await tester.pumpAndSettle();
-        expect(find.text('Destination number'), findsOneWidget);
+        expect(find.text('TO'), findsOneWidget);
         expect(find.text('07X XXX XXXX'), findsOneWidget);
 
         await tester.tap(find.text('For me'));
@@ -1029,40 +1030,47 @@ void main() {
       expect(database.db.select('SELECT 1 FROM payment_intents'), isEmpty);
     });
 
-    testWidgets('From account comes just before the destination', (
-      tester,
-    ) async {
+    testWidgets('From comes just before the destination', (tester) async {
       await pump(tester);
 
-      final from = tester.getTopLeft(find.text('From account')).dy;
+      final from = tester.getTopLeft(find.text('FROM')).dy;
       expect(from, greaterThan(tester.getTopLeft(find.text('Momo')).dy));
-      expect(
-        from,
-        lessThan(tester.getTopLeft(find.text('Destination number')).dy),
-      );
+      expect(from, lessThan(tester.getTopLeft(find.text('TO')).dy));
     });
 
     group('category pills', () {
-      Finder pillIcon(String label, IconData icon) => find.descendant(
-        of: find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
-        matching: find.byIcon(icon),
-      );
+      bool isChosen(WidgetTester tester, String label) {
+        final chip = tester.widget<Material>(
+          find
+              .ancestor(of: find.text(label), matching: find.byType(Material))
+              .first,
+        );
+        return (chip.shape! as StadiumBorder).side.color == RangaColors.primary;
+      }
 
-      testWidgets('start with category icons, and none chosen', (tester) async {
+      testWidgets('are text only, and start with none chosen', (tester) async {
         await pump(tester);
 
-        // Only the channel above has a check.
-        expect(find.byIcon(Icons.check_circle), findsOneWidget);
+        // Only the channel above is marked chosen.
+        final first = ledger.categories(LedgerAccountKind.expense).first.name;
+        expect(find.text(first), findsOneWidget);
+        expect(isChosen(tester, first), isFalse);
         expect(
-          pillIcon('Airtime and internet', Icons.wifi_outlined),
-          findsOneWidget,
+          find.descendant(
+            of: find.ancestor(
+              of: find.text(first),
+              matching: find.byType(InkWell),
+            ),
+            matching: find.byType(Icon),
+          ),
+          findsNothing,
         );
         expect(find.text('Uncategorized'), findsNothing);
         expect(find.text('More'), findsOneWidget);
         expect(find.byType(DropdownMenu<String>), findsNothing);
       });
 
-      testWidgets('fill two rows, with More at the end', (tester) async {
+      testWidgets('fill one row, with More at the end', (tester) async {
         await pump(tester);
 
         final rows = {
@@ -1075,7 +1083,7 @@ void main() {
                   .evaluate())
             tester.getTopLeft(find.byWidget(pill.widget)).dy,
         };
-        expect(rows, hasLength(2));
+        expect(rows, hasLength(1));
       });
 
       testWidgets('More shows the rest, and Less hides them', (tester) async {
@@ -1121,15 +1129,13 @@ void main() {
         expect(less.bottom, lessThanOrEqualTo(keypad.dy));
       });
 
-      testWidgets('choosing one shows a green check instead', (tester) async {
+      testWidgets('choosing one outlines it in the accent', (tester) async {
         await pump(tester);
         final name = ledger.categories(LedgerAccountKind.expense).first.name;
 
         await tapButton(tester, name);
 
-        expect(pillIcon(name, Icons.check_circle), findsOneWidget);
-        expect(pillIcon(name, Icons.wifi_outlined), findsNothing);
-        expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+        expect(isChosen(tester, name), isTrue);
       });
 
       testWidgets('only one can be chosen', (tester) async {
@@ -1139,11 +1145,11 @@ void main() {
             .map((c) => c.name)
             .toList();
 
-        await tapButton(tester, names[0]);
-        await tapButton(tester, names[1]);
+        await chooseCategory(tester, names[0]);
+        await chooseCategory(tester, names[1]);
 
-        expect(pillIcon(names[0], Icons.wifi_outlined), findsOneWidget);
-        expect(pillIcon(names[1], Icons.check_circle), findsOneWidget);
+        expect(isChosen(tester, names[0]), isFalse);
+        expect(isChosen(tester, names[1]), isTrue);
       });
 
       testWidgets('tapping the chosen one clears it', (tester) async {
@@ -1174,7 +1180,7 @@ void main() {
         await tapButton(tester, hidden);
         await tapButton(tester, 'Less');
 
-        expect(pillIcon(hidden, Icons.check_circle), findsOneWidget);
+        expect(isChosen(tester, hidden), isTrue);
       });
 
       testWidgets('fits a compact phone at large text', (tester) async {
@@ -1427,7 +1433,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Annette Mukamana'), findsNothing);
-      expect(find.text('Destination number'), findsOneWidget);
+      expect(find.text('TO'), findsOneWidget);
       await press(tester, '0728');
       expect(find.text('0728'), findsOneWidget);
     });

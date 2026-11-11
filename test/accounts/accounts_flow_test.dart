@@ -425,7 +425,7 @@ void main() {
         await tester.tap(find.text('Pay'));
         await tester.pumpAndSettle();
 
-        expect(find.text('From account'), findsOneWidget);
+        expect(find.text('FROM'), findsOneWidget);
         expect(find.text('BK'), findsOneWidget);
         expect(find.text('Another'), findsNothing);
         expect(find.text('Merchant'), findsOneWidget);

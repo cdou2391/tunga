@@ -94,18 +94,16 @@ class _Key extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isPrimary ? Colors.white : RangaColors.text;
+    final color = isPrimary ? RangaColors.onPrimaryFill : RangaColors.text;
     return Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: isPrimary ? RangaColors.primaryFill : RangaColors.surface,
+        // Numerals are borderless; Continue is the one filled key.
+        color: isPrimary ? RangaColors.primaryFill : Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
-          side: isPrimary
-              ? BorderSide.none
-              : BorderSide(color: RangaColors.border),
+          borderRadius: BorderRadius.circular(RangaSpacing.cardRadius + 6),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -117,8 +115,7 @@ class _Key extends StatelessWidget {
               child: IconTheme(
                 data: IconThemeData(color: color),
                 child: DefaultTextStyle.merge(
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(color: color, fontWeight: FontWeight.w700),
+                  style: RangaText.keypad.copyWith(color: color),
                   child: child,
                 ),
               ),

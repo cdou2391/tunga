@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../accounts/account_labels.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
-import '../categories/category_icons.dart';
 import '../categories/category_keys.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
@@ -561,10 +560,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     // Pay is the first screen, so as a tab there's nothing to go back to.
     final appBar = widget.beneficiary == null
         ? AppBar(
-            title: Text(
-              'Pay',
-              style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
-            ),
+            titleSpacing: RangaSpacing.gutter,
+            title: Text('Pay', style: RangaText.screenTitle),
           )
         : AppBar(
             leadingWidth: 64,
@@ -609,9 +606,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(
-                  RangaSpacing.screen,
+                  RangaSpacing.gutter,
                   RangaSpacing.fine,
-                  RangaSpacing.screen,
+                  RangaSpacing.gutter,
                   RangaSpacing.base,
                 ),
                 children: [
@@ -645,59 +642,65 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                     ),
                   ),
                   const SizedBox(height: RangaSpacing.base + 4),
-                  Text(
-                    'From account',
-                    style: text.labelLarge?.copyWith(
-                      color: RangaColors.secondaryText,
+                  if (_isAirtime) ...[
+                    blockable(
+                      _AirtimeForChoice(
+                        isForSelf: _isAirtimeForSelf,
+                        onChanged: _chooseAirtimeForSelf,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: RangaSpacing.fine),
-                  _SourceCard(
-                    account: source,
-                    balance: _balanceLine(source),
-                    onTap: _sources.length > 1 ? _chooseSource : null,
+                    gap,
+                  ],
+                  // Where the money comes from and where it goes, as one card.
+                  Container(
+                    decoration: BoxDecoration(
+                      color: RangaColors.card,
+                      borderRadius: BorderRadius.circular(
+                        RangaSpacing.cardRadius,
+                      ),
+                      border: Border.all(color: RangaColors.border),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        _SourceRow(
+                          account: source,
+                          balance: _balanceLine(source),
+                          onTap: _sources.length > 1 ? _chooseSource : null,
+                        ),
+                        Divider(color: RangaColors.border),
+                        blockable(
+                          _RecipientRow(
+                            isReadOnly: !_hasRecipient,
+                            beneficiary: _beneficiary,
+                            isPaying: _isMerchant,
+                            number: _hasRecipient ? _number : _ownNumber ?? '',
+                            isActive: _target == _Target.number,
+                            onTapBody: _typeNumber,
+                            onLongPressBody: _offerPaste,
+                            onChoose: _chooseBeneficiary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   if (!canPay)
                     Padding(
                       padding: const EdgeInsets.only(top: RangaSpacing.fine),
                       child: Text(
                         'Paying from this account is coming soon.',
-                        style: text.bodySmall?.copyWith(
+                        style: RangaText.caption.copyWith(
                           color: RangaColors.warningText,
                         ),
                       ),
                     ),
-                  gap,
                   blockable(
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (_isAirtime) ...[
-                          _AirtimeForChoice(
-                            isForSelf: _isAirtimeForSelf,
-                            onChanged: _chooseAirtimeForSelf,
-                          ),
-                          gap,
-                        ],
-                        _RecipientCard(
-                          isReadOnly: !_hasRecipient,
-                          beneficiary: _beneficiary,
-                          isPaying: _isMerchant,
-                          number: _hasRecipient ? _number : _ownNumber ?? '',
-                          isActive: _target == _Target.number,
-                          onTapBody: _typeNumber,
-                          onLongPressBody: _offerPaste,
-                          onChoose: _chooseBeneficiary,
-                        ),
                         if (_recipientError != null && _hasRecipient)
                           _ErrorLine(_recipientError!),
-                        const SizedBox(height: RangaSpacing.base + 4),
-                        Text(
-                          'Amount / ${source.currency}',
-                          style: text.labelLarge?.copyWith(
-                            color: RangaColors.secondaryText,
-                          ),
-                        ),
+                        const SizedBox(height: RangaSpacing.screen),
                         _AmountDisplay(
                           amount: _amount,
                           currency: source.currency,
@@ -728,18 +731,11 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: RangaSpacing.base + 4),
+                  const SizedBox(height: RangaSpacing.base + 2),
                   blockable(
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          'Category',
-                          style: text.labelLarge?.copyWith(
-                            color: RangaColors.secondaryText,
-                          ),
-                        ),
-                        const SizedBox(height: RangaSpacing.base),
                         _CategoryPills(
                           // With none chosen, it's recorded as uncategorized.
                           categories: categories
@@ -758,9 +754,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                RangaSpacing.screen,
+                RangaSpacing.gutter,
                 RangaSpacing.base,
-                RangaSpacing.screen,
+                RangaSpacing.gutter,
                 RangaSpacing.base,
               ),
               child: Column(
@@ -799,7 +795,6 @@ class _PaymentTypeBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme.labelLarge;
     Widget segment(
       String label, {
       required bool isSelected,
@@ -809,14 +804,14 @@ class _PaymentTypeBar extends StatelessWidget {
         button: true,
         selected: isSelected,
         child: Material(
-          color: isSelected ? RangaColors.darkEvergreen : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
+          color: isSelected ? RangaColors.segmentSelected : Colors.transparent,
+          borderRadius: BorderRadius.circular(RangaSpacing.tapTarget / 2),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: ValueKey('payment-type-$label'),
             onTap: onTap,
             child: Container(
-              height: 40,
+              height: 38,
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(
                 horizontal: RangaSpacing.fine,
@@ -826,8 +821,11 @@ class _PaymentTypeBar extends StatelessWidget {
                 child: Text(
                   label,
                   maxLines: 1,
-                  style: text?.copyWith(
-                    color: isSelected ? Colors.white : RangaColors.text,
+                  style: RangaText.chip.copyWith(
+                    color: isSelected
+                        ? RangaColors.text
+                        : RangaColors.secondaryText,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   ),
                 ),
               ),
@@ -837,9 +835,10 @@ class _PaymentTypeBar extends StatelessWidget {
       ),
     );
     return Container(
-      padding: const EdgeInsets.all(RangaSpacing.fine),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        color: RangaColors.card,
+        borderRadius: BorderRadius.circular(RangaSpacing.tapTarget / 2),
         border: Border.all(color: RangaColors.border),
       ),
       child: Row(
@@ -950,6 +949,8 @@ class _AirtimeForChoice extends StatelessWidget {
   );
 }
 
+/// A choice such as Momo or eKash: selected has an accent outline and a filled
+/// accent dot; the others a hairline and an empty ring.
 class _OptionCard extends StatelessWidget {
   const _OptionCard({
     required this.label,
@@ -965,16 +966,15 @@ class _OptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isSelected ? RangaColors.primary : RangaColors.secondaryText;
     return Semantics(
       button: true,
       selected: isSelected,
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: isSelected ? RangaColors.iconTint : RangaColors.surface,
+        color: RangaColors.card,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+          borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
           side: BorderSide(
             color: isSelected ? RangaColors.primary : RangaColors.border,
           ),
@@ -982,27 +982,47 @@ class _OptionCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                Icon(icon, size: 20, color: color),
-                const SizedBox(width: RangaSpacing.base),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: Theme.of(context).textTheme.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w700),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: RangaSpacing.tapTarget,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  Icon(
+                    icon,
+                    size: 18,
+                    color: isSelected
+                        ? RangaColors.softText
+                        : RangaColors.secondaryText,
                   ),
-                ),
-                Icon(
-                  isSelected
-                      ? Icons.check_circle
-                      : Icons.radio_button_unchecked,
-                  size: 20,
-                  color: color,
-                ),
-              ],
+                  const SizedBox(width: RangaSpacing.base + 2),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: RangaText.body.copyWith(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    width: 16,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isSelected ? RangaColors.primary : null,
+                      border: isSelected
+                          ? null
+                          : Border.all(
+                              color: RangaColors.secondaryText,
+                              width: 1.5,
+                            ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1011,8 +1031,47 @@ class _OptionCard extends StatelessWidget {
   }
 }
 
-class _RecipientCard extends StatelessWidget {
-  const _RecipientCard({
+/// The leading square of a row in the From/To card.
+class _RowTile extends StatelessWidget {
+  const _RowTile({required this.child, this.color});
+
+  final Widget child;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 36,
+    height: 36,
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      color: color ?? RangaColors.iconTint,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: child,
+  );
+}
+
+/// An uppercase label, such as FROM or TO, read out in its normal case.
+class _RowLabel extends StatelessWidget {
+  const _RowLabel(this.text, {this.isActive = false});
+
+  final String text;
+  final bool isActive;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text.toUpperCase(),
+    semanticsLabel: text,
+    style: RangaText.overline.copyWith(
+      fontSize: 10,
+      color: isActive ? RangaColors.primary : RangaColors.secondaryText,
+    ),
+  );
+}
+
+/// Where the money goes: who's being paid, or the number or code being typed.
+class _RecipientRow extends StatelessWidget {
+  const _RecipientRow({
     required this.beneficiary,
     required this.isPaying,
     required this.number,
@@ -1046,68 +1105,71 @@ class _RecipientCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final saved = beneficiary;
-    final titleStyle = text.titleMedium?.copyWith(fontWeight: FontWeight.w700);
-    return Container(
-      decoration: BoxDecoration(
-        color: RangaColors.surface,
-        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
-        border: Border.all(
-          color: isActive ? RangaColors.primary : RangaColors.border,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        children: [
-          Expanded(
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                key: const ValueKey('recipient-body'),
-                onTap: isReadOnly ? null : onTapBody,
-                onLongPress: isReadOnly ? null : () => onLongPressBody(context),
+    final valueStyle = RangaText.body.copyWith(fontWeight: FontWeight.w600);
+    return Row(
+      children: [
+        Expanded(
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              key: const ValueKey('recipient-body'),
+              onTap: isReadOnly ? null : onTapBody,
+              onLongPress: isReadOnly ? null : () => onLongPressBody(context),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 56),
                 child: Padding(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: RangaSpacing.base,
+                  ),
                   child: Row(
                     children: [
-                      saved == null
-                          ? CircleAvatar(
-                              radius: 24,
-                              backgroundColor: RangaColors.iconTint,
-                              child: Icon(
+                      _RowTile(
+                        color: saved == null
+                            ? null
+                            : personColorsOf(saved.displayName).background,
+                        child: saved == null
+                            ? Icon(
                                 isPaying
                                     ? Icons.storefront_outlined
                                     : Icons.phone_outlined,
+                                size: 18,
                                 color: RangaColors.primary,
+                              )
+                            : Center(
+                                child: Text(
+                                  initialsOf(saved.displayName),
+                                  style: RangaText.initials.copyWith(
+                                    fontSize: 13,
+                                    color: personColorsOf(saved.displayName)
+                                        .foreground,
+                                  ),
+                                ),
                               ),
-                            )
-                          : PersonAvatar(name: saved.displayName),
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            _RowLabel(
+                              isPaying
+                                  ? 'Merchant code'
+                                  : isReadOnly
+                                  ? 'Your number'
+                                  : 'To',
+                              isActive: isActive && !isReadOnly,
+                            ),
+                            const SizedBox(height: 2),
                             if (saved != null) ...[
-                              Text(saved.displayName, style: titleStyle),
+                              Text(saved.displayName, style: valueStyle),
                               Text(
                                 '${saved.provider} • '
                                 '${saved.displayDestination}',
-                                style: text.bodySmall?.copyWith(
-                                  color: RangaColors.secondaryText,
-                                ),
+                                style: RangaText.caption,
                               ),
-                            ] else ...[
-                              Text(
-                                isPaying
-                                    ? 'Merchant code'
-                                    : isReadOnly
-                                    ? 'Your number'
-                                    : 'Destination number',
-                                style: text.bodySmall?.copyWith(
-                                  color: RangaColors.secondaryText,
-                                ),
-                              ),
+                            ] else
                               Text(
                                 number.isEmpty
                                     ? isPaying
@@ -1116,13 +1178,12 @@ class _RecipientCard extends StatelessWidget {
                                           ? 'Not added yet'
                                           : '07X XXX XXXX'
                                     : _typed,
-                                style: titleStyle?.copyWith(
+                                style: valueStyle.copyWith(
                                   color: number.isEmpty
-                                      ? RangaColors.secondaryText
+                                      ? RangaColors.tertiaryText
                                       : RangaColors.text,
                                 ),
                               ),
-                            ],
                           ],
                         ),
                       ),
@@ -1132,31 +1193,31 @@ class _RecipientCard extends StatelessWidget {
               ),
             ),
           ),
-          if (isReadOnly)
-            const SizedBox.shrink()
-          else if (saved == null)
-            IconButton(
-              onPressed: onChoose,
-              tooltip: 'Saved beneficiaries',
-              color: RangaColors.primary,
-              icon: const Icon(Icons.people_outline),
-            )
-          else
-            TextButton.icon(
-              onPressed: onChoose,
-              iconAlignment: IconAlignment.end,
-              icon: const Icon(Icons.north_east),
-              label: const Text('Change'),
-            ),
-        ],
-      ),
+        ),
+        if (isReadOnly)
+          const SizedBox.shrink()
+        else if (saved == null)
+          IconButton(
+            onPressed: onChoose,
+            tooltip: 'Saved beneficiaries',
+            color: RangaColors.secondaryText,
+            icon: const Icon(Icons.people_outline),
+          )
+        else
+          TextButton.icon(
+            onPressed: onChoose,
+            iconAlignment: IconAlignment.end,
+            icon: const Icon(Icons.north_east, size: 16),
+            label: const Text('Change'),
+          ),
+        const SizedBox(width: RangaSpacing.fine),
+      ],
     );
   }
 }
 
-/// How big the amount being typed is.
-const double _amountSize = 52;
-
+/// The amount being typed: an AMOUNT overline, the accent currency, and the
+/// figure, faint until something's typed.
 class _AmountDisplay extends StatelessWidget {
   const _AmountDisplay({
     required this.amount,
@@ -1172,10 +1233,8 @@ class _AmountDisplay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.displaySmall?.copyWith(
-      fontSize: _amountSize,
-      fontWeight: FontWeight.w800,
-      color: amount.isEmpty ? RangaColors.secondaryText : RangaColors.text,
+    final style = RangaText.amount.copyWith(
+      color: amount.isEmpty ? RangaColors.tertiaryText : RangaColors.text,
     );
     final shown = amount.isEmpty ? '0' : _typedAmount(amount, currency);
     return InkWell(
@@ -1184,21 +1243,30 @@ class _AmountDisplay extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: RangaSpacing.fine),
-        // Shrinks rather than overflowing with a long amount or large text.
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(shown, style: style),
-              const SizedBox(width: RangaSpacing.fine),
-              Container(
-                width: 3,
-                height: _amountSize * 1.1,
-                color: isActive ? RangaColors.primary : Colors.transparent,
+        child: Column(
+          children: [
+            Text('AMOUNT', semanticsLabel: 'Amount', style: RangaText.overline),
+            const SizedBox(height: RangaSpacing.fine),
+            // Shrinks rather than overflowing with a long amount or large text.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Text(currency, style: RangaText.currencyPrefix),
+                  const SizedBox(width: RangaSpacing.base),
+                  Text(shown, style: style),
+                  const SizedBox(width: RangaSpacing.fine),
+                  Container(
+                    width: 2,
+                    height: style.fontSize! * 1.05,
+                    color: isActive ? RangaColors.primary : Colors.transparent,
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -1231,7 +1299,6 @@ class _SuggestedAmounts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     return Row(
       children: [
         for (final (index, amount) in amounts.indexed) ...[
@@ -1242,8 +1309,8 @@ class _SuggestedAmounts extends StatelessWidget {
               selected: parseAmount(current, currency) == amount,
               child: Material(
                 color: parseAmount(current, currency) == amount
-                    ? RangaColors.iconTint
-                    : RangaColors.background,
+                    ? RangaColors.raised
+                    : Colors.transparent,
                 shape: StadiumBorder(
                   side: BorderSide(
                     color: parseAmount(current, currency) == amount
@@ -1255,7 +1322,7 @@ class _SuggestedAmounts extends StatelessWidget {
                 child: InkWell(
                   onTap: () => onSelected(amount),
                   child: SizedBox(
-                    height: 44,
+                    height: RangaSpacing.tapTarget,
                     child: Center(
                       // Shrinks rather than breaking the number at large text.
                       child: Padding(
@@ -1266,10 +1333,10 @@ class _SuggestedAmounts extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           child: Text(
                             formatAmount(amount, currency),
-                            style: text.labelLarge?.copyWith(
+                            style: RangaText.chip.copyWith(
                               color: parseAmount(current, currency) == amount
-                                  ? RangaColors.primary
-                                  : RangaColors.text,
+                                  ? RangaColors.text
+                                  : RangaColors.softText,
                             ),
                           ),
                         ),
@@ -1286,8 +1353,10 @@ class _SuggestedAmounts extends StatelessWidget {
   }
 }
 
-class _SourceCard extends StatelessWidget {
-  const _SourceCard({
+/// Where the money comes from: the account, its balance, and a chevron when
+/// there's another to choose.
+class _SourceRow extends StatelessWidget {
+  const _SourceRow({
     required this.account,
     required this.balance,
     required this.onTap,
@@ -1301,51 +1370,67 @@ class _SourceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    return Material(
+      type: MaterialType.transparency,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              if (logoAssetFor(account.institution) != null)
-                ProviderLogo(provider: account.institution!)
-              else
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: RangaColors.darkEvergreen,
-                    borderRadius: BorderRadius.circular(
-                      RangaSpacing.smallRadius,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: RangaSpacing.base,
+            ),
+            child: Row(
+              children: [
+                if (logoAssetFor(account.institution) != null)
+                  ProviderLogo(provider: account.institution!, size: 36)
+                else
+                  _RowTile(
+                    child: Icon(
+                      account.type.icon,
+                      size: 18,
+                      color: RangaColors.primary,
                     ),
                   ),
-                  child: Icon(account.type.icon, color: Colors.white),
-                ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      account.name,
-                      style: text.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const _RowLabel('From'),
+                      const SizedBox(height: 2),
+                      Text(
+                        account.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: RangaText.body.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    Text(
-                      balance,
-                      style: text.bodySmall?.copyWith(
-                        color: RangaColors.secondaryText,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              if (onTap != null) const Icon(Icons.keyboard_arrow_down),
-            ],
+                const SizedBox(width: RangaSpacing.base),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      formatMoney(account.balanceMinor, account.currency),
+                      semanticsLabel: balance,
+                      style: RangaText.bodySmall,
+                    ),
+                  ),
+                ),
+                if (onTap != null) ...[
+                  const SizedBox(width: RangaSpacing.fine),
+                  Icon(
+                    Icons.keyboard_arrow_down,
+                    color: RangaColors.secondaryText,
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1456,11 +1541,11 @@ class _CategoryPills extends StatefulWidget {
 }
 
 class _CategoryPillsState extends State<_CategoryPills> {
-  static const int _collapsedRows = 2;
+  static const int _collapsedRows = 1;
   static const double _gap = RangaSpacing.base;
 
-  /// What a pill adds around its text: the icon, its gap, padding, and border.
-  static const double _pillExtra = 16 + RangaSpacing.fine + 24 + 2;
+  /// What a chip adds around its text: padding and border.
+  static const double _pillExtra = 28 + 2;
 
   bool _isExpanded = false;
   final _toggleKey = GlobalKey();
@@ -1485,7 +1570,7 @@ class _CategoryPillsState extends State<_CategoryPills> {
   /// The categories that fit in the collapsed rows, leaving room for More if
   /// any are left out. The chosen one always shows.
   List<LedgerCategory> _thatFit(BuildContext context, double width) {
-    final style = Theme.of(context).textTheme.labelLarge;
+    final style = RangaText.chip;
     final scaler = MediaQuery.textScalerOf(context);
     double widthOf(String label) {
       final painter = TextPainter(
@@ -1513,6 +1598,11 @@ class _CategoryPillsState extends State<_CategoryPills> {
         final needed = used == 0 ? pill : used + _gap + pill;
         // The last row keeps room for More.
         final limit = row == _collapsedRows ? width - reserve : width;
+        // A row always shows at least one, shortened if it has to be.
+        if (shown.isEmpty && row == _collapsedRows && needed > limit) {
+          shown.add(category);
+          break;
+        }
         if (needed <= limit) {
           used = needed;
         } else if (row < _collapsedRows) {
@@ -1545,24 +1635,29 @@ class _CategoryPillsState extends State<_CategoryPills> {
         final fitting = _thatFit(context, constraints.maxWidth);
         final canCollapse = fitting.length < widget.categories.length;
         final shown = _isExpanded ? widget.categories : fitting;
+        // Collapsed, a chip never pushes More onto a second row.
+        final maxWidth = _isExpanded || !canCollapse
+            ? constraints.maxWidth
+            : constraints.maxWidth * 0.62;
         return Wrap(
           spacing: _gap,
           runSpacing: _gap,
           children: [
             for (final category in shown)
-              _Pill(
-                label: category.name,
-                icon: categoryIcon(category.id, iconKey: category.iconKey),
-                isSelected: category.id == widget.selectedId,
-                onTap: () => widget.onChanged(
-                  category.id == widget.selectedId ? null : category.id,
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: _Pill(
+                  label: category.name,
+                  isSelected: category.id == widget.selectedId,
+                  onTap: () => widget.onChanged(
+                    category.id == widget.selectedId ? null : category.id,
+                  ),
                 ),
               ),
             if (canCollapse)
               _Pill(
                 key: _toggleKey,
                 label: _isExpanded ? 'Less' : 'More',
-                icon: _isExpanded ? Icons.expand_less : Icons.expand_more,
                 onTap: _toggle,
               ),
           ],
@@ -1572,19 +1667,18 @@ class _CategoryPillsState extends State<_CategoryPills> {
   }
 }
 
+/// A text-only chip. Chosen, it has an accent outline on a raised surface.
 class _Pill extends StatelessWidget {
   const _Pill({
     super.key,
     required this.label,
     required this.onTap,
     this.isSelected = false,
-    this.icon = Icons.add,
   });
 
   final String label;
   final VoidCallback onTap;
   final bool isSelected;
-  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -1594,7 +1688,7 @@ class _Pill extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: isSelected ? RangaColors.iconTint : RangaColors.surface,
+        color: isSelected ? RangaColors.raised : Colors.transparent,
         shape: StadiumBorder(
           side: BorderSide(
             color: isSelected ? RangaColors.primary : RangaColors.border,
@@ -1603,29 +1697,23 @@ class _Pill extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: RangaSpacing.base,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: RangaSpacing.tapTarget - 4,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  isSelected ? Icons.check_circle : icon,
-                  size: 16,
-                  color: RangaColors.primary,
-                ),
-                const SizedBox(width: RangaSpacing.fine),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelLarge,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: RangaText.chip.copyWith(
+                    color: isSelected ? RangaColors.text : RangaColors.softText,
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
