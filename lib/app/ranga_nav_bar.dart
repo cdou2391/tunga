@@ -9,12 +9,13 @@ class RangaNavItem {
   final String label;
   final IconData icon;
 
-  /// Whether this is the bar's wider, always-green button.
+  /// Whether this is the bar's compact accent pill.
   final bool isMain;
 }
 
-/// The app's bottom bar. The main item is a wider pill that stands out on every
-/// screen, and the others show which one is open with a soft pill of their own.
+/// The app's bottom bar: a floating pill above a fade into the ground. The
+/// main item is a filled accent pill, outlined instead while its screen is
+/// open; the others show which one is open by their text.
 class RangaNavBar extends StatelessWidget {
   const RangaNavBar({
     super.key,
@@ -27,35 +28,55 @@ class RangaNavBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
 
-  static const double _height = 64;
-  static const Duration _change = Duration(milliseconds: 150);
-
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: RangaColors.background,
+    final ground = RangaColors.background;
+    return DecoratedBox(
+      // Content scrolls under the bar, fading into the ground behind it.
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [ground.withValues(alpha: 0), ground.withValues(alpha: 0.92)],
+          stops: const [0, 0.45],
+        ),
+      ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: _height,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: RangaSpacing.fine,
-              vertical: RangaSpacing.fine,
+        minimum: const EdgeInsets.only(bottom: RangaSpacing.navInset),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            RangaSpacing.navInset,
+            RangaSpacing.base,
+            RangaSpacing.navInset,
+            0,
+          ),
+          child: Container(
+            height: RangaSpacing.navHeight,
+            padding: const EdgeInsets.symmetric(horizontal: RangaSpacing.base),
+            decoration: BoxDecoration(
+              color: RangaColors.navSurface,
+              borderRadius: BorderRadius.circular(RangaSpacing.navHeight / 2),
+              border: Border.all(color: RangaColors.border),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(
+                    alpha: RangaColors.isDark ? 0.45 : 0.08,
+                  ),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
             ),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final (index, item) in items.indexed)
                   Expanded(
                     flex: item.isMain ? 2 : 1,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: _Item(
-                        item: item,
-                        isSelected: index == selectedIndex,
-                        onTap: () => onDestinationSelected(index),
-                      ),
+                    child: _Item(
+                      item: item,
+                      isSelected: index == selectedIndex,
+                      onTap: () => onDestinationSelected(index),
                     ),
                   ),
               ],
@@ -78,66 +99,89 @@ class _Item extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
+  static const double _mainHeight = 48;
+
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final Color background;
-    final Color foreground;
+    final Widget content;
     if (item.isMain) {
-      background = isSelected
-          ? RangaColors.mainActionSelected
-          : RangaColors.primaryFill;
-      foreground = isSelected ? RangaColors.mainActionInk : Colors.white;
+      // Filled everywhere but on its own screen, where it's outlined.
+      final foreground = isSelected
+          ? RangaColors.text
+          : RangaColors.onPrimaryFill;
+      final shape = BorderRadius.circular(_mainHeight / 2);
+      content = Center(
+        child: SizedBox(
+          height: _mainHeight,
+          child: Material(
+            color: isSelected ? Colors.transparent : RangaColors.primaryFill,
+            shape: RoundedRectangleBorder(
+              borderRadius: shape,
+              side: isSelected
+                  ? BorderSide(color: RangaColors.primary)
+                  : BorderSide.none,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: RangaSpacing.base + 4,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(item.icon, size: 20, color: foreground),
+                      const SizedBox(width: RangaSpacing.base),
+                      Text(
+                        item.label,
+                        maxLines: 1,
+                        style: RangaText.body.copyWith(
+                          color: foreground,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     } else {
-      background = isSelected
-          ? RangaColors.primary.withValues(alpha: 0.14)
-          : Colors.transparent;
-      foreground = isSelected ? RangaColors.primary : RangaColors.secondaryText;
+      final color = isSelected ? RangaColors.text : RangaColors.secondaryText;
+      content = InkWell(
+        onTap: onTap,
+        customBorder: const StadiumBorder(),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(item.icon, size: 22, color: color),
+              const SizedBox(height: 2),
+              Text(
+                item.label,
+                maxLines: 1,
+                style: RangaText.caption.copyWith(
+                  color: color,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
     }
-    final style = (item.isMain ? text.titleMedium : text.labelMedium)?.copyWith(
-      color: foreground,
-      fontWeight: item.isMain || isSelected ? FontWeight.w700 : FontWeight.w500,
-    );
-    final icon = Icon(item.icon, color: foreground);
-    final label = Text(item.label, maxLines: 1, style: style);
-    final shape = BorderRadius.circular(RangaSpacing.cardRadius + 8);
     return Semantics(
       button: true,
       selected: isSelected,
       label: item.label,
       excludeSemantics: true,
-      child: AnimatedContainer(
-        duration: RangaNavBar._change,
-        decoration: BoxDecoration(color: background, borderRadius: shape),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: shape,
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: RangaSpacing.fine,
-              ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: item.isMain
-                    ? Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          icon,
-                          const SizedBox(width: RangaSpacing.base),
-                          label,
-                        ],
-                      )
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [icon, label],
-                      ),
-              ),
-            ),
-          ),
-        ),
-      ),
+      child: Material(type: MaterialType.transparency, child: content),
     );
   }
 }

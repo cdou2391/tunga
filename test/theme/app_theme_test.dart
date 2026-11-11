@@ -12,7 +12,14 @@ double _contrast(Color a, Color b) {
   return (high.computeLuminance() + 0.05) / (low.computeLuminance() + 0.05);
 }
 
-bool _isNeutral(Color color) => color.r == color.g && color.g == color.b;
+/// Grey, allowing the design's slight warmth but no colour from the seed.
+bool _isNeutral(Color color) {
+  final channels = [color.r, color.g, color.b];
+  final spread =
+      channels.reduce((a, b) => a > b ? a : b) -
+      channels.reduce((a, b) => a < b ? a : b);
+  return spread <= 10 / 255;
+}
 
 void main() {
   tearDown(() => RangaColors.use(lightPalette));
@@ -185,6 +192,8 @@ void main() {
       darkPalette,
       steelBlueLightPalette,
       steelBlueDarkPalette,
+      brassLightPalette,
+      brassDarkPalette,
     ]) {
       for (final (background, foreground) in [
         (palette.background, palette.text),
@@ -194,8 +203,10 @@ void main() {
         (palette.background, palette.error),
         (palette.iconTint, palette.primary),
         (palette.warningSurface, palette.warningText),
-        (palette.primaryFill, Colors.white),
-        (palette.darkEvergreen, Colors.white),
+        (palette.primaryFill, palette.onPrimaryFill),
+        (palette.background, palette.tertiaryText),
+        (palette.card, palette.secondaryText),
+        (palette.raised, palette.softText),
         (palette.primary, palette.onPrimary),
       ]) {
         expect(

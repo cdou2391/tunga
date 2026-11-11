@@ -98,7 +98,7 @@ void main() {
       tester.widget<RangaNavBar>(find.byType(RangaNavBar)).items,
       hasLength(5),
     );
-    final labels = ['Home', 'Insights', 'Pay', 'Activities', 'More'];
+    final labels = ['Home', 'Insights', 'Pay', 'Activity', 'More'];
     final positions = [
       for (final label in labels)
         tester
@@ -118,81 +118,61 @@ void main() {
   });
 
   group('the Pay button in the bar', () {
-    Finder pill() => find
-        .ancestor(
-          of: find.descendant(
-            of: find.byType(RangaNavBar),
-            matching: find.text('Pay'),
-          ),
-          matching: find.byType(AnimatedContainer),
-        )
-        .first;
+    Finder inBar(String label) => find.descendant(
+      of: find.byType(RangaNavBar),
+      matching: find.text(label),
+    );
 
-    Color background(WidgetTester tester) =>
-        (tester.widget<AnimatedContainer>(pill()).decoration! as BoxDecoration)
-            .color!;
+    Material pill(WidgetTester tester) => tester.widget<Material>(
+      find.ancestor(of: inBar('Pay'), matching: find.byType(Material)).first,
+    );
 
     testWidgets('is wider than the other tabs', (tester) async {
       await pump(tester);
 
+      final pay = find
+          .ancestor(of: inBar('Pay'), matching: find.byType(Material))
+          .first;
       final home = find
-          .ancestor(
-            of: find.descendant(
-              of: find.byType(RangaNavBar),
-              matching: find.text('Home'),
-            ),
-            matching: find.byType(AnimatedContainer),
-          )
+          .ancestor(of: inBar('Home'), matching: find.byType(InkWell))
           .first;
       expect(
-        tester.getSize(pill()).width,
+        tester.getSize(pay).width,
         greaterThan(tester.getSize(home).width),
       );
     });
 
-    testWidgets('is solid green on other screens, and pale on Pay', (
+    testWidgets('is filled on other screens, and outlined on Pay', (
       tester,
     ) async {
       await pump(tester);
-      await tester.pumpAndSettle();
-      expect(background(tester), RangaColors.primaryFill);
+      expect(pill(tester).color, RangaColors.primaryFill);
 
       await openTab(tester, 'Pay');
 
-      expect(background(tester), RangaColors.mainActionSelected);
+      expect(pill(tester).color, Colors.transparent);
+      final shape = pill(tester).shape! as RoundedRectangleBorder;
+      expect(shape.side.color, RangaColors.primary);
 
-      await openTab(tester, 'Activities');
+      await openTab(tester, 'Activity');
 
-      expect(background(tester), RangaColors.primaryFill);
+      expect(pill(tester).color, RangaColors.primaryFill);
     });
 
-    testWidgets('the open tab has a soft pill, and the others don\'t', (
+    testWidgets('the open tab is in primary text, and the others aren\'t', (
       tester,
     ) async {
       await pump(tester);
       Color? tabColor(String label) =>
-          (tester
-                      .widget<AnimatedContainer>(
-                        find
-                            .ancestor(
-                              of: find.descendant(
-                                of: find.byType(RangaNavBar),
-                                matching: find.text(label),
-                              ),
-                              matching: find.byType(AnimatedContainer),
-                            )
-                            .first,
-                      )
-                      .decoration!
-                  as BoxDecoration)
-              .color;
+          tester.widget<Text>(inBar(label)).style?.color;
 
-      expect(tabColor('Home'), isNot(Colors.transparent));
-      expect(tabColor('Insights'), Colors.transparent);
+      expect(tabColor('Home'), RangaColors.text);
+      expect(tabColor('Insights'), RangaColors.secondaryText);
 
-      await openTab(tester, 'Pay');
+      await openTab(tester, 'Activity');
 
-      expect(tabColor('Home'), Colors.transparent);
+      expect(tabColor('Home'), RangaColors.secondaryText);
+      expect(tabColor('Activity'), RangaColors.text);
     });
   });
 
@@ -768,14 +748,14 @@ void main() {
 
   testWidgets('a tab keeps its search when another tab opens', (tester) async {
     await pump(tester);
-    await openTab(tester, 'Activities');
+    await openTab(tester, 'Activity');
     await tester.tap(find.byTooltip('Search'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'rent');
     await tester.pump();
 
     await openTab(tester, 'Pay');
-    await openTab(tester, 'Activities');
+    await openTab(tester, 'Activity');
 
     expect(find.text('rent'), findsOneWidget);
   });
@@ -784,7 +764,7 @@ void main() {
     await pump(tester);
     await openTab(tester, 'Pay');
     expect(find.text('Add an MTN MoMo wallet first'), findsOneWidget);
-    await openTab(tester, 'Activities');
+    await openTab(tester, 'Activity');
     expect(find.text('Opening balance'), findsNothing);
 
     addWallet('MoMo');
@@ -792,7 +772,7 @@ void main() {
     expect(find.text('Add an MTN MoMo wallet first'), findsNothing);
     expect(find.text('MoMo'), findsOneWidget);
 
-    await openTab(tester, 'Activities');
+    await openTab(tester, 'Activity');
     expect(find.text('Opening balance'), findsOneWidget);
   });
 
@@ -812,7 +792,7 @@ void main() {
     addWallet('MoMo');
     await pump(tester, textScale: 2);
 
-    for (final label in ['Activities', 'More', 'Home', 'Insights', 'Pay']) {
+    for (final label in ['Activity', 'More', 'Home', 'Insights', 'Pay']) {
       await openTab(tester, label);
       expect(tester.takeException(), isNull);
     }

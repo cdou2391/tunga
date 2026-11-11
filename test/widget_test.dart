@@ -121,7 +121,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    for (final label in ['Pay', 'Insights', 'Activities', 'More', 'Home']) {
+    for (final label in ['Pay', 'Insights', 'Activity', 'More', 'Home']) {
       await tester.tap(
         find.descendant(
           of: find.byType(RangaNavBar),

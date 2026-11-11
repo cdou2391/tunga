@@ -122,6 +122,8 @@ class _AppShellState extends State<AppShell> {
       child: Scaffold(
         // Each tab has its own scaffold, which makes room for the keyboard.
         resizeToAvoidBottomInset: false,
+        // The bar floats, so tabs scroll under it.
+        extendBody: true,
         body: IndexedStack(
           index: _index,
           children: [
@@ -181,7 +183,6 @@ class _AppShellState extends State<AppShell> {
         bottomNavigationBar: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Divider(),
             RangaNavBar(
               selectedIndex: _index,
               onDestinationSelected: _select,
@@ -189,8 +190,8 @@ class _AppShellState extends State<AppShell> {
                 RangaNavItem('Home', Icons.home_outlined),
                 RangaNavItem('Insights', Icons.bar_chart_outlined),
                 RangaNavItem('Pay', Icons.send_outlined, isMain: true),
-                RangaNavItem('Activities', Icons.schedule_outlined),
-                RangaNavItem('More', Icons.arrow_upward),
+                RangaNavItem('Activity', Icons.schedule_outlined),
+                RangaNavItem('More', Icons.more_horiz),
               ],
             ),
           ],
