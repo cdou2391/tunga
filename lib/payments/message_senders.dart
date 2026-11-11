@@ -2,6 +2,7 @@
 enum MessageSender {
   mMoney('M-Money', 'MTN MoMo transactions'),
   bk('BKeBANK', 'Bank of Kigali transactions'),
+  bkBank('BK BANK', 'Bank of Kigali account alerts'),
   momo('MoMo', 'MoMo service notices');
 
   const MessageSender(this.id, this.description);

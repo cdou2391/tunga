@@ -1146,6 +1146,7 @@ class Ledger {
     DateTime? occurredAt,
     String? counterpartyName,
     String? counterpartyIdentifier,
+    String? description,
   }) => _inTransaction(() {
     final existing = _existing(idempotencyKey);
     if (existing != null) return existing;
@@ -1160,6 +1161,7 @@ class Ledger {
       occurredAt: occurredAt,
       counterpartyName: counterpartyName,
       counterpartyIdentifier: counterpartyIdentifier,
+      description: description,
       idempotencyKey: idempotencyKey,
       reference: newUniqueReference(),
       origin: TransactionOrigin.imported,

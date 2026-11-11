@@ -757,4 +757,83 @@ void main() {
       expect(ledger.balanceOf(wallet), 50000 - 520);
     });
   });
+
+  group('the bank\'s account alerts', () {
+    // Made up, in the format of BK BANK's alerts.
+    String alert({
+      String change = 'debited',
+      String amount = '363,808',
+      String ref = 'FT00000TEST1',
+      String account = '********5678',
+      String charge = '0',
+    }) =>
+        'Dear TEST PERSON, your account $account has been $change '
+        'RWF$amount. Ref: $ref on 11-11-2026 15:08:11. Txn Description: '
+        'Loan Repayment. Txn Charge: RWF$charge. Notification Charge: RWF0. '
+        'Available Balance: RWF43,378. For inquiries call BK: 250700000000.';
+
+    test('reads the amount, account, time, reference and description', () {
+      final movement = readMoneyMovement(alert())!;
+
+      expect(movement.isOutgoing, isTrue);
+      expect(movement.isFromBank, isTrue);
+      expect(movement.amount, 363808);
+      expect(movement.fee, 0);
+      expect(movement.reference, 'FT00000TEST1');
+      expect(movement.ownNumber, '5678');
+      expect(movement.description, 'Loan Repayment');
+      expect(
+        movement.occurredAt.toUtc(),
+        DateTime.utc(2026, 11, 11, 13, 8, 11),
+      );
+    });
+
+    test('money arriving and charges', () {
+      final movement = readMoneyMovement(
+        alert(change: 'credited', amount: '5,000', charge: '30'),
+      )!;
+      expect(movement.isOutgoing, isFalse);
+      expect(movement.amount, 5000);
+      expect(movement.fee, 30);
+    });
+
+    test('comes off the bank account, with what it was for', () {
+      final bank = addBank();
+      now = DateTime.parse('2026-11-11T16:00:00+02:00');
+
+      expect(payments.receiveMessage(alert()), MessageResult.recorded);
+      expect(ledger.balanceOf(bank), 200000 - 363808);
+      final item = ledger.activities().first;
+      expect(item.description, 'Loan Repayment');
+      expect(item.evidence, TransactionEvidence.confirmedByMessage);
+
+      expect(payments.receiveMessage(alert()), MessageResult.duplicate);
+      expect(ledger.balanceOf(bank), 200000 - 363808);
+    });
+
+    test('another account at the bank isn\'t touched', () {
+      final bank = addBank(digits: '9999');
+      expect(payments.receiveMessage(alert()), MessageResult.needsPerson);
+      expect(ledger.balanceOf(bank), 200000);
+    });
+
+    test('an alert and the eKash message for one movement count once', () {
+      final bank = addBank();
+      expect(
+        payments.receiveMessage(bankToMoMo(event: 'FT00000TEST1')),
+        MessageResult.recorded,
+      );
+      final after = ledger.balanceOf(bank);
+      expect(
+        payments.receiveMessage(alert(amount: '10,000')),
+        MessageResult.duplicate,
+      );
+      expect(ledger.balanceOf(bank), after);
+    });
+
+    test('is split from other messages in one notification', () {
+      final parts = providerMessageParts('${alert()}\n${alert(ref: 'FT2')}');
+      expect(parts, hasLength(2));
+    });
+  });
 }

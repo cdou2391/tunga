@@ -80,6 +80,7 @@ class MessageCapture {
       counterpartyName: movement.counterpartyName,
       counterpartyIdentifier: movement.counterpartyNumber,
       categoryId: movement.isAirtime ? _airtimeCategory() : null,
+      description: movement.description,
     );
     return CaptureResult.recorded;
   }

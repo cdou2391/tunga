@@ -14,11 +14,12 @@ void main() {
   test('loads the exact sender IDs from Android', () async {
     messenger.setMockMethodCallHandler(channel, (call) async {
       expect(call.method, 'senderSettings');
-      return {'M-Money': true, 'BKeBANK': false, 'MoMo': true};
+      return {'M-Money': true, 'BKeBANK': false, 'BK BANK': true, 'MoMo': true};
     });
     expect(await source.readSenderSettings(), {
       MessageSender.mMoney: true,
       MessageSender.bk: false,
+      MessageSender.bkBank: true,
       MessageSender.momo: true,
     });
   });

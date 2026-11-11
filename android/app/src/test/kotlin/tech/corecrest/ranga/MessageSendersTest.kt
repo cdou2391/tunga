@@ -9,7 +9,7 @@ class MessageSendersTest {
     }
 
     @Test fun existingAccessPreservesThePreviouslySupportedSenders() {
-        assertEquals(setOf("M-Money", "BKeBANK", "MoMo"), MessageSenders.initialSelection(true))
+        assertEquals(setOf("M-Money", "BKeBANK", "BK BANK", "MoMo"), MessageSenders.initialSelection(true))
     }
 
     @Test fun eachSenderCanBeDisabledIndependently() {
@@ -24,7 +24,7 @@ class MessageSendersTest {
 
     @Test fun unrelatedAndPrefixLookalikeSendersAreRejected() {
         val enabled = MessageSenders.ids.toSet()
-        listOf("M-Money offers", "BKeBANK-fake", "MoMo offers", "Someone", "", null).forEach { title ->
+        listOf("M-Money offers", "BKeBANK-fake", "BK BANK offers", "BKBANK", "MoMo offers", "Someone", "", null).forEach { title ->
             assertNull(MessageSenders.senderIn(listOf(title), enabled))
         }
         assertNull(MessageSenders.senderIn(listOf("M-Money"), emptySet()))
@@ -37,6 +37,11 @@ class MessageSendersTest {
 
     @Test fun serviceNoticesCannotEnterTheTransactionPath() {
         assertFalse(MessageSenders.transactionPrefixes.containsKey("MoMo"))
-        assertEquals(setOf("M-Money", "BKeBANK"), MessageSenders.transactionPrefixes.keys)
+        assertEquals(setOf("M-Money", "BKeBANK", "BK BANK"), MessageSenders.transactionPrefixes.keys)
+    }
+
+    @Test fun theBankAlertSenderStartsAsTheBankTransferSenderIs() {
+        assertEquals("BKeBANK", MessageSenders.followsSender["BK BANK"])
+        assertTrue(MessageSenders.ids.containsAll(MessageSenders.followsSender.values))
     }
 }

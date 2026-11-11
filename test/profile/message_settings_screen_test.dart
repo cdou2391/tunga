@@ -47,6 +47,7 @@ void main() {
       expect(source.senders, {
         MessageSender.mMoney: true,
         MessageSender.bk: false,
+        MessageSender.bkBank: false,
         MessageSender.momo: false,
       });
       await tester.pumpWidget(const SizedBox());
@@ -121,7 +122,10 @@ void main() {
     source.failRead = false;
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
-    expect(find.byType(SwitchListTile), findsNWidgets(3));
+    expect(
+      find.byType(SwitchListTile),
+      findsNWidgets(MessageSender.values.length),
+    );
   });
 
   for (final dark in [false, true]) {

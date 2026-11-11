@@ -73,6 +73,26 @@ final RegExp _bankTransfer = RegExp(
   r'(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2}(?:\.\d+)?)([+-]\d{2}:\d{2})?',
 );
 
+/// The bank's alert about money leaving or reaching an account, such as:
+///
+/// `Dear TEST PERSON, your account ********1234 has been debited RWF10,000.
+/// Ref: FT00000TEST on 11-11-2026 15:08:11. Txn Description: Loan Repayment.
+/// Txn Charge: RWF0. Notification Charge: RWF0. Available Balance: RWF5,000.`
+final RegExp _bankAlert = RegExp(
+  r'^\s*Dear\b.*?,\s*your account\s+[*\d]*?(\d+)\s+has been\s+(debited|credited)\s+'
+  r'RWF\s*([\d,]+)(?:\.\d+)?\s*\.\s*Ref:\s*(\S+?)\s+on\s+'
+  r'(\d{2})-(\d{2})-(\d{4})\s+(\d{2}:\d{2}:\d{2})\s*\.',
+  caseSensitive: false,
+);
+final RegExp _bankAlertDescription = RegExp(
+  r'Txn Description:\s*(.+?)\s*\.\s*(?:Txn Charge|Notification Charge|Available Balance|$)',
+  caseSensitive: false,
+);
+final RegExp _bankAlertCharge = RegExp(
+  r'(?:Txn|Notification) Charge:\s*RWF\s*([\d,]+)',
+  caseSensitive: false,
+);
+
 /// M-Money's message about money received, such as:
 ///
 /// `You have received 10000 RWF from TEST PERSON (*********915) at
@@ -93,7 +113,7 @@ final RegExp _receivedFromBank = RegExp(r'FSP:([^.,]+)');
 Iterable<String> providerMessageParts(String notification) => notification
     .split(
       RegExp(
-        r'(?=^\s*(?:You\s+have\s+received\b|\*16[245]\*|TransactionId:|TxId:|TRANSFER\s*-\s*EKASH\b))',
+        r'(?=^\s*(?:You\s+have\s+received\b|\*16[245]\*|TransactionId:|TxId:|TRANSFER\s*-\s*EKASH\b|Dear\b))',
         multiLine: true,
       ),
     )
@@ -115,7 +135,11 @@ class MoneyMovement {
     this.counterpartyNumber,
     this.counterpartyBank,
     this.isAirtime = false,
+    this.description,
   });
+
+  /// What the provider says it was for, when it says.
+  final String? description;
 
   /// Whether the money left the account the message is about.
   final bool isOutgoing;
@@ -145,6 +169,7 @@ class MoneyMovement {
 MoneyMovement? readMoneyMovement(String message) =>
     _movementFromReceived(message) ??
     _movementFromBank(message) ??
+    _movementFromBankAlert(message) ??
     _movementFromRequest(message) ??
     _movementFromMtn(message);
 
@@ -211,6 +236,40 @@ MoneyMovement? _movementFromBank(String message) {
     ownNumber: isOutgoing ? debited : credited,
     counterpartyName: match.group(1),
     counterpartyNumber: isOutgoing ? credited : debited,
+  );
+}
+
+MoneyMovement? _movementFromBankAlert(String message) {
+  message = message.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final match = _bankAlert.firstMatch(message);
+  if (match == null) return null;
+  final amount = _wholeFrancs(match.group(3)!);
+  // The bank writes day, month, year, in Rwandan time.
+  final occurredAt = DateTime.tryParse(
+    '${match.group(7)}-${match.group(6)}-${match.group(5)}T'
+    '${match.group(8)}+02:00',
+  );
+  if (amount == null || occurredAt == null) return null;
+  var fee = 0;
+  for (final charge in _bankAlertCharge.allMatches(message)) {
+    fee += _wholeFrancs(charge.group(1)!) ?? 0;
+  }
+  final description = _bankAlertDescription
+      .firstMatch(message)
+      ?.group(1)
+      ?.trim();
+  return MoneyMovement(
+    isOutgoing: match.group(2)!.toLowerCase() == 'debited',
+    isFromBank: true,
+    amount: amount,
+    fee: fee,
+    occurredAt: occurredAt,
+    // The same reference as the bank's eKash message, so the two are one.
+    reference: match.group(4)!,
+    ownNumber: match.group(1),
+    description: description == null || description.isEmpty
+        ? null
+        : description,
   );
 }
 

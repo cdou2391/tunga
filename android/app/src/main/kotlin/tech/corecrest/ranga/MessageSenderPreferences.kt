@@ -17,6 +17,16 @@ internal object MessageSenderPreferences {
             MessageSenders.ids.forEach { edit.putBoolean(it, it in selected) }
             check(edit.commit())
         }
+        // A sender added in an update follows the setting of the one it joins.
+        val missing = MessageSenders.ids.filterNot { saved.contains(it) }
+        if (missing.isNotEmpty()) {
+            val edit = saved.edit()
+            missing.forEach { id ->
+                val leader = MessageSenders.followsSender[id]
+                edit.putBoolean(id, leader != null && saved.getBoolean(leader, false))
+            }
+            check(edit.commit())
+        }
         return MessageSenders.ids.associateWith { saved.getBoolean(it, false) }
     }
 
