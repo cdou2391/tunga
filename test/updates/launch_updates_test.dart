@@ -46,7 +46,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Net worth'), findsOneWidget);
+    expect(find.text('NET WORTH'), findsOneWidget);
     expect(backend.checks, 1);
     await tester.tap(
       find.descendant(

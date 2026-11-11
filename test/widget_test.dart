@@ -34,7 +34,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Net worth'), findsOneWidget);
+    expect(find.text('NET WORTH'), findsOneWidget);
     expect(find.text('Add your first account'), findsOneWidget);
   });
 

@@ -17,8 +17,8 @@ void main() {
     });
 
     test('puts the sign before the currency', () {
-      expect(formatMoney(-50000, 'RWF'), '-RWF 50,000');
-      expect(formatMoney(-1250, 'USD'), '-USD 12.50');
+      expect(formatMoney(-50000, 'RWF'), '−RWF 50,000');
+      expect(formatMoney(-1250, 'USD'), '−USD 12.50');
     });
   });
 

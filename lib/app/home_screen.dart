@@ -27,7 +27,7 @@ import '../transactions/activity_tile.dart';
 import '../transactions/add_transaction_screen.dart';
 import '../transactions/transaction_detail_screen.dart';
 import '../widgets/ranga_wordmark.dart';
-import '../widgets/person_avatar.dart';
+import '../widgets/dashed_outline.dart';
 
 /// Remembers whether balances are hidden on Home.
 abstract class BalancePrivacyStore {
@@ -181,10 +181,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.screen + RangaSpacing.base);
+    const side = RangaSpacing.gutter;
+    const gap = SizedBox(height: 28);
+    // Sections sit inside the gutter; the account pager runs to the right edge
+    // so the next card can peek.
+    Widget inset(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: side),
+      child: child,
+    );
     return Scaffold(
       appBar: AppBar(
-        title: RangaWordmark(height: 28),
+        titleSpacing: side,
+        title: RangaWordmark(height: 26),
         actions: [
           ListenableBuilder(
             listenable: widget.ledger.serviceNotices,
@@ -203,78 +211,34 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'Profile',
             onPressed: widget.onProfile,
           ),
-          const SizedBox(width: RangaSpacing.screen),
+          const SizedBox(width: side),
         ],
       ),
       body: SafeArea(
+        bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.screen,
-            RangaSpacing.base,
-            RangaSpacing.screen,
-            RangaSpacing.screen,
+          // Clear of the floating bar, with content scrolling under it.
+          padding: EdgeInsets.only(
+            top: RangaSpacing.base,
+            bottom: MediaQuery.paddingOf(context).bottom + RangaSpacing.base,
           ),
           children: [
-            const AppUpdateNotice(),
-            _NetWorthCard(
-              netWorth: _netWorth!,
-              assets: _assets!,
-              isHidden: _isHidden,
-              onTogglePrivacy: _togglePrivacy,
-            ),
-            gap,
-            _SectionHeading(
-              'Accounts',
-              onViewAll: () => _push(
-                AccountsScreen(
-                  ledger: widget.ledger,
-                  payments: widget.payments,
-                ),
-              ),
-            ),
-            if (_accounts.isEmpty)
-              _NoAccounts(
-                onAdd: () => _push(AccountFormScreen(ledger: widget.ledger)),
-              )
-            else
-              _AccountCarousel(
-                accounts: _accounts,
+            inset(const AppUpdateNotice()),
+            inset(
+              _NetWorthHero(
+                netWorth: _netWorth!,
+                assets: _assets!,
                 isHidden: _isHidden,
-                onOpen: (account) => _push(
-                  AccountDetailScreen(
-                    ledger: widget.ledger,
-                    accountId: account.id,
-                    payments: widget.payments,
-                  ),
-                ),
-              ),
-            gap,
-            _SectionHeading(
-              'Quick send',
-              onViewAll: () => _push(
-                BeneficiariesScreen(
-                  ledger: widget.ledger,
-                  payments: widget.payments,
-                ),
+                onTogglePrivacy: _togglePrivacy,
               ),
             ),
-            _QuickSend(
-              recipients: _recipients,
-              onSendTo: (recipient) async {
-                final chosen = await chooseDestination(context, recipient);
-                if (chosen != null && mounted) widget.onSendTo(chosen);
-              },
-              onAdd: () => _push(BeneficiaryFormScreen(ledger: widget.ledger)),
-            ),
-            gap,
-            const _SectionHeading('Quick actions'),
-            const SizedBox(height: RangaSpacing.base),
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+            const SizedBox(height: 22),
+            inset(
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _QuickAction(
-                    label: 'Send\nmoney',
+                    label: 'Send',
                     icon: Icons.send_outlined,
                     onTap: widget.onSendMoney,
                   ),
@@ -293,9 +257,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     onTap: widget.onAirtime,
                   ),
                   _QuickAction(
-                    label: 'Add\ntransaction',
+                    label: 'Record',
+                    semanticLabel: 'Record a transaction',
                     icon: Icons.add_circle_outline,
-                    isLast: true,
                     onTap: () =>
                         _push(AddTransactionScreen(ledger: widget.ledger)),
                   ),
@@ -303,17 +267,79 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             gap,
-            _SectionHeading(
-              'Recent transactions',
-              onViewAll: widget.onViewActivities,
+            inset(
+              _SectionHeading(
+                'Accounts',
+                onViewAll: () => _push(
+                  AccountsScreen(
+                    ledger: widget.ledger,
+                    payments: widget.payments,
+                  ),
+                ),
+              ),
             ),
-            _RecentTransactions(
-              items: _recent,
-              isHidden: _isHidden,
-              onOpen: (item) => _push(
-                TransactionDetailScreen(
-                  ledger: widget.ledger,
-                  transactionId: item.id,
+            const SizedBox(height: RangaSpacing.base + 4),
+            if (_accounts.isEmpty)
+              inset(
+                _NoAccounts(
+                  onAdd: () => _push(AccountFormScreen(ledger: widget.ledger)),
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(left: side),
+                child: _AccountCarousel(
+                  accounts: _accounts,
+                  isHidden: _isHidden,
+                  rightInset: side,
+                  onOpen: (account) => _push(
+                    AccountDetailScreen(
+                      ledger: widget.ledger,
+                      accountId: account.id,
+                      payments: widget.payments,
+                    ),
+                  ),
+                ),
+              ),
+            gap,
+            inset(
+              _SectionHeading(
+                'Quick send',
+                onViewAll: () => _push(
+                  BeneficiariesScreen(
+                    ledger: widget.ledger,
+                    payments: widget.payments,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: RangaSpacing.base + 4),
+            _QuickSend(
+              side: side,
+              recipients: _recipients,
+              onSendTo: (recipient) async {
+                final chosen = await chooseDestination(context, recipient);
+                if (chosen != null && mounted) widget.onSendTo(chosen);
+              },
+              onAdd: () => _push(BeneficiaryFormScreen(ledger: widget.ledger)),
+            ),
+            gap,
+            inset(
+              _SectionHeading(
+                'Recent transactions',
+                onViewAll: widget.onViewActivities,
+              ),
+            ),
+            const SizedBox(height: RangaSpacing.fine),
+            inset(
+              _RecentTransactions(
+                items: _recent,
+                isHidden: _isHidden,
+                onOpen: (item) => _push(
+                  TransactionDetailScreen(
+                    ledger: widget.ledger,
+                    transactionId: item.id,
+                  ),
                 ),
               ),
             ),
@@ -324,7 +350,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// A round button in the header. With no [onPressed], it isn't available yet.
+/// A round outlined button in the header. With no [onPressed], it isn't
+/// available yet.
 class _HeaderButton extends StatelessWidget {
   const _HeaderButton({
     required this.icon,
@@ -344,16 +371,19 @@ class _HeaderButton extends StatelessWidget {
       onPressed: onPressed,
       tooltip: tooltip,
       icon: unreadCount == 0
-          ? Icon(icon)
+          ? Icon(icon, size: 20)
           : Semantics(
               label: '$unreadCount unread service notices',
-              child: Badge.count(count: unreadCount, child: Icon(icon)),
+              child: Badge.count(
+                count: unreadCount,
+                child: Icon(icon, size: 20),
+              ),
             ),
       style: IconButton.styleFrom(
-        backgroundColor: RangaColors.iconTint,
+        fixedSize: const Size.square(RangaSpacing.tapTarget),
         foregroundColor: RangaColors.text,
-        disabledBackgroundColor: RangaColors.iconTint.withValues(alpha: 0.4),
-        disabledForegroundColor: RangaColors.text.withValues(alpha: 0.4),
+        side: BorderSide(color: RangaColors.border),
+        disabledForegroundColor: RangaColors.tertiaryText,
       ),
     );
   }
@@ -367,11 +397,7 @@ class _SectionHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final heading = Text(
-      title,
-      style: Theme.of(context).textTheme.titleLarge
-          ?.copyWith(fontWeight: FontWeight.w700),
-    );
+    final heading = Text(title, style: RangaText.sectionTitle);
     if (onViewAll == null) return heading;
     // Wraps onto two lines rather than overflowing at large text.
     return Wrap(
@@ -384,13 +410,15 @@ class _SectionHeading extends StatelessWidget {
           iconAlignment: IconAlignment.end,
           style: TextButton.styleFrom(
             foregroundColor: RangaColors.secondaryText,
+            textStyle: RangaText.bodySmall,
+            minimumSize: const Size(0, RangaSpacing.tapTarget),
             padding: const EdgeInsets.only(left: RangaSpacing.base),
           ),
           // The arrow is drawn with space around it, so this brings its tip to
           // the right margin.
           icon: Transform.translate(
             offset: const Offset(6, 0),
-            child: const Icon(Icons.chevron_right),
+            child: const Icon(Icons.chevron_right, size: 20),
           ),
           label: const Text('View all'),
         ),
@@ -399,8 +427,10 @@ class _SectionHeading extends StatelessWidget {
   }
 }
 
-class _NetWorthCard extends StatelessWidget {
-  const _NetWorthCard({
+/// Net worth on the ground: an overline, the figure beside its currency, the
+/// age of any rates, then assets and liabilities in two columns.
+class _NetWorthHero extends StatelessWidget {
+  const _NetWorthHero({
     required this.netWorth,
     required this.assets,
     required this.isHidden,
@@ -417,7 +447,6 @@ class _NetWorthCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final total = netWorth.total;
     final liabilities = assets.total - total;
     final missing = {...netWorth.missing, ...assets.missing}.toList()..sort();
@@ -429,165 +458,107 @@ class _NetWorthCard extends StatelessWidget {
         : ratesAsOf == null
         ? null
         : 'Rates from ${formatDate(ratesAsOf.toLocal())}';
-    final faint = Colors.white.withValues(alpha: 0.18);
-    return Material(
-      color: RangaColors.primaryFill,
-      borderRadius: BorderRadius.circular(RangaSpacing.cardRadius + 4),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          // Two waves in the corner, in solid colors: the design is flat.
-          const Positioned.fill(child: CustomPaint(painter: _WavesPainter())),
-          Padding(
-            padding: const EdgeInsets.all(RangaSpacing.screen + 4),
-            child: Column(
+    final figure = isHidden
+        ? '••••••'
+        : formatMoney(
+            total.minor,
+            total.currency,
+          ).replaceFirst('${total.currency} ', '');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Tooltip(
+                message: 'Assets minus liabilities',
+                triggerMode: TooltipTriggerMode.tap,
+                child: Text(
+                  'NET WORTH',
+                  semanticsLabel: 'Net worth',
+                  style: RangaText.overline,
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: onTogglePrivacy,
+              tooltip: isHidden ? 'Show balances' : 'Hide balances',
+              icon: Icon(
+                isHidden
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                size: 20,
+              ),
+              style: IconButton.styleFrom(
+                foregroundColor: RangaColors.secondaryText,
+              ),
+            ),
+          ],
+        ),
+        Semantics(
+          label: 'Net worth, ${_money(total.minor, total.currency)}',
+          excludeSemantics: true,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.12),
-                        border: Border.all(color: faint),
-                        borderRadius: BorderRadius.circular(
-                          RangaSpacing.smallRadius,
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.layers_outlined,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: RangaSpacing.base + 4),
-                    Container(width: 1, height: 28, color: faint),
-                    const SizedBox(width: RangaSpacing.base + 4),
-                    Expanded(
-                      child: Tooltip(
-                        message: 'Assets minus liabilities',
-                        triggerMode: TooltipTriggerMode.tap,
-                        child: Text(
-                          'Net worth',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.titleLarge?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: onTogglePrivacy,
-                      tooltip: isHidden ? 'Show balances' : 'Hide balances',
-                      icon: Icon(
-                        isHidden
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                      ),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: 0.15),
-                        foregroundColor: Colors.white,
-                      ),
-                    ),
-                  ],
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, right: 6),
+                  child: Text(total.currency, style: RangaText.currencyPrefix),
                 ),
-                const SizedBox(height: RangaSpacing.screen),
-                _FitLine(
-                  _money(total.minor, total.currency),
-                  style: text.headlineLarge?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(height: RangaSpacing.fine + 2),
-                Container(
-                  width: 56,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: RangaColors.assetCircle,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                if (note != null) ...[
-                  const SizedBox(height: RangaSpacing.base),
-                  Text(
-                    note,
-                    style: text.bodySmall?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.85),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: RangaSpacing.screen + 4),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: _NetWorthPart(
-                          label: 'Assets',
-                          icon: Icons.arrow_upward,
-                          iconColor: RangaColors.assetCircleInk,
-                          iconBackground: RangaColors.assetCircle,
-                          amount: _money(
-                            assets.total.minor,
-                            assets.total.currency,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: RangaSpacing.base + 4),
-                      Expanded(
-                        child: _NetWorthPart(
-                          label: 'Liabilities',
-                          icon: Icons.arrow_downward,
-                          iconColor: RangaColors.liabilityCircleInk,
-                          iconBackground: RangaColors.liabilityCircle,
-                          amount: _money(
-                            liabilities.minor,
-                            liabilities.currency,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                Text(figure, maxLines: 1, style: RangaText.hero),
               ],
             ),
           ),
+        ),
+        if (note != null) ...[
+          const SizedBox(height: RangaSpacing.fine),
+          Text(note, style: RangaText.caption),
         ],
-      ),
+        const SizedBox(height: 18),
+        Divider(color: RangaColors.border),
+        const SizedBox(height: 14),
+        _TwoColumns(
+          left: ('Assets', _money(assets.total.minor, assets.total.currency)),
+          right: (
+            'Liabilities',
+            _money(liabilities.minor, liabilities.currency),
+          ),
+        ),
+      ],
     );
   }
 }
 
-/// The card's corner: two overlapping waves rising to the right.
-class _WavesPainter extends CustomPainter {
-  const _WavesPainter();
+/// Two labelled figures split by a vertical hairline.
+class _TwoColumns extends StatelessWidget {
+  const _TwoColumns({required this.left, required this.right});
+
+  final (String, String) left;
+  final (String, String) right;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final back = Path()
-      ..moveTo(w * 0.55, h)
-      ..cubicTo(w * 0.78, h * 0.96, w * 0.86, h * 0.70, w, h * 0.64)
-      ..lineTo(w, h)
-      ..close();
-    final front = Path()
-      ..moveTo(w * 0.70, h)
-      ..cubicTo(w * 0.86, h * 0.97, w * 0.93, h * 0.86, w, h * 0.82)
-      ..lineTo(w, h)
-      ..close();
-    canvas
-      ..drawPath(back, Paint()..color = RangaColors.heroShapeDark)
-      ..drawPath(front, Paint()..color = RangaColors.heroShapeLight);
+  Widget build(BuildContext context) {
+    Widget column((String, String) part) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _FitLine(part.$1, style: RangaText.caption),
+        const SizedBox(height: 2),
+        _FitLine(part.$2, style: RangaText.figure),
+      ],
+    );
+    return IntrinsicHeight(
+      child: Row(
+        children: [
+          Expanded(child: column(left)),
+          VerticalDivider(width: 33, color: RangaColors.border),
+          Expanded(child: column(right)),
+        ],
+      ),
+    );
   }
-
-  // The colors come from the palette, which can change with the theme.
-  @override
-  bool shouldRepaint(_WavesPainter oldDelegate) => true;
 }
 
 /// One line of text, scaled down rather than cut off when it's too wide.
@@ -605,72 +576,6 @@ class _FitLine extends StatelessWidget {
   );
 }
 
-/// Assets or liabilities: an outlined tile with a square icon.
-class _NetWorthPart extends StatelessWidget {
-  const _NetWorthPart({
-    required this.label,
-    required this.icon,
-    required this.iconColor,
-    required this.iconBackground,
-    required this.amount,
-  });
-
-  final String label;
-  final IconData icon;
-  final Color iconColor;
-  final Color iconBackground;
-  final String amount;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.all(RangaSpacing.base + 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
-        borderRadius: BorderRadius.circular(RangaSpacing.smallRadius + 4),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: iconBackground,
-              borderRadius: BorderRadius.circular(RangaSpacing.smallRadius - 2),
-            ),
-            child: Icon(icon, size: 20, color: iconColor),
-          ),
-          const SizedBox(width: RangaSpacing.base + 2),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _FitLine(
-                  label,
-                  style: text.bodySmall?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.85),
-                  ),
-                ),
-                _FitLine(
-                  amount,
-                  style: text.titleSmall?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _NoAccounts extends StatelessWidget {
   const _NoAccounts({required this.onAdd});
 
@@ -678,38 +583,45 @@ class _NoAccounts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(RangaSpacing.screen),
-        child: Column(
-          children: [
-            Text(
-              'Add your first account',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: RangaSpacing.screen),
-            OutlinedButton(onPressed: onAdd, child: const Text('Add account')),
-          ],
-        ),
+    return Container(
+      padding: const EdgeInsets.all(RangaSpacing.screen),
+      decoration: BoxDecoration(
+        color: RangaColors.card,
+        border: Border.all(color: RangaColors.border),
+        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+      ),
+      child: Column(
+        children: [
+          Text(
+            'Add your first account',
+            textAlign: TextAlign.center,
+            style: RangaText.body,
+          ),
+          const SizedBox(height: RangaSpacing.screen),
+          OutlinedButton(onPressed: onAdd, child: const Text('Add account')),
+        ],
       ),
     );
   }
 }
 
-/// The accounts as a deck of cards. Swiping throws the top card aside, and the
-/// next one comes forward from behind, showing its details as it arrives.
+/// The accounts, one card at a time, with the next one's edge peeking in at
+/// the right. Swiping slides the top card away and brings the next one in,
+/// showing its details as it arrives.
 class _AccountCarousel extends StatefulWidget {
   const _AccountCarousel({
     required this.accounts,
     required this.isHidden,
     required this.onOpen,
+    required this.rightInset,
   });
 
   final List<TrackedAccount> accounts;
   final bool isHidden;
   final ValueChanged<TrackedAccount> onOpen;
+
+  /// The gutter on the right, which the last card stops at.
+  final double rightInset;
 
   @override
   State<_AccountCarousel> createState() => _AccountCarouselState();
@@ -717,11 +629,11 @@ class _AccountCarousel extends StatefulWidget {
 
 class _AccountCarouselState extends State<_AccountCarousel>
     with SingleTickerProviderStateMixin {
-  /// How far each card behind sticks out past the one in front.
-  static const double _peek = 12;
+  /// How much narrower the top card is than the space, when another follows.
+  static const double _peek = 24;
 
-  /// Cards shown behind the top one when at rest.
-  static const int _depth = 2;
+  /// The space between one card and the next.
+  static const double _gap = 12;
 
   static final SpringDescription _spring = SpringDescription.withDampingRatio(
     mass: 1,
@@ -783,35 +695,18 @@ class _AccountCarouselState extends State<_AccountCarousel>
   }
 
   /// One card, placed by [distance]: how far it is from being on top. Below
-  /// zero it's on its way out, and above zero it's waiting behind.
+  /// zero it's on its way out to the left, and above zero it's waiting to the
+  /// right.
   Widget _card(TrackedAccount account, double distance, double cardWidth) {
     final isLeaving = distance < 0;
-    final behind = isLeaving ? 0.0 : distance;
-    final Matrix4 transform;
-    if (isLeaving) {
-      transform = Matrix4.identity()
-        ..translateByDouble(distance * (cardWidth + _peek * 4), 0, 0, 1)
-        ..rotateZ(distance * 0.08);
-    } else {
-      final scale = 1 - 0.07 * behind;
-      transform = Matrix4.identity()
-        ..translateByDouble(_peek * behind, 0, 0, 1)
-        ..scaleByDouble(scale, scale, 1, 1);
-    }
-    final color = behind <= 1
-        ? Color.lerp(RangaColors.surface, RangaColors.peekBlue, behind)!
-        : Color.lerp(
-            RangaColors.peekBlue,
-            RangaColors.peekLilac,
-            math.min(behind - 1, 1),
-          )!;
-    // Details appear in the last part of the way forward.
-    final detail = ((1 - behind / 0.6)).clamp(0.0, 1.0);
+    final step = cardWidth + _gap;
+    // Details appear in the last part of the way in, so a card waiting at
+    // the edge is only an edge.
+    final detail = isLeaving ? 1.0 : (1 - distance / 0.6).clamp(0.0, 1.0);
     final card = _AccountCard(
       account: account,
       isHidden: widget.isHidden,
-      color: color,
-      detail: isLeaving ? 1 : detail,
+      detail: detail,
       onTap: distance == 0 ? () => widget.onOpen(account) : null,
     );
     return Positioned(
@@ -820,13 +715,9 @@ class _AccountCarouselState extends State<_AccountCarousel>
       bottom: 0,
       width: cardWidth,
       child: Opacity(
-        // Out on the left it fades away, and far behind it fades in.
-        opacity: isLeaving
-            ? (1 + distance).clamp(0.0, 1.0)
-            : (_depth + 1 - distance).clamp(0.0, 1.0),
-        child: Transform(
-          transform: transform,
-          alignment: isLeaving ? Alignment.center : Alignment.centerRight,
+        opacity: isLeaving ? (1 + distance).clamp(0.0, 1.0) : 1,
+        child: Transform.translate(
+          offset: Offset(distance * step, 0),
           child: distance == 0 ? card : IgnorePointer(child: card),
         ),
       ),
@@ -837,28 +728,25 @@ class _AccountCarouselState extends State<_AccountCarousel>
   Widget build(BuildContext context) {
     final count = widget.accounts.length;
     final scale = MediaQuery.textScalerOf(context).scale(1);
-    // Fits the card's text: on one row, or stacked above large text sizes.
+    // 72 tall at normal text, and taller rather than cut off at large text.
     final double height = scale > 1.5
-        ? 40 + 60 * scale
-        : 40 + math.max(48.0, 40 * scale);
+        ? 32 + 60 * scale
+        : 24 + math.max(48.0, 40 * scale);
     return LayoutBuilder(
       builder: (context, constraints) {
+        // The space runs to the screen's edge; the top card stops at the
+        // gutter, short of it by the peek when another card follows.
+        final space = constraints.maxWidth - widget.rightInset;
         return AnimatedBuilder(
           animation: _position,
           builder: (context, _) {
             final position = _position.value;
             final page = position.round();
-            // The deck always reaches the right margin: the top card leaves
-            // room for the cards behind it, and fills it when there are none.
-            final peeking = (_lastPage - position).clamp(
-              0.0,
-              _depth.toDouble(),
-            );
-            final cardWidth = constraints.maxWidth - _peek * peeking;
+            final following = (_lastPage - position).clamp(0.0, 1.0);
+            final cardWidth = space - _peek * following;
             final visible = <Widget>[
-              // Drawn from the back, so the top card ends up in front.
               for (var index = count - 1; index >= 0; index--)
-                if (index - position > -1 && index - position < _depth + 1)
+                if (index - position > -1 && index - position < 2)
                   _card(widget.accounts[index], index - position, cardWidth),
             ];
             return Column(
@@ -886,18 +774,21 @@ class _AccountCarouselState extends State<_AccountCarousel>
                 ),
                 if (count > 1) ...[
                   const SizedBox(height: RangaSpacing.base + 4),
-                  ExcludeSemantics(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        for (var dot = 0; dot < count; dot++)
-                          _Dot(
-                            nearness: (1 - (position - dot).abs()).clamp(
-                              0.0,
-                              1.0,
+                  Padding(
+                    padding: EdgeInsets.only(right: widget.rightInset),
+                    child: ExcludeSemantics(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          for (var dot = 0; dot < count; dot++)
+                            _Dot(
+                              nearness: (1 - (position - dot).abs()).clamp(
+                                0.0,
+                                1.0,
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -910,7 +801,7 @@ class _AccountCarouselState extends State<_AccountCarousel>
   }
 }
 
-/// A dot that stretches and darkens as its account comes to the top.
+/// A dot that stretches into an accent bar as its account comes to the top.
 class _Dot extends StatelessWidget {
   const _Dot({required this.nearness});
 
@@ -918,12 +809,16 @@ class _Dot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.symmetric(horizontal: RangaSpacing.fine),
-    width: 8 + 12 * nearness,
-    height: 8,
+    margin: const EdgeInsets.symmetric(horizontal: 3),
+    width: 6 + 14 * nearness,
+    height: 6,
     decoration: BoxDecoration(
-      color: Color.lerp(RangaColors.border, RangaColors.primary, nearness),
-      borderRadius: BorderRadius.circular(RangaSpacing.fine),
+      color: Color.lerp(
+        RangaColors.secondaryText.withValues(alpha: 0.35),
+        RangaColors.primary,
+        nearness,
+      ),
+      borderRadius: BorderRadius.circular(3),
     ),
   );
 }
@@ -932,14 +827,12 @@ class _AccountCard extends StatelessWidget {
   const _AccountCard({
     required this.account,
     required this.isHidden,
-    required this.color,
     required this.detail,
     required this.onTap,
   });
 
   final TrackedAccount account;
   final bool isHidden;
-  final Color color;
 
   /// How much of the card's details show, from 0 to 1.
   final double detail;
@@ -947,18 +840,21 @@ class _AccountCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // A card waiting behind is only an edge, so it has nothing to read.
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+      side: BorderSide(color: RangaColors.border),
+    );
+    // A card waiting at the edge is only an edge, so it has nothing to read.
     if (detail == 0) {
-      return Card(margin: EdgeInsets.zero, color: color);
+      return Material(color: RangaColors.card, shape: shape);
     }
-    final text = Theme.of(context).textTheme;
     final subtitle = accountSubtitle(account);
     final balance = isHidden
         ? '${account.currency} ••••••'
         : formatMoney(account.balanceMinor, account.currency);
-    return Card(
-      margin: EdgeInsets.zero,
-      color: color,
+    return Material(
+      color: RangaColors.card,
+      shape: shape,
       clipBehavior: Clip.antiAlias,
       child: Semantics(
         button: true,
@@ -967,7 +863,7 @@ class _AccountCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(RangaSpacing.screen),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Center(
               child: Opacity(
                 opacity: detail,
@@ -987,17 +883,15 @@ class _AccountCard extends StatelessWidget {
                               account.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: text.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
+                              style: RangaText.body.copyWith(
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                             Text(
                               subtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: text.bodySmall?.copyWith(
-                                color: RangaColors.secondaryText,
-                              ),
+                              style: RangaText.caption,
                             ),
                           ],
                         ),
@@ -1007,14 +901,7 @@ class _AccountCard extends StatelessWidget {
                   amount: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,
-                    child: Text(
-                      balance,
-                      maxLines: 1,
-                      style: text.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
+                    child: Text(balance, maxLines: 1, style: RangaText.figure),
                   ),
                 ),
               ),
@@ -1029,18 +916,21 @@ class _AccountCard extends StatelessWidget {
 /// Saved recipients as circles, scrolling sideways, then a way to add one.
 class _QuickSend extends StatelessWidget {
   const _QuickSend({
+    required this.side,
     required this.recipients,
     required this.onSendTo,
     required this.onAdd,
   });
 
+  final double side;
   final List<Beneficiary> recipients;
   final ValueChanged<Beneficiary> onSendTo;
   final VoidCallback onAdd;
 
+  static const double _diameter = 52;
+
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     // Grows with the text, so a name keeps its room at large sizes.
     final width = MediaQuery.textScalerOf(context).scale(68);
     Widget circle({
@@ -1058,20 +948,19 @@ class _QuickSend extends StatelessWidget {
         child: SizedBox(
           width: width,
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 2,
-              vertical: RangaSpacing.fine,
-            ),
+            padding: const EdgeInsets.symmetric(vertical: RangaSpacing.fine),
             child: Column(
               children: [
                 avatar,
-                const SizedBox(height: RangaSpacing.fine),
+                const SizedBox(height: 6),
                 Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: text.bodySmall,
+                  style: RangaText.caption.copyWith(
+                    color: RangaColors.softText,
+                  ),
                 ),
               ],
             ),
@@ -1081,22 +970,39 @@ class _QuickSend extends StatelessWidget {
     );
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.symmetric(horizontal: side - 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (final recipient in recipients)
             circle(
-              avatar: PersonAvatar(name: recipient.displayName),
+              avatar: Container(
+                width: _diameter,
+                height: _diameter,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: RangaColors.raised,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: RangaColors.border),
+                ),
+                child: Text(
+                  initialsOf(recipient.displayName),
+                  style: RangaText.initials,
+                ),
+              ),
               label: recipient.displayName.split(' ').first,
               semantics:
                   '${recipient.displayName}, ${recipient.destinationLabel}',
               onTap: () => onSendTo(recipient),
             ),
           circle(
-            avatar: CircleAvatar(
-              radius: 24,
-              backgroundColor: RangaColors.iconTint,
-              child: Icon(Icons.add, color: RangaColors.primary),
+            avatar: DashedOutline(
+              color: RangaColors.secondaryText,
+              radius: _diameter / 2,
+              child: SizedBox.square(
+                dimension: _diameter,
+                child: Icon(Icons.add, color: RangaColors.primary),
+              ),
             ),
             label: 'Add',
             semantics: 'Add',
@@ -1124,97 +1030,104 @@ class _RecentTransactions extends StatelessWidget {
     if (items.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: RangaSpacing.base),
-        child: Text(
-          'No transactions yet.',
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: RangaColors.secondaryText),
-        ),
+        child: Text('No transactions yet.', style: RangaText.bodySmall),
       );
     }
     final now = DateTime.now();
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          for (final (index, item) in items.indexed) ...[
-            if (index > 0) const Divider(),
-            ActivityTile(
-              icon: itemIcon(item),
-              title: itemListTitle(item),
-              subtitle: withConversion(
-                formatActivityWhen(item.occurredAt, now),
-                item,
-              ),
-              status: item.evidence.label,
-              amount: isHidden ? '••••••' : itemAmount(item),
-              isPositive: itemIsPositive(item),
-              onTap: () => onOpen(item),
+    // Flat rows, each under a hairline.
+    return Column(
+      children: [
+        for (final item in items) ...[
+          Divider(color: RangaColors.border),
+          ActivityTile(
+            icon: itemIcon(item),
+            title: itemListTitle(item),
+            subtitle: withConversion(
+              formatActivityWhen(item.occurredAt, now),
+              item,
             ),
-          ],
+            status: item.evidence.label,
+            amount: isHidden ? '••••••' : itemAmount(item),
+            isPositive: itemIsPositive(item),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            onTap: () => onOpen(item),
+          ),
         ],
-      ),
+      ],
     );
   }
 }
 
-/// One of the small actions. With no [onTap], it isn't available yet.
+/// One of the quick actions: an icon tile and a label. With no [onTap], it
+/// isn't available yet, and shows a dashed outline.
 class _QuickAction extends StatelessWidget {
   const _QuickAction({
     required this.label,
     required this.icon,
     this.onTap,
-    this.isLast = false,
+    this.semanticLabel,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback? onTap;
-  final bool isLast;
+  final String? semanticLabel;
+
+  static const double _tile = 52;
 
   @override
   Widget build(BuildContext context) {
     final isAvailable = onTap != null;
-    return Expanded(
-      child: Padding(
-        padding: EdgeInsets.only(right: isLast ? 0 : RangaSpacing.fine + 2),
-        child: Semantics(
-          button: true,
-          enabled: isAvailable,
-          label: label.replaceAll('\n', ' '),
-          excludeSemantics: true,
-          child: Opacity(
-            opacity: isAvailable ? 1 : 0.4,
-            child: Material(
+    final radius = BorderRadius.circular(RangaSpacing.tileRadius);
+    final glyph = Icon(
+      icon,
+      size: 22,
+      color: isAvailable ? RangaColors.primary : RangaColors.tertiaryText,
+    );
+    final tile = isAvailable
+        ? Container(
+            width: _tile,
+            height: _tile,
+            decoration: BoxDecoration(
               color: RangaColors.iconTint,
-              borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onTap,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: RangaSpacing.fine,
-                    vertical: RangaSpacing.base + 4,
-                  ),
-                  child: Column(
-                    children: [
-                      Icon(icon, color: RangaColors.primary),
-                      const SizedBox(height: RangaSpacing.base),
-                      Expanded(
-                        child: Center(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              label,
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.labelSmall,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+              border: Border.all(color: RangaColors.border),
+              borderRadius: radius,
+            ),
+            child: glyph,
+          )
+        : DashedOutline(
+            color: RangaColors.tertiaryText,
+            radius: RangaSpacing.tileRadius,
+            child: SizedBox.square(dimension: _tile, child: glyph),
+          );
+    return Expanded(
+      child: Semantics(
+        button: true,
+        enabled: isAvailable,
+        label: semanticLabel ?? label,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: RangaSpacing.fine),
+            child: Column(
+              children: [
+                tile,
+                const SizedBox(height: RangaSpacing.base),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: RangaText.caption.copyWith(
+                      color: isAvailable
+                          ? RangaColors.softText
+                          : RangaColors.tertiaryText,
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
           ),
         ),

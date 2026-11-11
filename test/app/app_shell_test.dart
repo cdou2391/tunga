@@ -14,7 +14,6 @@ import 'package:ranga/payments/payment_rail.dart';
 import 'package:ranga/theme/app_theme.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 import 'package:ranga/transactions/add_transaction_screen.dart';
-import 'package:ranga/widgets/person_avatar.dart';
 
 import '../support/fake_app_lock.dart';
 import '../support/fake_app_theme.dart';
@@ -114,7 +113,7 @@ void main() {
 
     final bar = tester.widget<RangaNavBar>(find.byType(RangaNavBar));
     expect(bar.selectedIndex, 0);
-    expect(find.text('Net worth'), findsOneWidget);
+    expect(find.text('NET WORTH'), findsOneWidget);
   });
 
   group('the Pay button in the bar', () {
@@ -232,8 +231,9 @@ void main() {
 
     await openTab(tester, 'Home');
 
-    expect(find.text('Net worth'), findsOneWidget);
-    expect(find.text('RWF 4,000'), findsOneWidget);
+    expect(find.text('NET WORTH'), findsOneWidget);
+    // The hero shows the currency as its own small prefix.
+    expect(find.text('4,000'), findsOneWidget);
     expect(find.text('Assets'), findsOneWidget);
     expect(find.text('RWF 6,000'), findsOneWidget);
     expect(find.text('Liabilities'), findsOneWidget);
@@ -332,34 +332,38 @@ void main() {
     expect(find.text('Card'), findsWidgets);
   });
 
-  testWidgets('Home keeps one right margin, on every account', (tester) async {
+  testWidgets('Home keeps the gutter, with the next account peeking', (
+    tester,
+  ) async {
     addWallet('MoMo');
     addOtherAccounts();
     await pump(tester);
     await openTab(tester, 'Home');
 
-    // The screen is 360 wide, with a margin of 16.
-    const margin = 344.0;
-    double deckRight() => find
-        .byType(Card)
-        .evaluate()
-        .map((card) => tester.getRect(find.byWidget(card.widget)).right)
-        .reduce((a, b) => a > b ? a : b);
+    // The screen is 360 wide, with a gutter of 22.
+    const gutter = 338.0;
+    double cardRight(String name) => tester
+        .getRect(
+          find.ancestor(of: find.text(name), matching: find.byType(InkWell)),
+        )
+        .right;
 
     final arrows = find.byIcon(Icons.chevron_right);
     expect(arrows, findsAtLeastNWidgets(2));
-    // The arrow's box goes past the margin by the space drawn around its tip.
+    // The arrow's box goes past the gutter by the space drawn around its tip.
     for (final arrow in arrows.evaluate()) {
-      expect(tester.getRect(find.byWidget(arrow.widget).first).right, 350);
+      expect(tester.getRect(find.byWidget(arrow.widget).first).right, 344);
     }
 
-    expect(deckRight(), closeTo(margin, 1));
+    // With another account after it, the top card leaves room for its edge.
+    expect(cardRight('Savings'), closeTo(gutter - 24, 1));
     for (final name in ['Savings', 'Card']) {
       await tester.fling(find.text(name), const Offset(-300, 0), 1000);
       await tester.pumpAndSettle();
       expect(find.text(name), findsNothing);
-      expect(deckRight(), closeTo(margin, 1), reason: 'after $name');
     }
+    // The last one reaches the gutter.
+    expect(cardRight('MoMo'), closeTo(gutter, 1));
   });
 
   group('recent transactions on Home', () {
@@ -460,7 +464,8 @@ void main() {
       await showRecent(tester);
 
       expect(find.text('Salary'), findsOneWidget);
-      expect(find.text('••••••'), findsOneWidget);
+      // The net worth figure and this amount.
+      expect(find.text('••••••'), findsNWidgets(2));
       expect(find.textContaining('101'), findsNothing);
     });
   });
@@ -486,7 +491,8 @@ void main() {
     await openTab(tester, 'Home');
 
     expect(find.text('Add your first account'), findsOneWidget);
-    expect(find.text('RWF 0'), findsNWidgets(3));
+    expect(find.text('0'), findsOneWidget);
+    expect(find.text('RWF 0'), findsNWidgets(2));
 
     await tester.tap(find.text('Add account'));
     await tester.pumpAndSettle();
@@ -516,7 +522,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('1,000'), findsNothing);
-    expect(find.text('RWF ••••••'), findsNWidgets(4));
+    expect(find.text('••••••'), findsOneWidget);
+    expect(find.text('RWF ••••••'), findsNWidgets(3));
     expect(store.hidden, isTrue);
 
     await tester.tap(find.byTooltip('Show balances'));
@@ -564,10 +571,11 @@ void main() {
     );
     expect(find.text('Eve'), findsOneWidget);
     // There's clear space between people, and the rest scrolls into view.
-    final gap =
-        tester.getTopLeft(find.byType(PersonAvatar).at(1)).dx -
-        tester.getTopRight(find.byType(PersonAvatar).first).dx;
-    expect(gap, greaterThanOrEqualTo(16));
+    final step =
+        tester.getCenter(find.text('BB')).dx -
+        tester.getCenter(find.text('AA')).dx;
+    // 52 wide circles, with at least 16 between them.
+    expect(step, greaterThanOrEqualTo(52 + 16));
     await tester.drag(find.text('Ann'), const Offset(-200, 0));
     await tester.pumpAndSettle();
     expect(tester.getTopRight(find.text('Add')).dx, lessThan(360));
@@ -583,9 +591,7 @@ void main() {
     expect(find.byType(RangaNavBar), findsNothing);
   });
 
-  testWidgets('Home\'s Send money and Pay open that kind of payment', (
-    tester,
-  ) async {
+  testWidgets('Home\'s Send and Pay open that kind of payment', (tester) async {
     addWallet('MoMo');
     await pump(tester);
 
@@ -596,19 +602,19 @@ void main() {
     expect(find.text('Merchant'), findsOneWidget);
 
     await openTab(tester, 'Home');
-    await tester.tap(find.text('Send\nmoney'));
+    await tester.tap(find.text('Send'));
     await tester.pumpAndSettle();
     expect(selectedTab(tester), 2);
     expect(find.text('Merchant'), findsNothing);
     expect(find.text('Momo'), findsOneWidget);
   });
 
-  testWidgets('Add transaction opens the form', (tester) async {
+  testWidgets('Record opens the transaction form', (tester) async {
     addWallet('MoMo');
     await pump(tester);
     await openTab(tester, 'Home');
 
-    await tester.tap(find.text('Add\ntransaction'));
+    await tester.tap(find.text('Record'));
     await tester.pumpAndSettle();
 
     expect(find.byType(AddTransactionScreen), findsOneWidget);

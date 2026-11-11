@@ -202,7 +202,7 @@ void main() {
 
       expect(find.text('Waiting for your answer'), findsOneWidget);
       expect(find.text('Annette'), findsOneWidget);
-      expect(find.text('- RWF 5,100'), findsOneWidget);
+      expect(find.text('−RWF 5,100'), findsOneWidget);
       expect(find.text('RWF 5,000'), findsNothing);
 
       await tester.tap(find.text('Annette'));
@@ -222,7 +222,7 @@ void main() {
       expect(find.text('Failed'), findsOneWidget);
       expect(find.text('Annette'), findsOneWidget);
       expect(find.text('RWF 5,000'), findsOneWidget);
-      expect(find.text('- RWF 5,000'), findsNothing);
+      expect(find.text('−RWF 5,000'), findsNothing);
       expect(ledger.balanceOf(wallet), 100000);
 
       await tester.tap(find.text('Annette'));
@@ -236,7 +236,7 @@ void main() {
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
       expect(find.text('Failed'), findsNothing);
-      expect(find.text('- RWF 5,100'), findsWidgets);
+      expect(find.text('−RWF 5,100'), findsWidgets);
     });
 
     testWidgets('a cancelled payment shows, and follows the filters', (

@@ -62,7 +62,7 @@ String itemTitle(ActivityItem item) {
 
 /// An amount with an explicit sign, such as `- RWF 3,000`.
 String signedMoney(int minor, String currency) =>
-    '${minor > 0 ? '+' : '-'} ${formatMoney(minor.abs(), currency)}';
+    '${minor > 0 ? '+' : '−'}${formatMoney(minor.abs(), currency)}';
 
 /// Whether money left one tracked account and arrived in another, as in a
 /// transfer or its reversal.

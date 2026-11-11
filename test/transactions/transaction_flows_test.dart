@@ -437,7 +437,7 @@ void main() {
       await pump(tester, screen());
 
       expect(find.text('Moto'), findsOneWidget);
-      expect(find.text('- RWF 5,000'), findsOneWidget);
+      expect(find.text('−RWF 5,000'), findsOneWidget);
       expect(find.text('Transport'), findsOneWidget);
       expect(find.byIcon(Icons.directions_car_outlined), findsOneWidget);
       expect(find.text('Wallet'), findsOneWidget);
@@ -446,7 +446,7 @@ void main() {
       expect(find.text('Payment details'), findsOneWidget);
       expect(find.text('Recorded by you'), findsOneWidget);
       // The amount remains fully visible above the evidence at narrow widths.
-      final amount = tester.getRect(find.text('- RWF 5,000'));
+      final amount = tester.getRect(find.text('−RWF 5,000'));
       final recipient = tester.getRect(find.text('Moto'));
       final category = tester.getRect(find.text('Transport'));
       expect(amount.top, greaterThanOrEqualTo(recipient.top));
@@ -493,7 +493,7 @@ void main() {
       expect(ledger.balanceOf(wallet), 97000);
       expect(find.text('Corrections'), findsOneWidget);
       expect(find.text('RWF 2,000'), findsOneWidget);
-      expect(find.text('- RWF 5,000'), findsOneWidget);
+      expect(find.text('−RWF 5,000'), findsOneWidget);
       expect(ledger.activityItem(expense).lines, isNotEmpty);
     });
 
@@ -613,7 +613,7 @@ void main() {
       expect(find.text('Paid to'), findsOneWidget);
       expect(find.text('RWF 50,000'), findsOneWidget);
       expect(find.text('RWF 250'), findsOneWidget);
-      expect(find.text('- RWF 50,250'), findsNWidgets(2));
+      expect(find.text('−RWF 50,250'), findsNWidgets(2));
       // The recipient heads the receipt, above the Paid to row.
       expect(find.text('Annette'), findsNWidgets(2));
       // Amounts line up on the right edge of the receipt.
@@ -722,7 +722,7 @@ void main() {
             Theme.of(tester.element(find.byType(Scaffold))).brightness,
             Brightness.dark,
           );
-          expect(find.text('- RWF 5,000'), findsOneWidget);
+          expect(find.text('−RWF 5,000'), findsOneWidget);
           expect(find.text('Confirmed by message'), findsOneWidget);
           expect(
             find.text(ledger.activityItem(expense).reference),
@@ -785,7 +785,7 @@ void main() {
     ) async {
       await pump(tester, screen(accountId: wallet));
 
-      expect(find.text('+ RWF 3,000'), findsOneWidget);
+      expect(find.text('+RWF 3,000'), findsOneWidget);
       expect(find.text('Pay'), findsNothing);
     });
 
@@ -1001,7 +1001,7 @@ void main() {
 
       expect(find.text('RWF 95,000'), findsOneWidget);
       expect(find.text('RWF 5,000'), findsOneWidget);
-      expect(find.text('- RWF 5,000'), findsOneWidget);
+      expect(find.text('−RWF 5,000'), findsOneWidget);
     });
 
     testWidgets('transfer starts from this account', (tester) async {

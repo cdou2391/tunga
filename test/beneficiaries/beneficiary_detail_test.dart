@@ -124,7 +124,7 @@ void main() {
     );
     await pump(tester, id);
 
-    expect(find.text('- RWF 7,777'), findsNothing);
+    expect(find.text('−RWF 7,777'), findsNothing);
     expect(find.text('School fees'), findsOneWidget);
     expect(find.text('Payment'), findsOneWidget);
     expect(
@@ -154,11 +154,11 @@ void main() {
 
     expect(find.text('Paid to Annette Mukamana'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('- RWF 1,001'),
+      find.text('−RWF 1,001'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('- RWF 1,001'), findsOneWidget);
+    expect(find.text('−RWF 1,001'), findsOneWidget);
   });
 
   testWidgets('opens a payment from recent activity', (tester) async {

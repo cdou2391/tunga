@@ -342,7 +342,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
             isWarning: true,
             // With the fee, as it will be once it posts.
             amount:
-                '- ${formatMoney(payment.amountMinor + (payment.knownFeeMinor ?? 0), payment.currency)}',
+                '−${formatMoney(payment.amountMinor + (payment.knownFeeMinor ?? 0), payment.currency)}',
             isPositive: false,
             onTap: () => _push(
               PaymentStatusScreen(

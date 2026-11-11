@@ -57,7 +57,7 @@ class Money {
     }
   }
 
-  /// Such as `RWF 50,000` or `-USD 12.50`.
+  /// Such as `RWF 50,000` or `−USD 12.50`.
   String format() => formatMoney(minor, currency);
 
   @override
@@ -76,9 +76,10 @@ Currency currencyFor(String code) => supportedCurrencies.firstWhere(
   orElse: () => Currency(code, code, 2),
 );
 
-/// Formats a stored amount for display, such as `RWF 50,000` or `-USD 12.50`.
+/// Formats a stored amount for display, such as `RWF 50,000` or `−USD 12.50`.
 String formatMoney(int minor, String code) {
-  final sign = minor < 0 ? '-' : '';
+  // A real minus sign, as in −RWF 1,500.
+  final sign = minor < 0 ? '−' : '';
   return '$sign$code ${formatAmount(minor.abs(), code)}';
 }
 

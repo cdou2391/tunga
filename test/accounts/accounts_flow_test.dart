@@ -907,7 +907,7 @@ void main() {
       expect(right, moreOrLessEquals(328, epsilon: 2));
 
       await tapText(tester, 'Bank');
-      final history = tester.getTopRight(find.text('+ RWF 500,000')).dx;
+      final history = tester.getTopRight(find.text('+RWF 500,000')).dx;
       expect(history, moreOrLessEquals(332, epsilon: 2));
     });
 
@@ -938,7 +938,7 @@ void main() {
 
       expect(find.text('Balance'), findsNothing);
       expect(find.text('Opening balance'), findsOneWidget);
-      expect(find.text('+ RWF 500,000'), findsOneWidget);
+      expect(find.text('+RWF 500,000'), findsOneWidget);
     });
 
     testWidgets('says a bank account is tracking only', (tester) async {
@@ -1003,8 +1003,8 @@ void main() {
 
       expect(ledger.accounts().single.balanceMinor, 497000);
       expect(find.text('Balance adjustment'), findsOneWidget);
-      expect(find.text('- RWF 3,000'), findsOneWidget);
-      expect(find.text('+ RWF 500,000'), findsOneWidget);
+      expect(find.text('−RWF 3,000'), findsOneWidget);
+      expect(find.text('+RWF 500,000'), findsOneWidget);
       expect(ledger.integrityProblems(), isEmpty);
     });
 

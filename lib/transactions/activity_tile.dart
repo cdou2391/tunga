@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../accounts/amount_row.dart';
 import '../theme/ranga_theme.dart';
-import '../widgets/detail_rows.dart';
 
-/// One line of history: an icon, what it was, when, and how much.
+/// One line of history: an icon tile, what it was, when and how it stands,
+/// and how much. Flat, so lists separate rows with hairlines.
 class ActivityTile extends StatelessWidget {
   const ActivityTile({
     super.key,
@@ -16,6 +16,7 @@ class ActivityTile extends StatelessWidget {
     required this.onTap,
     this.status,
     this.isWarning = false,
+    this.padding = const EdgeInsets.all(12),
   });
 
   final IconData icon;
@@ -25,15 +26,28 @@ class ActivityTile extends StatelessWidget {
   final bool isPositive;
   final VoidCallback onTap;
 
-  /// Where this came from or how it stands, shown beside the subtitle.
+  /// Where this came from or how it stands, shown after the date.
   final String? status;
 
   /// Whether [status] needs the person's attention.
   final bool isWarning;
 
+  /// Space around the row: none at the sides in a flat list, some in a card.
+  final EdgeInsetsGeometry padding;
+
+  /// A confirmed status gets a check in green; one the person recorded gets a
+  /// pen; one that needs attention gets a clock. No pill behind any of them.
+  (IconData, Color) _statusLook(String status) {
+    if (isWarning) return (Icons.schedule, RangaColors.warningText);
+    if (status.startsWith('Confirmed')) {
+      return (Icons.check, RangaColors.positive);
+    }
+    return (Icons.edit_outlined, RangaColors.secondaryText);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final status = this.status;
     return Semantics(
       button: true,
       label: [title, subtitle, ?status, amount].join(', '),
@@ -41,20 +55,21 @@ class ActivityTile extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: padding,
           child: AmountRow(
             details: Row(
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
                     color: RangaColors.iconTint,
+                    border: Border.all(color: RangaColors.border),
                     borderRadius: BorderRadius.circular(
                       RangaSpacing.smallRadius,
                     ),
                   ),
-                  child: Icon(icon, color: RangaColors.primary),
+                  child: Icon(icon, size: 20, color: RangaColors.softText),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -63,26 +78,35 @@ class ActivityTile extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: text.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: RangaText.body,
                       ),
+                      const SizedBox(height: 2),
                       Wrap(
                         spacing: RangaSpacing.base,
-                        runSpacing: RangaSpacing.fine,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text(
-                            subtitle,
-                            style: text.bodySmall?.copyWith(
-                              color: RangaColors.secondaryText,
-                            ),
-                          ),
+                          Text(subtitle, style: RangaText.caption),
                           if (status != null)
-                            StatusChip(
-                              label: status!,
-                              icon: null,
-                              isWarning: isWarning,
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  _statusLook(status).$1,
+                                  size: 13,
+                                  color: _statusLook(status).$2,
+                                ),
+                                const SizedBox(width: 3),
+                                Flexible(
+                                  child: Text(
+                                    status,
+                                    style: RangaText.caption.copyWith(
+                                      color: _statusLook(status).$2,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                         ],
                       ),
@@ -94,10 +118,8 @@ class ActivityTile extends StatelessWidget {
             amount: Text(
               amount,
               textAlign: TextAlign.end,
-              style: text.bodyMedium?.copyWith(
+              style: RangaText.figure.copyWith(
                 color: isPositive ? RangaColors.positive : RangaColors.text,
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),

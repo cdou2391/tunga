@@ -15,7 +15,7 @@ void main() {
     test('format in their own precision', () {
       expect(formatMoney(150000, 'RWF'), 'RWF 150,000');
       expect(formatMoney(1250, 'USD'), 'USD 12.50');
-      expect(formatMoney(-99, 'GBP'), '-GBP 0.99');
+      expect(formatMoney(-99, 'GBP'), '−GBP 0.99');
       expect(formatMoney(123456789, 'KES'), 'KES 1,234,567.89');
     });
 

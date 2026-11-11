@@ -136,14 +136,14 @@ void main() {
       pay('With fee', fee: 100);
       pay('No fee');
       await pump(tester, ActivitiesScreen(ledger: ledger));
-      expect(find.text('- RWF 5,100'), findsOneWidget);
+      expect(find.text('−RWF 5,100'), findsOneWidget);
       expect(find.text('No fee'), findsOneWidget);
 
       await tapFees(tester);
 
       expect(find.text('With fee'), findsOneWidget);
-      expect(find.text('- RWF 100'), findsOneWidget);
-      expect(find.text('- RWF 5,100'), findsNothing);
+      expect(find.text('−RWF 100'), findsOneWidget);
+      expect(find.text('−RWF 5,100'), findsNothing);
       expect(find.text('No fee'), findsNothing);
     });
 
@@ -158,7 +158,7 @@ void main() {
 
       await tapFees(tester);
 
-      expect(find.text('- RWF 50'), findsOneWidget);
+      expect(find.text('−RWF 50'), findsOneWidget);
     });
 
     testWidgets('a transfer shows its fee, not what moved', (tester) async {
@@ -174,7 +174,7 @@ void main() {
 
       await tapFees(tester);
 
-      expect(find.text('- RWF 20'), findsOneWidget);
+      expect(find.text('−RWF 20'), findsOneWidget);
       expect(find.textContaining('10,000'), findsNothing);
     });
 
@@ -199,7 +199,7 @@ void main() {
       await tester.tap(find.text('Payments'));
       await tester.pumpAndSettle();
 
-      expect(find.text('- RWF 5,100'), findsOneWidget);
+      expect(find.text('−RWF 5,100'), findsOneWidget);
     });
   });
 }
