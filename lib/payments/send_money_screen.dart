@@ -1412,9 +1412,14 @@ class _SourceRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: RangaSpacing.base),
-                Flexible(
+                // At the far end; shrinks rather than crowd out the name.
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                  ),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
                     child: Text(
                       formatMoney(account.balanceMinor, account.currency),
                       semanticsLabel: balance,
