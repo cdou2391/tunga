@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../accounts/accounts_screen.dart' show RangaBackButton;
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../theme/ranga_theme.dart';
+import '../widgets/dashed_outline.dart';
 import 'category_form_screen.dart';
 import 'category_icons.dart';
 
@@ -34,28 +36,22 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final all = widget.ledger.categories(kind, includeArchived: true);
     final active = all.where((c) => !c.isArchived);
     final archived = all.where((c) => c.isArchived).toList();
-    Widget row(LedgerCategory category) => Card(
-      margin: const EdgeInsets.only(bottom: RangaSpacing.base),
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        leading: Icon(
-          categoryIcon(category.id, iconKey: category.iconKey),
-          color: RangaColors.primary,
+    Widget row(LedgerCategory category) => Column(
+      children: [
+        Divider(color: RangaColors.border),
+        _CategoryRow(
+          category: category,
+          onTap: category.isProtected ? null : () => _edit(kind, category),
         ),
-        title: Text(category.name),
-        subtitle: category.isProtected
-            ? const Text('Used when no category is chosen')
-            : category.isArchived
-            ? const Text('Archived')
-            : null,
-        trailing: Icon(
-          category.isProtected ? Icons.lock_outline : Icons.chevron_right,
-        ),
-        onTap: category.isProtected ? null : () => _edit(kind, category),
-      ),
+      ],
     );
     return ListView(
-      padding: const EdgeInsets.all(RangaSpacing.screen),
+      padding: const EdgeInsets.fromLTRB(
+        RangaSpacing.gutter,
+        RangaSpacing.screen,
+        RangaSpacing.gutter,
+        RangaSpacing.screen,
+      ),
       children: [
         Wrap(
           alignment: WrapAlignment.spaceBetween,
@@ -66,20 +62,33 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               kind == LedgerAccountKind.expense
                   ? 'Expense categories'
                   : 'Income categories',
-              style: Theme.of(context).textTheme.titleMedium,
+              style: RangaText.sectionTitle,
             ),
             TextButton.icon(
               onPressed: () => _edit(kind),
-              icon: const Icon(Icons.add),
+              style: TextButton.styleFrom(
+                foregroundColor: RangaColors.primary,
+                textStyle: RangaText.body,
+                minimumSize: const Size(0, RangaSpacing.tapTarget),
+                padding: const EdgeInsets.only(left: RangaSpacing.base),
+              ),
+              icon: const Icon(Icons.add, size: 20),
               label: const Text('Add category'),
             ),
           ],
         ),
         const SizedBox(height: RangaSpacing.base),
-        ...active.map(row),
+        // The protected one, Uncategorized, comes last.
+        ...active.where((c) => !c.isProtected).map(row),
+        ...active.where((c) => c.isProtected).map(row),
         if (archived.isNotEmpty) ...[
+          Divider(color: RangaColors.border),
           const SizedBox(height: RangaSpacing.base),
           TextButton.icon(
+            style: TextButton.styleFrom(
+              foregroundColor: RangaColors.secondaryText,
+              textStyle: RangaText.body,
+            ),
             onPressed: () => setState(() => _showArchived = !_showArchived),
             icon: Icon(_showArchived ? Icons.expand_less : Icons.expand_more),
             label: Text(
@@ -97,12 +106,52 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     length: 2,
     child: Scaffold(
       appBar: AppBar(
-        title: const Text('Categories'),
-        bottom: const TabBar(
-          tabs: [
-            Tab(text: 'Expenses'),
-            Tab(text: 'Income'),
-          ],
+        leadingWidth: RangaSpacing.gutter + RangaSpacing.tapTarget,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: RangaSpacing.gutter),
+          child: RangaBackButton(),
+        ),
+        titleSpacing: 14,
+        title: Text('Categories', style: RangaText.screenTitle),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(RangaSpacing.tapTarget + 16),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              RangaSpacing.gutter,
+              RangaSpacing.base,
+              RangaSpacing.gutter,
+              RangaSpacing.base,
+            ),
+            // A surface track with the open kind on a lighter segment.
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: RangaColors.card,
+                borderRadius: BorderRadius.circular(RangaSpacing.tapTarget / 2),
+                border: Border.all(color: RangaColors.border),
+              ),
+              child: TabBar(
+                dividerColor: Colors.transparent,
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicator: BoxDecoration(
+                  color: RangaColors.segmentSelected,
+                  borderRadius: BorderRadius.circular(
+                    RangaSpacing.tapTarget / 2,
+                  ),
+                ),
+                labelColor: RangaColors.text,
+                unselectedLabelColor: RangaColors.secondaryText,
+                labelStyle: RangaText.chip.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+                unselectedLabelStyle: RangaText.chip,
+                tabs: const [
+                  Tab(height: 36, text: 'Expenses'),
+                  Tab(height: 36, text: 'Income'),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
       body: SafeArea(
@@ -115,4 +164,77 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       ),
     ),
   );
+}
+
+/// A category as a flat row: its icon tile, name and a chevron. The protected
+/// one has a dashed tile and a lock instead, as it can't be changed.
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({required this.category, required this.onTap});
+
+  final LedgerCategory category;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = Icon(
+      categoryIcon(category.id, iconKey: category.iconKey),
+      size: 20,
+      color: category.isProtected
+          ? RangaColors.secondaryText
+          : RangaColors.primary,
+    );
+    final tile = category.isProtected
+        ? DashedOutline(
+            color: RangaColors.tertiaryText,
+            radius: RangaSpacing.smallRadius,
+            child: SizedBox.square(dimension: 40, child: icon),
+          )
+        : Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: RangaColors.iconTint,
+              border: Border.all(color: RangaColors.border),
+              borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
+            ),
+            child: icon,
+          );
+    final note = category.isProtected
+        ? 'Used when no category is chosen'
+        : category.isArchived
+        ? 'Archived'
+        : null;
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 60),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: RangaSpacing.base),
+          child: Row(
+            children: [
+              tile,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      category.name,
+                      style: RangaText.body.copyWith(fontSize: 16),
+                    ),
+                    if (note != null) Text(note, style: RangaText.caption),
+                  ],
+                ),
+              ),
+              Icon(
+                category.isProtected ? Icons.lock_outline : Icons.chevron_right,
+                size: 20,
+                color: RangaColors.tertiaryText,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
