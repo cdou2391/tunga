@@ -285,6 +285,82 @@ void main() {
       expect(find.text('Annette'), findsOneWidget);
     });
 
+    testWidgets('the status filter shows one kind of entry at a time', (
+      tester,
+    ) async {
+      final payments = orchestrator();
+      Future<String> start(String name) async {
+        final intent = payments.create(
+          PaymentRequest(
+            sourceAccountId: wallet,
+            destinationKind: DestinationKind.phone,
+            destinationIdentifier: '250788123456',
+            recipientName: name,
+            amountMinor: 5000,
+          ),
+          clientKey: name,
+        );
+        await tester.runAsync(() => payments.send(intent.id));
+        return intent.id;
+      }
+
+      await start('Waiting One');
+      payments.reportFailed(await start('Failed One'));
+      payments.reportCancelled(await start('Cancelled One'));
+      ledger.recordManualPayment(
+        accountId: wallet,
+        amountMinor: 200,
+        counterpartyName: 'Posted One',
+        idempotencyKey: 'posted',
+      );
+      await pump(tester, ActivitiesScreen(ledger: ledger, payments: payments));
+
+      const names = [
+        'Waiting One',
+        'Failed One',
+        'Cancelled One',
+        'Posted One',
+      ];
+      void expectOnly(String shown) {
+        for (final name in names) {
+          expect(
+            find.text(name),
+            name == shown ? findsOneWidget : findsNothing,
+            reason: name,
+          );
+        }
+      }
+
+      for (final name in names) {
+        expect(find.text(name), findsOneWidget);
+      }
+      await tester.tap(find.byTooltip('Filters'));
+      await tester.pumpAndSettle();
+      Future<void> choose(String status) async {
+        final chip = find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text(status),
+        );
+        await tester.ensureVisible(chip);
+        await tester.pumpAndSettle();
+        await tester.tap(chip);
+        await tester.pumpAndSettle();
+      }
+
+      await choose('Completed');
+      expectOnly('Posted One');
+      await choose('Waiting');
+      expectOnly('Waiting One');
+      await choose('Failed');
+      expectOnly('Failed One');
+      await choose('Cancelled');
+      expectOnly('Cancelled One');
+      await choose('All');
+      for (final name in names) {
+        expect(find.text(name), findsOneWidget);
+      }
+    });
+
     testWidgets('a category adds to who was paid, but Uncategorized doesn\'t', (
       tester,
     ) async {

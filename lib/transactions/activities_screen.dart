@@ -34,6 +34,19 @@ const Map<String, Set<TransactionType>> _typeFilters = {
   },
 };
 
+/// Which entries to show by how the money moved, or didn't.
+enum _StatusFilter {
+  all('All'),
+  completed('Completed'),
+  waiting('Waiting'),
+  failed('Failed'),
+  cancelled('Cancelled');
+
+  const _StatusFilter(this.label);
+
+  final String label;
+}
+
 /// One line in the list: a posted transaction, or a payment that hasn't posted.
 class _Entry {
   const _Entry(this.occurredAt, this.build);
@@ -91,6 +104,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   List<TrackedAccount> _accounts = const [];
   late String _accountFilter = widget.accountId ?? _all;
   String _typeFilter = _all;
+  _StatusFilter _status = _StatusFilter.all;
   AccountPeriod _period = AccountPeriod.allTime;
   late DateTime _month = DateTime(widget.now().year, widget.now().month);
   DateTime? _selectedDay;
@@ -152,6 +166,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
 
   bool get _hasFilters =>
       _accountFilter != (widget.accountId ?? _all) ||
+      _status != _StatusFilter.all ||
       _period != AccountPeriod.allTime;
 
   bool get _showsFees => _typeFilter == 'Fees';
@@ -196,12 +211,27 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   void _load() {
     final now = widget.now();
     _accounts = widget.ledger.accounts(includeArchived: true);
-    _items = _fetch(0);
+    final status = _status;
+    // Posted transactions are the completed ones.
+    _items = status == _StatusFilter.all || status == _StatusFilter.completed
+        ? _fetch(0)
+        : const [];
     _hasMore = _items.length == _pageSize;
-    _waiting = (widget.payments?.waiting() ?? const <PaymentIntent>[])
-        .where(_paymentMatches)
-        .toList();
+    _waiting = status == _StatusFilter.all || status == _StatusFilter.waiting
+        ? (widget.payments?.waiting() ?? const <PaymentIntent>[])
+              .where(_paymentMatches)
+              .toList()
+        : const [];
     _didNotGo = (widget.payments?.didNotGo() ?? const <PaymentIntent>[])
+        .where(
+          (payment) => switch (status) {
+            _StatusFilter.all => true,
+            _StatusFilter.failed => payment.status == PaymentStatus.failed,
+            _StatusFilter.cancelled =>
+              payment.status == PaymentStatus.cancelled,
+            _StatusFilter.completed || _StatusFilter.waiting => false,
+          },
+        )
         .where(_paymentMatches)
         .toList();
     _summary = summarizeActivity(
@@ -287,6 +317,25 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                       _reload();
                       setSheetState(() {});
                     },
+                  ),
+                  const SizedBox(height: RangaSpacing.screen),
+                  Text('Status', style: text.labelLarge),
+                  const SizedBox(height: RangaSpacing.base),
+                  Wrap(
+                    spacing: RangaSpacing.base,
+                    runSpacing: RangaSpacing.base,
+                    children: [
+                      for (final status in _StatusFilter.values)
+                        _FilterChip(
+                          label: status.label,
+                          isSelected: status == _status,
+                          onTap: () {
+                            _status = status;
+                            _reload();
+                            setSheetState(() {});
+                          },
+                        ),
+                    ],
                   ),
                   if (!widget.showsCalendar) ...[
                     const SizedBox(height: RangaSpacing.screen),

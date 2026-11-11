@@ -317,7 +317,7 @@ Own-account transfers choose source and destination rather than an expense categ
 - [x] Payment attempts with accurate statuses: pending, failed and cancelled show in Activities.
 - [x] Transaction detail view.
 - [x] Filter by account, date, and type.
-- [ ] Filter by payment status.
+- [x] Filter by payment status.
 - [x] Search.
 - [x] Edit non-financial metadata.
 - [x] Correct financial records through audit-preserving entries.
