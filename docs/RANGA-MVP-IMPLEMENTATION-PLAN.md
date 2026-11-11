@@ -145,12 +145,12 @@ Use Menya as a working example: study its behavior, edge cases, and past mistake
 
 - [x] Create the Ranga Flutter project and repository.
 - [x] Add a CI workflow that tests every change and creates GitHub releases.
-- [ ] Create the Ranga release signing key and add it to the repository's secrets.
+- [x] Create the Ranga release signing key and add it to the repository's secrets.
 - [ ] Study Menya's USSD, payment lifecycle, ledger, and beneficiary behavior as reference.
-- [ ] Verify each supported USSD menu on a physical device.
+- [x] Verify each supported USSD menu on a physical device. Phone numbers and merchant codes both work.
 - [x] Design the domain model and SQLite schema for Ranga ([RANGA-DATA-MODEL.md](./RANGA-DATA-MODEL.md)).
-- [ ] Establish a database backup and migration strategy for Ranga's own versions.
-- [ ] Introduce Ranga theme tokens and brand assets.
+- [x] Establish a database backup and migration strategy for Ranga's own versions. Upgrades copy the data first, and More → Backup saves and restores an encrypted copy.
+- [x] Introduce Ranga theme tokens and brand assets.
 
 ### Deliverables
 
@@ -202,7 +202,7 @@ Loan accounts are not committed for MVP, and the account model allows adding the
 - [x] Create account.
 - [x] Validate required fields.
 - [x] Post opening balance exactly once through the ledger.
-- [ ] Display account in Home and account directory. The directory is done; Home comes with Stage 5.
+- [x] Display account in Home and account directory.
 - [x] Edit metadata.
 - [x] Archive account without deleting history.
 - [x] Exclude archived accounts from new transactions.
@@ -358,11 +358,11 @@ Separate beneficiary identity from destination details to allow multiple future 
 - [x] Add beneficiary.
 - [x] Edit name, destination identifier, and eligible provider.
 - [x] Archive from active lists.
-- [ ] Search and choose from Pay. Search and choosing work when recording a manual payment; Pay comes with Stage 4.
+- [x] Search and choose from Pay.
 - [x] Show recent beneficiaries.
 - [x] Detect likely duplicates.
 - [x] Preserve historical associations and recipient snapshots.
-- [ ] Permit a payment to an unsaved recipient. Works for manual payments; Pay comes with Stage 4.
+- [x] Permit a payment to an unsaved recipient.
 
 ### 7.3 Integrity Rules
 
@@ -439,15 +439,15 @@ Unconfirmed initiation shall **never** automatically become a completed ledger m
 
 - [x] Build the payment orchestrator and rail contract, tested with a fake API-style rail. See section 5.4 of the data model.
 - [x] Give every transaction and payment a short reference.
-- [x] Build the USSD rail for MTN MoMo phone numbers. Not yet tried with a real SIM, and merchant codes need their menu path.
+- [x] Build the USSD rail for MTN MoMo phone numbers and merchant codes. Tested with a real SIM.
 - [ ] Support known eligible wallet providers.
 - [x] Funding source selection.
 - [x] Saved/unsaved recipients.
 - [x] Suggestions, centered amount, persistent keypad.
 - [x] Payment review.
 - [x] Persist attempts and status transitions.
-- [x] Handoff errors, cancellation, failure, unknown result. The rules are done; the screens come with Pay.
-- [x] App restart/recovery. The rules are done; the app doesn't call them until Pay exists.
+- [x] Handoff errors, cancellation, failure, unknown result.
+- [x] App restart/recovery.
 - [x] Guard against duplicate attempts.
 - [x] Link results to financial ledger exactly once.
 
@@ -581,17 +581,17 @@ Validate Home loading, account selection, large-ledger scrolling, keypad latency
 
 ### 10.6 Release Checklist
 
-- [ ] Account CRUD and opening balances pass.
-- [ ] Ledger posts correctly and reconciles.
-- [ ] Manual income, expenses, payments, transfers pass.
-- [ ] Corrections and reversals are traceable.
-- [ ] Beneficiary CRUD is functional.
-- [ ] Pay UI, keypad, suggested amounts and source selector pass.
-- [ ] USSD tested on physical Android devices.
-- [ ] Attempt status/provenance accurately represented.
-- [ ] Duplicate posting prevented.
+- [x] Account CRUD and opening balances pass.
+- [x] Ledger posts correctly and reconciles.
+- [x] Manual income, expenses, payments, transfers pass.
+- [x] Corrections and reversals are traceable.
+- [x] Beneficiary CRUD is functional.
+- [x] Pay UI, keypad, suggested amounts and source selector pass.
+- [x] USSD tested on physical Android devices, to a phone number and a merchant.
+- [x] Attempt status/provenance accurately represented. A payment is marked completed when the provider's SMS arrives.
+- [x] Duplicate posting prevented.
 - [ ] Core offline usage verified.
-- [ ] Upgrade migration between Ranga versions tested.
+- [x] Upgrade migration between Ranga versions tested.
 - [ ] Accessibility and security checks completed.
 - [ ] No blocking or critical defects.
 - [ ] Brand/legal/distribution requirements reviewed.
