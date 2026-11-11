@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../accounts/accounts_screen.dart' show RangaBackButton;
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
 import '../theme/ranga_theme.dart';
-import '../widgets/person_avatar.dart';
 import 'beneficiary_detail_screen.dart';
 import 'beneficiary_form_screen.dart';
 import 'beneficiary_types.dart';
@@ -96,35 +96,53 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final title = widget.isPicking ? 'Choose beneficiary' : 'Beneficiaries';
-    final sectionStyle = text.titleMedium?.copyWith(
-      fontWeight: FontWeight.w700,
-    );
+    final sectionStyle = RangaText.sectionTitle;
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        leadingWidth: RangaSpacing.gutter + RangaSpacing.tapTarget,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: RangaSpacing.gutter),
+          child: RangaBackButton(),
+        ),
+        titleSpacing: 14,
+        title: Text(title, style: RangaText.screenTitle),
+      ),
       body: SafeArea(
         child: !_hasAny
             ? _EmptyState(onAdd: _openForm)
             : ListView(
-                padding: const EdgeInsets.all(RangaSpacing.screen),
+                padding: const EdgeInsets.fromLTRB(
+                  RangaSpacing.gutter,
+                  RangaSpacing.base,
+                  RangaSpacing.gutter,
+                  RangaSpacing.screen,
+                ),
                 children: [
                   TextField(
                     controller: _search,
                     textInputAction: TextInputAction.search,
-                    decoration: const InputDecoration(
-                      labelText: 'Search',
-                      prefixIcon: Icon(Icons.search),
+                    decoration: InputDecoration(
+                      hintText: 'Search',
+                      fillColor: RangaColors.card,
+                      prefixIcon: Icon(
+                        Icons.search,
+                        color: RangaColors.secondaryText,
+                      ),
                     ),
                     onChanged: (_) => _reload(),
                   ),
                   if (_recent.isNotEmpty) ...[
-                    const SizedBox(height: RangaSpacing.screen),
-                    Text('Recent', style: sectionStyle),
-                    const SizedBox(height: RangaSpacing.base),
+                    const SizedBox(height: RangaSpacing.screen + 4),
+                    Text(
+                      'RECENT',
+                      semanticsLabel: 'Recent',
+                      style: RangaText.overline,
+                    ),
+                    const SizedBox(height: RangaSpacing.base + 4),
                     _RecentRow(beneficiaries: _recent, onTap: _tap),
                   ],
-                  const SizedBox(height: RangaSpacing.screen),
+                  const SizedBox(height: RangaSpacing.screen + 4),
                   // Wraps onto two lines rather than overflowing at large text.
                   Wrap(
                     alignment: WrapAlignment.spaceBetween,
@@ -133,8 +151,15 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
                       Text('All beneficiaries', style: sectionStyle),
                       TextButton.icon(
                         onPressed: _openForm,
-                        iconAlignment: IconAlignment.end,
-                        icon: const Icon(Icons.add),
+                        style: TextButton.styleFrom(
+                          foregroundColor: RangaColors.primary,
+                          textStyle: RangaText.body,
+                          minimumSize: const Size(0, RangaSpacing.tapTarget),
+                          padding: const EdgeInsets.only(
+                            left: RangaSpacing.base,
+                          ),
+                        ),
+                        icon: const Icon(Icons.add, size: 20),
                         label: const Text('Add'),
                       ),
                     ],
@@ -149,9 +174,7 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
                         _search.text.trim().isEmpty
                             ? 'All of your beneficiaries are archived.'
                             : 'No beneficiaries match your search.',
-                        style: text.bodyMedium?.copyWith(
-                          color: RangaColors.secondaryText,
-                        ),
+                        style: RangaText.bodySmall,
                       ),
                     )
                   else
@@ -161,6 +184,9 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton(
+                        style: TextButton.styleFrom(
+                          foregroundColor: RangaColors.secondaryText,
+                        ),
                         onPressed: () =>
                             setState(() => _showArchived = !_showArchived),
                         child: Text(
@@ -225,9 +251,8 @@ class _RecentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     // Grows with the text, so a name keeps its room at large sizes.
-    final width = MediaQuery.textScalerOf(context).scale(76);
+    final width = MediaQuery.textScalerOf(context).scale(72);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -249,14 +274,29 @@ class _RecentRow extends StatelessWidget {
                     padding: const EdgeInsets.all(RangaSpacing.fine),
                     child: Column(
                       children: [
-                        PersonAvatar(name: beneficiary.displayName, radius: 28),
-                        const SizedBox(height: RangaSpacing.fine),
+                        Container(
+                          width: 52,
+                          height: 52,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: RangaColors.raised,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: RangaColors.border),
+                          ),
+                          child: Text(
+                            initialsOf(beneficiary.displayName),
+                            style: RangaText.initials,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
                         Text(
-                          beneficiary.displayName,
+                          beneficiary.displayName.split(' ').first,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
-                          style: text.bodySmall,
+                          style: RangaText.caption.copyWith(
+                            color: RangaColors.softText,
+                          ),
                         ),
                       ],
                     ),
@@ -283,43 +323,70 @@ class _BeneficiaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          for (final (index, beneficiary) in beneficiaries.indexed) ...[
-            if (index > 0) const Divider(),
-            ListTile(
-              leading: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: personColorsOf(beneficiary.displayName).background,
-                  borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
-                ),
-                child: Icon(
-                  beneficiary.partyType == PartyType.business
-                      ? Icons.storefront_outlined
-                      : Icons.person_outline,
-                  color: personColorsOf(beneficiary.displayName).foreground,
-                ),
-              ),
-              title: Text(
-                beneficiary.displayName,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(beneficiary.summaryLabel),
-              onTap: onTap == null ? null : () => onTap!(beneficiary),
-              trailing: onRestore == null
-                  ? null
-                  : TextButton(
-                      onPressed: () => onRestore!(beneficiary),
-                      child: const Text('Restore'),
+    return Column(
+      children: [
+        for (final beneficiary in beneficiaries) ...[
+          Divider(color: RangaColors.border),
+          InkWell(
+            onTap: onTap == null ? null : () => onTap!(beneficiary),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 64),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: RangaColors.iconTint,
+                        border: Border.all(color: RangaColors.border),
+                        borderRadius: BorderRadius.circular(
+                          RangaSpacing.smallRadius,
+                        ),
+                      ),
+                      child: Icon(
+                        beneficiary.partyType == PartyType.business
+                            ? Icons.storefront_outlined
+                            : Icons.person_outline,
+                        size: 20,
+                        color: RangaColors.softText,
+                      ),
                     ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            beneficiary.displayName,
+                            style: RangaText.body.copyWith(fontSize: 16),
+                          ),
+                          Text(
+                            beneficiary.summaryLabel,
+                            style: RangaText.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (onRestore == null)
+                      Icon(
+                        Icons.chevron_right,
+                        size: 20,
+                        color: RangaColors.tertiaryText,
+                      )
+                    else
+                      TextButton(
+                        onPressed: () => onRestore!(beneficiary),
+                        child: const Text('Restore'),
+                      ),
+                  ],
+                ),
+              ),
             ),
-          ],
+          ),
         ],
-      ),
+      ],
     );
   }
 }

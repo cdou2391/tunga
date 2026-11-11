@@ -410,10 +410,10 @@ void main() {
       pay(add('Annette Mukamana'));
       await pump(tester, BeneficiariesScreen(ledger: ledger));
 
-      expect(find.byType(CircleAvatar), findsOneWidget);
+      expect(find.text('Annette'), findsOneWidget);
       expect(find.text('AM'), findsOneWidget);
       // Once in the circle and once in the full list.
-      expect(find.text('Annette Mukamana'), findsNWidgets(2));
+      expect(find.text('Annette Mukamana'), findsOneWidget);
       expect(find.text('MTN MoMo · +250 788 123 456'), findsOneWidget);
     });
 
@@ -421,7 +421,7 @@ void main() {
       pay(add('Annette'));
       await pump(tester, BeneficiariesScreen(ledger: ledger));
 
-      await tester.tap(find.byType(CircleAvatar));
+      await tester.tap(find.text(initialsOf('Annette')));
       await tester.pumpAndSettle();
 
       expect(find.text('Beneficiary details'), findsOneWidget);
@@ -449,7 +449,7 @@ void main() {
       );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(CircleAvatar));
+      await tester.tap(find.text(initialsOf('Annette')));
       await tester.pumpAndSettle();
 
       expect(chosen?.id, id);
