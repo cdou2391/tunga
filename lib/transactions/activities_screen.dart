@@ -11,7 +11,6 @@ import '../payments/payment_rail.dart';
 import '../payments/payment_status.dart';
 import '../payments/payment_status_screen.dart';
 import '../theme/ranga_theme.dart';
-import '../widgets/detail_rows.dart';
 import '../widgets/ranga_dropdown_field.dart';
 import 'activity_labels.dart';
 import 'activity_summary.dart';
@@ -53,7 +52,7 @@ class ActivitiesScreen extends StatefulWidget {
     this.accountId,
     this.beneficiaryId,
     this.showsCalendar = false,
-    this.title = 'Activities',
+    this.title = 'Activity',
     this.refreshCount = 0,
     this.now = DateTime.now,
   });
@@ -333,6 +332,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
         _Entry(
           payment.createdAt,
           () => ActivityTile(
+            padding: const EdgeInsets.symmetric(vertical: 12),
             icon: Icons.hourglass_empty,
             title:
                 payment.recipientName ??
@@ -356,6 +356,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
         _Entry(
           payment.createdAt,
           () => ActivityTile(
+            padding: const EdgeInsets.symmetric(vertical: 12),
             icon: payment.status == PaymentStatus.failed
                 ? Icons.error_outline
                 : Icons.cancel_outlined,
@@ -381,6 +382,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
         _Entry(
           item.occurredAt,
           () => ActivityTile(
+            padding: const EdgeInsets.symmetric(vertical: 12),
             icon: _showsFees ? TransactionType.fee.icon : itemIcon(item),
             title: itemListTitle(item),
             subtitle: withConversion(
@@ -404,6 +406,13 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     ]..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
   }
 
+  /// A round outlined button in the header.
+  ButtonStyle get _headerButton => IconButton.styleFrom(
+    fixedSize: const Size.square(RangaSpacing.tapTarget),
+    foregroundColor: RangaColors.text,
+    side: BorderSide(color: RangaColors.border),
+  );
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -411,36 +420,39 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     final entries = _entries();
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          widget.title,
-          style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
-        ),
+        titleSpacing: RangaSpacing.gutter,
+        title: Text(widget.title, style: RangaText.screenTitle),
         actions: [
           IconButton(
             tooltip: _isSearching ? 'Close search' : 'Search',
-            icon: Icon(_isSearching ? Icons.close : Icons.search),
+            icon: Icon(_isSearching ? Icons.close : Icons.search, size: 20),
+            style: _headerButton,
             onPressed: _toggleSearch,
           ),
+          const SizedBox(width: RangaSpacing.base),
           IconButton(
+            style: _headerButton,
             tooltip: 'Filters',
             icon: Badge(
               isLabelVisible: _hasFilters,
               backgroundColor: RangaColors.primaryFill,
               smallSize: 8,
-              child: const Icon(Icons.tune),
+              child: const Icon(Icons.tune, size: 20),
             ),
             onPressed: _openFilters,
           ),
-          const SizedBox(width: RangaSpacing.fine),
+          const SizedBox(width: RangaSpacing.gutter),
         ],
       ),
       body: SafeArea(
+        bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.screen,
+          // Clear of the floating bar, with rows scrolling under it.
+          padding: EdgeInsets.fromLTRB(
+            RangaSpacing.gutter,
             RangaSpacing.fine,
-            RangaSpacing.screen,
-            RangaSpacing.screen,
+            RangaSpacing.gutter,
+            MediaQuery.paddingOf(context).bottom + RangaSpacing.base,
           ),
           children: [
             if (_isSearching) ...[
@@ -511,26 +523,25 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                 if (entries.any(
                   (entry) => ActivityDay.of(entry.occurredAt, now) == day,
                 )) ...[
-                  const SizedBox(height: RangaSpacing.screen),
+                  const SizedBox(height: RangaSpacing.screen + 4),
                   // The calendar already says which earlier day this is.
                   if (!(_usesCalendar &&
                       _selectedDay != null &&
                       day == ActivityDay.earlier))
-                    Text(
-                      day.label,
-                      style: text.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: RangaSpacing.base),
+                      child: Text(
+                        day.label.toUpperCase(),
+                        semanticsLabel: day.label,
+                        style: RangaText.overline,
                       ),
                     ),
+                  // Flat rows, each under a hairline.
                   for (final entry in entries)
-                    if (ActivityDay.of(entry.occurredAt, now) == day)
-                      Padding(
-                        padding: const EdgeInsets.only(top: RangaSpacing.base),
-                        child: Card(
-                          clipBehavior: Clip.antiAlias,
-                          child: entry.build(),
-                        ),
-                      ),
+                    if (ActivityDay.of(entry.occurredAt, now) == day) ...[
+                      Divider(color: RangaColors.border),
+                      entry.build(),
+                    ],
                 ],
             if (_hasMore) ...[
               const SizedBox(height: RangaSpacing.base),
@@ -543,6 +554,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   }
 }
 
+/// A text-only chip. Chosen, it has an accent outline on a raised surface.
 class _FilterChip extends StatelessWidget {
   const _FilterChip({
     required this.label,
@@ -560,21 +572,29 @@ class _FilterChip extends StatelessWidget {
       button: true,
       selected: isSelected,
       child: Material(
-        color: isSelected ? RangaColors.darkEvergreen : RangaColors.background,
+        color: isSelected ? RangaColors.raised : Colors.transparent,
         shape: StadiumBorder(
           side: BorderSide(
-            color: isSelected ? RangaColors.darkEvergreen : RangaColors.border,
+            color: isSelected ? RangaColors.primary : RangaColors.border,
           ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: isSelected ? Colors.white : RangaColors.text,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: RangaSpacing.tapTarget - 4,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  style: RangaText.chip.copyWith(
+                    color: isSelected ? RangaColors.text : RangaColors.softText,
+                  ),
+                ),
               ),
             ),
           ),
@@ -604,92 +624,75 @@ class _SummaryCard extends StatelessWidget {
     ].join('\n');
   }
 
+  /// Such as `this month`, or `in October 2026`.
+  String get _period => periodLabel == AccountPeriod.thisMonth.label
+      ? periodLabel.toLowerCase()
+      : 'in $periodLabel';
+
   @override
   Widget build(BuildContext context) {
     final out = _Total(
-      icon: Icons.file_upload_outlined,
-      label: 'Spent ($periodLabel)',
+      label: 'Spent $_period',
       value: _totals((flow) => flow.outMinor),
-      color: RangaColors.error,
+      color: RangaColors.text,
     );
     final incoming = _Total(
-      icon: Icons.file_download_outlined,
-      label: 'Received ($periodLabel)',
+      label: 'Received $_period',
       value: _totals((flow) => flow.inMinor),
       color: RangaColors.positive,
     );
     // Side by side can't hold a whole amount at large text, so stack them.
     final isStacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: isStacked
-            ? Column(
+    return Padding(
+      padding: const EdgeInsets.only(top: RangaSpacing.screen),
+      child: Column(
+        children: [
+          Divider(color: RangaColors.border),
+          const SizedBox(height: 14),
+          if (isStacked)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                out,
+                const SizedBox(height: RangaSpacing.base),
+                incoming,
+              ],
+            )
+          else
+            IntrinsicHeight(
+              child: Row(
                 children: [
-                  out,
-                  const SizedBox(height: RangaSpacing.base),
-                  incoming,
+                  Expanded(child: out),
+                  VerticalDivider(width: 33, color: RangaColors.border),
+                  Expanded(child: incoming),
                 ],
-              )
-            : IntrinsicHeight(
-                child: Row(
-                  children: [
-                    Expanded(child: out),
-                    const VerticalDivider(width: RangaSpacing.screen),
-                    Expanded(child: incoming),
-                  ],
-                ),
               ),
+            ),
+        ],
       ),
     );
   }
 }
 
 class _Total extends StatelessWidget {
-  const _Total({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
+  const _Total({required this.label, required this.value, required this.color});
 
-  final IconData icon;
   final String label;
   final String value;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        RowIcon(icon: icon),
-        const SizedBox(width: RangaSpacing.base),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Shrinks a little so both totals' labels stay on one line.
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: text.bodySmall?.copyWith(
-                    color: RangaColors.secondaryText,
-                  ),
-                ),
-              ),
-              Text(
-                value,
-                style: text.titleSmall?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
+        // Shrinks a little so both totals' labels stay on one line.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label, maxLines: 1, style: RangaText.caption),
         ),
+        const SizedBox(height: 2),
+        Text(value, style: RangaText.figure.copyWith(color: color)),
       ],
     );
   }

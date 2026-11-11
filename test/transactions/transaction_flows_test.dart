@@ -872,12 +872,12 @@ void main() {
       );
       await pump(tester, screen());
 
-      expect(find.text('Today'), findsOneWidget);
-      expect(find.text('Yesterday'), findsOneWidget);
-      expect(find.text('Earlier'), findsOneWidget);
+      expect(find.text('TODAY'), findsOneWidget);
+      expect(find.text('YESTERDAY'), findsOneWidget);
+      expect(find.text('EARLIER'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('Today item')).dy,
-        lessThan(tester.getTopLeft(find.text('Yesterday')).dy),
+        lessThan(tester.getTopLeft(find.text('YESTERDAY')).dy),
       );
       expect(find.text('Recorded by you'), findsWidgets);
       expect(find.text('Completed'), findsNothing);
@@ -907,8 +907,8 @@ void main() {
     ) async {
       await pump(tester, screen());
 
-      expect(find.text('Spent (This month)'), findsOneWidget);
-      expect(find.text('Received (This month)'), findsOneWidget);
+      expect(find.text('Spent this month'), findsOneWidget);
+      expect(find.text('Received this month'), findsOneWidget);
       // Only the 5,000 moto counts: the transfer stays within own accounts.
       expect(find.text('RWF 5,000'), findsWidgets);
       expect(find.text('RWF 0'), findsOneWidget);
@@ -921,7 +921,7 @@ void main() {
           (widget) =>
               widget is Text &&
               widget.data == 'RWF 5,000' &&
-              widget.style?.color == RangaColors.error,
+              widget.style?.color == RangaColors.text,
         ),
         findsOneWidget,
       );
@@ -1027,7 +1027,7 @@ void main() {
 
       await tapButton(tester, 'See all');
 
-      expect(find.text('Activities'), findsOneWidget);
+      expect(find.text('Activity'), findsOneWidget);
       expect(find.text('Other account'), findsNothing);
       expect(find.text('Opening balance'), findsOneWidget);
     });

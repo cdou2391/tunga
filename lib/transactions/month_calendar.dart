@@ -74,79 +74,72 @@ class MonthCalendar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          RangaSpacing.base,
-          RangaSpacing.fine,
-          RangaSpacing.base,
-          RangaSpacing.base,
-        ),
-        child: Column(
+    // No card and no tiles: the days sit on the ground.
+    return Column(
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'Previous month',
-                  icon: const Icon(Icons.chevron_left),
-                  onPressed: onPrevious,
-                ),
-                Expanded(
-                  child: Text(
-                    formatMonth(month),
-                    textAlign: TextAlign.center,
-                    style: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Next month',
-                  icon: const Icon(Icons.chevron_right),
-                  onPressed: onNext,
-                ),
-              ],
+            IconButton(
+              tooltip: 'Previous month',
+              icon: const Icon(Icons.chevron_left, size: 20),
+              color: RangaColors.secondaryText,
+              onPressed: onPrevious,
             ),
-            Row(
-              children: [
-                for (final name in _dayNames)
-                  Expanded(
-                    child: Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          name,
-                          maxLines: 1,
-                          style: text.bodySmall?.copyWith(
-                            color: RangaColors.secondaryText,
-                          ),
-                        ),
+            Expanded(
+              child: Text(
+                formatMonth(month),
+                textAlign: TextAlign.center,
+                style: RangaText.sectionTitle.copyWith(fontSize: 16),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Next month',
+              icon: const Icon(Icons.chevron_right, size: 20),
+              color: RangaColors.secondaryText,
+              onPressed: onNext,
+            ),
+          ],
+        ),
+        const SizedBox(height: RangaSpacing.fine),
+        Row(
+          children: [
+            for (final name in _dayNames)
+              Expanded(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      name.toUpperCase(),
+                      semanticsLabel: name,
+                      maxLines: 1,
+                      style: RangaText.overline.copyWith(
+                        fontSize: 10,
+                        color: RangaColors.tertiaryText,
                       ),
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: RangaSpacing.fine),
-            for (final week in _weeks())
-              Row(
-                children: [
-                  for (final day in week)
-                    Expanded(
-                      child: day == null
-                          ? const SizedBox.shrink()
-                          : _Day(
-                              day: day,
-                              today: today,
-                              selectedDay: selectedDay,
-                              onTap: onDayTap,
-                            ),
-                    ),
-                ],
+                ),
               ),
           ],
         ),
-      ),
+        const SizedBox(height: RangaSpacing.base),
+        for (final week in _weeks())
+          Row(
+            children: [
+              for (final day in week)
+                Expanded(
+                  child: day == null
+                      ? const SizedBox.shrink()
+                      : _Day(
+                          day: day,
+                          today: today,
+                          selectedDay: selectedDay,
+                          onTap: onDayTap,
+                        ),
+                ),
+            ],
+          ),
+      ],
     );
   }
 }
@@ -169,10 +162,10 @@ class _Day extends StatelessWidget {
     final isSelected = day == selectedDay;
     final isToday = day == today;
     final isFuture = day.isAfter(today);
-    final numberColor = isSelected
-        ? Colors.white
-        : isFuture
-        ? RangaColors.secondaryText
+    final numberColor = isFuture
+        ? RangaColors.tertiaryText
+        : isToday && !isSelected
+        ? RangaColors.primary
         : RangaColors.text;
     return Semantics(
       button: true,
@@ -182,35 +175,32 @@ class _Day extends StatelessWidget {
           '${_dayNames[day.weekday % 7]} ${day.day} '
           '${_monthNames[day.month - 1]}',
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.all(2),
-        child: Material(
-          color: isSelected
-              ? RangaColors.darkEvergreen
-              : isFuture
-              ? Colors.transparent
-              : RangaColors.iconTint,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
-            side: isToday && !isSelected
-                ? BorderSide(color: RangaColors.primary)
-                : BorderSide.none,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: isFuture ? null : () => onTap(day),
-            child: SizedBox(
-              height: 40,
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '${day.day}',
-                    maxLines: 1,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: numberColor,
-                      fontWeight: isSelected ? FontWeight.w700 : null,
-                    ),
+      child: InkWell(
+        onTap: isFuture ? null : () => onTap(day),
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          height: RangaSpacing.tapTarget,
+          child: Center(
+            // The chosen day is a ring on a raised circle.
+            child: Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: isSelected
+                  ? BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: RangaColors.raised,
+                      border: Border.all(color: RangaColors.primary),
+                    )
+                  : null,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '${day.day}',
+                  maxLines: 1,
+                  style: RangaText.body.copyWith(
+                    color: numberColor,
+                    fontWeight: isFuture ? FontWeight.w400 : FontWeight.w600,
                   ),
                 ),
               ),

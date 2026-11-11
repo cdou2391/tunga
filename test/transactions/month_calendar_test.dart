@@ -95,8 +95,8 @@ void main() {
     await pump(tester);
 
     // 1 November 2026 is a Sunday, and 5 November a Thursday.
-    final sunday = tester.getCenter(find.text('Sun')).dx;
-    final thursday = tester.getCenter(find.text('Thu')).dx;
+    final sunday = tester.getCenter(find.text('SUN')).dx;
+    final thursday = tester.getCenter(find.text('THU')).dx;
     expect(tester.getCenter(day(1)).dx, moreOrLessEquals(sunday));
     expect(tester.getCenter(day(5)).dx, moreOrLessEquals(thursday));
     expect(tester.getCenter(day(8)).dx, moreOrLessEquals(sunday));
@@ -183,14 +183,14 @@ void main() {
   testWidgets('the totals follow the month, and not the day', (tester) async {
     await pump(tester);
 
-    expect(find.text('Spent (This month)'), findsOneWidget);
+    expect(find.text('Spent this month'), findsOneWidget);
     expect(find.text('RWF 7,000'), findsOneWidget);
 
     await tapDay(tester, 3);
     expect(find.text('RWF 7,000'), findsOneWidget);
 
     await tap(tester, find.byTooltip('Previous month'));
-    expect(find.text('Spent (October 2026)'), findsOneWidget);
+    expect(find.text('Spent in October 2026'), findsOneWidget);
     expect(find.text('RWF 8,000'), findsWidgets);
     expect(find.text('RWF 7,000'), findsNothing);
   });
