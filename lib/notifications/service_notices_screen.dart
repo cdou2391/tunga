@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../accounts/accounts_screen.dart' show RangaBackButton;
 import '../theme/ranga_theme.dart';
 import 'service_notice_book.dart';
 
@@ -19,47 +20,20 @@ class ServiceNoticesScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Notifications',
-          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+        leadingWidth: RangaSpacing.gutter + RangaSpacing.tapTarget,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: RangaSpacing.gutter),
+          child: RangaBackButton(),
         ),
+        titleSpacing: 14,
+        title: Text('Notifications', style: RangaText.screenTitle),
       ),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: notices,
           builder: (context, _) {
             final items = notices.all();
-            if (items.isEmpty) {
-              return Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(RangaSpacing.screen),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.notifications_none,
-                        size: 48,
-                        color: RangaColors.primary,
-                      ),
-                      const SizedBox(height: RangaSpacing.screen),
-                      Text(
-                        'No service notices yet',
-                        style: text.titleLarge,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: RangaSpacing.base),
-                      Text(
-                        'MoMo service messages will appear here when notification access is enabled.',
-                        textAlign: TextAlign.center,
-                        style: text.bodyMedium?.copyWith(
-                          color: RangaColors.secondaryText,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }
+            if (items.isEmpty) return const _NoNotifications();
             return ListView(
               padding: const EdgeInsets.all(RangaSpacing.screen),
               children: [
@@ -182,6 +156,85 @@ class _NoticeDetails extends StatelessWidget {
             SelectableText(
               notice.body,
               style: text.bodyLarge?.copyWith(height: 1.5),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A bell in a rounded tile, inside fading rings.
+class _NoNotifications extends StatelessWidget {
+  const _NoNotifications();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget ring(double size, double opacity) => Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: RangaColors.border.withValues(
+            alpha: RangaColors.border.a * opacity,
+          ),
+        ),
+      ),
+    );
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(RangaSpacing.gutter),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ExcludeSemantics(
+              child: SizedBox.square(
+                dimension: 184,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    ring(184, 0.6),
+                    ring(132, 0.8),
+                    ring(80, 1),
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: RangaColors.raised,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: RangaColors.border),
+                      ),
+                      child: Icon(
+                        Icons.notifications_outlined,
+                        size: 26,
+                        color: RangaColors.primary,
+                      ),
+                    ),
+                    // The small ring at the tile's corner.
+                    Transform.translate(
+                      offset: const Offset(31, -29),
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: RangaColors.primary,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 32),
+            Text(
+              'No notifications yet',
+              textAlign: TextAlign.center,
+              style: RangaText.sectionTitle.copyWith(fontSize: 21),
             ),
           ],
         ),

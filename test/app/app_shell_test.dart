@@ -639,7 +639,7 @@ void main() {
       await tester.tap(find.byTooltip('Notifications'));
       await tester.pumpAndSettle();
       expect(find.byType(ServiceNoticesScreen), findsOneWidget);
-      expect(find.text('No service notices yet'), findsOneWidget);
+      expect(find.text('No notifications yet'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
       const message = 'MoMo services will be unavailable for maintenance.';
