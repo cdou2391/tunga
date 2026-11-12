@@ -273,9 +273,14 @@ class ActivityItem {
     this.reversesTransactionId,
     this.relatedTransactionId,
     this.conversion,
+    this.needsReview = false,
   });
 
   final String id;
+
+  /// Recorded from a provider's message that matched none of the person's
+  /// payments, and not yet confirmed as theirs or reversed.
+  final bool needsReview;
 
   /// Its conversion between currencies, when it had one: a transfer between
   /// currencies, or a purchase made in one currency and paid from another.

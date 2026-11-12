@@ -56,6 +56,38 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
 
   void _reload() => setState(_load);
 
+  void _confirmMine() {
+    widget.ledger.confirmFromMessage(_item.id);
+    _reload();
+  }
+
+  Future<void> _rejectNotMine() async {
+    final remove = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Not yours?'),
+        content: const Text('It will be reversed, so it no longer counts.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Reverse it'),
+          ),
+        ],
+      ),
+    );
+    if (remove != true || !mounted) return;
+    try {
+      widget.ledger.rejectFromMessage(_item.id);
+      _reload();
+    } on LedgerException catch (error) {
+      _showError(error);
+    }
+  }
+
   void _showError(LedgerException error) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(error.message)));
@@ -279,6 +311,10 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             RangaSpacing.screen,
           ),
           children: [
+            if (item.needsReview) ...[
+              _ReviewPrompt(onMine: _confirmMine, onNotMine: _rejectNotMine),
+              const SizedBox(height: RangaSpacing.screen),
+            ],
             // Paper on the ground: a notched outline and dashed rules.
             CustomPaint(
               painter: _ReceiptPainter(
@@ -881,6 +917,64 @@ class _CorrectionDialogState extends State<_CorrectionDialog> {
           child: Text(widget.isRefund ? 'Save refund' : 'Reverse'),
         ),
       ],
+    );
+  }
+}
+
+/// Asks whether a transaction recorded from a message that matched none of
+/// the person's payments is really theirs, as a message can be faked.
+class _ReviewPrompt extends StatelessWidget {
+  const _ReviewPrompt({required this.onMine, required this.onNotMine});
+
+  final VoidCallback onMine;
+  final VoidCallback onNotMine;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(RangaSpacing.screen),
+      decoration: BoxDecoration(
+        color: RangaColors.card,
+        borderRadius: BorderRadius.circular(RangaSpacing.tileRadius),
+        border: Border.all(color: RangaColors.warningText),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Is this yours?', style: RangaText.sectionTitle),
+          const SizedBox(height: 4),
+          Text(
+            'From a message that matched none of your payments.',
+            style: RangaText.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: onNotMine,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(RangaSpacing.tapTarget),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: const Text('Not mine'),
+                ),
+              ),
+              const SizedBox(width: RangaSpacing.base),
+              Expanded(
+                child: FilledButton(
+                  onPressed: onMine,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(RangaSpacing.tapTarget),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: const Text('It\'s mine'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

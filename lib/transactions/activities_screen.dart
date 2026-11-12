@@ -438,7 +438,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
               formatActivityWhen(item.occurredAt, now),
               item,
             ),
-            status: item.evidence.label,
+            status: item.needsReview ? 'Check this' : item.evidence.label,
+            isWarning: item.needsReview,
             amount: _showsFees
                 ? itemFeeAmount(item, accountId: _accountId)
                 : itemAmount(item, accountId: _accountId),

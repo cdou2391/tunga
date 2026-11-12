@@ -404,6 +404,9 @@ class Ledger {
               JOIN transactions r ON r.id = re.transaction_id
               WHERE r.reverses_transaction_id = t.id
                 AND re.amount_minor > 0) AS reversed_minor,
+             (EXISTS (SELECT 1 FROM message_reviews mr WHERE mr.transaction_id = t.id)
+              AND NOT EXISTS (SELECT 1 FROM transactions back
+                              WHERE back.reverses_transaction_id = t.id)) AS needs_review,
              COALESCE((SELECT ev.provider_reference FROM payment_status_events ev
               WHERE ev.intent_id = t.payment_intent_id
                 AND ev.provider_reference IS NOT NULL
@@ -573,6 +576,7 @@ class Ledger {
       reversesTransactionId: row['reverses_transaction_id'] as String?,
       relatedTransactionId: row['related_transaction_id'] as String?,
       conversion: _conversionFrom(row),
+      needsReview: row['needs_review'] == 1,
     );
   }
 
@@ -1147,12 +1151,13 @@ class Ledger {
     String? counterpartyName,
     String? counterpartyIdentifier,
     String? description,
+    bool needsReview = false,
   }) => _inTransaction(() {
     final existing = _existing(idempotencyKey);
     if (existing != null) return existing;
     _requirePositive(amountMinor);
     final currency = _requireActiveAccount(fromAccountId ?? toAccountId!);
-    return _post(
+    final id = _post(
       type: fromAccountId == null
           ? TransactionType.income
           : toAccountId == null
@@ -1193,6 +1198,13 @@ class Ledger {
         ],
       ],
     );
+    if (needsReview) {
+      _db.execute(
+        'INSERT INTO message_reviews (transaction_id, flagged_at) VALUES (?, ?)',
+        [id, _timestamp()],
+      );
+    }
+    return id;
   });
 
   /// Records a charge from a provider's message about money already recorded.
@@ -1591,6 +1603,28 @@ class Ledger {
         _NewEntry(_fees, amountMinor, currency, isFee: true),
       ],
     );
+  });
+
+  /// The person says a transaction recorded from a message is theirs.
+  void confirmFromMessage(String transactionId) => _inTransaction(() {
+    _requireTransaction(transactionId);
+    _db.execute('DELETE FROM message_reviews WHERE transaction_id = ?', [
+      transactionId,
+    ]);
+  });
+
+  /// The person says a transaction recorded from a message isn't theirs, so
+  /// it's reversed. The original stays, with the reversal linked to it.
+  String rejectFromMessage(String transactionId) => _inTransaction(() {
+    final reversal = reverse(
+      transactionId: transactionId,
+      idempotencyKey: 'not-mine:$transactionId',
+      note: 'Not mine',
+    );
+    _db.execute('DELETE FROM message_reviews WHERE transaction_id = ?', [
+      transactionId,
+    ]);
+    return reversal;
   });
 
   /// Corrects a posted transaction with a new, linked one. The original stays.

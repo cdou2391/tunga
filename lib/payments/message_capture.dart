@@ -81,6 +81,8 @@ class MessageCapture {
       counterpartyIdentifier: movement.counterpartyNumber,
       categoryId: movement.isAirtime ? _airtimeCategory() : null,
       description: movement.description,
+      // A message can be faked, so the person says whether it's theirs.
+      needsReview: true,
     );
     return CaptureResult.recorded;
   }
