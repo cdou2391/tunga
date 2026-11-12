@@ -8,8 +8,9 @@ Notification reading stays as the fallback for anyone who doesn't allow SMS acce
 
 | Phase | What | Status |
 |---|---|---|
-| 0 | Decisions and groundwork | Done (formats check moved to Phase 1) |
+| 0 | Decisions and groundwork | Done |
 | 1 | Read SMS directly (new texts) | Built; phone checks left |
+| 1b | Read more formats | Not started; needs samples |
 | 2 | Import past texts | Not started |
 | 3 | Check texts against the balance chain | Not started |
 | 4 | Suggest accounts | Not started |
@@ -35,7 +36,7 @@ Statuses: Not started, In progress, Done, Blocked. Tick tasks as they land; note
 - [x] Agree the permissions: `READ_SMS` and `RECEIVE_SMS`.
 - [x] Check on the phone how sender IDs appear in the inbox's `address` column, including on the second SIM. (12 Nov 2026)
 - [x] Check how far back the phone keeps MoMo and BK texts. (12 Nov 2026)
-- [ ] List the MoMo and BK message formats seen in the inbox, including older wording, and which ones Ranga's parsers don't read yet. Moved to Phase 1: the debug build reads the texts on the phone and reports only counts of what it could and couldn't read.
+- [x] List the MoMo and BK message formats seen in the inbox, and which ones Ranga's parsers don't read yet. (12 Nov 2026; see Formats below.)
 
 ### Findings (12 Nov 2026, test phone)
 
@@ -46,6 +47,26 @@ Read over USB, senders and dates only, no message text.
 - In the last 6 months: `M-Money` 871, `BKeBANK` 573, `BK BANK` 90, `MoMo` 22. The whole inbox has about 14,700 texts, so reading is filtered by sender in the query, not in Ranga.
 - SIM: current texts carry a SIM number (`2`, and `3` for a few). Texts from before September 2025 carry `-1`, no SIM, likely restored from an older phone. Grouping by SIM (Phase 4) must treat `-1` as unknown, not as another wallet. The 6-month window only holds texts with a SIM number.
 - Other provider senders not read today: `BKCardalert` (135 in 6 months) and `BK Cards` (114), likely card alerts; also `MTNMoney`, `MobileMoney`, `BankToMoMo`, `BK`, `MTN`. See Open items.
+
+### Formats (12 Nov 2026, last 6 months)
+
+Counted over USB with Ranga's own parsers. Only counts and the first words were shown, with numbers and names hidden.
+
+| Sender | Read | Passed the filter, not read | Filtered out |
+|---|---|---|---|
+| `M-Money` | 821 | 28 | 22 |
+| `BKeBANK` | 142 | 0 | 431 |
+| `BK BANK` | 64 | 22 | 4 |
+| `MoMo` (notices) | 22 | – | – |
+| `BKCardalert` | not read yet: 135 | | |
+
+Not read yet, by opening words:
+
+- `M-Money`: "TransactionId: … Your payment of …" (14), "*164*TxId:…*S*Your payment of … RWF" (about 10), and a "You have received … RWF" variant (3).
+- `M-Money` filtered out: loan texts ("Your loan application of …", "Your loan BKLOAN…") and a few "Dear …" texts. Probably not transactions; check.
+- `BKeBANK` filtered out: one-time passcodes (about 294, correctly dropped), "TRANSFER - MTN mobile money" (45, bank to MoMo), "Bank of Kigali Alert Notification" (25), "TRANSFER - Bank of Kigali" (21, bank to bank), "Bill payment - Credit card" (11), "Bill payment - Cash Power" (7), "Alert Notification - Account Credited" (4), "BK Pay Beneficiary" (2), and loan texts.
+- `BK BANK`: "Dear …" alerts with other wording than the debit/credit one Ranga reads (22).
+- `BKCardalert`: "<cardholder>,<currency><amount> Purchase approved/declined/reversed with **1234", "Mail/phone Order approved/declined", and RWF "payment for **1234".
 
 ## Phase 1 — Read SMS directly
 
@@ -81,6 +102,21 @@ Done when:
 - [ ] A text that arrived while Ranga was closed is recorded on the next open, from the receiver's backlog.
 - [ ] A text that arrives while Ranga is open shows up straight away, without leaving and coming back.
 - [ ] Turning SMS access off falls back to notifications.
+
+## Phase 1b — Read more formats
+
+Goal: the formats above that are transactions are read, before history import depends on them. Each needs one sample from the person, with made-up values, as with BK BANK.
+
+- [ ] `M-Money` "TransactionId: … Your payment of …".
+- [ ] `M-Money` "*164*TxId:…*S*Your payment of …".
+- [ ] `M-Money` "You have received … RWF" variant.
+- [ ] `BKeBANK` "TRANSFER - MTN mobile money" (bank to MoMo).
+- [ ] `BKeBANK` "TRANSFER - Bank of Kigali" (bank to bank).
+- [ ] `BKeBANK` "Bank of Kigali Alert Notification" and "Alert Notification - Account Credited".
+- [ ] `BKeBANK` "Bill payment - …" (credit card, Cash Power).
+- [ ] `BK BANK` alerts with other wording.
+- [ ] Decide on the loan texts (`M-Money`, `BKeBANK`): read as transactions, or leave out.
+- [ ] Re-run the count; aim for every transaction text read.
 
 ## Phase 2 — Import past texts
 
