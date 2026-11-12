@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../accounts/accounts_screen.dart' show RangaBackButton;
+import '../ledger/ledger.dart';
+import '../ledger/ledger_types.dart';
 import '../theme/ranga_theme.dart';
+import '../transactions/activity_labels.dart';
+import '../transactions/activity_summary.dart';
+import '../transactions/activity_tile.dart';
+import '../transactions/transaction_detail_screen.dart';
 import 'service_notice_book.dart';
 
 String _receivedLabel(BuildContext context, DateTime at) {
@@ -10,14 +16,122 @@ String _receivedLabel(BuildContext context, DateTime at) {
   return '${formats.formatMediumDate(local)} · ${formats.formatTimeOfDay(TimeOfDay.fromDateTime(local), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context))}';
 }
 
-class ServiceNoticesScreen extends StatelessWidget {
-  const ServiceNoticesScreen({super.key, required this.notices});
+/// What the screen shows.
+enum _Show { all, toConfirm, notices }
+
+/// Transactions recorded from messages that wait for the person to say
+/// they're theirs, and MoMo's service notices, with a filter for each.
+class ServiceNoticesScreen extends StatefulWidget {
+  const ServiceNoticesScreen({
+    super.key,
+    required this.notices,
+    this.ledger,
+    this.now = DateTime.now,
+  });
 
   final ServiceNoticeBook notices;
 
+  /// Where the transactions to confirm come from, when given.
+  final Ledger? ledger;
+
+  final DateTime Function() now;
+
+  @override
+  State<ServiceNoticesScreen> createState() => _ServiceNoticesScreenState();
+}
+
+class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
+  _Show _show = _Show.all;
+  List<ActivityItem> _toConfirm = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    _toConfirm = widget.ledger?.activities(needingReviewOnly: true) ?? const [];
+  }
+
+  void _reload() {
+    if (mounted) setState(_load);
+  }
+
+  Future<void> _open(ActivityItem item) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => TransactionDetailScreen(
+          ledger: widget.ledger!,
+          transactionId: item.id,
+          now: widget.now,
+        ),
+      ),
+    );
+    _reload();
+  }
+
+  void _mine(ActivityItem item) {
+    widget.ledger!.confirmFromMessage(item.id);
+    _reload();
+  }
+
+  Future<void> _notMine(ActivityItem item) async {
+    final reverse = await _ask(
+      title: 'Not yours?',
+      message: 'It will be reversed, so it no longer counts.',
+      action: 'Reverse it',
+    );
+    if (!reverse || !mounted) return;
+    try {
+      widget.ledger!.rejectFromMessage(item.id);
+    } on LedgerException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    }
+    _reload();
+  }
+
+  Future<void> _confirmAll() async {
+    final count = _toConfirm.length;
+    final confirm = await _ask(
+      title: 'Confirm all $count?',
+      message: 'Each one is marked as yours.',
+      action: 'Confirm all',
+    );
+    if (!confirm || !mounted) return;
+    widget.ledger!.confirmAllFromMessages(_toConfirm.map((item) => item.id));
+    _reload();
+  }
+
+  Future<bool> _ask({
+    required String title,
+    required String message,
+    required String action,
+  }) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(action),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
         leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
@@ -30,82 +144,81 @@ class ServiceNoticesScreen extends StatelessWidget {
       ),
       body: SafeArea(
         child: ListenableBuilder(
-          listenable: notices,
+          listenable: widget.notices,
           builder: (context, _) {
-            final items = notices.all();
-            if (items.isEmpty) return const _NoNotifications();
+            final notes = widget.notices.all();
+            if (notes.isEmpty && _toConfirm.isEmpty) {
+              return const _NoNotifications();
+            }
+            final hasConfirming = widget.ledger != null;
+            final showsConfirming = hasConfirming && _show != _Show.notices;
+            final showsNotes = _show != _Show.toConfirm;
+            final now = widget.now();
             return ListView(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: const EdgeInsets.fromLTRB(
+                RangaSpacing.gutter,
+                RangaSpacing.base,
+                RangaSpacing.gutter,
+                RangaSpacing.screen,
+              ),
               children: [
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      'MoMo service notices',
-                      style: text.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                if (hasConfirming) ...[
+                  Wrap(
+                    spacing: RangaSpacing.base,
+                    runSpacing: RangaSpacing.base,
+                    children: [
+                      for (final (show, label) in [
+                        (_Show.all, 'All'),
+                        (_Show.toConfirm, 'To confirm · ${_toConfirm.length}'),
+                        (_Show.notices, 'MoMo notices'),
+                      ])
+                        _ShowChip(
+                          label: label,
+                          isSelected: show == _show,
+                          onTap: () => setState(() => _show = show),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: RangaSpacing.screen),
+                ],
+                if (showsConfirming) ...[
+                  _Heading(
+                    'To confirm',
+                    action: _toConfirm.isEmpty
+                        ? null
+                        : ('Confirm all', _confirmAll),
+                  ),
+                  if (_toConfirm.isEmpty)
+                    const _Nothing('Nothing to confirm.')
+                  else
+                    for (final item in _toConfirm) ...[
+                      Divider(color: RangaColors.border),
+                      _ConfirmRow(
+                        item: item,
+                        now: now,
+                        onOpen: () => _open(item),
+                        onMine: () => _mine(item),
+                        onNotMine: () => _notMine(item),
                       ),
-                    ),
-                    if (notices.unreadCount > 0)
-                      TextButton(
-                        onPressed: notices.markAllRead,
-                        child: const Text('Mark all read'),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: RangaSpacing.base),
-                for (final notice in items)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: RangaSpacing.base),
-                    child: Card(
-                      clipBehavior: Clip.antiAlias,
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.all(
-                          RangaSpacing.screen,
-                        ),
-                        leading: Icon(
-                          Icons.info_outline,
-                          color: RangaColors.primary,
-                        ),
-                        title: Wrap(
-                          spacing: RangaSpacing.base,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              notice.sender,
-                              style: text.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            if (!notice.isRead)
-                              Text(
-                                'Unread',
-                                style: text.labelSmall?.copyWith(
-                                  color: RangaColors.primary,
-                                ),
-                              ),
-                          ],
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _receivedLabel(context, notice.receivedAt),
-                              style: text.bodySmall?.copyWith(
-                                color: RangaColors.secondaryText,
-                              ),
-                            ),
-                            const SizedBox(height: RangaSpacing.base),
-                            Text(
-                              notice.body,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
+                    ],
+                  const SizedBox(height: RangaSpacing.screen + 8),
+                ],
+                if (showsNotes) ...[
+                  _Heading(
+                    'MoMo notices',
+                    action: widget.notices.unreadCount == 0
+                        ? null
+                        : ('Mark all read', widget.notices.markAllRead),
+                  ),
+                  if (notes.isEmpty)
+                    const _Nothing('No MoMo notices.')
+                  else
+                    for (final notice in notes) ...[
+                      Divider(color: RangaColors.border),
+                      _NoticeRow(
+                        notice: notice,
                         onTap: () {
-                          notices.markRead(notice.id);
+                          widget.notices.markRead(notice.id);
                           Navigator.of(context).push<void>(
                             MaterialPageRoute(
                               builder: (_) => _NoticeDetails(notice: notice),
@@ -113,11 +226,225 @@ class ServiceNoticesScreen extends StatelessWidget {
                           );
                         },
                       ),
-                    ),
-                  ),
+                    ],
+                ],
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// A section's title, with an action on the right.
+class _Heading extends StatelessWidget {
+  const _Heading(this.title, {this.action});
+
+  final String title;
+  final (String, VoidCallback)? action;
+
+  @override
+  Widget build(BuildContext context) {
+    // At large text, the action moves under the title rather than squeezing.
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(title, style: RangaText.sectionTitle),
+        ),
+        if (action case (final label, final onPressed))
+          TextButton(onPressed: onPressed, child: Text(label)),
+      ],
+    );
+  }
+}
+
+class _Nothing extends StatelessWidget {
+  const _Nothing(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: RangaSpacing.screen),
+    child: Text(text, style: RangaText.bodySmall),
+  );
+}
+
+/// A transaction to confirm: what it was, and the two answers.
+class _ConfirmRow extends StatelessWidget {
+  const _ConfirmRow({
+    required this.item,
+    required this.now,
+    required this.onOpen,
+    required this.onMine,
+    required this.onNotMine,
+  });
+
+  final ActivityItem item;
+  final DateTime now;
+  final VoidCallback onOpen;
+  final VoidCallback onMine;
+  final VoidCallback onNotMine;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ActivityTile(
+          padding: const EdgeInsets.only(top: 12, bottom: 4),
+          icon: itemIcon(item),
+          title: itemListTitle(item),
+          subtitle: formatActivityWhen(item.occurredAt, now),
+          amount: itemAmount(item),
+          isPositive: itemIsPositive(item),
+          onTap: onOpen,
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            TextButton(onPressed: onNotMine, child: const Text('Not mine')),
+            const SizedBox(width: RangaSpacing.base),
+            OutlinedButton(
+              onPressed: onMine,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, RangaSpacing.tapTarget),
+                shape: const StadiumBorder(),
+              ),
+              child: const Text('It\'s mine'),
+            ),
+          ],
+        ),
+        const SizedBox(height: RangaSpacing.base),
+      ],
+    );
+  }
+}
+
+/// A MoMo service notice: when it came, and its first lines.
+class _NoticeRow extends StatelessWidget {
+  const _NoticeRow({required this.notice, required this.onTap});
+
+  final ServiceNotice notice;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: RangaColors.raised,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: RangaColors.border),
+              ),
+              child: Icon(
+                Icons.campaign_outlined,
+                size: 20,
+                color: RangaColors.softText,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(notice.sender, style: RangaText.body),
+                      if (!notice.isRead) ...[
+                        const SizedBox(width: RangaSpacing.base),
+                        Semantics(
+                          label: 'Unread',
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: RangaColors.primary,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _receivedLabel(context, notice.receivedAt),
+                    style: RangaText.caption,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    notice.body,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: RangaText.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A text-only chip. Chosen, it has an accent outline on a raised surface.
+class _ShowChip extends StatelessWidget {
+  const _ShowChip({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: Material(
+        color: isSelected ? RangaColors.raised : Colors.transparent,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: isSelected ? RangaColors.primary : RangaColors.border,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: RangaSpacing.touchTarget,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  style: RangaText.chip.copyWith(
+                    color: isSelected ? RangaColors.text : RangaColors.softText,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

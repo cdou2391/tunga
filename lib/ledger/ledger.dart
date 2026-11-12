@@ -306,6 +306,7 @@ class Ledger {
     DateTime? from,
     DateTime? until,
     String? search,
+    bool needingReviewOnly = false,
     int? limit,
     int offset = 0,
   }) {
@@ -319,6 +320,7 @@ class Ledger {
     ''';
     final conditions = <String>[];
     final parameters = <Object?>[];
+    if (needingReviewOnly) conditions.add(_needsReview);
 
     if (transactionId != null) {
       conditions.add('t.id = ?');
@@ -1989,6 +1991,33 @@ class Ledger {
       ],
     );
   });
+
+  /// Recorded from a message, still waiting for the person to say it's theirs,
+  /// and not reversed.
+  static const String _needsReview = '''
+    (EXISTS (SELECT 1 FROM message_reviews mr WHERE mr.transaction_id = t.id)
+     AND NOT EXISTS (SELECT 1 FROM transactions back
+                     WHERE back.reverses_transaction_id = t.id))''';
+
+  /// How many transactions recorded from messages wait for the person.
+  int countNeedingReview() =>
+      _db
+              .select(
+                'SELECT count(*) AS n FROM transactions t WHERE $_needsReview',
+              )
+              .first['n']
+          as int;
+
+  /// The person says all of [transactionIds], recorded from messages, are
+  /// theirs.
+  void confirmAllFromMessages(Iterable<String> transactionIds) =>
+      _inTransaction(() {
+        for (final id in transactionIds) {
+          _db.execute('DELETE FROM message_reviews WHERE transaction_id = ?', [
+            id,
+          ]);
+        }
+      });
 
   /// The person says a transaction recorded from a message is theirs.
   void confirmFromMessage(String transactionId) => _inTransaction(() {

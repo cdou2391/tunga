@@ -654,7 +654,9 @@ void main() {
       expect(find.byType(Badge), findsOneWidget);
       await tester.tap(find.byTooltip('Notifications'));
       await tester.pumpAndSettle();
-      expect(find.text('Unread'), findsOneWidget);
+      final semantics = tester.ensureSemantics();
+      expect(find.bySemanticsLabel(RegExp('Unread')), findsOneWidget);
+      semantics.dispose();
       await tester.tap(find.text('MoMo'));
       await tester.pumpAndSettle();
       expect(

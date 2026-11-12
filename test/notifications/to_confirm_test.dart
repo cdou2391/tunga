@@ -1,0 +1,135 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/ledger/ledger.dart';
+import 'package:ranga/ledger/ledger_types.dart';
+import 'package:ranga/notifications/service_notice_book.dart';
+import 'package:ranga/notifications/service_notices_screen.dart';
+import 'package:ranga/theme/ranga_theme.dart';
+
+import '../support/test_database.dart';
+
+void main() {
+  late TestDatabase database;
+  late Ledger ledger;
+  late String wallet;
+
+  setUp(() {
+    database = TestDatabase();
+    ledger = Ledger(database.db);
+    wallet = ledger.createAccount(
+      name: 'MoMo',
+      type: TrackedAccountType.mobileWallet,
+      openingBalanceMinor: 1000,
+    );
+  });
+
+  tearDown(() => database.dispose());
+
+  // Made up.
+  String fromText(String name, int amount, String key) =>
+      ledger.recordFromMessage(
+        toAccountId: wallet,
+        feeAccountId: wallet,
+        amountMinor: amount,
+        idempotencyKey: key,
+        counterpartyName: name,
+        needsReview: true,
+      );
+
+  Future<void> pump(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildRangaTheme(),
+        home: ServiceNoticesScreen(
+          notices: ledger.serviceNotices,
+          ledger: ledger,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  test('the ledger lists and counts what waits for the person', () {
+    final first = fromText('Test One', 100, 'message:1');
+    fromText('Test Two', 200, 'message:2');
+    ledger.recordIncome(
+      accountId: wallet,
+      amountMinor: 50,
+      idempotencyKey: 'by-hand',
+    );
+
+    expect(ledger.countNeedingReview(), 2);
+    expect(ledger.activities(needingReviewOnly: true), hasLength(2));
+
+    ledger.rejectFromMessage(first);
+    expect(ledger.countNeedingReview(), 1);
+
+    ledger.confirmAllFromMessages(
+      ledger.activities(needingReviewOnly: true).map((item) => item.id),
+    );
+    expect(ledger.countNeedingReview(), 0);
+  });
+
+  testWidgets('each one can be answered right there', (tester) async {
+    fromText('Test One', 100, 'message:1');
+    fromText('Test Two', 200, 'message:2');
+    await pump(tester);
+
+    expect(find.text('To confirm · 2'), findsOneWidget);
+    expect(find.text('Test One'), findsOneWidget);
+
+    await tester.tap(find.text('It\'s mine').first);
+    await tester.pumpAndSettle();
+    expect(find.text('To confirm · 1'), findsOneWidget);
+
+    await tester.tap(find.text('Not mine'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reverse it'));
+    await tester.pumpAndSettle();
+
+    // With nothing left at all, the screen says so.
+    expect(find.text('No notifications yet'), findsOneWidget);
+    expect(ledger.countNeedingReview(), 0);
+  });
+
+  testWidgets('all of them can be confirmed at once', (tester) async {
+    fromText('Test One', 100, 'message:1');
+    fromText('Test Two', 200, 'message:2');
+    await pump(tester);
+
+    await tester.tap(find.text('Confirm all'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm all').last);
+    await tester.pumpAndSettle();
+
+    expect(ledger.countNeedingReview(), 0);
+    expect(ledger.balanceOf(wallet), 1300);
+  });
+
+  testWidgets('the filter shows one kind at a time', (tester) async {
+    fromText('Test One', 100, 'message:1');
+    ledger.serviceNotices.record(
+      ServiceNoticeMessage(
+        sender: 'MoMo',
+        body: 'Test notice.',
+        receivedAt: DateTime.utc(2026, 11, 12),
+      ),
+    );
+    await pump(tester);
+    expect(find.text('Test One'), findsOneWidget);
+    expect(find.text('Test notice.'), findsOneWidget);
+
+    await tester.tap(find.text('To confirm · 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Test One'), findsOneWidget);
+    expect(find.text('Test notice.'), findsNothing);
+
+    await tester.tap(find.text('MoMo notices').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Test One'), findsNothing);
+    expect(find.text('Test notice.'), findsOneWidget);
+  });
+}

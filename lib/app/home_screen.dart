@@ -200,9 +200,15 @@ class _HomeScreenState extends State<HomeScreen> {
             builder: (context, _) => _HeaderButton(
               icon: Icons.notifications_none,
               tooltip: 'Notifications',
-              unreadCount: widget.ledger.serviceNotices.unreadCount,
+              // Unread notices, and transactions waiting to be confirmed.
+              unreadCount:
+                  widget.ledger.serviceNotices.unreadCount +
+                  widget.ledger.countNeedingReview(),
               onPressed: () => _push(
-                ServiceNoticesScreen(notices: widget.ledger.serviceNotices),
+                ServiceNoticesScreen(
+                  notices: widget.ledger.serviceNotices,
+                  ledger: widget.ledger,
+                ),
               ),
             ),
           ),
@@ -374,7 +380,7 @@ class _HeaderButton extends StatelessWidget {
       icon: unreadCount == 0
           ? Icon(icon, size: 20)
           : Semantics(
-              label: '$unreadCount unread service notices',
+              label: '$unreadCount new',
               child: Badge.count(
                 count: unreadCount,
                 child: Icon(icon, size: 20),
