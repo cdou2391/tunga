@@ -11,8 +11,8 @@ Notification reading stays as the fallback for anyone who doesn't allow SMS acce
 | 0 | Decisions and groundwork | Done |
 | 1 | Read SMS directly (new texts) | Built; phone checks left |
 | 1b | Read more formats | Done |
-| 2 | Import past texts | Built; phone check left |
-| 3 | Check texts against the balance chain | In progress: imports done; live texts left |
+| 2 | Import past texts | Done |
+| 3 | Check texts against the balance chain | Built; phone check left |
 | 4 | Suggest accounts | Not started |
 | 5 | Policy, Play review and release | Not started |
 
@@ -140,7 +140,7 @@ Goal: Ranga records the last 6 months of texts so balances match the latest text
 - [x] Tests: ordering, starting balance, existing accounts, duplicates, running once.
 
 Done when:
-- [ ] On the phone, importing 6 months gives balances that match the latest MoMo and BK texts.
+- [x] On the phone, importing 6 months gives balances that match the latest MoMo and BK texts.
 
 ## Phase 3 — Check texts against the balance chain
 
@@ -149,7 +149,7 @@ Goal: fewer "Is this yours?" prompts, and better protection against faked texts.
 - [x] Each text's balance should equal the previous balance, plus or minus the amount and fee. A text with no balance carries the chain on.
 - [x] During an import, texts that fit the chain aren't flagged for review.
 - [x] Texts that break it, or can't be followed, are flagged as today.
-- [ ] Texts that arrive one at a time: keep each account's last texted balance, so new texts are checked too.
+- [x] Texts that arrive one at a time: keep each account's last texted balance, so new texts are checked too (schema v15 `text_balances`).
 - [x] Tests, including a text in the middle of a real chain whose balance doesn't follow.
 
 ## Phase 4 — Suggest accounts
@@ -196,6 +196,7 @@ Run these on the phone with the debug build, beside the release:
 - [ ] Text received while Ranga is closed, recorded on open.
 - [ ] Text received while Ranga is open, shown straight away.
 - [ ] Phone restarted with an unrecorded text waiting.
-- [ ] Import 6 months; balances match the latest texts.
+- [x] Import 6 months; balances match the latest texts.
+- [ ] A new MoMo or BK text after the import isn't left to confirm.
 - [ ] Suggested accounts: MoMo, and each BK account.
 - [ ] Second SIM.

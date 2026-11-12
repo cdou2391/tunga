@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../notifications/service_notice_book.dart';
-import 'message_capture.dart';
+import 'balance_chain.dart';
 import 'payment_orchestrator.dart';
 import 'provider_messages.dart';
 import 'rails/mtn_messages.dart';
@@ -39,7 +39,7 @@ class SmsHistoryImport {
     List<SmsText> texts, {
     void Function(int done, int total)? onProgress,
   }) async {
-    final capture = MessageCapture(ledger);
+    final chain = BalanceChain(ledger);
     final notes = texts.where((text) => text.isNotice).toList();
     // Each part of each transaction text, in the order the money moved: when
     // the text says, as texts can arrive out of order; otherwise when it came.
@@ -56,12 +56,10 @@ class SmsHistoryImport {
     });
 
     // Where each account starts, and its balance then.
-    final balances = <String, int>{};
-    final latest = <String, int>{};
     final starts = <String, MoneyMovement>{};
     for (final part in parts) {
       final movement = part.movement;
-      final account = _accountOf(capture, movement);
+      final account = chain.accountOf(movement);
       if (account == null || movement!.balanceMinor == null) continue;
       if (movement.isDayOnly) continue;
       starts.putIfAbsent(account.id, () => movement);
@@ -74,7 +72,7 @@ class SmsHistoryImport {
         from: first.occurredAt.subtract(const Duration(seconds: 1)),
         balanceMinor: before,
       );
-      balances[id] = before;
+      chain.start(id, before);
     }
 
     for (final note in notes) {
@@ -113,8 +111,7 @@ class SmsHistoryImport {
           case MessageResult.needsPerson || MessageResult.notRecognized:
             notRead++;
         }
-        _followChain(capture, part.movement, balances, latest);
-        _followBalance(capture, part.movement, gaps);
+        _followBalance(chain, part.movement, gaps);
         if (i % 25 == 0) {
           onProgress?.call(i, parts.length);
           // Lets the screen draw between batches.
@@ -138,23 +135,6 @@ class SmsHistoryImport {
     return summary;
   }
 
-  /// The account a movement is about, when it's an asset in the movement's own
-  /// currency, the only case where its balance can be followed.
-  TrackedAccount? _accountOf(MessageCapture capture, MoneyMovement? movement) {
-    if (movement == null) return null;
-    final account = capture.accountFor(movement);
-    if (account == null ||
-        account.type.isLiability ||
-        account.currency != movement.currency) {
-      return null;
-    }
-    if (movement.balanceCurrency != null &&
-        movement.balanceCurrency != account.currency) {
-      return null;
-    }
-    return account;
-  }
-
   /// The balance just before [movement], from the balance it says it left.
   int _before(MoneyMovement movement) => movement.isOutgoing
       ? movement.balanceMinor! + movement.amount + movement.fee
@@ -164,11 +144,11 @@ class SmsHistoryImport {
   /// text. Once the next text with a balance agrees, so it isn't just one text
   /// out of order, the difference is recorded where it first showed.
   void _followBalance(
-    MessageCapture capture,
+    BalanceChain chain,
     MoneyMovement? movement,
     Map<String, _Gap> gaps,
   ) {
-    final account = _accountOf(capture, movement);
+    final account = chain.accountOf(movement);
     final stated = movement?.balanceMinor;
     if (account == null || stated == null || movement!.isDayOnly) return;
     final offset = ledger.balanceOf(account.id) - stated;
@@ -191,43 +171,6 @@ class SmsHistoryImport {
       occurredAt: at,
       idempotencyKey: 'text-balance:$accountId:${at.toUtc().toIso8601String()}',
     );
-  }
-
-  /// When a text's balance is the one before it, moved by its amount and fee,
-  /// it's taken as the provider's, so it isn't left asking for review.
-  void _followChain(
-    MessageCapture capture,
-    MoneyMovement? movement,
-    Map<String, int> balances,
-    Map<String, int> latest,
-  ) {
-    final account = _accountOf(capture, movement);
-    if (account == null) return;
-    final trusted = balances[account.id];
-    final seen = latest[account.id];
-    final change = movement!.isOutgoing
-        ? -movement.amount - movement.fee
-        : movement.amount - movement.fee;
-    final balance = movement.balanceMinor;
-    if (balance == null) {
-      // No balance to check, but the chain carries on through it.
-      if (trusted != null) balances[account.id] = trusted + change;
-      if (seen != null) latest[account.id] = seen + change;
-      return;
-    }
-    latest[account.id] = balance;
-    // It follows on from the last balance that did, or from the last one
-    // given, when that was real but money had moved without a text.
-    final follows =
-        (trusted != null && trusted + change == balance) ||
-        (seen != null && seen + change == balance);
-    if (!follows) return;
-    balances[account.id] = balance;
-    final id = ledger.transactionIdForKey('message:${movement.reference}');
-    if (id != null && ledger.activityItem(id).needsReview) {
-      ledger.confirmFromMessage(id);
-    }
-    balances[account.id] = balance;
   }
 }
 

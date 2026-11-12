@@ -1599,6 +1599,31 @@ class Ledger {
         : DateTime.parse(rows.first['history_from'] as String);
   }
 
+  /// [accountId]'s balance as its texts last gave it: the last that followed
+  /// on from the one before, and the last given at all.
+  ({int? trustedMinor, int? latestMinor})? textBalance(String accountId) {
+    final rows = _db.select(
+      'SELECT trusted_minor, latest_minor FROM text_balances '
+      'WHERE account_id = ?',
+      [accountId],
+    );
+    if (rows.isEmpty) return null;
+    return (
+      trustedMinor: rows.first['trusted_minor'] as int?,
+      latestMinor: rows.first['latest_minor'] as int?,
+    );
+  }
+
+  void saveTextBalance(
+    String accountId, {
+    required int? trustedMinor,
+    required int? latestMinor,
+  }) => _db.execute(
+    'INSERT OR REPLACE INTO text_balances '
+    '(account_id, trusted_minor, latest_minor) VALUES (?, ?, ?)',
+    [accountId, trustedMinor, latestMinor],
+  );
+
   /// The transaction recorded under [idempotencyKey], if there is one.
   String? transactionIdForKey(String idempotencyKey) =>
       _existing(idempotencyKey);

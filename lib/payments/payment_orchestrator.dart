@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import 'balance_chain.dart';
 import 'message_capture.dart';
 import 'payment_rail.dart';
 import 'payment_status.dart';
@@ -473,6 +474,16 @@ class PaymentOrchestrator {
   /// person decides. If it's none, it updates the account it's about, in case
   /// the money moved outside Ranga.
   MessageResult receiveMessage(String message) {
+    final result = _receive(message);
+    // The same text seen twice, as a notification and an SMS, moves the
+    // provider's balance once.
+    if (result != MessageResult.duplicate) {
+      BalanceChain(_ledger).follow(readMoneyMovement(message));
+    }
+    return result;
+  }
+
+  MessageResult _receive(String message) {
     var result = MessageResult.notRecognized;
     for (final rail in _rails.rails) {
       final facts = rail.readMessage(message);

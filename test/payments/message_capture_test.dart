@@ -760,6 +760,60 @@ void main() {
     });
   });
 
+  group('texts that arrive one at a time', () {
+    bool flagged(String reference) => ledger
+        .activityItem(ledger.transactionIdForKey('message:$reference')!)
+        .needsReview;
+
+    test('a text whose balance follows the one before is confirmed', () {
+      addWallet();
+      payments.receiveMessage(incomingBatch[0]);
+      payments.receiveMessage(incomingBatch[1]);
+
+      // Nothing to check the first against; the second follows on from it.
+      expect(flagged('30000000011'), isTrue);
+      expect(flagged('30000000012'), isFalse);
+    });
+
+    test('a text whose balance doesn\'t follow stays to confirm', () {
+      addWallet();
+      payments.receiveMessage(incomingBatch[0]);
+      payments.receiveMessage(
+        'You have received 900000 RWF from TEST SENDER (*********111) at '
+        '2026-11-09 16:01:50. Balance:999999 RWF. FT Id: 30000000099',
+      );
+      payments.receiveMessage(incomingBatch[1]);
+
+      expect(flagged('30000000099'), isTrue);
+      // The real one still follows on from the last real balance.
+      expect(flagged('30000000012'), isFalse);
+    });
+
+    test('the same text seen twice moves the chain once', () {
+      addWallet();
+      payments.receiveMessage(incomingBatch[0]);
+      payments.receiveMessage(incomingBatch[0]);
+      payments.receiveMessage(incomingBatch[1]);
+
+      expect(flagged('30000000012'), isFalse);
+    });
+
+    test('the chain is kept between launches', () {
+      final wallet = addWallet();
+      payments.receiveMessage(incomingBatch[0]);
+      expect(ledger.textBalance(wallet)?.latestMinor, 194400);
+
+      final reopened = PaymentOrchestrator(
+        database.db,
+        Ledger(database.db, now: () => now),
+        RailRegistry([UssdRail(_Dialer())]),
+        now: () => now,
+      );
+      reopened.receiveMessage(incomingBatch[1]);
+      expect(flagged('30000000012'), isFalse);
+    });
+  });
+
   group('which sender confirmed it', () {
     test('each transaction names the sender ID of its message', () {
       addWallet();
