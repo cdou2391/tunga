@@ -26,6 +26,7 @@ Statuses: Not started, In progress, Done, Blocked. Tick tasks as they land; note
 | Accounts are only ever suggested; the person confirms each one. | A faked text mustn't be able to add an account. | Agreed |
 | Nothing from SMS leaves the phone. | Play's money management rules, and the privacy policy. | Agreed |
 | History import reads the last 6 months of texts. | Enough to rebuild recent balances and spending without a long first import. | Agreed |
+| For cards, read `BKCardalert` only, never `BK Cards`. | Your call. | Agreed |
 | Real texts are only read on the phone, never copied into the project. Tests use made-up texts in the providers' formats. | Privacy. | Agreed |
 
 ## Phase 0 — Decisions and groundwork
@@ -130,7 +131,7 @@ Goal: after the import, Ranga offers the accounts it found, and the person confi
 
 ## Open items
 
-- BK card alerts (`BKCardalert`, `BK Cards`) are frequent. Reading them could track card spending and suggest card accounts. Needs their formats checked, then a decision.
+- BK card alerts: read `BKCardalert` only, never `BK Cards` (decided 12 Nov 2026). Reading it could track card spending and suggest card accounts. Needs its formats checked, then planning as a phase.
 - `MTNMoney`, `MobileMoney` and `BankToMoMo` send a few texts. Check whether any are transactions Ranga should read.
 
 ## Risks
