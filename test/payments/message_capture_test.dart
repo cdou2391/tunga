@@ -758,6 +758,133 @@ void main() {
     });
   });
 
+  group('the bank\'s mobile banking messages', () {
+    // Made up, in the formats of BKeBANK's texts.
+    String sent({
+      String kind = 'TRANSFER - MTN mobile money',
+      String to = '250788123456',
+      String amount = '30,000',
+      String charge = 'RWF 200',
+      String ref = 'FTCM00000TEST1',
+      String date = '11/7/26, 4:26 PM',
+    }) =>
+        '$kind Credited account: $to  Debited account: 100000005678  '
+        'Amount: RWF $amount Transaction Charge: $charge Event #: $ref  '
+        'Status: COMPLETED Date: $date  Channel:MOBILE Available Balance: '
+        'RWF 99,000 For enquiry call BK: 250700000000 / 4455';
+
+    String billPaid() =>
+        'Bill payment - Credit card payment Credited A/C: 400000xxxxxx1234 '
+        'Debited A/C: 100000005678 Amount: RWF 25000.0 Transaction Charge:  '
+        'Event #: FTCM00000TEST2 Status: COMPLETED Date: 11/8/26, 12:43 PM '
+        'Channel:MOBILE Available Balance:  For enquiry call BK: '
+        '250700000000 / 4455';
+
+    String notification({
+      String change = 'Debited',
+      String ref = 'FTCM00000TEST3',
+      String amount = '20,000.00',
+    }) =>
+        'Bank of Kigali Alert Notification - Account $change A/c No.: '
+        '********5678 Txn Des: Test transfer Txn Amt: RWF${amount}DR Txn '
+        'Date: 9 NOV 2026 Tx Ref:$ref A/c Balance: RWF8,038.00 For enquiry '
+        'call BK:  250700000000';
+
+    test('reads money sent to a MoMo wallet', () {
+      final movement = readMoneyMovement(sent())!;
+
+      expect(movement.isOutgoing, isTrue);
+      expect(movement.isFromBank, isTrue);
+      expect(movement.amount, 30000);
+      expect(movement.fee, 200);
+      expect(movement.reference, 'FTCM00000TEST1');
+      expect(movement.ownNumber, '100000005678');
+      expect(movement.counterpartyNumber, '250788123456');
+      expect(movement.occurredAt.toUtc(), DateTime.utc(2026, 11, 7, 14, 26));
+    });
+
+    test('reads a transfer to another account, and midnight', () {
+      final movement = readMoneyMovement(
+        sent(
+          kind: 'TRANSFER - Bank of Kigali',
+          to: '100000009999',
+          charge: 'RWF 0',
+          date: '11/7/26, 12:05 AM',
+        ),
+      )!;
+
+      expect(movement.counterpartyNumber, '100000009999');
+      expect(movement.fee, 0);
+      expect(movement.occurredAt.toUtc(), DateTime.utc(2026, 11, 6, 22, 5));
+    });
+
+    test('reads a bill paid, with what it was for', () {
+      final movement = readMoneyMovement(billPaid())!;
+
+      expect(movement.amount, 25000);
+      expect(movement.fee, 0);
+      expect(movement.description, 'Credit card payment');
+      expect(movement.counterpartyNumber, '400000xxxxxx1234');
+      expect(movement.occurredAt.toUtc(), DateTime.utc(2026, 11, 8, 10, 43));
+    });
+
+    test('reads an alert notification, at noon on its day', () {
+      final debited = readMoneyMovement(notification())!;
+      expect(debited.isOutgoing, isTrue);
+      expect(debited.amount, 20000);
+      expect(debited.ownNumber, '5678');
+      expect(debited.reference, 'FTCM00000TEST3');
+      expect(debited.description, 'Test transfer');
+      expect(debited.occurredAt.toUtc(), DateTime.utc(2026, 11, 9, 10));
+
+      final credited = readMoneyMovement(notification(change: 'Credited'))!;
+      expect(credited.isOutgoing, isFalse);
+    });
+
+    test('money sent to the person\'s own MoMo is a transfer', () {
+      final bank = addBank();
+      final wallet = addWallet(digits: '3456');
+
+      expect(payments.receiveMessage(sent()), MessageResult.recorded);
+
+      expect(ledger.balanceOf(bank), 200000 - 30000 - 200);
+      expect(ledger.balanceOf(wallet), 50000 + 30000);
+    });
+
+    test('paying the person\'s own card is a transfer to it', () {
+      final bank = addBank();
+      final card = ledger.createAccount(
+        name: 'Card',
+        type: TrackedAccountType.creditCard,
+        institution: 'Bank of Kigali',
+        maskedIdentifier: '1234',
+        // What's owed on the card.
+        openingBalanceMinor: 40000,
+      );
+
+      expect(payments.receiveMessage(billPaid()), MessageResult.recorded);
+
+      expect(ledger.balanceOf(bank), 200000 - 25000);
+      expect(ledger.balanceOf(card), 40000 - 25000);
+    });
+
+    test('a transfer and its alert with the same reference count once', () {
+      final bank = addBank();
+      payments.receiveMessage(
+        sent(
+          kind: 'TRANSFER - Bank of Kigali',
+          to: '100000009999',
+          amount: '20,000',
+          charge: 'RWF 0',
+          ref: 'FTCM00000TEST3',
+        ),
+      );
+
+      expect(payments.receiveMessage(notification()), MessageResult.duplicate);
+      expect(ledger.balanceOf(bank), 200000 - 20000);
+    });
+  });
+
   group('the bank\'s account alerts', () {
     // Made up, in the format of BK BANK's alerts.
     String alert({

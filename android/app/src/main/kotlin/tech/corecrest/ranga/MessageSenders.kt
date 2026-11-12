@@ -5,7 +5,14 @@ internal object MessageSenders {
     val ids = listOf("M-Money", "BKeBANK", "BK BANK", "MoMo")
     val transactionPrefixes = mapOf(
         "M-Money" to listOf("*162*", "*164*", "*165*", "TransactionId:", "TxId:", "You have received"),
-        "BKeBANK" to listOf("TRANSFER - EKASH"),
+        "BKeBANK" to listOf(
+            "TRANSFER - EKASH",
+            "TRANSFER - Bank of Kigali",
+            "TRANSFER - MTN mobile money",
+            "Bill payment - ",
+            "Bank of Kigali Alert Notification",
+            "Alert Notification - Account",
+        ),
         "BK BANK" to listOf("Dear "),
     )
 

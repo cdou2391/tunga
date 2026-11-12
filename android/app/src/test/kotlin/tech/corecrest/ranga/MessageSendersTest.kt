@@ -62,4 +62,14 @@ class MessageSendersTest {
         assertFalse(MessageSenders.isRead(ProviderText("BKeBANK", "Your OTP is 1234", 1)))
         assertFalse(MessageSenders.isRead(ProviderText("MoMo", "   ", 1)))
     }
+    @Test fun theBanksMobileBankingTextsAreRead() {
+        listOf(
+            "TRANSFER - Bank of Kigali Credited account: 1",
+            "TRANSFER - MTN mobile money Credited account: 1",
+            "Bill payment - Cash Power Credited A/C: 1",
+            "Bank of Kigali Alert Notification - Account Debited A/c No.: 1",
+            " Alert Notification - Account Credited A/c No.: 1",
+        ).forEach { body -> assertTrue(body, MessageSenders.isTransaction("BKeBANK", body)) }
+        assertFalse(MessageSenders.isTransaction("BKeBANK", "123456 This is your one-time passcode"))
+    }
 }

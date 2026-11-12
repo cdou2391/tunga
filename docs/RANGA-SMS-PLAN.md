@@ -10,7 +10,7 @@ Notification reading stays as the fallback for anyone who doesn't allow SMS acce
 |---|---|---|
 | 0 | Decisions and groundwork | Done |
 | 1 | Read SMS directly (new texts) | Built; phone checks left |
-| 1b | Read more formats | Not started; needs samples |
+| 1b | Read more formats | In progress: BKeBANK done; MoMo and BK BANK variants need the phone |
 | 2 | Import past texts | Not started |
 | 3 | Check texts against the balance chain | Not started |
 | 4 | Suggest accounts | Not started |
@@ -107,14 +107,14 @@ Done when:
 
 Goal: the formats above that are transactions are read, before history import depends on them. Each needs one sample from the person, with made-up values, as with BK BANK.
 
-- [ ] `M-Money` "TransactionId: … Your payment of …".
+- [ ] `M-Money` "TransactionId: … Your payment of …". The sample given is already read, so the unread ones are another variant; find which on the phone.
 - [ ] `M-Money` "*164*TxId:…*S*Your payment of …".
-- [ ] `M-Money` "You have received … RWF" variant.
-- [ ] `BKeBANK` "TRANSFER - MTN mobile money" (bank to MoMo).
-- [ ] `BKeBANK` "TRANSFER - Bank of Kigali" (bank to bank).
-- [ ] `BKeBANK` "Bank of Kigali Alert Notification" and "Alert Notification - Account Credited".
-- [ ] `BKeBANK` "Bill payment - …" (credit card, Cash Power).
-- [ ] `BK BANK` alerts with other wording.
+- [ ] `M-Money` "You have received … RWF" variant. The usual one is read; find the other on the phone.
+- [x] `BKeBANK` "TRANSFER - MTN mobile money" (bank to MoMo). A transfer when the wallet is the person's own.
+- [x] `BKeBANK` "TRANSFER - Bank of Kigali" (bank to bank). A transfer when the other account is the person's own.
+- [x] `BKeBANK` "Bank of Kigali Alert Notification" and "Alert Notification - Account Credited". They give the day only, so they're placed at noon; the reference matches the transfer text, so the two count once.
+- [x] `BKeBANK` "Bill payment - …" (credit card, Cash Power), with what it was for. Paying the person's own card is a transfer to it.
+- [ ] `BK BANK` alerts with other wording. The sample given is the one already read; find the others on the phone.
 - [ ] Decide on the loan texts (`M-Money`, `BKeBANK`): read as transactions, or leave out.
 - [ ] Re-run the count; aim for every transaction text read.
 

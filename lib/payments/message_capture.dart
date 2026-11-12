@@ -108,7 +108,11 @@ class MessageCapture {
     final number = movement.counterpartyNumber;
     if (number == null) return null;
     final account = movement.isFromBank
-        ? _byNumber(accounts, number, _walletProvider)
+        ? _byNumber(
+            accounts,
+            number,
+            _isPhoneNumber(number) ? _walletProvider : _bank,
+          )
         : _byNumber(accounts, number, movement.counterpartyBank);
     return account?.id == own.id ? null : account;
   }
@@ -133,6 +137,10 @@ class MessageCapture {
       }),
     );
   }
+
+  /// A Rwandan mobile number, the kind a wallet has.
+  bool _isPhoneNumber(String digits) =>
+      RegExp(r'^(?:250|0)?7\d{8}$').hasMatch(digits);
 
   TrackedAccount? _single(Iterable<TrackedAccount> accounts) =>
       accounts.length == 1 ? accounts.single : null;
