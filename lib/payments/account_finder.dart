@@ -4,7 +4,8 @@ import 'message_capture.dart';
 import 'provider_messages.dart';
 import 'rails/mtn_messages.dart';
 
-/// An account the person's texts are about that Ranga doesn't track yet.
+/// An account the person's texts are about that Ranga doesn't track yet, or
+/// the number of a MoMo wallet it tracks without one.
 class FoundAccount {
   const FoundAccount({
     required this.key,
@@ -16,6 +17,8 @@ class FoundAccount {
     this.digits,
     this.balanceMinor,
     this.asOf,
+    this.existingAccountId,
+    this.existingName,
   });
 
   /// Which account it is, such as `momo` or `bk:6359`, to remember it by.
@@ -24,7 +27,8 @@ class FoundAccount {
   final TrackedAccountType type;
   final String currency;
 
-  /// The account number's last four digits, for a bank account.
+  /// The account number's last four digits: a bank account's, or a MoMo
+  /// wallet's phone number's, worked out from its transfers with BK.
   final String? digits;
 
   /// The balance the latest text gave, and when.
@@ -38,23 +42,47 @@ class FoundAccount {
   /// faked text wouldn't.
   final bool isTrusted;
 
-  String get suggestedName => digits == null ? 'MoMo' : 'BK $digits';
+  /// For a wallet Ranga already tracks, only its number is new.
+  final String? existingAccountId;
+  final String? existingName;
+
+  bool get isWallet => provider == _momo;
+  bool get isNumberOnly => existingAccountId != null;
+
+  String get suggestedName =>
+      existingName ?? (isWallet ? 'MoMo' : 'BK $digits');
 
   /// Adds it to [ledger] as [name], at its latest balance. Importing its texts
-  /// then moves its start back to the oldest.
-  String addTo(Ledger ledger, String name) => ledger.createAccount(
-    name: name,
-    type: type,
-    currency: currency,
-    openingBalanceMinor: balanceMinor ?? 0,
-    institution: provider,
-    fundingProvider: digits == null ? provider : null,
-    maskedIdentifier: digits,
-  );
+  /// then moves its start back to the oldest. For a wallet already tracked,
+  /// saves its number instead.
+  void addTo(Ledger ledger, String name) {
+    if (existingAccountId case final id?) {
+      final account = ledger.account(id);
+      ledger.updateAccount(
+        accountId: id,
+        name: account.name,
+        institution: account.institution,
+        maskedIdentifier: digits,
+      );
+      return;
+    }
+    ledger.createAccount(
+      name: name,
+      type: type,
+      currency: currency,
+      openingBalanceMinor: balanceMinor ?? 0,
+      institution: provider,
+      fundingProvider: isWallet ? provider : null,
+      maskedIdentifier: digits,
+    );
+  }
 }
 
 const String _momo = 'MTN MoMo';
 const String _bk = 'Bank of Kigali';
+
+/// How far apart the bank's and MTN's texts about one transfer can be.
+const Duration _sameTransfer = Duration(minutes: 5);
 
 /// The accounts [texts] are about that [ledger] doesn't track, MoMo first,
 /// leaving out those in [skipped].
@@ -65,9 +93,11 @@ List<FoundAccount> accountsInTexts(
 }) {
   final capture = MessageCapture(ledger);
   final accounts = ledger.accounts(includeArchived: true);
-  final hasWallet = accounts.any(
-    (a) => a.fundingProvider == _momo || a.institution == _momo,
-  );
+  final wallets = [
+    for (final account in accounts)
+      if (account.fundingProvider == _momo || account.institution == _momo)
+        account,
+  ];
 
   // Each movement, in the order the money moved.
   final movements = <(MoneyMovement, DateTime)>[
@@ -86,16 +116,42 @@ List<FoundAccount> accountsInTexts(
     return byTime != 0 ? byTime : order[x]!.compareTo(order[y]!);
   });
 
+  final number = _walletNumber(movements);
   final groups = <String, _Group>{};
   for (final (movement, at) in movements) {
     final key = _keyOf(movement);
     if (key == null || skipped.contains(key)) continue;
-    if (key == 'momo' ? hasWallet : capture.accountFor(movement) != null) {
+    if (key == 'momo'
+        ? wallets.isNotEmpty
+        : capture.accountFor(movement) != null) {
       continue;
     }
-    groups.putIfAbsent(key, () => _Group(key, movement)).add(movement, at);
+    groups
+        .putIfAbsent(
+          key,
+          () => _Group(key, movement, key == 'momo' ? number?.digits : null),
+        )
+        .add(movement, at);
   }
+  // A wallet tracked without its number, when the texts give it.
+  final numberless =
+      wallets.length == 1 && wallets.single.maskedIdentifier == null
+      ? wallets.single
+      : null;
+  final numberKey = 'momo-number:${numberless?.id}';
   return [
+    if (numberless != null && number != null && !skipped.contains(numberKey))
+      FoundAccount(
+        key: numberKey,
+        provider: _momo,
+        type: numberless.type,
+        currency: numberless.currency,
+        texts: number.pairs * 2,
+        isTrusted: number.pairs >= 2,
+        digits: number.digits,
+        existingAccountId: numberless.id,
+        existingName: numberless.name,
+      ),
     for (final group
         in groups.values.toList()..sort((x, y) => x.order.compareTo(y.order)))
       group.found,
@@ -110,16 +166,52 @@ String? _keyOf(MoneyMovement movement) {
   return number.length < 4 ? null : 'bk:${number.substring(number.length - 4)}';
 }
 
+/// The person's MoMo number, from their transfers between BK and MoMo.
+///
+/// BK's transfer text gives the wallet's phone number; MTN's, about the same
+/// transfer, gives none. When MTN texts the same amount, the other way, within
+/// minutes of BK's, the money went to or came from the person's own wallet, so
+/// that number is theirs. The number most transfers agree on wins.
+({String digits, int pairs})? _walletNumber(
+  List<(MoneyMovement, DateTime)> movements,
+) {
+  final mtn = [
+    for (final entry in movements)
+      if (!entry.$1.isFromBank) entry,
+  ];
+  final counts = <String, int>{};
+  for (final (bank, at) in movements) {
+    if (bank.source != 'bank transfer') continue;
+    final phone = (bank.counterpartyNumber ?? '').replaceAll(RegExp(r'\D'), '');
+    if (!RegExp(r'^(?:250|0)?7\d{8}$').hasMatch(phone)) continue;
+    final paired = mtn.any(
+      (entry) =>
+          entry.$1.amount == bank.amount &&
+          entry.$1.isOutgoing != bank.isOutgoing &&
+          entry.$2.difference(at).abs() <= _sameTransfer,
+    );
+    if (!paired) continue;
+    final digits = phone.substring(phone.length - 4);
+    counts[digits] = (counts[digits] ?? 0) + 1;
+  }
+  if (counts.isEmpty) return null;
+  final ranked = counts.entries.toList()
+    ..sort((x, y) => y.value.compareTo(x.value));
+  // Two numbers just as likely: neither is offered.
+  if (ranked.length > 1 && ranked[0].value == ranked[1].value) return null;
+  return (digits: ranked.first.key, pairs: ranked.first.value);
+}
+
 class _Group {
-  _Group(this.key, MoneyMovement first)
+  _Group(this.key, MoneyMovement first, String? walletDigits)
     : currency = first.currency,
-      digits = key == 'momo' ? null : key.substring(3);
+      digits = key == 'momo' ? walletDigits : key.substring(3);
 
   final String key;
   final String? digits;
 
   /// MoMo first, then each bank account by its digits.
-  String get order => digits == null ? '' : key;
+  String get order => key == 'momo' ? '' : key;
   String currency;
   int texts = 0;
   int follows = 0;
@@ -151,8 +243,8 @@ class _Group {
   /// Two texts that each follow on from the one before.
   FoundAccount get found => FoundAccount(
     key: key,
-    provider: digits == null ? _momo : _bk,
-    type: digits == null
+    provider: key == 'momo' ? _momo : _bk,
+    type: key == 'momo'
         ? TrackedAccountType.mobileWallet
         : TrackedAccountType.bank,
     currency: currency,

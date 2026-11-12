@@ -83,6 +83,49 @@ final _bkChain = [
   ),
 ];
 
+// A transfer between BK and MoMo, as both texts about it.
+List<SmsText> _bkToMoMo({
+  String phone = '0788123783',
+  bool momoTexts = true,
+}) => [
+  SmsText(
+    sender: 'BKeBANK',
+    body:
+        'TRANSFER - EKASH Beneficiary: Test PERSON Credited account: $phone '
+        'Debited account: 100000005678 Amount:RWF 4000.00 Transaction '
+        'Charge:RWF 20 Event #:FT000000031 Status: COMPLETED Date: '
+        '2026-10-08 12:00:00.100 Channel:MOBILE Available Balance:RWF 9,980 '
+        'For enquiry call BK:0000/0000',
+    receivedAt: DateTime.parse('2026-10-08T12:00:01+02:00'),
+  ),
+  if (momoTexts)
+    _momo(
+      'You have received 4000 RWF from TEST PERSON (*********915) at '
+          '2026-10-08 12:00:03. Message from sender: '
+          'Sender:TEST PERSON,AcctId:100000005678,FSPId:040,FSP:Bank of '
+          'Kigali. Balance:40190 RWF. FT Id: 31750000031.',
+      '2026-10-08T12:00:03+02:00',
+    ),
+];
+
+List<SmsText> _moMoToBk() => [
+  SmsText(
+    sender: 'BKeBANK',
+    body:
+        'TRANSFER - EKASH Sender Test PERSON Beneficiary: TEST PERSON '
+        'Credited account: 100000005678 Debited account: 250788123783 '
+        'Amount: 1000.00 Event #: FT000000032Status: COMPLETED '
+        'Date: 2026-10-09T09:00:00+02:00',
+    receivedAt: DateTime.parse('2026-10-09T09:00:01+02:00'),
+  ),
+  _momo(
+    'TransactionId: 40000000032 Your payment of 1000 RWF to TEST PERSON at '
+        'BANK OF KIGALI with token and ET Id:  SUCCESSFUL at '
+        '2026-10-09T09:00:00.066+02:00.Fee:20 RWF. Balance 39170 RWF.',
+    '2026-10-09T09:00:00+02:00',
+  ),
+];
+
 void main() {
   late TestDatabase database;
   late Ledger ledger;
@@ -179,6 +222,59 @@ void main() {
     );
 
     expect(found.single.key, 'bk:5678');
+  });
+
+  group('the MoMo number', () {
+    test('comes from a transfer both BK and MTN texted', () {
+      final found = accountsInTexts([..._momoChain, ..._bkToMoMo()], ledger);
+
+      expect(found.first.isWallet, isTrue);
+      expect(found.first.digits, '3783');
+    });
+
+    test('either way round', () {
+      final found = accountsInTexts([..._momoChain, ..._moMoToBk()], ledger);
+
+      expect(found.first.digits, '3783');
+    });
+
+    test('isn\'t taken from a transfer to someone else', () {
+      final found = accountsInTexts([
+        ..._momoChain,
+        ..._bkToMoMo(phone: '0788555111', momoTexts: false),
+      ], ledger);
+
+      expect(found.first.digits, isNull);
+    });
+
+    test('is offered for a wallet tracked without one', () {
+      final wallet = ledger.createAccount(
+        name: 'My wallet',
+        type: TrackedAccountType.mobileWallet,
+        institution: 'MTN MoMo',
+        fundingProvider: 'MTN MoMo',
+        openingBalanceMinor: 0,
+      );
+
+      final found = accountsInTexts(
+        [..._bkToMoMo(), ..._moMoToBk()],
+        ledger,
+        skipped: {'bk:5678'},
+      );
+      final number = found.single;
+      expect(number.isNumberOnly, isTrue);
+      expect(number.suggestedName, 'My wallet');
+      expect(number.isTrusted, isTrue);
+
+      number.addTo(ledger, number.suggestedName);
+      expect(ledger.account(wallet).maskedIdentifier, '3783');
+      expect(ledger.accounts(), hasLength(1));
+      // Saved, it isn't offered again.
+      expect(
+        accountsInTexts(_bkToMoMo(), ledger, skipped: {'bk:5678'}),
+        isEmpty,
+      );
+    });
   });
 
   group('adding them', () {

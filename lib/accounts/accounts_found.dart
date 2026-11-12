@@ -106,40 +106,57 @@ class _FoundRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
-                  controller: choices.nameOf(account),
-                  style: RangaText.body.copyWith(fontSize: 17),
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 4),
-                    filled: false,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: UnderlineInputBorder(
-                      borderSide: BorderSide(color: RangaColors.primary),
+                if (account.isNumberOnly)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text(
+                      account.suggestedName,
+                      style: RangaText.body.copyWith(fontSize: 17),
                     ),
-                    hintText: account.suggestedName,
-                    suffixIcon: Icon(
-                      Icons.edit_outlined,
-                      size: 16,
-                      color: RangaColors.softText,
-                    ),
-                    suffixIconConstraints: const BoxConstraints(
-                      minWidth: 24,
-                      minHeight: 24,
+                  )
+                else
+                  TextField(
+                    controller: choices.nameOf(account),
+                    style: RangaText.body.copyWith(fontSize: 17),
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: UnderlineInputBorder(
+                        borderSide: BorderSide(color: RangaColors.primary),
+                      ),
+                      hintText: account.suggestedName,
+                      suffixIcon: Icon(
+                        Icons.edit_outlined,
+                        size: 16,
+                        color: RangaColors.softText,
+                      ),
+                      suffixIconConstraints: const BoxConstraints(
+                        minWidth: 24,
+                        minHeight: 24,
+                      ),
                     ),
                   ),
-                ),
                 const SizedBox(height: 2),
                 Text.rich(
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: balance == null || asOf == null
-                            ? 'No balance in texts'
-                            : '${formatMoney(balance, account.currency)} · '
+                        text: account.isNumberOnly
+                            ? 'Number •• ${account.digits}'
+                            : [
+                                if (account.isWallet && account.digits != null)
+                                  '•• ${account.digits}',
+                                if (balance == null || asOf == null)
+                                  'No balance in texts'
+                                else ...[
+                                  formatMoney(balance, account.currency),
                                   'as of ${dates.formatShortMonthDay(asOf.toLocal())}',
+                                ],
+                              ].join(' · '),
                       ),
                       if (!account.isTrusted)
                         TextSpan(
@@ -156,7 +173,9 @@ class _FoundRow extends StatelessWidget {
           const SizedBox(width: 8),
           Checkbox(
             value: choices.isTicked(account),
-            semanticLabel: 'Add ${account.suggestedName}',
+            semanticLabel: account.isNumberOnly
+                ? 'Save the number of ${account.suggestedName}'
+                : 'Add ${account.suggestedName}',
             onChanged: (isTicked) =>
                 choices.setTicked(account, isTicked ?? false),
           ),
@@ -232,15 +251,14 @@ class _AccountsFoundScreenState extends State<AccountsFoundScreen> {
               child: ListenableBuilder(
                 listenable: _choices,
                 builder: (context, _) {
-                  final count = _choices.chosen.length;
                   return FilledButton(
-                    onPressed: count == 0 ? null : _add,
+                    onPressed: _choices.chosen.isEmpty ? null : _add,
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(
                         RangaSpacing.buttonHeight,
                       ),
                     ),
-                    child: Text(addLabel(count)),
+                    child: Text(addLabel(_choices)),
                   );
                 },
               ),
@@ -252,11 +270,17 @@ class _AccountsFoundScreenState extends State<AccountsFoundScreen> {
   }
 }
 
-String addLabel(int count) => switch (count) {
-  0 => 'Add',
-  1 => 'Add 1 account',
-  _ => 'Add $count accounts',
-};
+/// What adding the ticked ones does: new accounts, or only a wallet's number.
+String addLabel(FoundAccountChoices choices) {
+  final chosen = choices.chosen.keys;
+  final accounts = chosen.where((found) => !found.isNumberOnly).length;
+  return switch (accounts) {
+    0 when chosen.isNotEmpty => 'Save number',
+    0 => 'Add',
+    1 => 'Add 1 account',
+    _ => 'Add $accounts accounts',
+  };
+}
 
 /// On Accounts, when texts are about accounts Ranga doesn't track: how many,
 /// and a way to review them.
@@ -272,7 +296,7 @@ class AccountsFoundBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final count = found.length;
+    final count = found.where((account) => !account.isNumberOnly).length;
     return Material(
       color: RangaColors.raised,
       shape: RoundedRectangleBorder(
@@ -289,12 +313,11 @@ class AccountsFoundBanner extends StatelessWidget {
               Icon(Icons.sms_outlined, size: 20, color: RangaColors.primary),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  count == 1
-                      ? '1 account found in your texts'
-                      : '$count accounts found in your texts',
-                  style: RangaText.body,
-                ),
+                child: Text(switch (count) {
+                  0 => 'Your MoMo number, from your texts',
+                  1 => '1 account found in your texts',
+                  _ => '$count accounts found in your texts',
+                }, style: RangaText.body),
               ),
               TextButton(onPressed: onReview, child: const Text('Review')),
             ],

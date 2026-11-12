@@ -264,7 +264,8 @@ class SmsHistoryController extends ChangeNotifier {
     for (final MapEntry(key: found, value: name) in chosen.entries) {
       found.addTo(ledger, name);
     }
-    if (chosen.isNotEmpty) unawaited(run());
+    // A wallet's number only matters to texts still to come.
+    if (chosen.keys.any((found) => !found.isNumberOnly)) unawaited(run());
   }
 
   /// Once, by itself, when SMS access is first allowed and there's an account

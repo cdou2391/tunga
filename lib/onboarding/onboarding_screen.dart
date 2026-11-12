@@ -957,11 +957,10 @@ class _AccountsStepState extends State<_AccountsStep> {
     return ListenableBuilder(
       listenable: choices,
       builder: (context, _) {
-        final count = choices.chosen.length;
         return _StepScaffold(
           onBack: widget.onBack,
-          actionLabel: addLabel(count),
-          onAction: count == 0 ? null : _add,
+          actionLabel: addLabel(choices),
+          onAction: choices.chosen.isEmpty ? null : _add,
           onNotNow: widget.onDone,
           children: [
             const SizedBox(height: 28),

@@ -161,6 +161,7 @@ Goal: after the import, Ranga offers the accounts it found, and the person confi
 - [x] An account whose texts follow the balance chain at least twice starts ticked. Any other is shown unticked as "Check this", however recent, so a single faked text is never ticked for the person.
 - [x] "Accounts found" screen: logo, editable name, balance with "as of" date, a tick box each, and Add. Accounts shows a banner while any are found.
 - [x] Create each ticked account with its history, using Phase 2's starting balance. The import waits until there's an account for the texts to go to.
+- [x] The MoMo number: BK's transfer text gives the wallet's phone number, and an MTN text of the same amount, the other way, within 5 minutes shows it's the person's own. Found wallets get its last 4 digits; a wallet tracked without a number is offered it (ticked once two transfers agree).
 - [ ] Two MoMo wallets on two SIMs: let capture match a text to the right wallet by SIM. Today it assumes one MoMo account.
 - [x] Add "Accounts found" to onboarding after SMS access.
 - [ ] Later: offer "New account found" when an alert comes from a BK account Ranga doesn't know.
