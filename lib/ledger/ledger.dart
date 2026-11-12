@@ -1213,6 +1213,7 @@ class Ledger {
     required int feeMinor,
     required String idempotencyKey,
     DateTime? occurredAt,
+    String? relatedTransactionId,
   }) => _inTransaction(() {
     final existing = _existing(idempotencyKey);
     if (existing != null) return existing;
@@ -1222,6 +1223,7 @@ class Ledger {
       type: TransactionType.fee,
       occurredAt: occurredAt,
       idempotencyKey: idempotencyKey,
+      relatedTransactionId: relatedTransactionId,
       reference: newUniqueReference(),
       origin: TransactionOrigin.imported,
       evidence: TransactionEvidence.confirmedByMessage,
@@ -1289,6 +1291,110 @@ class Ledger {
 
   bool hasTransactionWithKey(String idempotencyKey) =>
       _existing(idempotencyKey) != null;
+
+  /// The movement of [amountMinor] (negative for money out) on [accountId]
+  /// within [within] of [around] that no provider message has answered for on
+  /// this account yet, if there is one. Opening balances, adjustments, and
+  /// anything reversed don't count. With [enteredByHandOrTransferOnly],
+  /// something a provider's message recorded as money received or spent
+  /// doesn't count either.
+  String? recentMovement({
+    required String accountId,
+    required int amountMinor,
+    required DateTime around,
+    required Duration within,
+    bool enteredByHandOrTransferOnly = false,
+    String? source,
+    String? unclaimedOnAccountId,
+    String? unclaimedOnSource,
+  }) {
+    final rows = _db.select(
+      '''
+    SELECT t.id FROM ledger_entries e
+    JOIN transactions t ON t.id = e.transaction_id
+    WHERE e.ledger_account_id = ?
+      AND e.amount_minor = ?
+      AND e.line = 'PRINCIPAL'
+      AND t.type IN (?, ?, ?, ?)
+      AND t.occurred_at >= ?
+      AND t.occurred_at <= ?
+      AND NOT EXISTS (
+        SELECT 1 FROM transactions r WHERE r.reverses_transaction_id = t.id
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM message_claims c
+        WHERE c.transaction_id = t.id AND c.account_id = ? AND c.source = ?
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM message_claims c2
+        WHERE c2.transaction_id = t.id AND c2.account_id = ? AND c2.source = ?
+      )
+      AND (? = 0 OR t.origin <> ? OR t.type = ?)
+    ORDER BY abs(julianday(t.occurred_at) - julianday(?))
+    LIMIT 1
+    ''',
+      [
+        accountId,
+        amountMinor,
+        TransactionType.income.wire,
+        TransactionType.expense.wire,
+        TransactionType.payment.wire,
+        TransactionType.transfer.wire,
+        around.subtract(within).toUtc().toIso8601String(),
+        around.add(within).toUtc().toIso8601String(),
+        accountId,
+        // With no kind, a message's claim doesn't matter.
+        source ?? '',
+        unclaimedOnAccountId ?? '',
+        unclaimedOnSource ?? '',
+        if (enteredByHandOrTransferOnly) 1 else 0,
+        TransactionOrigin.imported.wire,
+        TransactionType.transfer.wire,
+        around.toUtc().toIso8601String(),
+      ],
+    );
+    return rows.isEmpty ? null : rows.first['id'] as String;
+  }
+
+  /// The message under [messageKey], of kind [source], answers for
+  /// [transactionId] on [accountId], so no other message of that kind can.
+  void claimMovement({
+    required String transactionId,
+    required String accountId,
+    required String messageKey,
+    required String source,
+  }) => _db.execute(
+    'INSERT OR IGNORE INTO message_claims '
+    '(transaction_id, account_id, message_key, source) VALUES (?, ?, ?, ?)',
+    [transactionId, accountId, messageKey, source],
+  );
+
+  /// Whether the message under [messageKey] already answered for a movement.
+  bool hasClaim(String messageKey) => _db.select(
+    'SELECT 1 FROM message_claims WHERE message_key = ? LIMIT 1',
+    [messageKey],
+  ).isNotEmpty;
+
+  /// The fee already recorded on [accountId] for [transactionId], in it or
+  /// in a fee recorded later for it.
+  int feeRecordedOn(String transactionId, String accountId) =>
+      -(_db
+              .select(
+                '''
+      SELECT COALESCE(SUM(e.amount_minor), 0) AS fee FROM ledger_entries e
+      JOIN transactions t ON t.id = e.transaction_id
+      WHERE e.ledger_account_id = ? AND e.line = 'FEE'
+        AND (t.id = ? OR (t.related_transaction_id = ? AND t.type = ?))
+      ''',
+                [
+                  accountId,
+                  transactionId,
+                  transactionId,
+                  TransactionType.fee.wire,
+                ],
+              )
+              .first['fee']
+          as int);
 
   /// Whether [amountMinor] (negative for money out) already moved on
   /// [accountId] within [within] of [around]. Opening balances, adjustments,
@@ -1426,6 +1532,35 @@ class Ledger {
       'INSERT OR REPLACE INTO sms_history_accounts '
       '(account_id, history_from, created_at) VALUES (?, ?, ?)',
       [accountId, at, _timestamp()],
+    );
+  });
+
+  /// Changes [accountId]'s balance, as a person reads it, by [deltaMinor]: the
+  /// provider's texts show money moved that none of them explains.
+  String recordBalanceFromText({
+    required String accountId,
+    required int deltaMinor,
+    required DateTime occurredAt,
+    required String idempotencyKey,
+  }) => _inTransaction(() {
+    final existing = _existing(idempotencyKey);
+    if (existing != null) return existing;
+    final currency = _requireActiveAccount(accountId);
+    final entry = _displayBalance(
+      LedgerAccountKind.fromWire(_trackedRow(accountId)['kind'] as String),
+      deltaMinor,
+    );
+    return _post(
+      type: TransactionType.adjustment,
+      occurredAt: occurredAt,
+      description: 'Not in your texts',
+      idempotencyKey: idempotencyKey,
+      origin: TransactionOrigin.imported,
+      evidence: TransactionEvidence.confirmedByMessage,
+      entries: [
+        _NewEntry(accountId, entry, currency),
+        _NewEntry(_balanceAdjustments, -entry, currency),
+      ],
     );
   });
 

@@ -255,6 +255,9 @@ class MoneyMovement {
     this.isAirtime = false,
     this.isUtility = false,
     this.isCashWithdrawal = false,
+    this.isDayOnly = false,
+    this.isBill = false,
+    this.source = 'mtn',
     this.currency = 'RWF',
     this.description,
     this.balanceMinor,
@@ -280,11 +283,25 @@ class MoneyMovement {
     isAirtime: isAirtime,
     isUtility: isUtility,
     isCashWithdrawal: isCashWithdrawal,
+    isDayOnly: isDayOnly,
+    isBill: isBill,
+    source: source,
     currency: this.currency,
     description: description,
     balanceMinor: minor,
     balanceCurrency: currency,
   );
+
+  /// The kind of message it came from: one movement can be texted by two
+  /// kinds, but not twice by the same kind.
+  final String source;
+
+  /// A bill the bank paid. Paid to a phone number, it went to the provider,
+  /// such as for airtime, not into a wallet.
+  final bool isBill;
+
+  /// The message gives the day but not the time.
+  final bool isDayOnly;
 
   /// Cash taken out, which goes to the person's cash if Ranga tracks it.
   final bool isCashWithdrawal;
@@ -415,6 +432,7 @@ MoneyMovement? _movementFromBank(String message) {
     occurredAt: occurredAt,
     reference: match.group(6)!,
     ownNumber: isOutgoing ? debited : credited,
+    source: 'bank transfer',
     counterpartyName: match.group(1),
     counterpartyNumber: isOutgoing ? credited : debited,
   );
@@ -447,6 +465,7 @@ MoneyMovement? _movementFromBankAlert(String message) {
     fee: fee,
     currency: currency,
     occurredAt: occurredAt,
+    source: 'bank alert',
     // The same reference as the bank's eKash message, so the two are one.
     reference: match.group(5)!,
     ownNumber: match.group(1),
@@ -507,7 +526,9 @@ MoneyMovement? _movementFromBankSent(String message) {
     ownNumber: match.group(3),
     counterpartyNumber: match.group(2),
     counterpartyName: business,
+    source: 'bank transfer',
     description: billPaid,
+    isBill: billPaid != null,
     isUtility: billPaid != null && _utility.hasMatch(billPaid),
   );
 }
@@ -537,6 +558,8 @@ MoneyMovement? _movementFromBankNotification(String message) {
     reference: match.group(9)!,
     ownNumber: match.group(2),
     description: description.isEmpty ? null : description,
+    isDayOnly: true,
+    source: 'bank notification',
   );
 }
 

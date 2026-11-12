@@ -759,6 +759,62 @@ void main() {
     });
   });
 
+  group('one movement texted twice, two movements texted once each', () {
+    // Made up, in the providers' formats.
+    test('two receipts of the same amount aren\'t taken for one transfer', () {
+      final wallet = addWallet();
+      final bank = addBank();
+      payments.receiveMessage(bankToMoMo());
+      expect(payments.receiveMessage(received()), MessageResult.duplicate);
+
+      // A second 10,000 from the bank, minutes later.
+      expect(
+        payments.receiveMessage(
+          received(id: '30000000009', at: '2026-11-06 15:21:00'),
+        ),
+        MessageResult.recorded,
+      );
+      expect(ledger.balanceOf(wallet), 50000 + 20000);
+      expect(ledger.balanceOf(bank), 200000 - 10020 - 10000);
+    });
+
+    test('the bank\'s two texts about one payment count once, fee too', () {
+      final bank = addBank();
+      payments.receiveMessage(
+        bankToMoMo(credited: '0788000111', event: 'FT000000010'),
+      );
+      expect(ledger.balanceOf(bank), 200000 - 10020);
+
+      expect(
+        payments.receiveMessage(
+          'Dear TEST PERSON, your account ********5678 has been debited '
+          'RWF10,000. Ref: FT00000TEST10 on 06-11-2026 15:20:00. Txn '
+          'Description: Test . Txn Charge: RWF20. Notification Charge: RWF0. '
+          'Available Balance: RWF155,266. For inquiries call BK: '
+          '250700000000.',
+        ),
+        MessageResult.duplicate,
+      );
+      expect(ledger.balanceOf(bank), 200000 - 10020);
+    });
+
+    test('a bill paid to a phone number isn\'t money into the wallet', () {
+      final wallet = addWallet();
+      final bank = addBank();
+
+      payments.receiveMessage(
+        'Bill payment - MTN Airtime Credited A/C: 250788123783 Debited A/C: '
+        '100000005678 Amount: RWF 1000.0 Transaction Charge: RWF 0 Event #: '
+        'FTCM00000TESTE Status: COMPLETED Date: 11/7/26, 5:55 PM '
+        'Channel:MOBILE Available Balance: RWF 99,000 For enquiry call BK: '
+        '250700000000 / 4455',
+      );
+
+      expect(ledger.balanceOf(bank), 200000 - 1000);
+      expect(ledger.balanceOf(wallet), 50000);
+    });
+  });
+
   group('transfers between a dollar and a franc account', () {
     late String francs;
     late String dollars;

@@ -65,7 +65,9 @@ class MessageCapture {
         return CaptureResult.recorded;
       }
     }
-    if (_ledger.hasTransactionWithKey(key)) return CaptureResult.duplicate;
+    if (_ledger.hasTransactionWithKey(key) || _ledger.hasClaim(key)) {
+      return CaptureResult.duplicate;
+    }
 
     if (other != null && other.currency != account.currency) {
       final recorded = _recordAcrossCurrencies(
@@ -82,33 +84,61 @@ class MessageCapture {
     }
 
     final signed = movement.isOutgoing ? -movement.amount : movement.amount;
-    bool done(String id, int amount, {bool mineOnly = false}) =>
-        _ledger.hasRecentMovement(
-          accountId: id,
-          amountMinor: amount,
-          around: movement.occurredAt,
-          within: _sameMovement,
-          enteredByHandOrTransferOnly: mineOnly,
-        );
+    // A bank alert gives only the day, so it can be any time that day.
+    final window = movement.isDayOnly
+        ? const Duration(hours: 12)
+        : _sameMovement;
+    String? recent(
+      String id,
+      int amount, {
+      bool mineOnly = false,
+      String? source,
+      bool unclaimedHere = false,
+    }) => _ledger.recentMovement(
+      accountId: id,
+      amountMinor: amount,
+      around: movement.occurredAt,
+      within: window,
+      enteredByHandOrTransferOnly: mineOnly,
+      source: source,
+      unclaimedOnAccountId: unclaimedHere ? account.id : null,
+      unclaimedOnSource: unclaimedHere ? movement.source : null,
+    );
 
-    final alreadyThere = other == null
-        // Two people can send the same amount, so only something the person
-        // entered, or one half of a transfer, can be this same movement.
-        ? done(account.id, signed, mineOnly: true)
-        : done(account.id, signed);
-    if (alreadyThere) {
-      if (movement.fee == 0) return CaptureResult.duplicate;
+    // Two people can send the same amount, so only something the person
+    // entered, or one half of a transfer, can be this same movement. A bank
+    // texts its own account's movements, sometimes twice, so there anything
+    // no other message has answered for can be.
+    final match = recent(
+      account.id,
+      signed,
+      mineOnly: other == null && !movement.isFromBank,
+      source: movement.source,
+    );
+    if (match != null) {
+      _ledger.claimMovement(
+        transactionId: match,
+        accountId: account.id,
+        messageKey: key,
+        source: movement.source,
+      );
+      final extraFee = movement.fee - _ledger.feeRecordedOn(match, account.id);
+      if (extraFee <= 0) return CaptureResult.duplicate;
       _ledger.recordFeeFromMessage(
         accountId: account.id,
-        feeMinor: movement.fee,
+        feeMinor: extraFee,
         idempotencyKey: key,
         occurredAt: movement.occurredAt,
+        relatedTransactionId: match,
       );
       return CaptureResult.recorded;
     }
 
-    final makesTransfer = other != null && !done(other.id, -signed);
-    _ledger.recordFromMessage(
+    // The other side already has this movement, unless it's one an earlier
+    // text like this one already answered for here.
+    final makesTransfer =
+        other != null && recent(other.id, -signed, unclaimedHere: true) == null;
+    final recorded = _ledger.recordFromMessage(
       fromAccountId: movement.isOutgoing
           ? account.id
           : (makesTransfer ? other.id : null),
@@ -130,6 +160,12 @@ class MessageCapture {
       description: movement.description,
       // A message can be faked, so the person says whether it's theirs.
       needsReview: true,
+    );
+    _ledger.claimMovement(
+      transactionId: recorded,
+      accountId: account.id,
+      messageKey: key,
+      source: movement.source,
     );
     return CaptureResult.recorded;
   }
@@ -158,7 +194,7 @@ class MessageCapture {
     // A fee is in the sending account's currency, so only then is it part of
     // the transfer; otherwise it's recorded on its own.
     final feeInTransfer = from.id == known.id ? movement.fee : 0;
-    _ledger.recordTransferFromMessage(
+    final recorded = _ledger.recordTransferFromMessage(
       fromAccountId: from.id,
       toAccountId: to.id,
       amountMinor: from.id == known.id ? movement.amount : estimate,
@@ -169,6 +205,12 @@ class MessageCapture {
       occurredAt: movement.occurredAt,
       description: movement.description,
       needsReview: true,
+    );
+    _ledger.claimMovement(
+      transactionId: recorded,
+      accountId: known.id,
+      messageKey: key,
+      source: movement.source,
     );
     if (movement.fee > 0 && feeInTransfer == 0) {
       _ledger.recordFeeFromMessage(
@@ -214,6 +256,7 @@ class MessageCapture {
     }
     final number = movement.counterpartyNumber;
     if (number == null) return null;
+    if (movement.isBill && _isPhoneNumber(number)) return null;
     final account = movement.isFromBank
         ? _byNumber(
             accounts,

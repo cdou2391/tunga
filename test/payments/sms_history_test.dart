@@ -33,13 +33,6 @@ final _paid = _text(
       'was completed at 2026-10-03 16:37:47.  Balance: 36,190 RWF. Fee 0 RWF.*EN#.',
   '2026-10-03T16:37:47+02:00',
 );
-// Its balance doesn't follow from the one before.
-final _odd = _text(
-  'You have received 500 RWF from TEST PERSON (*********915) at 2026-10-04 '
-      '09:00:00. Message from sender: x. Balance:99999 RWF. FT Id: 31750000004.',
-  '2026-10-04T09:00:00+02:00',
-);
-
 void main() {
   late TestDatabase database;
   late Ledger ledger;
@@ -139,7 +132,14 @@ void main() {
     test(
       'texts that follow on from each other aren\'t left for review',
       () async {
-        await importer().run([_received, _sent, _paid, _odd]);
+        // A text whose balance doesn't follow, between real ones.
+        final odd = _text(
+          'You have received 500 RWF from TEST PERSON (*********915) at '
+              '2026-10-02 20:00:00. Message from sender: x. Balance:99999 RWF. '
+              'FT Id: 31750000004.',
+          '2026-10-02T20:00:00+02:00',
+        );
+        await importer().run([_received, _sent, odd, _paid]);
 
         final needingReview = ledger
             .activities()
@@ -147,7 +147,8 @@ void main() {
             .map((item) => item.counterpartyName ?? item.description)
             .toList();
         expect(needingReview, hasLength(1));
-        expect(ledger.balanceOf(wallet), 36190 + 500);
+        // The real texts after it put the balance right.
+        expect(ledger.balanceOf(wallet), 36190);
       },
     );
 
@@ -162,6 +163,46 @@ void main() {
       expect(ledger.accountOpenedAt(wallet), start);
       expect(ledger.balanceOf(wallet), 36190);
       expect(ledger.lastSmsImport()!.recorded, 1);
+    });
+
+    test('money moved without a text is recorded where it showed', () async {
+      // 42,210 after the receipt, then 5,000 left with no text, so the next
+      // text's balance is 5,000 lower than its own payment explains.
+      final afterGap = _text(
+        '*165*S*5000 RWF transferred to Test PERSON (250788123456) at '
+            '2026-10-02 18:47:49 .Fee: 20RWF.Balance: 32190RWF.',
+        '2026-10-02T18:47:49+02:00',
+      );
+      final next = _text(
+        'TxId:31750000005*S*Your payment of 1,000 RWF to TEST SHOP Limited '
+            '1234567 was completed at 2026-10-03 16:37:47.  Balance: 31,190 RWF. '
+            'Fee 0 RWF.*EN#.',
+        '2026-10-03T16:37:47+02:00',
+      );
+
+      await importer().run([_received, afterGap, next]);
+
+      expect(ledger.balanceOf(wallet), 31190);
+      final gap = ledger.activities().singleWhere(
+        (item) => item.description == 'Not in your texts',
+      );
+      expect(gap.type, TransactionType.adjustment);
+    });
+
+    test('texts that arrive out of order are put back in order', () async {
+      // The payment came first, though its text arrived after the next one.
+      final late = _text(_paid.body, '2026-10-05T09:00:00+02:00');
+      final early = _text(_sent.body, '2026-10-02T18:47:49+02:00');
+
+      await importer().run([_received, late, early]);
+
+      expect(ledger.balanceOf(wallet), 36190);
+      expect(
+        ledger.activities().where(
+          (item) => item.description == 'Not in your texts',
+        ),
+        isEmpty,
+      );
     });
 
     test('an account without any text keeps its typed balance', () async {

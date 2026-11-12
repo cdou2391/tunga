@@ -131,6 +131,9 @@ Goal: Ranga records the last 6 months of texts so balances match the latest text
 - [x] Record texts oldest first, through the same rules as a text that just arrived.
 - [x] An account the texts are about starts from its oldest text with a balance: the balance just before it becomes the account's balance then, so the account ends on the latest text's balance. Its history start moves back; the balance typed when it was added stays, moved to that start, with an adjustment "Balance worked out from texts" for the difference. (Decided 12 Nov 2026: existing accounts are rebuilt from their texts.) An account with no text keeps its typed balance.
 - [x] Importing again records only what's new and doesn't move the start again.
+- [x] Texts are put in the order the money moved, not the order they arrived.
+- [x] Money moved without a text: when two texts in a row give a balance Ranga doesn't have, the difference is recorded as "Not in your texts" where it first showed, so the balance follows the provider's and ends on the latest text. (On the test phone's 6 months: MoMo and BK both end exactly on their latest texts, with 31 such adjustments.)
+- [x] One movement texted by two senders (such as BK BANK and BKeBANK) counts once, fee included; two movements of the same amount texted the same way count twice.
 - [x] Runs once by itself after SMS access is allowed, and again from Profile → Read Messages → "Import past texts". (Decided 12 Nov 2026.)
 - [x] Show progress, and let it run without freezing the screen. Screens refresh once at the end rather than for each text.
 - [x] Texts Ranga can't read are counted and skipped, never guessed.
