@@ -54,3 +54,7 @@ key.properties
 .env
 .env.*
 *.pdf
+
+# Local attachments from other tools
+.codex-attachments/
+*private-key*.pem

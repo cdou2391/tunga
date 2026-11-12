@@ -76,7 +76,7 @@ final RegExp _bankTransfer = RegExp(
 /// The bank's alert about money leaving or reaching an account, such as:
 ///
 /// `Dear TEST PERSON, your account ********1234 has been debited RWF10,000.
-/// Ref: FT00000TEST on 11-11-2026 15:08:11. Txn Description: Loan Repayment.
+/// Ref: FT00000TEST on 10-11-2026 09:30:00. Txn Description: Test Payment.
 /// Txn Charge: RWF0. Notification Charge: RWF0. Available Balance: RWF5,000.`
 final RegExp _bankAlert = RegExp(
   r'^\s*Dear\b.*?,\s*your account\s+[*\d]*?(\d+)\s+has been\s+(debited|credited)\s+'

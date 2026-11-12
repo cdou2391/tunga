@@ -762,30 +762,27 @@ void main() {
     // Made up, in the format of BK BANK's alerts.
     String alert({
       String change = 'debited',
-      String amount = '363,808',
+      String amount = '12,345',
       String ref = 'FT00000TEST1',
       String account = '********5678',
       String charge = '0',
     }) =>
         'Dear TEST PERSON, your account $account has been $change '
-        'RWF$amount. Ref: $ref on 11-11-2026 15:08:11. Txn Description: '
-        'Loan Repayment. Txn Charge: RWF$charge. Notification Charge: RWF0. '
-        'Available Balance: RWF43,378. For inquiries call BK: 250700000000.';
+        'RWF$amount. Ref: $ref on 10-11-2026 09:30:00. Txn Description: '
+        'Test Payment. Txn Charge: RWF$charge. Notification Charge: RWF0. '
+        'Available Balance: RWF6,789. For inquiries call BK: 250700000000.';
 
     test('reads the amount, account, time, reference and description', () {
       final movement = readMoneyMovement(alert())!;
 
       expect(movement.isOutgoing, isTrue);
       expect(movement.isFromBank, isTrue);
-      expect(movement.amount, 363808);
+      expect(movement.amount, 12345);
       expect(movement.fee, 0);
       expect(movement.reference, 'FT00000TEST1');
       expect(movement.ownNumber, '5678');
-      expect(movement.description, 'Loan Repayment');
-      expect(
-        movement.occurredAt.toUtc(),
-        DateTime.utc(2026, 11, 11, 13, 8, 11),
-      );
+      expect(movement.description, 'Test Payment');
+      expect(movement.occurredAt.toUtc(), DateTime.utc(2026, 11, 10, 7, 30, 0));
     });
 
     test('money arriving and charges', () {
@@ -802,13 +799,44 @@ void main() {
       now = DateTime.parse('2026-11-11T16:00:00+02:00');
 
       expect(payments.receiveMessage(alert()), MessageResult.recorded);
-      expect(ledger.balanceOf(bank), 200000 - 363808);
+      expect(ledger.balanceOf(bank), 200000 - 12345);
       final item = ledger.activities().first;
-      expect(item.description, 'Loan Repayment');
+      expect(item.description, 'Test Payment');
       expect(item.evidence, TransactionEvidence.confirmedByMessage);
 
       expect(payments.receiveMessage(alert()), MessageResult.duplicate);
-      expect(ledger.balanceOf(bank), 200000 - 363808);
+      expect(ledger.balanceOf(bank), 200000 - 12345);
+    });
+
+    test(
+      'an entry from a message waits for the person to say it\'s theirs',
+      () {
+        addBank();
+        now = DateTime.parse('2026-11-11T16:00:00+02:00');
+        payments.receiveMessage(alert());
+        final id = ledger.activities().first.id;
+
+        expect(ledger.activityItem(id).needsReview, isTrue);
+
+        ledger.confirmFromMessage(id);
+        expect(ledger.activityItem(id).needsReview, isFalse);
+      },
+    );
+
+    test('an entry from a message that isn\'t theirs is reversed', () {
+      final bank = addBank();
+      now = DateTime.parse('2026-11-11T16:00:00+02:00');
+      payments.receiveMessage(alert());
+      final id = ledger.activities().first.id;
+
+      ledger.rejectFromMessage(id);
+
+      expect(ledger.activityItem(id).needsReview, isFalse);
+      expect(ledger.balanceOf(bank), 200000);
+      expect(ledger.correctionsOf(id).single.note, 'Not mine');
+      // Saying it twice changes nothing more.
+      ledger.rejectFromMessage(id);
+      expect(ledger.correctionsOf(id), hasLength(1));
     });
 
     test('another account at the bank isn\'t touched', () {
