@@ -21,7 +21,7 @@ Statuses: Not started, In progress, Done, Blocked. Tick tasks as they land; note
 
 | Decision | Why | Status |
 |---|---|---|
-| Read the inbox with `READ_SMS` only. Catch up on open and on return, and watch the inbox while Ranga is open. No `RECEIVE_SMS` receiver. | The fewest restricted permissions to justify to Google. Coming back from the provider's USSD menu is a return, so payments still confirm. | Proposed |
+| Use `READ_SMS` and `RECEIVE_SMS`. `READ_SMS` reads the inbox: history, and catching up on open and on return. `RECEIVE_SMS` hears each new text the moment it arrives, even while Ranga is closed. | New texts are handled at once rather than on the next open, and a text arriving while Ranga is closed is never missed. Both are covered by Play's money management exception. | Agreed |
 | Keep notification reading as the fallback. | People who refuse SMS access, and a Play refusal, still work. | Agreed |
 | Accounts are only ever suggested; the person confirms each one. | A faked text mustn't be able to add an account. | Agreed |
 | Nothing from SMS leaves the phone. | Play's money management rules, and the privacy policy. | Agreed |
@@ -29,7 +29,7 @@ Statuses: Not started, In progress, Done, Blocked. Tick tasks as they land; note
 
 ## Phase 0 — Decisions and groundwork
 
-- [ ] Agree the `READ_SMS`-only approach above.
+- [x] Agree the permissions: `READ_SMS` and `RECEIVE_SMS`.
 - [ ] Check on the phone how sender IDs appear in the inbox's `address` column (expected `M-Money`, `MoMo`, `BKeBANK`, `BK BANK`), including on the second SIM.
 - [ ] Check how far back the phone keeps MoMo and BK texts.
 - [ ] List the MoMo and BK message formats seen in the inbox, including older wording, and which ones Ranga's parsers don't read yet. Only counts and wording patterns, no real values.
@@ -39,11 +39,14 @@ Statuses: Not started, In progress, Done, Blocked. Tick tasks as they land; note
 Goal: new provider texts are read from the inbox, with or without notifications, and nothing is counted twice.
 
 Android:
-- [ ] Add `READ_SMS` to the manifest.
-- [ ] Ask for it with Android's permission dialog, through a channel method; report granted, denied, or "don't ask again".
+- [ ] Add `READ_SMS` and `RECEIVE_SMS` to the manifest.
+- [ ] Ask for both with Android's permission dialog, through a channel method; report granted, denied, or "don't ask again".
 - [ ] Read the inbox for the chosen sender IDs only, newer than a given point. Return each text's ID, sender, body, time and SIM.
 - [ ] Apply the same sender and wording filters as `MessageSenders.kt`, so nothing else reaches Dart.
-- [ ] Watch the inbox while Ranga is open (content observer) and pass new matching texts on.
+- [ ] An SMS receiver (`SMS_RECEIVED`) that keeps only the chosen senders' texts, joining a text's parts first.
+- [ ] While Ranga is open, the receiver passes each new text to Dart at once.
+- [ ] While Ranga is closed, the receiver keeps the text in an encrypted backlog (as MoMo notices are kept today) until Dart has recorded it; the inbox catch-up on open covers anything the backlog misses.
+- [ ] The receiver does no parsing and no network work, and stays well within Android's time limit for receivers.
 - [ ] Unit tests for the filters.
 
 Dart:
@@ -52,6 +55,7 @@ Dart:
 - [ ] `MessageWatcher` reads from SMS when access is allowed, and from notifications otherwise.
 - [ ] A text seen both ways counts once. The provider's reference already prevents a second record; add a test for it.
 - [ ] MoMo service notices come from the inbox too.
+- [ ] A text heard by the receiver and found again by the catch-up counts once.
 - [ ] Tests for the catch-up point, switching sources, and duplicates.
 
 Screens:
@@ -61,7 +65,8 @@ Screens:
 
 Done when:
 - [ ] On the phone, a MoMo payment made through Ranga is confirmed from the inbox, with notifications for the SMS app turned off.
-- [ ] A text that arrived while Ranga was closed is picked up on the next open.
+- [ ] A text that arrived while Ranga was closed is recorded on the next open, from the receiver's backlog.
+- [ ] A text that arrives while Ranga is open shows up straight away, without leaving and coming back.
 - [ ] Turning SMS access off falls back to notifications.
 
 ## Phase 2 — Import past texts
@@ -107,10 +112,10 @@ Goal: after the import, Ranga offers the accounts it found, and the person confi
 
 - [ ] Update the privacy policy at corecrest.tech/ranga/privacy-policy: SMS access instead of notification access, history import, account suggestions, all on the phone.
 - [ ] Update the Play data safety form.
-- [ ] Play permissions declaration: core use "SMS-based money management", review instructions, and a video of the feature. Review can take several weeks.
+- [ ] Play permissions declaration for `READ_SMS` and `RECEIVE_SMS`: core use "SMS-based money management", review instructions, and a video of the feature. Review can take several weeks.
 - [ ] Update the README and About.
 - [ ] Release as a full release (new native code and permission), not a Shorebird patch.
-- [ ] If Play refuses: ship the Play build without `READ_SMS`, on notifications only. The GitHub APK can keep SMS reading.
+- [ ] If Play refuses: ship the Play build without the SMS permissions, on notifications only. The GitHub APK can keep SMS reading.
 
 ## Risks
 
@@ -125,7 +130,9 @@ Run these on the phone with the debug build, beside the release:
 
 - [ ] Allow SMS access in onboarding; deny it; deny with "don't ask again".
 - [ ] MoMo payment confirmed with SMS app notifications off.
-- [ ] Text received while Ranga is closed, picked up on open.
+- [ ] Text received while Ranga is closed, recorded on open.
+- [ ] Text received while Ranga is open, shown straight away.
+- [ ] Phone restarted with an unrecorded text waiting.
 - [ ] Import 3 months; balances match the latest texts.
 - [ ] Suggested accounts: MoMo, and each BK account.
 - [ ] Second SIM.
