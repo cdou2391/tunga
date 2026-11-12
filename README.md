@@ -138,6 +138,8 @@ A version with a suffix, such as `0.2.0-beta.1`, is published as a pre-release.
 
 Ranga is linked to Shorebird through `shorebird.yaml`, which is bundled as an asset. Its app ID is public. Automatic update checks remain enabled: the app downloads available patches in the background on launch and runs them on a later launch.
 
+Patches are signed with Ranga's own key, so a stolen `SHOREBIRD_TOKEN` alone can't ship code to phones. Releases from 0.26.2 on embed the public key in `shorebird-public-key.pem` and accept only patches signed with its private key, which lives outside the repository and is the GitHub secret `SHOREBIRD_PATCH_PRIVATE_KEY`. Keep a backup of the private key somewhere safe: if it's lost, those releases can't be patched and need a full release instead. Earlier releases use the key Shorebird manages, and the patch workflow picks the right one from the release version.
+
 Create a Developer service account/API key in the Shorebird organization and store the key as the GitHub repository secret `SHOREBIRD_TOKEN`. Keep it out of source control. This is separate from the Android signing key below; full releases and patches both reuse the existing Android signing secrets.
 
 The release workflow pins Flutter 3.47.8 and runs:
