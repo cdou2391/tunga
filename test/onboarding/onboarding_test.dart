@@ -4,6 +4,7 @@ import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/onboarding/onboarding_screen.dart';
 import 'package:ranga/payments/message_senders.dart';
+import 'package:ranga/payments/provider_messages.dart';
 import 'package:ranga/security/app_lock.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 
@@ -145,7 +146,7 @@ void main() {
     expect(find.text('STEP 1 OF 2'), findsOneWidget);
   });
 
-  testWidgets('allowing saves the chosen senders and opens message access', (
+  testWidgets('allowing saves the chosen senders and asks for SMS access', (
     tester,
   ) async {
     await pump(tester);
@@ -164,9 +165,25 @@ void main() {
       MessageSender.bk: false,
       MessageSender.bkBank: false,
     });
-    expect(messages.opens, 1);
+    expect(messages.smsRequests, 1);
+    // Allowed, so notification access isn't needed.
+    expect(messages.opens, 0);
     expect(find.text(lockTitle), findsOneWidget);
     expect(find.text('STEP 2 OF 2'), findsOneWidget);
+  });
+
+  testWidgets('without SMS access, notification access is offered instead', (
+    tester,
+  ) async {
+    messages.smsAnswer = SmsAccess.denied;
+    await pump(tester);
+    await pastIntro(tester);
+
+    await tap(tester, 'Allow message access');
+
+    expect(messages.smsRequests, 1);
+    expect(messages.opens, 1);
+    expect(find.text(lockTitle), findsOneWidget);
   });
 
   testWidgets('with every sender off, there\'s nothing to allow', (

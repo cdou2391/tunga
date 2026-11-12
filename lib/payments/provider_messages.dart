@@ -23,6 +23,66 @@ abstract class ProviderMessages {
   Stream<String> get incoming;
 }
 
+/// Whether Ranga may read texts from the SMS inbox.
+enum SmsAccess {
+  granted,
+  denied,
+
+  /// Android won't ask again; it can only be allowed in the phone's settings.
+  blocked,
+}
+
+/// A provider's text from the SMS inbox, or as it arrived.
+class SmsText {
+  const SmsText({
+    required this.sender,
+    required this.body,
+    required this.receivedAt,
+  });
+
+  final String sender;
+  final String body;
+  final DateTime receivedAt;
+
+  /// MoMo's service notices go to their own inbox, never to payments.
+  bool get isNotice => sender.trim().toLowerCase() == 'momo';
+
+  static SmsText? fromPlatform(Object? value) {
+    if (value is! Map) return null;
+    final sender = value['sender'];
+    final body = value['body'];
+    final at = value['receivedAt'];
+    if (sender is! String || body is! String || at is! int || at <= 0) {
+      return null;
+    }
+    return SmsText(
+      sender: sender,
+      body: body,
+      receivedAt: DateTime.fromMillisecondsSinceEpoch(at, isUtc: true),
+    );
+  }
+}
+
+/// The chosen providers' texts, read straight from the SMS inbox. Each
+/// catch-up starts where the last acknowledged one stopped.
+abstract interface class SmsInbox {
+  Future<bool> hasSmsAccess();
+
+  /// Shows Android's permission dialog, unless access is already allowed.
+  Future<SmsAccess> requestSmsAccess();
+
+  /// Opens Ranga's page in the phone's settings, where blocked access can be
+  /// allowed.
+  Future<void> openAppSettings();
+
+  /// Texts not yet acknowledged, including any that arrived while Ranga was
+  /// closed, oldest first.
+  Future<List<SmsText>> unreadSms();
+
+  /// Everything [unreadSms] last returned has been recorded.
+  Future<void> acknowledgeSms();
+}
+
 /// Informational messages use a separate channel and never reach payments.
 abstract class ProviderServiceMessages {
   Future<List<ServiceNoticeMessage>> activeNotices();
@@ -36,7 +96,8 @@ class AndroidProviderMessages
     implements
         ProviderMessages,
         ProviderServiceMessages,
-        MessageSenderSettings {
+        MessageSenderSettings,
+        SmsInbox {
   const AndroidProviderMessages();
 
   static const MethodChannel _channel = MethodChannel(
@@ -106,6 +167,33 @@ class AndroidProviderMessages
   @override
   Future<void> acknowledgeNotice(ServiceNoticeMessage notice) =>
       _channel.invokeMethod<void>('acknowledgeNotice', {'body': notice.body});
+
+  @override
+  Future<bool> hasSmsAccess() async =>
+      await _channel.invokeMethod<bool>('hasSmsAccess') ?? false;
+
+  @override
+  Future<SmsAccess> requestSmsAccess() async =>
+      switch (await _channel.invokeMethod<String>('requestSmsAccess')) {
+        'granted' => SmsAccess.granted,
+        'blocked' => SmsAccess.blocked,
+        _ => SmsAccess.denied,
+      };
+
+  @override
+  Future<void> openAppSettings() =>
+      _channel.invokeMethod<void>('openAppSettings');
+
+  @override
+  Future<List<SmsText>> unreadSms() async =>
+      (await _channel.invokeListMethod<Object?>('unreadSms') ?? const [])
+          .map(SmsText.fromPlatform)
+          .whereType<SmsText>()
+          .toList();
+
+  @override
+  Future<void> acknowledgeSms() =>
+      _channel.invokeMethod<void>('acknowledgeSms');
 }
 
 /// Routes transactions to [payments] and service notices to their own inbox,
@@ -162,6 +250,29 @@ class MessageWatcher with WidgetsBindingObserver {
         }
       } on Exception {
         // Older Android builds may not have the service-notice channel yet.
+      }
+    }
+    // Texts from the inbox, and any heard while Ranga was closed. Recording is
+    // idempotent, so one also seen as a notification counts once.
+    if (messages case final SmsInbox inbox) {
+      try {
+        final texts = await inbox.unreadSms();
+        for (final text in texts) {
+          if (text.isNotice) {
+            await _receiveNotice(
+              ServiceNoticeMessage(
+                sender: text.sender,
+                body: text.body,
+                receivedAt: text.receivedAt,
+              ),
+            );
+          } else {
+            _receive(text.body);
+          }
+        }
+        if (!_stopped) await inbox.acknowledgeSms();
+      } on Exception {
+        // Not acknowledged, so the next catch-up reads them again.
       }
     }
   }

@@ -16,6 +16,9 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
     with WidgetsBindingObserver {
   Map<MessageSender, bool>? _senders;
   bool _access = false;
+
+  /// Whether Ranga may read the SMS inbox; null where it can't ask.
+  bool? _sms;
   bool _loading = false;
   MessageSender? _saving;
   String? _error;
@@ -52,10 +55,14 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
       final senders = await (source as MessageSenderSettings)
           .readSenderSettings();
       final access = await source.isEnabled();
+      final sms = source is SmsInbox
+          ? await (source as SmsInbox).hasSmsAccess()
+          : null;
       if (mounted) {
         setState(() {
           _senders = senders;
           _access = access;
+          _sms = sms;
         });
       }
     } on Exception {
@@ -92,6 +99,24 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
     } finally {
       if (mounted) setState(() => _saving = null);
     }
+  }
+
+  /// Asks with Android's dialog, or opens the phone's settings once Android
+  /// won't ask again.
+  Future<void> _allowSms() async {
+    final inbox = widget.messages as SmsInbox;
+    try {
+      if (await inbox.requestSmsAccess() == SmsAccess.blocked) {
+        await inbox.openAppSettings();
+      }
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Couldn’t ask for SMS access.')),
+        );
+      }
+    }
+    await _load();
   }
 
   Future<void> _openAccess() async {
@@ -153,6 +178,40 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
             const Text(
               'Turning a sender off does not remove saved transactions or notices.',
             ),
+            if (_sms case final sms?) ...[
+              const SizedBox(height: RangaSpacing.screen),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(RangaSpacing.screen),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        sms ? 'SMS access is allowed' : 'SMS access is needed',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: RangaSpacing.base),
+                      const Text(
+                        'Ranga reads texts from the senders above, including '
+                        'ones that arrived while it was closed. They stay on '
+                        'your phone.',
+                      ),
+                      const SizedBox(height: RangaSpacing.base),
+                      OutlinedButton(
+                        onPressed: _loading || _saving != null
+                            ? null
+                            : sms
+                            ? (widget.messages as SmsInbox).openAppSettings
+                            : _allowSms,
+                        child: Text(
+                          sms ? 'Manage SMS access' : 'Allow SMS access',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: RangaSpacing.screen),
             Card(
               child: Padding(

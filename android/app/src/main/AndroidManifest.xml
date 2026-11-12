@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.CALL_PHONE"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- Provider texts only: past ones from the inbox, new ones as they arrive. -->
+    <uses-permission android:name="android.permission.READ_SMS"/>
+    <uses-permission android:name="android.permission.RECEIVE_SMS"/>
     <!-- Exchange rates and Shorebird's background update checks. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Ranga still installs on a device that can't make calls. -->
@@ -59,6 +62,15 @@
                 <action android:name="android.service.notification.NotificationListenerService"/>
             </intent-filter>
         </service>
+        <!-- Hears provider texts as they arrive. Only the system can send it texts. -->
+        <receiver
+            android:name=".ProviderSmsReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_RECEIVED"/>
+            </intent-filter>
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

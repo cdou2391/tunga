@@ -9,7 +9,7 @@ Notification reading stays as the fallback for anyone who doesn't allow SMS acce
 | Phase | What | Status |
 |---|---|---|
 | 0 | Decisions and groundwork | Done (formats check moved to Phase 1) |
-| 1 | Read SMS directly (new texts) | Not started |
+| 1 | Read SMS directly (new texts) | Built; phone checks left |
 | 2 | Import past texts | Not started |
 | 3 | Check texts against the balance chain | Not started |
 | 4 | Suggest accounts | Not started |
@@ -52,29 +52,29 @@ Read over USB, senders and dates only, no message text.
 Goal: new provider texts are read from the inbox, with or without notifications, and nothing is counted twice.
 
 Android:
-- [ ] Add `READ_SMS` and `RECEIVE_SMS` to the manifest.
-- [ ] Ask for both with Android's permission dialog, through a channel method; report granted, denied, or "don't ask again".
-- [ ] Read the inbox for the chosen sender IDs only, newer than a given point, matching sender IDs regardless of case (the inbox query compares case-sensitively by default, so it must ask not to). Return each text's ID, sender, body, time and SIM.
-- [ ] Apply the same sender and wording filters as `MessageSenders.kt`, so nothing else reaches Dart.
-- [ ] An SMS receiver (`SMS_RECEIVED`) that keeps only the chosen senders' texts, joining a text's parts first.
-- [ ] While Ranga is open, the receiver passes each new text to Dart at once.
-- [ ] While Ranga is closed, the receiver keeps the text in an encrypted backlog (as MoMo notices are kept today) until Dart has recorded it; the inbox catch-up on open covers anything the backlog misses.
-- [ ] The receiver does no parsing and no network work, and stays well within Android's time limit for receivers.
-- [ ] Unit tests for the filters, including `BKeBank` and `BK Bank`.
+- [x] Add `READ_SMS` and `RECEIVE_SMS` to the manifest.
+- [x] Ask for both with Android's permission dialog, through a channel method; report granted, denied, or "don't ask again".
+- [x] Read the inbox for the chosen sender IDs only, newer than a given point, matching sender IDs regardless of case (the inbox query compares case-sensitively by default, so it must ask not to). Return each text's sender, body and time. (The SIM is left for Phase 4.)
+- [x] Apply the same sender and wording filters as `MessageSenders.kt`, so nothing else reaches Dart.
+- [x] An SMS receiver (`SMS_RECEIVED`) that keeps only the chosen senders' texts, joining a text's parts first.
+- [x] While Ranga is open, the receiver passes each new text to Dart at once.
+- [x] While Ranga is closed, the receiver keeps the text in an encrypted backlog (as MoMo notices are kept today) until Dart has recorded it; the inbox catch-up on open covers anything the backlog misses.
+- [x] The receiver does no parsing and no network work, and stays well within Android's time limit for receivers.
+- [x] Unit tests for the filters, including `BKeBank` and `BK Bank`.
 
 Dart:
-- [ ] An SMS message source beside the notification one.
-- [ ] Remember the last text read (its ID and time) so each catch-up starts where the last one stopped.
-- [ ] `MessageWatcher` reads from SMS when access is allowed, and from notifications otherwise.
-- [ ] A text seen both ways counts once. The provider's reference already prevents a second record; add a test for it.
-- [ ] MoMo service notices come from the inbox too.
-- [ ] A text heard by the receiver and found again by the catch-up counts once.
-- [ ] Tests for the catch-up point, switching sources, and duplicates.
+- [x] An SMS message source beside the notification one.
+- [x] Remember the last text read (by time, on the Android side, moved on only once Dart has recorded it) so each catch-up starts where the last one stopped.
+- [x] `MessageWatcher` reads from SMS when access is allowed, and from notifications too where that's allowed; recording is idempotent.
+- [x] A text seen both ways counts once. The provider's reference already prevents a second record; add a test for it.
+- [x] MoMo service notices come from the inbox too.
+- [x] A text heard by the receiver and found again by the catch-up counts once.
+- [x] Tests for the catch-up point, switching sources, and duplicates.
 
 Screens:
-- [ ] Onboarding step 1 becomes "Allow SMS access", using Android's dialog. Explain first, in Ranga's terse style, what's read and that it stays on the phone. Google requires this disclosure.
-- [ ] Profile → Read Messages shows SMS access and lets the person allow it. Notification access stays as the alternative.
-- [ ] If SMS access is denied, fall back to the notification flow without fuss.
+- [x] Onboarding step 1 asks for SMS access with Android's dialog (the button still says "Allow message access"). Explain first, in Ranga's terse style, what's read and that it stays on the phone. Google requires this disclosure.
+- [x] Profile → Read Messages shows SMS access and lets the person allow it. Notification access stays as the alternative.
+- [x] If SMS access is denied, fall back to the notification flow without fuss.
 
 Done when:
 - [ ] On the phone, a MoMo payment made through Ranga is confirmed from the inbox, with notifications for the SMS app turned off.

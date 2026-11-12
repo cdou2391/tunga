@@ -44,4 +44,22 @@ class MessageSendersTest {
         assertEquals("BKeBANK", MessageSenders.followsSender["BK BANK"])
         assertTrue(MessageSenders.ids.containsAll(MessageSenders.followsSender.values))
     }
+
+    @Test fun olderBankSpellingsCountAsTheBankSenders() {
+        val enabled = MessageSenders.ids.toSet()
+        assertEquals("BKeBANK", MessageSenders.senderFor("BKeBank", enabled))
+        assertEquals("BK BANK", MessageSenders.senderFor("BK Bank", enabled))
+        assertEquals("MoMo", MessageSenders.senderFor("MOMO", enabled))
+        assertNull(MessageSenders.senderFor("BK Cards", enabled))
+        assertNull(MessageSenders.senderFor("BKCardalert", enabled))
+    }
+
+    @Test fun onlyTransactionsAndMoMoNoticesAreRead() {
+        assertTrue(MessageSenders.isRead(ProviderText("M-Money", "TxId: 1 You have paid RWF 100", 1)))
+        assertTrue(MessageSenders.isRead(ProviderText("BK BANK", "Dear TEST, your account", 1)))
+        assertTrue(MessageSenders.isRead(ProviderText("MoMo", "Service notice", 1)))
+        assertFalse(MessageSenders.isRead(ProviderText("M-Money", "Win a prize today", 1)))
+        assertFalse(MessageSenders.isRead(ProviderText("BKeBANK", "Your OTP is 1234", 1)))
+        assertFalse(MessageSenders.isRead(ProviderText("MoMo", "   ", 1)))
+    }
 }

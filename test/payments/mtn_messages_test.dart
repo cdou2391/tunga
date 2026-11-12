@@ -102,6 +102,37 @@ class _FakeMessages implements ProviderMessages {
   Stream<String> get incoming => controller.stream;
 }
 
+/// Reads the inbox as well as notifications.
+class _FakeInbox extends _FakeMessages implements SmsInbox {
+  List<SmsText> unread = const [];
+  bool failsToReadInbox = false;
+  int acknowledged = 0;
+
+  @override
+  Future<bool> hasSmsAccess() async => true;
+
+  @override
+  Future<SmsAccess> requestSmsAccess() async => SmsAccess.granted;
+
+  @override
+  Future<void> openAppSettings() async {}
+
+  @override
+  Future<List<SmsText>> unreadSms() async {
+    if (failsToReadInbox) throw Exception('no access');
+    return unread;
+  }
+
+  @override
+  Future<void> acknowledgeSms() async => acknowledged++;
+}
+
+SmsText _text(String body) => SmsText(
+  sender: 'M-Money',
+  body: body,
+  receivedAt: DateTime.utc(2026, 11, 12),
+);
+
 void main() {
   group('reading the message', () {
     test('reads the amount, number, time and fee', () {
@@ -752,6 +783,45 @@ void main() {
       await MessageWatcher(messages, payments).check();
 
       expect(payments.get(intent.id).status.isPosted, isFalse);
+    });
+
+    test('the watcher reads texts from the inbox, then says so', () async {
+      final messages = _FakeInbox()..failsToRead = true;
+      final intent = await pay();
+      messages.unread = [_text(sentMessage())];
+
+      await MessageWatcher(messages, payments).check();
+
+      expect(payments.get(intent.id).status, PaymentStatus.confirmedByMessage);
+      expect(messages.acknowledged, 1);
+    });
+
+    test(
+      'a text seen in the inbox and as a notification counts once',
+      () async {
+        final messages = _FakeInbox();
+        final intent = await pay();
+        messages
+          ..showing = [sentMessage()]
+          ..unread = [_text(sentMessage())];
+
+        await MessageWatcher(messages, payments).check();
+
+        expect(
+          payments.get(intent.id).status,
+          PaymentStatus.confirmedByMessage,
+        );
+        // The opening balance and the one payment.
+        expect(ledger.activities(), hasLength(2));
+      },
+    );
+
+    test('an inbox that can\'t be read isn\'t marked as read', () async {
+      final messages = _FakeInbox()..failsToReadInbox = true;
+
+      await MessageWatcher(messages, payments).check();
+
+      expect(messages.acknowledged, 0);
     });
 
     group('waiting on the status screen', () {

@@ -778,10 +778,22 @@ class _SendersStepState extends State<_SendersStep> {
       );
       return;
     }
-    try {
-      await widget.messages.openSettings();
-    } on Exception {
-      // It can be allowed later in Profile.
+    // SMS access first, with Android's own dialog. Without it, notification
+    // access still lets Ranga read new texts.
+    var allowed = false;
+    if (widget.messages case final SmsInbox inbox) {
+      try {
+        allowed = await inbox.requestSmsAccess() == SmsAccess.granted;
+      } on Exception {
+        // Then notification access below.
+      }
+    }
+    if (!allowed) {
+      try {
+        await widget.messages.openSettings();
+      } on Exception {
+        // It can be allowed later in Profile.
+      }
     }
     if (!mounted) return;
     setState(() => _isSaving = false);
@@ -815,8 +827,8 @@ class _SendersStepState extends State<_SendersStep> {
         const _Reveal(
           delay: Duration(milliseconds: 250),
           child: _Message(
-            'Ranga only reads messages from the senders you turn on. You can '
-            'change this anytime in Profile.',
+            'Ranga reads texts only from the senders you turn on, and they '
+            'stay on your phone. You can change this anytime in Profile.',
           ),
         ),
         const SizedBox(height: 24),

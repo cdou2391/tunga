@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/payments/message_senders.dart';
+import 'package:ranga/payments/provider_messages.dart';
 import 'package:ranga/profile/message_settings_screen.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 
@@ -154,4 +155,34 @@ void main() {
       });
     }
   }
+  Future<void> tapText(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(text));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('SMS access can be allowed from here', (tester) async {
+    final source = FakeMessageSource();
+    await pump(tester, source);
+    expect(find.text('SMS access is needed'), findsOneWidget);
+
+    await tapText(tester, 'Allow SMS access');
+
+    expect(source.smsRequests, 1);
+    expect(find.text('SMS access is allowed'), findsOneWidget);
+    expect(find.text('Manage SMS access'), findsOneWidget);
+  });
+
+  testWidgets('once Android won\'t ask again, the phone\'s settings open', (
+    tester,
+  ) async {
+    final source = FakeMessageSource()..smsAnswer = SmsAccess.blocked;
+    await pump(tester, source);
+
+    await tapText(tester, 'Allow SMS access');
+
+    expect(source.appSettingsOpens, 1);
+    expect(find.text('SMS access is needed'), findsOneWidget);
+  });
 }

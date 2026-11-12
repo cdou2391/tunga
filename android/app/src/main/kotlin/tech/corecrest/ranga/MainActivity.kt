@@ -15,6 +15,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
     private var waitingForPermission: Pair<String, MethodChannel.Result>? = null
+    private var waitingForSms: MethodChannel.Result? = null
     private var restartingForUpdate = false
     private var csvExports: CsvExports? = null
     private var backupFiles: BackupFiles? = null
@@ -129,6 +130,22 @@ class MainActivity : FlutterFragmentActivity() {
                     startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                     result.success(null)
                 }
+                "hasSmsAccess" -> result.success(ProviderSms.hasAccess(this))
+                "requestSmsAccess" -> requestSmsAccess(result)
+                "openAppSettings" -> {
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", packageName, null),
+                        ),
+                    )
+                    result.success(null)
+                }
+                "unreadSms" -> result.success(ProviderSms.unread(this).map { it.toMap() })
+                "acknowledgeSms" -> {
+                    ProviderSms.acknowledge(this)
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -164,7 +181,22 @@ class MainActivity : FlutterFragmentActivity() {
         backupFiles = null
         ProviderMessageListener.onMessage = null
         ProviderMessageListener.onNotice = null
+        waitingForSms = null
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    /** Asks for both SMS permissions. Answers granted, denied, or blocked when
+     * Android won't ask again. */
+    private fun requestSmsAccess(result: MethodChannel.Result) {
+        val needed = arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
+        if (needed.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
+            result.success("granted")
+            return
+        }
+        // A request still waiting is answered as denied.
+        waitingForSms?.success("denied")
+        waitingForSms = result
+        requestPermissions(needed, SMS_PERMISSION_REQUEST)
     }
 
     override fun onRequestPermissionsResult(
@@ -173,6 +205,18 @@ class MainActivity : FlutterFragmentActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == SMS_PERMISSION_REQUEST) {
+            val result = waitingForSms ?: return
+            waitingForSms = null
+            result.success(
+                when {
+                    ProviderSms.hasAccess(this) -> "granted"
+                    shouldShowRequestPermissionRationale(Manifest.permission.READ_SMS) -> "denied"
+                    else -> "blocked"
+                },
+            )
+            return
+        }
         if (requestCode != CALL_PERMISSION_REQUEST) return
         val (code, result) = waitingForPermission ?: return
         waitingForPermission = null
@@ -193,5 +237,6 @@ class MainActivity : FlutterFragmentActivity() {
 
     private companion object {
         const val CALL_PERMISSION_REQUEST = 4101
+        const val SMS_PERMISSION_REQUEST = 4102
     }
 }
