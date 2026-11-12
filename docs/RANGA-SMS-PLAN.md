@@ -25,6 +25,7 @@ Statuses: Not started, In progress, Done, Blocked. Tick tasks as they land; note
 | Keep notification reading as the fallback. | People who refuse SMS access, and a Play refusal, still work. | Agreed |
 | Accounts are only ever suggested; the person confirms each one. | A faked text mustn't be able to add an account. | Agreed |
 | Nothing from SMS leaves the phone. | Play's money management rules, and the privacy policy. | Agreed |
+| History import reads the last 6 months of texts. | Enough to rebuild recent balances and spending without a long first import. | Agreed |
 | Real texts are only read on the phone, never copied into the project. Tests use made-up texts in the providers' formats. | Privacy. | Agreed |
 
 ## Phase 0 — Decisions and groundwork
@@ -74,7 +75,7 @@ Done when:
 Goal: the person chooses a period, and Ranga records those texts so balances match the latest text.
 
 - [ ] Read balances from texts: MoMo's "Balance: …" and BK's "Available Balance: …".
-- [ ] Choose a period: 3, 6 or 12 months.
+- [ ] Import the last 6 months of texts. No period to choose.
 - [ ] Record texts oldest first, through the existing capture rules.
 - [ ] For a new account, work out the starting balance from the oldest imported text, so the account ends on the latest text's balance.
 - [ ] For an existing account, import only texts newer than when it was added, unless the person chooses to rebuild it.
@@ -83,7 +84,7 @@ Goal: the person chooses a period, and Ranga records those texts so balances mat
 - [ ] Tests: ordering, starting balance, existing accounts, duplicates, unreadable texts.
 
 Done when:
-- [ ] On the phone, importing 3 months gives balances that match the latest MoMo and BK texts.
+- [ ] On the phone, importing 6 months gives balances that match the latest MoMo and BK texts.
 
 ## Phase 3 — Check texts against the balance chain
 
@@ -133,6 +134,6 @@ Run these on the phone with the debug build, beside the release:
 - [ ] Text received while Ranga is closed, recorded on open.
 - [ ] Text received while Ranga is open, shown straight away.
 - [ ] Phone restarted with an unrecorded text waiting.
-- [ ] Import 3 months; balances match the latest texts.
+- [ ] Import 6 months; balances match the latest texts.
 - [ ] Suggested accounts: MoMo, and each BK account.
 - [ ] Second SIM.
