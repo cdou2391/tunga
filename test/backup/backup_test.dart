@@ -7,6 +7,7 @@ import 'package:ranga/data/database/app_database.dart';
 import 'package:ranga/data/database/migrations.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 import '../support/test_database.dart';
 
@@ -168,6 +169,66 @@ void main() {
     final restored = openAppDatabase(path: livePath, keyHex: _otherKey);
     addTearDown(restored.close);
     expect(restored.userVersion, appMigrations.length);
+  });
+
+  test('a backup with anything Ranga didn\'t make is refused', () {
+    writeBackup(source.db, backupPath, _password);
+    // Someone adds a trigger that would run inside the app.
+    final tampered = sqlite3.open(backupPath);
+    tampered.execute("PRAGMA key = '${_password.replaceAll("'", "''")}'");
+    tampered.execute(
+      'CREATE TRIGGER sneaky AFTER INSERT ON ledger_entries '
+      'BEGIN SELECT 1; END',
+    );
+    tampered.close();
+
+    expect(
+      () => stageRestore(
+        backupPath: backupPath,
+        password: _password,
+        stagedPath: p.join(other.path, 'staged.db'),
+        keyHex: _otherKey,
+      ),
+      throwsA(
+        isA<BackupException>().having(
+          (e) => e.error,
+          'error',
+          BackupError.cantOpen,
+        ),
+      ),
+    );
+    expect(File(p.join(other.path, 'staged.db')).existsSync(), isFalse);
+  });
+
+  test('a restore can be undone, bringing back what it replaced', () {
+    writeBackup(source.db, backupPath, _password);
+    final livePath = p.join(other.path, 'ranga.db');
+    final live = openAppDatabase(path: livePath, keyHex: _otherKey);
+    Ledger(live).createAccount(
+      name: 'Old',
+      type: TrackedAccountType.cash,
+      openingBalanceMinor: 7,
+    );
+    live.close();
+    stageRestore(
+      backupPath: backupPath,
+      password: _password,
+      stagedPath: stagedRestorePath(livePath),
+      keyHex: _otherKey,
+    );
+    applyStagedRestore(livePath);
+
+    expect(stageUndoRestore(livePath: livePath, keyHex: _otherKey), isTrue);
+    applyStagedRestore(livePath);
+
+    final back = openAppDatabase(path: livePath, keyHex: _otherKey);
+    addTearDown(back.close);
+    expect(Ledger(back).accounts().single.name, 'Old');
+  });
+
+  test('with no restore, there\'s nothing to undo', () {
+    final livePath = p.join(other.path, 'ranga.db');
+    expect(stageUndoRestore(livePath: livePath, keyHex: _otherKey), isFalse);
   });
 
   test('nothing happens without a staged restore', () {

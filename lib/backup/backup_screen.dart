@@ -31,6 +31,8 @@ class BackupScreen extends StatefulWidget {
     this.files = const AndroidBackupFiles(),
     this.stage = stageDeviceRestore,
     this.discard = _discardDeviceRestore,
+    this.canUndo = canUndoDeviceRestore,
+    this.stageUndo = stageDeviceUndoRestore,
     this.restarter = const AndroidAppRestarter(),
     this.workDirectory = getTemporaryDirectory,
     this.now = DateTime.now,
@@ -40,6 +42,12 @@ class BackupScreen extends StatefulWidget {
   final BackupFiles files;
   final StageRestore stage;
   final DiscardRestore discard;
+
+  /// Whether the data the last restore replaced can still be put back.
+  final Future<bool> Function() canUndo;
+
+  /// Stages that data to come back on the next start.
+  final Future<bool> Function() stageUndo;
   final AppRestarter restarter;
   final Future<Directory> Function() workDirectory;
   final DateTime Function() now;
@@ -50,6 +58,57 @@ class BackupScreen extends StatefulWidget {
 
 class _BackupScreenState extends State<BackupScreen> {
   bool _busy = false;
+  bool _canUndo = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkUndo();
+  }
+
+  Future<void> _checkUndo() async {
+    try {
+      final canUndo = await widget.canUndo();
+      if (mounted) setState(() => _canUndo = canUndo);
+    } on Exception {
+      // Then there's nothing to offer.
+    }
+  }
+
+  Future<void> _undo() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Undo the last restore?'),
+        content: const Text(
+          'Your data goes back to how it was before it. ranga will restart.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Undo'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await Future<void>.delayed(Duration.zero);
+      if (await widget.stageUndo()) {
+        await widget.restarter.restart();
+      }
+    } on Exception {
+      await widget.discard();
+      _say('Couldn’t undo it. Your data hasn’t changed.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   void _say(String message) {
     if (!mounted) return;
@@ -203,6 +262,13 @@ class _BackupScreenState extends State<BackupScreen> {
               icon: const Icon(Icons.restore),
               label: const Text('Restore from backup'),
             ),
+            if (_canUndo) ...[
+              const SizedBox(height: RangaSpacing.base),
+              TextButton(
+                onPressed: _busy ? null : _undo,
+                child: const Text('Undo last restore'),
+              ),
+            ],
             if (_busy) ...[
               const SizedBox(height: RangaSpacing.screen),
               const LinearProgressIndicator(),

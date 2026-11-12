@@ -64,6 +64,17 @@ Future<int> stageDeviceRestore(String backupPath, String password) async {
   );
 }
 
+/// Whether a restore replaced data that can still be put back.
+Future<bool> canUndoDeviceRestore() async =>
+    File(beforeRestorePath(await deviceDatabasePath())).existsSync();
+
+/// Stages the data the last restore replaced, to come back on the next start.
+Future<bool> stageDeviceUndoRestore() async {
+  final path = await deviceDatabasePath();
+  final key = await loadDatabaseKey(databaseExists: File(path).existsSync());
+  return stageUndoRestore(livePath: path, keyHex: key);
+}
+
 /// Opens the app's database using its key from Android Keystore-backed storage.
 /// A restore staged earlier takes the data's place first.
 Future<Database> openDeviceDatabase() async {

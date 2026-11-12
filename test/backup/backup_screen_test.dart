@@ -68,7 +68,11 @@ void main() {
     work.deleteSync(recursive: true);
   });
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    bool canUndo = false,
+    void Function()? onUndo,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildRangaTheme(),
@@ -87,6 +91,11 @@ void main() {
           discard: () async {
             discards++;
             File(stagedPath).deleteSync();
+          },
+          canUndo: () async => canUndo,
+          stageUndo: () async {
+            onUndo?.call();
+            return true;
           },
         ),
       ),
@@ -124,6 +133,29 @@ void main() {
     );
     await tapReal(tester, 'Save');
   }
+
+  testWidgets('the last restore can be undone, then it restarts', (
+    tester,
+  ) async {
+    var undos = 0;
+    await pump(tester, canUndo: true, onUndo: () => undos++);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Undo last restore'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+
+    expect(undos, 1);
+    expect(restarter.restarts, 1);
+  });
+
+  testWidgets('with nothing to undo, it isn\'t offered', (tester) async {
+    await pump(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Undo last restore'), findsNothing);
+  });
 
   testWidgets('saves an encrypted backup', (tester) async {
     await pump(tester);

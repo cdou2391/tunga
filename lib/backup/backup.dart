@@ -91,6 +91,10 @@ int stageRestore({
     if (version > latest) {
       throw const BackupException(BackupError.newerVersion);
     }
+    // Anything else, such as an extra trigger, would run inside the app.
+    if (!_sameSchema(_schemaOf(backup), _expectedSchema(version))) {
+      throw const BackupException(BackupError.cantOpen);
+    }
     backup.execute("ATTACH DATABASE ? AS staged KEY \"x'$keyHex'\"", [
       stagedPath,
     ]);
@@ -106,6 +110,62 @@ int stageRestore({
     rethrow;
   } finally {
     backup.close();
+  }
+}
+
+/// The tables, indexes, triggers and views [db] has, each with its SQL.
+Set<String> _schemaOf(Database db) => {
+  for (final row in db.select(
+    "SELECT type, name, sql FROM sqlite_master "
+    "WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
+  ))
+    '${row['type']} ${row['name']} '
+        '${(row['sql'] as String).replaceAll(RegExp(r'\s+'), ' ').trim()}',
+};
+
+/// What Ranga's own migrations make at [version].
+Set<String> _expectedSchema(int version) {
+  final db = sqlite3.openInMemory();
+  try {
+    for (final migration in appMigrations.take(version)) {
+      for (final statement in migration) {
+        db.execute(statement);
+      }
+    }
+    return _schemaOf(db);
+  } finally {
+    db.close();
+  }
+}
+
+bool _sameSchema(Set<String> a, Set<String> b) =>
+    a.length == b.length && a.containsAll(b);
+
+/// Stages the data a restore replaced, so it comes back on the next start.
+/// Returns false if there's none.
+bool stageUndoRestore({required String livePath, required String keyHex}) {
+  final aside = beforeRestorePath(livePath);
+  if (!File(aside).existsSync()) return false;
+  final stagedPath = stagedRestorePath(livePath);
+  final staged = File(stagedPath);
+  if (staged.existsSync()) staged.deleteSync();
+  final db = sqlite3.open(aside);
+  try {
+    db.execute("PRAGMA key = \"x'$keyHex'\"");
+    final version = db.userVersion;
+    db.execute("ATTACH DATABASE ? AS staged KEY \"x'$keyHex'\"", [stagedPath]);
+    try {
+      db.select("SELECT sqlcipher_export('staged')");
+      db.execute('PRAGMA staged.user_version = $version');
+    } finally {
+      db.execute('DETACH DATABASE staged');
+    }
+    return true;
+  } catch (_) {
+    if (staged.existsSync()) staged.deleteSync();
+    rethrow;
+  } finally {
+    db.close();
   }
 }
 
