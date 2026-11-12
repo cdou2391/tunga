@@ -828,10 +828,12 @@ void main() {
       Future<String> open(
         WidgetTester tester, {
         bool enabled = true,
+        bool sms = false,
         String number = '250788123456',
         Duration wait = const Duration(seconds: 90),
       }) async {
-        final messages = _FakeMessages()..enabled = enabled;
+        final messages = (sms ? _FakeInbox() : _FakeMessages())
+          ..enabled = enabled;
         final intent = await tester.runAsync(() async {
           final created = payments.create(
             PaymentRequest(
@@ -857,6 +859,7 @@ void main() {
         );
         await tester.pump();
         await tester.pump();
+        await tester.pump();
         return intent.id;
       }
 
@@ -877,6 +880,21 @@ void main() {
         expect(loader, findsNothing);
         expect(find.text('Payment confirmed'), findsOneWidget);
         expect(find.text('Done'), findsOneWidget);
+        expect(payments.get(id).status, PaymentStatus.confirmedByMessage);
+      });
+
+      testWidgets('with SMS access alone it waits for the message', (
+        tester,
+      ) async {
+        final id = await open(tester, enabled: false, sms: true);
+
+        expect(loader, findsOneWidget);
+        expect(find.text(waiting), findsOneWidget);
+
+        payments.receiveMessage(sentMessage());
+        await tester.pumpAndSettle();
+
+        expect(find.text('Payment confirmed'), findsOneWidget);
         expect(payments.get(id).status, PaymentStatus.confirmedByMessage);
       });
 

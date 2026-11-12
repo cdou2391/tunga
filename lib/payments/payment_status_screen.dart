@@ -60,12 +60,20 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
     _startWaiting();
   }
 
+  /// Ranga reads texts through SMS access, notification access, or both.
   Future<void> _startWaiting() async {
-    bool isEnabled;
+    var isEnabled = false;
     try {
       isEnabled = await widget.messages.isEnabled();
     } on Exception {
-      isEnabled = false;
+      // Then SMS access below.
+    }
+    if (!isEnabled && widget.messages is SmsInbox) {
+      try {
+        isEnabled = await (widget.messages as SmsInbox).hasSmsAccess();
+      } on Exception {
+        // Then it just asks.
+      }
     }
     if (!mounted) return;
     setState(() => _readsMessages = isEnabled);
