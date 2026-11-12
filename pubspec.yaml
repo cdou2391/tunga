@@ -72,7 +72,6 @@ flutter:
     - assets/logos/
     - assets/brand/ranga-wordmark.svg
     - assets/brand/ranga-wordmark-light.svg
-    - assets/images/welcome.png
     - shorebird.yaml
 
   # Headings and large figures in Space Grotesk; everything else in Inter.

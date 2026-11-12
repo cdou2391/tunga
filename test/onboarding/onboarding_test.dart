@@ -3,11 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/onboarding/onboarding_screen.dart';
+import 'package:ranga/payments/message_senders.dart';
 import 'package:ranga/security/app_lock.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 
 import '../support/fake_app_lock.dart';
-import '../support/fake_profile_store.dart';
+import '../support/fake_message_source.dart';
 import '../support/test_database.dart';
 
 class FakeOnboardingStore implements OnboardingStore {
@@ -34,7 +35,7 @@ void main() {
   late FakeAppLockStore lockStore;
   late AppLock appLock;
   late FakeOnboardingStore store;
-  late FakeProfileStore profiles;
+  late FakeMessageSource messages;
 
   setUp(() {
     database = TestDatabase();
@@ -43,16 +44,12 @@ void main() {
     lockStore = FakeAppLockStore();
     appLock = AppLock(auth: auth, store: lockStore);
     store = FakeOnboardingStore();
-    profiles = FakeProfileStore();
+    messages = FakeMessageSource();
   });
 
   tearDown(() => database.dispose());
 
-  Future<void> pump(
-    WidgetTester tester, {
-    double textScale = 1,
-    bool pastWelcome = true,
-  }) async {
+  Future<void> pump(WidgetTester tester, {double textScale = 1}) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -66,92 +63,139 @@ void main() {
             ledger: ledger,
             appLock: appLock,
             store: store,
-            profileStore: profiles,
+            messages: messages,
             child: const Text('The app'),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    if (pastWelcome &&
-        find.text('Move money. Stay in control.').evaluate().isNotEmpty) {
-      await tester.scrollUntilVisible(
-        find.text('Get started'),
-        100,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Get started'));
-      await tester.pumpAndSettle();
-    }
-  }
-
-  Finder field(String label) => find.widgetWithText(TextFormField, label);
-
-  Future<void> enterDetails(WidgetTester tester) async {
-    await tester.enterText(field('Your name'), 'Test Person');
-    await tester.enterText(field('MoMo number'), '0788 123 456');
   }
 
   Future<void> tap(WidgetTester tester, String label) async {
-    await tester.scrollUntilVisible(
-      find.text(label),
-      100,
-      scrollable: find.byType(Scrollable).first,
-    );
+    final target = find.text(label).hitTestable();
+    await tester.ensureVisible(find.text(label).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(label));
+    await tester.tap(
+      target.evaluate().isEmpty ? find.text(label).last : target,
+    );
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the first open welcomes, with one way in', (tester) async {
-    await pump(tester, pastWelcome: false);
-
-    expect(find.text('Move money. Stay in control.'), findsOneWidget);
-    expect(find.text('Quick payments'), findsOneWidget);
-    expect(find.text('Track accounts'), findsOneWidget);
-    expect(find.text('Clear activity history'), findsOneWidget);
-    expect(find.text('Get started'), findsOneWidget);
-    expect(find.text('I already use ranga'), findsNothing);
-    expect(find.text('The app'), findsNothing);
-    expect(store.done, isFalse);
-  });
-
-  testWidgets('the welcome fits a compact phone at large text', (tester) async {
-    await pump(tester, textScale: 2, pastWelcome: false);
-
-    expect(tester.takeException(), isNull);
+  /// Through the three intro pages to the first step.
+  Future<void> pastIntro(WidgetTester tester) async {
     await tap(tester, 'Get started');
-    expect(find.text('Add your MoMo account'), findsOneWidget);
-  });
+    await tap(tester, 'Next');
+    await tap(tester, 'Set up Ranga');
+  }
 
-  testWidgets('Get started asks for a MoMo account', (tester) async {
-    await pump(tester);
+  const sendersTitle = 'Choose who\nRanga can read.';
+  const lockTitle = 'Lock it to you.';
 
-    expect(find.text('Add your MoMo account'), findsOneWidget);
-    expect(find.text('Step 1 of 2'), findsOneWidget);
-    expect(find.text('The app'), findsNothing);
-  });
-
-  testWidgets('both steps done opens the app, with Pay enabled and a lock', (
+  testWidgets('the first open shows what Ranga does, a page at a time', (
     tester,
   ) async {
     await pump(tester);
 
-    await enterDetails(tester);
-    await tester.enterText(field('Balance'), '42,000');
-    await tap(tester, 'Add account');
+    expect(find.text('All your money,\nin one place.'), findsOneWidget);
+    expect(find.text('Skip'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsNothing);
+    expect(find.text('The app'), findsNothing);
 
-    final account = ledger.accounts().single;
-    expect(account.name, 'MoMo');
-    expect(account.type, TrackedAccountType.mobileWallet);
-    expect(account.institution, 'MTN MoMo');
-    expect(account.fundingProvider, 'MTN MoMo');
-    expect(account.balanceMinor, 42000);
-    expect(find.text('Secure ranga'), findsOneWidget);
-    expect(find.text('Step 2 of 2'), findsOneWidget);
+    await tap(tester, 'Get started');
+    expect(find.text('It tracks itself.'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
+
+    await tap(tester, 'Next');
+    expect(find.text('See where it goes.'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('It tracks itself.'), findsOneWidget);
     expect(store.done, isFalse);
+  });
 
+  testWidgets('the pages can be swiped', (tester) async {
+    await pump(tester);
+
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+
+    expect(find.text('It tracks itself.'), findsOneWidget);
+  });
+
+  testWidgets('Skip goes straight to the first step', (tester) async {
+    await pump(tester);
+
+    await tap(tester, 'Skip');
+
+    expect(find.text(sendersTitle), findsOneWidget);
+    expect(find.text('STEP 1 OF 2'), findsOneWidget);
+  });
+
+  testWidgets('allowing saves the chosen senders and opens message access', (
+    tester,
+  ) async {
+    await pump(tester);
+    await pastIntro(tester);
+
+    // Bank of Kigali off; MTN MoMo stays on.
+    await tester.ensureVisible(find.byType(Switch).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Switch).last);
+    await tester.pumpAndSettle();
+    await tap(tester, 'Allow message access');
+
+    expect(messages.senders, {
+      MessageSender.mMoney: true,
+      MessageSender.momo: true,
+      MessageSender.bk: false,
+      MessageSender.bkBank: false,
+    });
+    expect(messages.opens, 1);
+    expect(find.text(lockTitle), findsOneWidget);
+    expect(find.text('STEP 2 OF 2'), findsOneWidget);
+  });
+
+  testWidgets('with every sender off, there\'s nothing to allow', (
+    tester,
+  ) async {
+    await pump(tester);
+    await pastIntro(tester);
+
+    for (final toggle in find.byType(Switch).evaluate().toList()) {
+      await tester.ensureVisible(find.byWidget(toggle.widget));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byWidget(toggle.widget));
+      await tester.pumpAndSettle();
+    }
+
+    final allow = tester.widget<FilledButton>(
+      find.ancestor(
+        of: find.text('Allow message access'),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    expect(allow.onPressed, isNull);
+  });
+
+  testWidgets('a problem saving senders stays on the step', (tester) async {
+    messages.failSave = true;
+    await pump(tester);
+    await pastIntro(tester);
+
+    await tap(tester, 'Allow message access');
+
+    expect(find.text('Couldn\'t save that. Try again.'), findsOneWidget);
+    expect(find.text(sendersTitle), findsOneWidget);
+    expect(messages.opens, 0);
+  });
+
+  testWidgets('both steps done opens the app, with a lock', (tester) async {
+    await pump(tester);
+    await pastIntro(tester);
+
+    await tap(tester, 'Allow message access');
     await tap(tester, 'Turn on fingerprint');
 
     expect(appLock.isEnabled, isTrue);
@@ -160,106 +204,34 @@ void main() {
     expect(store.done, isTrue);
   });
 
-  testWidgets('adding the account saves your name and number', (tester) async {
+  testWidgets('both steps can be put off', (tester) async {
     await pump(tester);
+    await pastIntro(tester);
 
-    await enterDetails(tester);
-    await tester.enterText(field('Balance'), '1000');
-    await tap(tester, 'Add account');
+    await tap(tester, 'Not now');
+    expect(messages.senders.values, everyElement(isFalse));
+    expect(messages.opens, 0);
+    expect(find.text(lockTitle), findsOneWidget);
 
-    expect(profiles.profile!.name, 'Test Person');
-    expect(profiles.profile!.phone, '250788123456');
-    expect(ledger.accounts().single.maskedIdentifier, '3456');
-    expect(find.text('Secure ranga'), findsOneWidget);
-  });
-
-  testWidgets('your name and an MTN number are needed', (tester) async {
-    await pump(tester);
-
-    await tester.enterText(field('Balance'), '1000');
-    await tap(tester, 'Add account');
-    expect(find.text('Enter your name.'), findsOneWidget);
-    expect(
-      find.text('Enter your MTN number, such as 0788 123 456.'),
-      findsOneWidget,
-    );
-    expect(ledger.accounts(), isEmpty);
-
-    await tester.enterText(field('Your name'), 'Test Person');
-    await tester.enterText(field('MoMo number'), '0728123456');
-    await tap(tester, 'Add account');
-    expect(ledger.accounts(), isEmpty);
-    expect(profiles.profile, isNull);
-  });
-
-  testWidgets('skipping saves no profile', (tester) async {
-    await pump(tester);
-
-    await tap(tester, 'Skip for now');
-
-    expect(profiles.profile, isNull);
-  });
-
-  testWidgets('a problem saving your name doesn\'t stand in the way', (
-    tester,
-  ) async {
-    profiles.failsToSave = true;
-    await pump(tester);
-
-    await enterDetails(tester);
-    await tester.enterText(field('Balance'), '1000');
-    await tap(tester, 'Add account');
-
-    expect(ledger.accounts(), hasLength(1));
-    expect(find.text('Secure ranga'), findsOneWidget);
-  });
-
-  testWidgets('both steps can be skipped', (tester) async {
-    await pump(tester);
-
-    await tap(tester, 'Skip for now');
-    expect(ledger.accounts(), isEmpty);
-    expect(find.text('Secure ranga'), findsOneWidget);
-
-    await tap(tester, 'Skip for now');
+    await tap(tester, 'Not now');
     expect(appLock.isEnabled, isFalse);
     expect(auth.asked, 0);
     expect(find.text('The app'), findsOneWidget);
     expect(store.done, isTrue);
   });
 
-  testWidgets('the account needs a name and a balance', (tester) async {
+  testWidgets('back from a step returns to the one before', (tester) async {
     await pump(tester);
+    await pastIntro(tester);
+    await tap(tester, 'Not now');
 
-    await tester.enterText(field('Account name'), '');
-    await tap(tester, 'Add account');
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text(sendersTitle), findsOneWidget);
 
-    expect(find.text('Enter a name for this account.'), findsOneWidget);
-    expect(
-      find.text('Enter what this account holds today, or 0 if it\'s empty.'),
-      findsOneWidget,
-    );
-    expect(ledger.accounts(), isEmpty);
-  });
-
-  testWidgets('a balance of zero is fine', (tester) async {
-    await pump(tester);
-
-    await enterDetails(tester);
-    await tester.enterText(field('Balance'), '0');
-    await tap(tester, 'Add account');
-
-    expect(ledger.accounts().single.balanceMinor, 0);
-  });
-
-  testWidgets('a balance can\'t be negative', (tester) async {
-    await pump(tester);
-
-    await enterDetails(tester);
-    await tester.enterText(field('Balance'), '-5');
-    await tap(tester, 'Add account');
-
-    expect(ledger.accounts(), isEmpty);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('See where it goes.'), findsOneWidget);
   });
 
   testWidgets('with no fingerprint on the phone, it says so and can skip', (
@@ -267,26 +239,31 @@ void main() {
   ) async {
     auth.fingerprint = false;
     await pump(tester);
-    await tap(tester, 'Skip for now');
+    await pastIntro(tester);
+    await tap(tester, 'Not now');
 
     await tap(tester, 'Turn on fingerprint');
 
     expect(find.textContaining('Add a fingerprint'), findsOneWidget);
-    expect(find.text('Secure ranga'), findsOneWidget);
+    expect(find.text(lockTitle), findsOneWidget);
     expect(appLock.isEnabled, isFalse);
 
-    await tap(tester, 'Skip for now');
+    ScaffoldMessenger.of(tester.element(find.text(lockTitle)))
+        .removeCurrentSnackBar();
+    await tester.pumpAndSettle();
+    await tap(tester, 'Not now');
     expect(find.text('The app'), findsOneWidget);
   });
 
   testWidgets('refusing the fingerprint stays on the step', (tester) async {
     auth.result = DeviceAuthResult.refused;
     await pump(tester);
-    await tap(tester, 'Skip for now');
+    await pastIntro(tester);
+    await tap(tester, 'Not now');
 
     await tap(tester, 'Turn on fingerprint');
 
-    expect(find.text('Secure ranga'), findsOneWidget);
+    expect(find.text(lockTitle), findsOneWidget);
     expect(appLock.isEnabled, isFalse);
   });
 
@@ -295,7 +272,7 @@ void main() {
     await pump(tester);
 
     expect(find.text('The app'), findsOneWidget);
-    expect(find.text('Add your MoMo account'), findsNothing);
+    expect(find.text('Get started'), findsNothing);
   });
 
   testWidgets('someone who already has accounts never sees it', (tester) async {
@@ -317,17 +294,22 @@ void main() {
     expect(find.text('The app'), findsOneWidget);
   });
 
-  testWidgets('fits a compact phone at large text', (tester) async {
+  testWidgets('every screen fits a compact phone at large text', (
+    tester,
+  ) async {
     await pump(tester, textScale: 2);
     expect(tester.takeException(), isNull);
 
-    await tester.scrollUntilVisible(
-      find.text('Skip for now'),
-      100,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tap(tester, 'Skip for now');
-    expect(find.text('Secure ranga'), findsOneWidget);
+    await tap(tester, 'Get started');
+    expect(tester.takeException(), isNull);
+    await tap(tester, 'Next');
+    expect(tester.takeException(), isNull);
+    await tap(tester, 'Set up Ranga');
+    expect(find.text(sendersTitle), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tap(tester, 'Not now');
+    expect(find.text(lockTitle), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

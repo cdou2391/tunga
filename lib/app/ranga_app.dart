@@ -171,7 +171,7 @@ class _RangaAppState extends State<RangaApp> {
             ledger: ledger,
             appLock: _appLock,
             store: widget.onboardingStore,
-            profileStore: widget.profileStore,
+            messages: widget.messages,
             child: AppShell(
               ledger: ledger,
               payments: payments,
