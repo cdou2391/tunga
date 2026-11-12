@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../payments/account_finder.dart';
 import '../payments/payment_orchestrator.dart';
+import '../payments/sms_history.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/provider_logo.dart';
 import 'account_detail_screen.dart';
 import 'account_form_screen.dart';
 import 'account_labels.dart';
+import 'accounts_found.dart';
 import 'amount_row.dart';
 
 /// The round outlined back button of the redesigned screens.
@@ -45,6 +48,37 @@ class _AccountsScreenState extends State<AccountsScreen> {
   List<TrackedAccount> _archived = const [];
   Map<String, int> _totals = const {};
   bool _showArchived = false;
+
+  /// Accounts the person's texts are about that Ranga doesn't track yet.
+  List<FoundAccount> _found = const [];
+  bool _hasLooked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_hasLooked) return;
+    _hasLooked = true;
+    _lookForAccounts();
+  }
+
+  Future<void> _lookForAccounts() async {
+    final history = SmsHistoryScope.maybeOf(context);
+    if (history == null) return;
+    final found = await history.findAccounts();
+    if (mounted) setState(() => _found = found);
+  }
+
+  Future<void> _reviewFound() async {
+    final added = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => AccountsFoundScreen(found: _found)),
+    );
+    if (added == true && mounted) {
+      setState(() {
+        _found = const [];
+        _load();
+      });
+    }
+  }
 
   @override
   void initState() {
@@ -121,7 +155,15 @@ class _AccountsScreenState extends State<AccountsScreen> {
       ),
       body: SafeArea(
         child: isEmpty
-            ? _EmptyState(onAdd: _addAccount)
+            ? _EmptyState(
+                onAdd: _addAccount,
+                banner: _found.isEmpty
+                    ? null
+                    : AccountsFoundBanner(
+                        found: _found,
+                        onReview: _reviewFound,
+                      ),
+              )
             : ListView(
                 padding: const EdgeInsets.fromLTRB(
                   RangaSpacing.gutter,
@@ -130,6 +172,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   RangaSpacing.screen,
                 ),
                 children: [
+                  if (_found.isNotEmpty) ...[
+                    AccountsFoundBanner(found: _found, onReview: _reviewFound),
+                    const SizedBox(height: RangaSpacing.base + 4),
+                  ],
                   _TotalBalanceCard(totals: _totals),
                   const SizedBox(height: RangaSpacing.base + 4),
                   // Wraps onto two lines rather than overflowing at large text.
@@ -246,9 +292,12 @@ class _AccountsScreenState extends State<AccountsScreen> {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.onAdd});
+  const _EmptyState({required this.onAdd, this.banner});
 
   final VoidCallback onAdd;
+
+  /// Accounts found in texts, above the rest.
+  final Widget? banner;
 
   @override
   Widget build(BuildContext context) {
@@ -259,6 +308,10 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (banner case final banner?) ...[
+              banner,
+              const SizedBox(height: RangaSpacing.screen * 2),
+            ],
             Icon(
               Icons.account_balance_wallet_outlined,
               size: 48,

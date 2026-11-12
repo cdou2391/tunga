@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../notifications/service_notice_book.dart';
+import 'account_finder.dart';
 import 'balance_chain.dart';
 import 'payment_orchestrator.dart';
 import 'provider_messages.dart';
@@ -227,11 +230,53 @@ class SmsHistoryController extends ChangeNotifier {
     }
   }
 
-  /// Once, by itself, when SMS access is first allowed.
+  /// The accounts the last six months of texts are about that Ranga doesn't
+  /// track yet, and the person hasn't turned down.
+  Future<List<FoundAccount>> findAccounts() async {
+    final inbox = _inbox;
+    final importer = _importer;
+    if (inbox == null || importer == null) return const [];
+    try {
+      if (!await inbox.hasSmsAccess()) return const [];
+      final texts = await inbox.smsSince(
+        importer.now().subtract(smsHistoryWindow),
+      );
+      return accountsInTexts(
+        texts,
+        importer.ledger,
+        skipped: importer.ledger.skippedFoundAccounts(),
+      );
+    } on Exception {
+      return const [];
+    }
+  }
+
+  /// Adds each of [chosen] under its name, remembers [skipped] so it isn't
+  /// offered again, then imports the texts, which fills in their history.
+  void addFoundAccounts(
+    Map<FoundAccount, String> chosen, {
+    Iterable<FoundAccount> skipped = const [],
+  }) {
+    final importer = _importer;
+    if (importer == null) return;
+    final ledger = importer.ledger;
+    ledger.skipFoundAccounts(skipped.map((found) => found.key));
+    for (final MapEntry(key: found, value: name) in chosen.entries) {
+      found.addTo(ledger, name);
+    }
+    if (chosen.isNotEmpty) unawaited(run());
+  }
+
+  /// Once, by itself, when SMS access is first allowed and there's an account
+  /// for the texts to go to.
   Future<void> runIfNeverRun() async {
     final inbox = _inbox;
     final importer = _importer;
-    if (inbox == null || importer == null || isRunning || importer.hasRun) {
+    if (inbox == null ||
+        importer == null ||
+        isRunning ||
+        importer.hasRun ||
+        importer.ledger.accounts().isEmpty) {
       return;
     }
     try {

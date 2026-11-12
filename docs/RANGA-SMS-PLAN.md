@@ -12,8 +12,8 @@ Notification reading stays as the fallback for anyone who doesn't allow SMS acce
 | 1 | Read SMS directly (new texts) | Built; phone checks left |
 | 1b | Read more formats | Done |
 | 2 | Import past texts | Done |
-| 3 | Check texts against the balance chain | Built; phone check left |
-| 4 | Suggest accounts | Not started |
+| 3 | Check texts against the balance chain | Done |
+| 4 | Suggest accounts | In progress: built for one MoMo wallet and BK accounts; two SIMs left |
 | 5 | Policy, Play review and release | Not started |
 
 Statuses: Not started, In progress, Done, Blocked. Tick tasks as they land; note the commit or release beside the ones that need it.
@@ -156,15 +156,15 @@ Goal: fewer "Is this yours?" prompts, and better protection against faked texts.
 
 Goal: after the import, Ranga offers the accounts it found, and the person confirms them.
 
-- [ ] Group texts by account: MoMo by SIM; BK by the last 4 digits in "your account ****1234".
-- [ ] Don't suggest an account that already exists; match it by provider and last digits instead.
-- [ ] Only suggest an account backed by several texts that follow the balance chain, or by a recent text. Otherwise show it as "check this".
-- [ ] "Accounts found" screen: logo, editable name, balance with "as of" date, a tick box each, and Add.
-- [ ] Create each ticked account with its history, using Phase 2's starting balance.
+- [x] Group texts by account: BK by the last 4 digits of its number; MoMo as one wallet for now (by SIM is below).
+- [x] Don't suggest an account that already exists; match it by provider and last digits instead. One turned down isn't offered again (schema v16 `skipped_found_accounts`).
+- [x] An account whose texts follow the balance chain at least twice starts ticked. Any other is shown unticked as "Check this", however recent, so a single faked text is never ticked for the person.
+- [x] "Accounts found" screen: logo, editable name, balance with "as of" date, a tick box each, and Add. Accounts shows a banner while any are found.
+- [x] Create each ticked account with its history, using Phase 2's starting balance. The import waits until there's an account for the texts to go to.
 - [ ] Two MoMo wallets on two SIMs: let capture match a text to the right wallet by SIM. Today it assumes one MoMo account.
-- [ ] Add "Accounts found" to onboarding after SMS access.
+- [x] Add "Accounts found" to onboarding after SMS access.
 - [ ] Later: offer "New account found" when an alert comes from a BK account Ranga doesn't know.
-- [ ] Tests: grouping, existing accounts, two SIMs, a single faked text.
+- [x] Tests: grouping, existing accounts, a single faked text, turned down, onboarding, Accounts. Two SIMs left.
 
 ## Phase 5 — Policy, Play review and release
 
@@ -197,6 +197,6 @@ Run these on the phone with the debug build, beside the release:
 - [ ] Text received while Ranga is open, shown straight away.
 - [ ] Phone restarted with an unrecorded text waiting.
 - [x] Import 6 months; balances match the latest texts.
-- [ ] A new MoMo or BK text after the import isn't left to confirm.
+- [x] A new MoMo or BK text after the import isn't left to confirm.
 - [ ] Suggested accounts: MoMo, and each BK account.
 - [ ] Second SIM.

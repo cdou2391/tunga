@@ -4,7 +4,10 @@ import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/onboarding/onboarding_screen.dart';
 import 'package:ranga/payments/message_senders.dart';
+import 'package:ranga/payments/payment_orchestrator.dart';
+import 'package:ranga/payments/payment_rail.dart';
 import 'package:ranga/payments/provider_messages.dart';
+import 'package:ranga/payments/sms_history.dart';
 import 'package:ranga/security/app_lock.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 
@@ -57,6 +60,7 @@ void main() {
     double textScale = 1,
     bool still = true,
     bool settle = true,
+    SmsHistoryController? history,
   }) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1;
@@ -70,12 +74,15 @@ void main() {
           child: Builder(
             builder: (context) => MediaQuery(
               data: MediaQuery.of(context).copyWith(disableAnimations: still),
-              child: OnboardingGate(
-                ledger: ledger,
-                appLock: appLock,
-                store: store,
-                messages: messages,
-                child: const Text('The app'),
+              child: SmsHistoryScope(
+                notifier: history ?? SmsHistoryController(),
+                child: OnboardingGate(
+                  ledger: ledger,
+                  appLock: appLock,
+                  store: store,
+                  messages: messages,
+                  child: const Text('The app'),
+                ),
               ),
             ),
           ),
@@ -170,6 +177,60 @@ void main() {
     expect(messages.opens, 0);
     expect(find.text(lockTitle), findsOneWidget);
     expect(find.text('STEP 2 OF 2'), findsOneWidget);
+  });
+
+  testWidgets('accounts found in the texts can be added during setup', (
+    tester,
+  ) async {
+    // Made up, in MTN's format.
+    messages.history = [
+      for (final (amount, balance, id) in [
+        (1000, 11000, '31750000001'),
+        (2000, 13000, '31750000002'),
+        (3000, 16000, '31750000003'),
+      ])
+        SmsText(
+          sender: 'M-Money',
+          body:
+              'You have received $amount RWF from TEST PERSON (*********915) '
+              'at 2026-10-0${id.substring(10)} 10:00:00. Balance:$balance RWF. '
+              'FT Id: $id.',
+          receivedAt: DateTime.parse('2026-10-0${id.substring(10)}T10:00:00Z'),
+        ),
+    ];
+    final history = SmsHistoryController()
+      ..attach(
+        inbox: messages,
+        importer: SmsHistoryImport(
+          ledger: ledger,
+          payments: PaymentOrchestrator(
+            database.db,
+            ledger,
+            const RailRegistry([]),
+          ),
+          now: () => DateTime.utc(2026, 11, 6),
+        ),
+      );
+    addTearDown(history.dispose);
+    await pump(tester, history: history);
+    await pastIntro(tester);
+    await tap(tester, 'Allow message access');
+
+    expect(find.text('We found\nyour accounts.'), findsOneWidget);
+    expect(find.text('RWF 16,000 · as of Oct 3'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Wallet');
+    await tap(tester, 'Add 1 account');
+    await tester.runAsync(() async {
+      while (history.isRunning) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.text(lockTitle), findsOneWidget);
+    final wallet = ledger.accounts().single;
+    expect(wallet.name, 'Wallet');
+    expect(ledger.balanceOf(wallet.id), 16000);
   });
 
   testWidgets('without SMS access, notification access is offered instead', (

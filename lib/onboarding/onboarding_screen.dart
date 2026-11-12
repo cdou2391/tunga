@@ -3,9 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../accounts/accounts_found.dart';
 import '../ledger/ledger.dart';
+import '../payments/account_finder.dart';
 import '../payments/message_senders.dart';
 import '../payments/provider_messages.dart';
+import '../payments/sms_history.dart';
 import '../security/app_lock.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/provider_logo.dart';
@@ -116,7 +119,7 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-enum _Stage { intro, senders, fingerprint }
+enum _Stage { intro, senders, accounts, fingerprint }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   _Stage _stage = _Stage.intro;
@@ -137,6 +140,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _Stage.senders => _SendersStep(
         messages: widget.messages,
         onBack: () => _go(_Stage.intro),
+        onDone: (canRead) =>
+            _go(canRead ? _Stage.accounts : _Stage.fingerprint),
+      ),
+      _Stage.accounts => _AccountsStep(
+        onBack: () => _go(_Stage.senders),
         onDone: () => _go(_Stage.fingerprint),
       ),
       _Stage.fingerprint => _FingerprintStep(
@@ -743,7 +751,9 @@ class _SendersStep extends StatefulWidget {
 
   final ProviderMessages messages;
   final VoidCallback onBack;
-  final VoidCallback onDone;
+
+  /// Called with whether Ranga can now read the texts already on the phone.
+  final ValueChanged<bool> onDone;
 
   @override
   State<_SendersStep> createState() => _SendersStepState();
@@ -797,7 +807,7 @@ class _SendersStepState extends State<_SendersStep> {
     }
     if (!mounted) return;
     setState(() => _isSaving = false);
-    widget.onDone();
+    widget.onDone(allowed);
   }
 
   @override
@@ -808,7 +818,7 @@ class _SendersStepState extends State<_SendersStep> {
       onBack: widget.onBack,
       actionLabel: 'Allow message access',
       onAction: anyOn && !_isSaving ? _allow : null,
-      onNotNow: widget.onDone,
+      onNotNow: () => widget.onDone(false),
       children: [
         const SizedBox(height: 28),
         const Center(
@@ -876,6 +886,100 @@ class _SendersStepState extends State<_SendersStep> {
         ],
         const SizedBox(height: 24),
       ],
+    );
+  }
+}
+
+/// The accounts found in the texts already on the phone, to add the ones the
+/// person ticks. With none found, setup carries straight on.
+class _AccountsStep extends StatefulWidget {
+  const _AccountsStep({required this.onBack, required this.onDone});
+
+  final VoidCallback onBack;
+  final VoidCallback onDone;
+
+  @override
+  State<_AccountsStep> createState() => _AccountsStepState();
+}
+
+class _AccountsStepState extends State<_AccountsStep> {
+  FoundAccountChoices? _choices;
+  bool _hasLooked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_hasLooked) return;
+    _hasLooked = true;
+    // After this frame, as moving on from here rebuilds setup.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _look());
+  }
+
+  Future<void> _look() async {
+    final history = SmsHistoryScope.maybeOf(context);
+    final found = history == null
+        ? const <FoundAccount>[]
+        : await history.findAccounts();
+    if (!mounted) return;
+    if (found.isEmpty) {
+      widget.onDone();
+      return;
+    }
+    setState(() => _choices = FoundAccountChoices(found));
+  }
+
+  @override
+  void dispose() {
+    _choices?.dispose();
+    super.dispose();
+  }
+
+  void _add() {
+    final history = SmsHistoryScope.maybeOf(context);
+    if (history != null) _choices!.add(history);
+    widget.onDone();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final choices = _choices;
+    if (choices == null) {
+      return const Scaffold(
+        body: Center(
+          child: _Rings(
+            icon: Icons.account_balance_wallet_outlined,
+            outer: 168,
+            tile: 72,
+          ),
+        ),
+      );
+    }
+    return ListenableBuilder(
+      listenable: choices,
+      builder: (context, _) {
+        final count = choices.chosen.length;
+        return _StepScaffold(
+          onBack: widget.onBack,
+          actionLabel: addLabel(count),
+          onAction: count == 0 ? null : _add,
+          onNotNow: widget.onDone,
+          children: [
+            const SizedBox(height: 28),
+            const _Reveal(child: _Headline('We found\nyour accounts.')),
+            const SizedBox(height: 14),
+            const _Reveal(
+              delay: Duration(milliseconds: 100),
+              child: _Message('From your texts. Tick the ones to add.'),
+            ),
+            const SizedBox(height: 24),
+            _Reveal(
+              delay: const Duration(milliseconds: 200),
+              child: FoundAccountList(choices: choices),
+            ),
+            const SizedBox(height: 24),
+          ],
+        );
+      },
     );
   }
 }
@@ -965,7 +1069,7 @@ class _FingerprintStepState extends State<_FingerprintStep> {
 /// below.
 class _StepScaffold extends StatelessWidget {
   const _StepScaffold({
-    required this.step,
+    this.step,
     required this.onBack,
     required this.actionLabel,
     required this.onAction,
@@ -973,7 +1077,8 @@ class _StepScaffold extends StatelessWidget {
     required this.children,
   });
 
-  final int step;
+  /// Which numbered step it is, when it is one.
+  final int? step;
   final VoidCallback onBack;
   final String actionLabel;
   final VoidCallback? onAction;
@@ -988,18 +1093,20 @@ class _StepScaffold extends StatelessWidget {
           children: [
             _TopBar(
               onBack: onBack,
-              trailing: Padding(
-                padding: const EdgeInsets.only(right: 2),
-                child: Text(
-                  'STEP $step OF 2',
-                  semanticsLabel: 'Step $step of 2',
-                  style: RangaText.overline.copyWith(
-                    fontSize: 13,
-                    letterSpacing: 13 * 0.12,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
+              trailing: step == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(right: 2),
+                      child: Text(
+                        'STEP $step OF 2',
+                        semanticsLabel: 'Step $step of 2',
+                        style: RangaText.overline.copyWith(
+                          fontSize: 13,
+                          letterSpacing: 13 * 0.12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
             ),
             Expanded(child: _FillOrScroll(children: children)),
             Padding(

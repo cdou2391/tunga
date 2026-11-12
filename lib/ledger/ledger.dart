@@ -1624,6 +1624,23 @@ class Ledger {
     [accountId, trustedMinor, latestMinor],
   );
 
+  /// Accounts found in texts that the person chose not to add.
+  Set<String> skippedFoundAccounts() => {
+    for (final row in _db.select(
+      'SELECT account_key FROM skipped_found_accounts',
+    ))
+      row['account_key'] as String,
+  };
+
+  void skipFoundAccounts(Iterable<String> keys) {
+    for (final key in keys) {
+      _db.execute(
+        'INSERT OR IGNORE INTO skipped_found_accounts (account_key) VALUES (?)',
+        [key],
+      );
+    }
+  }
+
   /// The transaction recorded under [idempotencyKey], if there is one.
   String? transactionIdForKey(String idempotencyKey) =>
       _existing(idempotencyKey);
