@@ -531,7 +531,7 @@ class _MessagePicture extends StatelessWidget {
                                   ),
                                 ),
                                 TextSpan(
-                                  text: ' Confirmed by message',
+                                  text: ' Confirmed by M-Money',
                                   style: TextStyle(color: RangaColors.positive),
                                 ),
                               ],

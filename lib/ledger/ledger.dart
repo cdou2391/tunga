@@ -406,6 +406,8 @@ class Ledger {
               JOIN transactions r ON r.id = re.transaction_id
               WHERE r.reverses_transaction_id = t.id
                 AND re.amount_minor > 0) AS reversed_minor,
+             (SELECT c.source FROM message_claims c
+              WHERE c.transaction_id = t.id ORDER BY c.rowid LIMIT 1) AS message_source,
              (EXISTS (SELECT 1 FROM message_reviews mr WHERE mr.transaction_id = t.id)
               AND NOT EXISTS (SELECT 1 FROM transactions back
                               WHERE back.reverses_transaction_id = t.id)) AS needs_review,
@@ -579,6 +581,25 @@ class Ledger {
       relatedTransactionId: row['related_transaction_id'] as String?,
       conversion: _conversionFrom(row),
       needsReview: row['needs_review'] == 1,
+      messageSender: _messageSender(row),
+    );
+  }
+
+  /// Who sent the message behind a transaction: the kind of message that
+  /// recorded it, or, for a payment Ranga started, the provider that confirmed
+  /// it.
+  String? _messageSender(Row row) {
+    final source = row['message_source'] as String?;
+    if (source != null) return senderIdFor(source);
+    if (row['payment_intent_id'] == null ||
+        row['evidence'] != TransactionEvidence.confirmedByMessage.wire) {
+      return null;
+    }
+    final reference = row['provider_reference'] as String?;
+    return senderIdFor(
+      reference != null && reference.startsWith('bank-')
+          ? 'bank transfer'
+          : 'mtn',
     );
   }
 

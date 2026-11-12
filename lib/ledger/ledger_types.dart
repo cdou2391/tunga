@@ -274,9 +274,14 @@ class ActivityItem {
     this.relatedTransactionId,
     this.conversion,
     this.needsReview = false,
+    this.messageSender,
   });
 
   final String id;
+
+  /// The sender ID of the provider's message that recorded or confirmed it,
+  /// such as M-Money or BKeBANK, when Ranga knows.
+  final String? messageSender;
 
   /// Recorded from a provider's message that matched none of the person's
   /// payments, and not yet confirmed as theirs or reversed.
@@ -413,3 +418,11 @@ class SmsImportSummary {
   /// Not about an account Ranga tracks, or not read.
   final int notRead;
 }
+
+/// The sender ID that writes each kind of provider message Ranga reads.
+String? senderIdFor(String? source) => switch (source) {
+  'mtn' => 'M-Money',
+  'bank alert' => 'BK BANK',
+  'bank transfer' || 'bank notification' => 'BKeBANK',
+  _ => null,
+};

@@ -1063,7 +1063,7 @@ class _RecentTransactions extends StatelessWidget {
               formatActivityWhen(item.occurredAt, now),
               item,
             ),
-            status: item.needsReview ? 'Check this' : item.evidence.label,
+            status: item.needsReview ? 'Check this' : evidenceLabel(item),
             isWarning: item.needsReview,
             amount: isHidden ? hiddenAmount : itemAmount(item),
             isPositive: itemIsPositive(item),

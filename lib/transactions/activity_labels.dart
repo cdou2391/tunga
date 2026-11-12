@@ -126,6 +126,14 @@ bool itemIsPositive(ActivityItem item, {String? accountId}) {
   return item.lines.fold(0, (sum, line) => sum + line.amountMinor) > 0;
 }
 
+/// What supports [item], naming the sender ID when a provider's message did,
+/// such as `Confirmed by M-Money`.
+String evidenceLabel(ActivityItem item) =>
+    item.evidence == TransactionEvidence.confirmedByMessage &&
+        item.messageSender != null
+    ? 'Confirmed by ${item.messageSender}'
+    : item.evidence.label;
+
 extension TransactionEvidenceLabels on TransactionEvidence {
   String get label => switch (this) {
     TransactionEvidence.userRecorded => 'Recorded by you',

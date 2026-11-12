@@ -9,6 +9,7 @@ import 'package:ranga/payments/payment_status.dart';
 import 'package:ranga/payments/provider_messages.dart';
 import 'package:ranga/payments/rails/mtn_messages.dart';
 import 'package:ranga/payments/rails/ussd_rail.dart';
+import 'package:ranga/transactions/activity_labels.dart';
 
 import '../support/test_database.dart';
 
@@ -756,6 +757,43 @@ void main() {
       expect(payments.receiveMessage(mtnToMoMo()), MessageResult.duplicate);
 
       expect(ledger.balanceOf(wallet), 50000 - 520);
+    });
+  });
+
+  group('which sender confirmed it', () {
+    test('each transaction names the sender ID of its message', () {
+      addWallet();
+      final bank = addBank();
+
+      payments.receiveMessage(receivedFromSomeone());
+      expect(ledger.activities().first.messageSender, 'M-Money');
+      expect(evidenceLabel(ledger.activities().first), 'Confirmed by M-Money');
+
+      payments.receiveMessage(
+        bankToMoMo(credited: '0788000111', event: 'FT000000020'),
+      );
+      expect(ledger.activities(accountId: bank).first.messageSender, 'BKeBANK');
+
+      payments.receiveMessage(
+        'Dear TEST PERSON, your account ********5678 has been credited '
+        'RWF7,000. Ref: FT00000TEST20 on 06-11-2026 18:00:00. Txn '
+        'Description: Test . Txn Charge: RWF0. Notification Charge: RWF0. '
+        'Available Balance: RWF5,000. For inquiries call BK: 250700000000.',
+      );
+      expect(
+        evidenceLabel(ledger.activities(accountId: bank).first),
+        'Confirmed by BK BANK',
+      );
+    });
+
+    test('something the person recorded says so', () {
+      final wallet = addWallet();
+      ledger.recordIncome(
+        accountId: wallet,
+        amountMinor: 100,
+        idempotencyKey: 'by-hand',
+      );
+      expect(evidenceLabel(ledger.activities().first), 'Recorded by you');
     });
   });
 

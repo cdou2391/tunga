@@ -502,7 +502,7 @@ class _ReceiptHeader extends StatelessWidget {
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  item.evidence.label,
+                  evidenceLabel(item),
                   style: RangaText.chip.copyWith(color: RangaColors.softText),
                 ),
               ),
