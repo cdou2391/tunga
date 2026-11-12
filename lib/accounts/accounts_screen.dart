@@ -111,12 +111,12 @@ class _AccountsScreenState extends State<AccountsScreen> {
     ];
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter + RangaSpacing.tapTarget,
+        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter),
+          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
           child: RangaBackButton(),
         ),
-        titleSpacing: 14,
+        titleSpacing: 12,
         title: Text('Accounts', style: RangaText.screenTitle),
       ),
       body: SafeArea(
@@ -137,7 +137,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text('Your accounts', style: RangaText.sectionTitle),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'Your accounts',
+                          style: RangaText.sectionTitle,
+                        ),
+                      ),
                       TextButton.icon(
                         onPressed: _addAccount,
                         style: TextButton.styleFrom(
@@ -192,7 +198,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       padding: const EdgeInsets.symmetric(
                         vertical: RangaSpacing.base,
                       ),
-                      child: Text('Liabilities', style: RangaText.sectionTitle),
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          'Liabilities',
+                          style: RangaText.sectionTitle,
+                        ),
+                      ),
                     ),
                     for (final account in owed)
                       _AccountTile(

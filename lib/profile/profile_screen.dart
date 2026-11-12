@@ -183,12 +183,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter + RangaSpacing.tapTarget,
+        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter),
+          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
           child: RangaBackButton(),
         ),
-        titleSpacing: 14,
+        titleSpacing: 12,
         title: Text('Profile', style: RangaText.screenTitle),
       ),
       body: SafeArea(
@@ -441,7 +441,10 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: RangaSpacing.fine),
-    child: Text(label, semanticsLabel: label, style: RangaText.overline),
+    child: Semantics(
+      header: true,
+      child: Text(label, semanticsLabel: label, style: RangaText.overline),
+    ),
   );
 }
 

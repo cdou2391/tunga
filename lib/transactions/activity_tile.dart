@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../accounts/amount_row.dart';
 import '../theme/ranga_theme.dart';
+import '../widgets/hidden_amount.dart';
 
 /// One line of history: an icon tile, what it was, when and how it stands,
 /// and how much. Flat, so lists separate rows with hairlines.
@@ -117,6 +118,7 @@ class ActivityTile extends StatelessWidget {
             ),
             amount: Text(
               amount,
+              semanticsLabel: spokenAmount(amount),
               textAlign: TextAlign.end,
               style: RangaText.figure.copyWith(
                 color: isPositive ? RangaColors.positive : RangaColors.text,

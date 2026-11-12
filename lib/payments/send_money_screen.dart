@@ -795,37 +795,60 @@ class _PaymentTypeBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The space around each pill answers taps too, so each side answers at
+    // 48dp while it looks 44dp tall.
     Widget segment(
       String label, {
       required bool isSelected,
       required VoidCallback onTap,
     }) => Expanded(
-      child: Semantics(
-        button: true,
-        selected: isSelected,
-        child: Material(
-          color: isSelected ? RangaColors.segmentSelected : Colors.transparent,
-          borderRadius: BorderRadius.circular(RangaSpacing.tapTarget / 2),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: ValueKey('payment-type-$label'),
+      child: MergeSemantics(
+        child: Semantics(
+          button: true,
+          selected: isSelected,
+          onTap: onTap,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
             onTap: onTap,
-            child: Container(
-              height: 38,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(
-                horizontal: RangaSpacing.fine,
-              ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: RangaText.chip.copyWith(
-                    color: isSelected
-                        ? RangaColors.text
-                        : RangaColors.secondaryText,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+            child: Padding(
+              padding: const EdgeInsets.all(3),
+              child: Material(
+                color: isSelected
+                    ? RangaColors.segmentSelected
+                    : Colors.transparent,
+                // The chosen side is outlined, not only shaded.
+                shape: StadiumBorder(
+                  side: isSelected
+                      ? BorderSide(color: RangaColors.primary)
+                      : BorderSide.none,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: ValueKey('payment-type-$label'),
+                  excludeFromSemantics: true,
+                  onTap: onTap,
+                  child: Container(
+                    height: RangaSpacing.tapTarget,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: RangaSpacing.fine,
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: RangaText.chip.copyWith(
+                          color: isSelected
+                              ? RangaColors.text
+                              : RangaColors.secondaryText,
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -835,10 +858,9 @@ class _PaymentTypeBar extends StatelessWidget {
       ),
     );
     return Container(
-      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: RangaColors.card,
-        borderRadius: BorderRadius.circular(RangaSpacing.tapTarget / 2),
+        borderRadius: BorderRadius.circular(RangaSpacing.touchTarget / 2),
         border: Border.all(color: RangaColors.border),
       ),
       child: Row(
@@ -1304,39 +1326,54 @@ class _SuggestedAmounts extends StatelessWidget {
         for (final (index, amount) in amounts.indexed) ...[
           if (index > 0) const SizedBox(width: RangaSpacing.base),
           Expanded(
-            child: Semantics(
-              button: true,
-              selected: parseAmount(current, currency) == amount,
-              child: Material(
-                color: parseAmount(current, currency) == amount
-                    ? RangaColors.raised
-                    : Colors.transparent,
-                shape: StadiumBorder(
-                  side: BorderSide(
-                    color: parseAmount(current, currency) == amount
-                        ? RangaColors.primary
-                        : RangaColors.border,
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
+            // Looks 44dp tall, with the space above and below answering too.
+            child: MergeSemantics(
+              child: Semantics(
+                button: true,
+                selected: parseAmount(current, currency) == amount,
+                onTap: () => onSelected(amount),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
                   onTap: () => onSelected(amount),
-                  child: SizedBox(
-                    height: RangaSpacing.tapTarget,
-                    child: Center(
-                      // Shrinks rather than breaking the number at large text.
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: RangaSpacing.fine,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Material(
+                      color: parseAmount(current, currency) == amount
+                          ? RangaColors.raised
+                          : Colors.transparent,
+                      shape: StadiumBorder(
+                        side: BorderSide(
+                          color: parseAmount(current, currency) == amount
+                              ? RangaColors.primary
+                              : RangaColors.border,
                         ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            formatAmount(amount, currency),
-                            style: RangaText.chip.copyWith(
-                              color: parseAmount(current, currency) == amount
-                                  ? RangaColors.text
-                                  : RangaColors.softText,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        excludeFromSemantics: true,
+                        onTap: () => onSelected(amount),
+                        child: SizedBox(
+                          height: RangaSpacing.tapTarget,
+                          child: Center(
+                            // Shrinks rather than breaking the number at large
+                            // text.
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: RangaSpacing.fine,
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  formatAmount(amount, currency),
+                                  style: RangaText.chip.copyWith(
+                                    color:
+                                        parseAmount(current, currency) == amount
+                                        ? RangaColors.text
+                                        : RangaColors.softText,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),

@@ -20,12 +20,12 @@ class ServiceNoticesScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter + RangaSpacing.tapTarget,
+        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter),
+          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
           child: RangaBackButton(),
         ),
-        titleSpacing: 14,
+        titleSpacing: 12,
         title: Text('Notifications', style: RangaText.screenTitle),
       ),
       body: SafeArea(

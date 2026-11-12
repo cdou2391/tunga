@@ -593,7 +593,7 @@ Validate Home loading, account selection, large-ledger scrolling, keypad latency
 - [x] Duplicate posting prevented.
 - [x] Core offline usage verified.
 - [x] Upgrade migration between Ranga versions tested.
-- [ ] Accessibility and security checks completed.
+- [x] Accessibility and security checks completed.
 - [x] No blocking or critical defects. None observed.
 - [ ] Brand/legal/distribution requirements reviewed.
 - [x] Backup and rollback procedures documented. Covered by More → Backup (encrypted backup and restore) and the copy taken before each upgrade.

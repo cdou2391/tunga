@@ -20,6 +20,7 @@ import '../ledger/ledger_types.dart';
 import '../notifications/service_notices_screen.dart';
 import '../payments/payment_orchestrator.dart';
 import '../theme/ranga_theme.dart';
+import '../widgets/hidden_amount.dart';
 import '../updates/app_update_notice.dart';
 import '../transactions/activity_labels.dart';
 import '../transactions/activity_summary.dart';
@@ -397,7 +398,10 @@ class _SectionHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final heading = Text(title, style: RangaText.sectionTitle);
+    final heading = Semantics(
+      header: true,
+      child: Text(title, style: RangaText.sectionTitle),
+    );
     if (onViewAll == null) return heading;
     // Wraps onto two lines rather than overflowing at large text.
     return Wrap(
@@ -443,7 +447,7 @@ class _NetWorthHero extends StatelessWidget {
   final VoidCallback onTogglePrivacy;
 
   String _money(int minor, String currency) =>
-      isHidden ? '$currency ••••••' : formatMoney(minor, currency);
+      isHidden ? '$currency $hiddenAmount' : formatMoney(minor, currency);
 
   @override
   Widget build(BuildContext context) {
@@ -459,7 +463,7 @@ class _NetWorthHero extends StatelessWidget {
         ? null
         : 'Rates from ${formatDate(ratesAsOf.toLocal())}';
     final figure = isHidden
-        ? '••••••'
+        ? hiddenAmount
         : formatMoney(
             total.minor,
             total.currency,
@@ -496,7 +500,9 @@ class _NetWorthHero extends StatelessWidget {
           ],
         ),
         Semantics(
-          label: 'Net worth, ${_money(total.minor, total.currency)}',
+          label: spokenAmount(
+            'Net worth, ${_money(total.minor, total.currency)}',
+          ),
           excludeSemantics: true,
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -572,7 +578,12 @@ class _FitLine extends StatelessWidget {
   Widget build(BuildContext context) => FittedBox(
     fit: BoxFit.scaleDown,
     alignment: Alignment.centerLeft,
-    child: Text(text, maxLines: 1, style: style),
+    child: Text(
+      text,
+      maxLines: 1,
+      style: style,
+      semanticsLabel: spokenAmount(text),
+    ),
   );
 }
 
@@ -850,7 +861,7 @@ class _AccountCard extends StatelessWidget {
     }
     final subtitle = accountSubtitle(account);
     final balance = isHidden
-        ? '${account.currency} ••••••'
+        ? '${account.currency} $hiddenAmount'
         : formatMoney(account.balanceMinor, account.currency);
     return Material(
       color: RangaColors.card,
@@ -858,7 +869,7 @@ class _AccountCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Semantics(
         button: true,
-        label: '${account.name}, $subtitle, $balance',
+        label: spokenAmount('${account.name}, $subtitle, $balance'),
         excludeSemantics: true,
         child: InkWell(
           onTap: onTap,
@@ -1048,7 +1059,7 @@ class _RecentTransactions extends StatelessWidget {
             ),
             status: item.needsReview ? 'Check this' : item.evidence.label,
             isWarning: item.needsReview,
-            amount: isHidden ? '••••••' : itemAmount(item),
+            amount: isHidden ? hiddenAmount : itemAmount(item),
             isPositive: itemIsPositive(item),
             padding: const EdgeInsets.symmetric(vertical: 12),
             onTap: () => onOpen(item),

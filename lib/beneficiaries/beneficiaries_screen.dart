@@ -100,12 +100,12 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
     final sectionStyle = RangaText.sectionTitle;
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter + RangaSpacing.tapTarget,
+        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter),
+          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
           child: RangaBackButton(),
         ),
-        titleSpacing: 14,
+        titleSpacing: 12,
         title: Text(title, style: RangaText.screenTitle),
       ),
       body: SafeArea(
@@ -148,7 +148,10 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text('All beneficiaries', style: sectionStyle),
+                      Semantics(
+                        header: true,
+                        child: Text('All beneficiaries', style: sectionStyle),
+                      ),
                       TextButton.icon(
                         onPressed: _openForm,
                         style: TextButton.styleFrom(

@@ -175,12 +175,12 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     final flow = MoneyFlow.of(_activity, _period, widget.now());
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter + RangaSpacing.tapTarget,
+        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter),
+          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
           child: RangaBackButton(),
         ),
-        titleSpacing: 14,
+        titleSpacing: 12,
         title: Text(account.name, style: RangaText.screenTitle),
         actions: [
           if (!archived && !account.type.isLiability)
@@ -360,7 +360,13 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
             Row(
               children: [
                 Expanded(
-                  child: Text('Recent activity', style: RangaText.sectionTitle),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Recent activity',
+                      style: RangaText.sectionTitle,
+                    ),
+                  ),
                 ),
                 if (_activity.isNotEmpty)
                   TextButton.icon(

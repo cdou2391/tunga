@@ -106,15 +106,15 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     length: 2,
     child: Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter + RangaSpacing.tapTarget,
+        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter),
+          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
           child: RangaBackButton(),
         ),
-        titleSpacing: 14,
+        titleSpacing: 12,
         title: Text('Categories', style: RangaText.screenTitle),
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(RangaSpacing.tapTarget + 16),
+          preferredSize: const Size.fromHeight(RangaSpacing.touchTarget + 18),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
               RangaSpacing.gutter,
@@ -124,7 +124,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             ),
             // A surface track with the open kind on a lighter segment.
             child: Container(
-              padding: const EdgeInsets.all(3),
+              padding: const EdgeInsets.all(1),
               decoration: BoxDecoration(
                 color: RangaColors.card,
                 borderRadius: BorderRadius.circular(RangaSpacing.tapTarget / 2),
@@ -133,8 +133,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               child: TabBar(
                 dividerColor: Colors.transparent,
                 indicatorSize: TabBarIndicatorSize.tab,
+                // The tab answers at 48dp; its segment shows a little inside.
+                indicatorPadding: const EdgeInsets.all(2),
                 indicator: BoxDecoration(
                   color: RangaColors.segmentSelected,
+                  border: Border.all(color: RangaColors.primary),
                   borderRadius: BorderRadius.circular(
                     RangaSpacing.tapTarget / 2,
                   ),
@@ -146,8 +149,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 ),
                 unselectedLabelStyle: RangaText.chip,
                 tabs: const [
-                  Tab(height: 36, text: 'Expenses'),
-                  Tab(height: 36, text: 'Income'),
+                  Tab(height: RangaSpacing.touchTarget, text: 'Expenses'),
+                  Tab(height: RangaSpacing.touchTarget, text: 'Income'),
                 ],
               ),
             ),

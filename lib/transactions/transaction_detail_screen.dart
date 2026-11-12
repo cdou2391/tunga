@@ -244,12 +244,12 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     ];
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter + RangaSpacing.tapTarget,
+        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter),
+          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
           child: RangaBackButton(),
         ),
-        titleSpacing: 14,
+        titleSpacing: 12,
         title: Text('${item.type.label} details', style: RangaText.screenTitle),
         actions: [
           if (menuActions.isNotEmpty)
@@ -405,7 +405,10 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             ),
             if (_corrections.isNotEmpty) ...[
               const SizedBox(height: RangaSpacing.screen + 4),
-              Text('Corrections', style: RangaText.sectionTitle),
+              Semantics(
+                header: true,
+                child: Text('Corrections', style: RangaText.sectionTitle),
+              ),
               const SizedBox(height: RangaSpacing.base),
               for (final correction in _corrections) ...[
                 Divider(color: RangaColors.border),
@@ -941,7 +944,10 @@ class _ReviewPrompt extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Is this yours?', style: RangaText.sectionTitle),
+          Semantics(
+            header: true,
+            child: Text('Is this yours?', style: RangaText.sectionTitle),
+          ),
           const SizedBox(height: 4),
           Text(
             'From a message that matched none of your payments.',

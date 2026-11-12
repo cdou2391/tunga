@@ -111,7 +111,7 @@ const Color _lightNav = Color(0xF5F1EFEA);
 const Color _lightHairline = Color(0x17000000);
 const Color _lightText = Color(0xFF14241D);
 const Color _lightSecondary = Color(0xFF5F6A63);
-const Color _lightTertiary = Color(0xFF6D716A);
+const Color _lightTertiary = Color(0xFF63675F);
 const Color _lightSegment = Color(0xFFE2E0DA);
 
 const RangaPalette lightPalette = RangaPalette(
@@ -134,7 +134,7 @@ const RangaPalette lightPalette = RangaPalette(
   tertiaryText: _lightTertiary,
   softText: _lightText,
   segmentSelected: _lightSegment,
-  positive: Color(0xFF137B51),
+  positive: Color(0xFF107048),
   border: _lightHairline,
   error: Color(0xFFA3312A),
   warningSurface: Color(0xFFFBF1DC),
@@ -172,7 +172,7 @@ const RangaPalette darkPalette = RangaPalette(
 const RangaPalette steelBlueLightPalette = RangaPalette(
   isDark: false,
   accent: AppAccent.steelBlue,
-  primary: Color(0xFF356E9B),
+  primary: Color(0xFF30668F),
   primaryFill: Color(0xFF32658E),
   onPrimary: Colors.white,
   darkEvergreen: Color(0xFF173D59),
@@ -190,7 +190,7 @@ const RangaPalette steelBlueLightPalette = RangaPalette(
   tertiaryText: _lightTertiary,
   softText: _lightText,
   segmentSelected: _lightSegment,
-  positive: Color(0xFF137B51),
+  positive: Color(0xFF107048),
   border: _lightHairline,
   error: Color(0xFFA3312A),
   warningSurface: Color(0xFFFBF1DC),
@@ -249,7 +249,7 @@ const RangaPalette brassLightPalette = RangaPalette(
   tertiaryText: _lightTertiary,
   softText: _lightText,
   segmentSelected: _lightSegment,
-  positive: Color(0xFF137B51),
+  positive: Color(0xFF107048),
   border: _lightHairline,
   error: Color(0xFFA3312A),
   warningSurface: Color(0xFFFBF1DC),
@@ -326,6 +326,11 @@ abstract final class RangaColors {
   static Color get secondaryText => _palette.secondaryText;
   static Color get positive => _palette.positive;
   static Color get border => _palette.border;
+
+  /// A text field's outline. Unlike a hairline it marks where to type, so it
+  /// stands out at least 3:1 from what's behind it.
+  static Color get fieldBorder =>
+      isDark ? const Color(0xFF666B66) : const Color(0xFF868A83);
   static Color get error => _palette.error;
   static Color get warningSurface => _palette.warningSurface;
   static Color get warningText => _palette.warningText;
@@ -376,6 +381,10 @@ abstract final class RangaSpacing {
 
   /// The smallest a tap target can be.
   static const double tapTarget = 44;
+
+  /// The smallest area that answers a finger, as Android asks. A control can
+  /// look smaller, as [tapTarget], with the space around it still answering.
+  static const double touchTarget = 48;
 
   /// The floating bottom bar: its inset from the screen edges, and height.
   static const double navInset = 14;
@@ -628,8 +637,8 @@ ThemeData buildRangaTheme() {
       errorMaxLines: 3,
       filled: true,
       fillColor: RangaColors.surface,
-      border: inputBorder(RangaColors.border),
-      enabledBorder: inputBorder(RangaColors.border),
+      border: inputBorder(RangaColors.fieldBorder),
+      enabledBorder: inputBorder(RangaColors.fieldBorder),
       focusedBorder: inputBorder(RangaColors.primary),
       errorBorder: inputBorder(RangaColors.error),
       focusedErrorBorder: inputBorder(RangaColors.error),

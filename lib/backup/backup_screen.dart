@@ -218,12 +218,12 @@ class _BackupScreenState extends State<BackupScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter + RangaSpacing.tapTarget,
+        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter),
+          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
           child: RangaBackButton(),
         ),
-        titleSpacing: 14,
+        titleSpacing: 12,
         title: Text('Backup', style: RangaText.screenTitle),
       ),
       body: SafeArea(
@@ -235,7 +235,10 @@ class _BackupScreenState extends State<BackupScreen> {
             RangaSpacing.screen,
           ),
           children: [
-            Text('Back up', style: RangaText.sectionTitle),
+            Semantics(
+              header: true,
+              child: Text('Back up', style: RangaText.sectionTitle),
+            ),
             const SizedBox(height: RangaSpacing.fine),
             Text(
               'An encrypted copy of all your accounts and activity.',
@@ -250,7 +253,10 @@ class _BackupScreenState extends State<BackupScreen> {
             const SizedBox(height: RangaSpacing.screen + 4),
             Divider(color: RangaColors.border),
             const SizedBox(height: RangaSpacing.screen),
-            Text('Restore', style: RangaText.sectionTitle),
+            Semantics(
+              header: true,
+              child: Text('Restore', style: RangaText.sectionTitle),
+            ),
             const SizedBox(height: RangaSpacing.fine),
             Text(
               'Replaces everything on this phone with a backup.',

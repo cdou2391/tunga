@@ -1043,7 +1043,7 @@ class _TopBar extends StatelessWidget {
         0,
       ),
       child: SizedBox(
-        height: RangaSpacing.tapTarget,
+        height: RangaSpacing.touchTarget,
         child: Row(
           children: [
             if (onBack case final onBack?)
