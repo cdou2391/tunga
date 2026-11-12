@@ -4,6 +4,8 @@ import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/notifications/service_notice_book.dart';
 import 'package:ranga/notifications/service_notices_screen.dart';
+import 'package:ranga/payments/account_finder.dart';
+import 'package:ranga/payments/rails/mtn_messages.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 
 import '../support/test_database.dart';
@@ -107,6 +109,41 @@ void main() {
 
     expect(ledger.countNeedingReview(), 0);
     expect(ledger.balanceOf(wallet), 1300);
+  });
+
+  testWidgets('a new account in the texts shows, and can be added', (
+    tester,
+  ) async {
+    // Made up, in BK's format.
+    noteNewAccount(
+      ledger,
+      readMoneyMovement(
+        'Dear TEST PERSON, your account ********9012 has been credited '
+        'RWF1,000. Ref: FT00000TEST41 on 06-11-2026 18:00:00. Txn '
+        'Description: Test . Txn Charge: RWF0. Notification Charge: RWF0. '
+        'Available Balance: RWF6,000. For inquiries call BK: 250700000000.',
+      ),
+    );
+    await pump(tester);
+
+    expect(find.text('New accounts · 1'), findsOneWidget);
+    expect(find.text('BK 9012'), findsOneWidget);
+    expect(find.text('New in your texts · RWF 6,000'), findsOneWidget);
+
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    // A single text, so it's left for the person to tick.
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add 1 account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('BK 9012'), findsNothing);
+    expect(newAccountAlerts(ledger), isEmpty);
+    expect(
+      ledger.accounts().map((account) => account.name),
+      contains('BK 9012'),
+    );
   });
 
   testWidgets('the filter shows one kind at a time', (tester) async {

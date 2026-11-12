@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../ledger/currency.dart';
+import '../ledger/ledger.dart';
 import '../payments/account_finder.dart';
 import '../payments/sms_history.dart';
 import '../theme/ranga_theme.dart';
@@ -47,9 +48,15 @@ class FoundAccountChoices extends ChangeNotifier {
       if (!isTicked(account)) account,
   ];
 
-  /// Adds the ticked accounts and imports their texts.
-  void add(SmsHistoryController history) =>
+  /// Adds the ticked accounts and imports their texts, or, where Ranga can't
+  /// read past texts, only adds them to [ledger].
+  void add(SmsHistoryController? history, {Ledger? ledger}) {
+    if (history != null && history.isAvailable) {
       history.addFoundAccounts(chosen, skipped: skipped);
+    } else if (ledger != null) {
+      addFound(ledger, chosen, skipped: skipped);
+    }
+  }
 
   @override
   void dispose() {
@@ -187,9 +194,14 @@ class _FoundRow extends StatelessWidget {
 
 /// The accounts found in the person's texts, to add the ones they choose.
 class AccountsFoundScreen extends StatefulWidget {
-  const AccountsFoundScreen({super.key, required this.found});
+  const AccountsFoundScreen({
+    super.key,
+    required this.found,
+    required this.ledger,
+  });
 
   final List<FoundAccount> found;
+  final Ledger ledger;
 
   @override
   State<AccountsFoundScreen> createState() => _AccountsFoundScreenState();
@@ -206,7 +218,7 @@ class _AccountsFoundScreenState extends State<AccountsFoundScreen> {
 
   void _add() {
     final history = SmsHistoryScope.maybeOf(context);
-    if (history != null) _choices.add(history);
+    _choices.add(history, ledger: widget.ledger);
     Navigator.of(context).pop(true);
   }
 

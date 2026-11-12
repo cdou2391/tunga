@@ -18,6 +18,7 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../notifications/service_notices_screen.dart';
+import '../payments/account_finder.dart';
 import '../payments/payment_orchestrator.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/hidden_amount.dart';
@@ -203,7 +204,8 @@ class _HomeScreenState extends State<HomeScreen> {
               // Unread notices, and transactions waiting to be confirmed.
               unreadCount:
                   widget.ledger.serviceNotices.unreadCount +
-                  widget.ledger.countNeedingReview(),
+                  widget.ledger.countNeedingReview() +
+                  newAccountAlerts(widget.ledger).length,
               onPressed: () => _push(
                 ServiceNoticesScreen(
                   notices: widget.ledger.serviceNotices,

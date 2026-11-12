@@ -259,11 +259,7 @@ class SmsHistoryController extends ChangeNotifier {
   }) {
     final importer = _importer;
     if (importer == null) return;
-    final ledger = importer.ledger;
-    ledger.skipFoundAccounts(skipped.map((found) => found.key));
-    for (final MapEntry(key: found, value: name) in chosen.entries) {
-      found.addTo(ledger, name);
-    }
+    addFound(importer.ledger, chosen, skipped: skipped);
     // A wallet's number only matters to texts still to come.
     if (chosen.keys.any((found) => !found.isNumberOnly)) unawaited(run());
   }

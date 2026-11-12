@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import 'account_finder.dart';
 import 'balance_chain.dart';
 import 'message_capture.dart';
 import 'payment_rail.dart';
@@ -478,7 +479,10 @@ class PaymentOrchestrator {
     // The same text seen twice, as a notification and an SMS, moves the
     // provider's balance once.
     if (result != MessageResult.duplicate) {
-      BalanceChain(_ledger).follow(readMoneyMovement(message));
+      final movement = readMoneyMovement(message);
+      BalanceChain(_ledger).follow(movement);
+      // A text about an account Ranga doesn't track offers to add it.
+      noteNewAccount(_ledger, movement, at: _now());
     }
     return result;
   }

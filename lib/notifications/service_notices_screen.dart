@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../accounts/accounts_found.dart';
 import '../accounts/accounts_screen.dart' show RangaBackButton;
+import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../payments/account_finder.dart';
+import '../payments/sms_history.dart';
 import '../theme/ranga_theme.dart';
 import '../transactions/activity_labels.dart';
 import '../transactions/activity_summary.dart';
 import '../transactions/activity_tile.dart';
 import '../transactions/transaction_detail_screen.dart';
+import '../widgets/provider_logo.dart';
 import 'service_notice_book.dart';
 
 String _receivedLabel(BuildContext context, DateTime at) {
@@ -17,7 +22,7 @@ String _receivedLabel(BuildContext context, DateTime at) {
 }
 
 /// What the screen shows.
-enum _Show { all, toConfirm, notices }
+enum _Show { all, accounts, toConfirm, notices }
 
 /// Transactions recorded from messages that wait for the person to say
 /// they're theirs, and MoMo's service notices, with a filter for each.
@@ -44,6 +49,9 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
   _Show _show = _Show.all;
   List<ActivityItem> _toConfirm = const [];
 
+  /// Accounts texts were about that Ranga doesn't track yet.
+  List<FoundAccount> _newAccounts = const [];
+
   @override
   void initState() {
     super.initState();
@@ -52,6 +60,9 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
 
   void _load() {
     _toConfirm = widget.ledger?.activities(needingReviewOnly: true) ?? const [];
+    final ledger = widget.ledger;
+    _newAccounts = ledger == null ? const [] : newAccountAlerts(ledger);
+    if (_newAccounts.isEmpty && _show == _Show.accounts) _show = _Show.all;
   }
 
   void _reload() {
@@ -65,6 +76,23 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
           ledger: widget.ledger!,
           transactionId: item.id,
           now: widget.now,
+        ),
+      ),
+    );
+    _reload();
+  }
+
+  /// Opens the accounts found, from all the texts on the phone when Ranga can
+  /// read them, or from the texts that came.
+  Future<void> _reviewAccounts() async {
+    final history = SmsHistoryScope.maybeOf(context);
+    final fromInbox = await history?.findAccounts() ?? const [];
+    if (!mounted) return;
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AccountsFoundScreen(
+          found: fromInbox.isEmpty ? _newAccounts : fromInbox,
+          ledger: widget.ledger!,
         ),
       ),
     );
@@ -147,12 +175,17 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
           listenable: widget.notices,
           builder: (context, _) {
             final notes = widget.notices.all();
-            if (notes.isEmpty && _toConfirm.isEmpty) {
+            if (notes.isEmpty && _toConfirm.isEmpty && _newAccounts.isEmpty) {
               return const _NoNotifications();
             }
             final hasConfirming = widget.ledger != null;
-            final showsConfirming = hasConfirming && _show != _Show.notices;
-            final showsNotes = _show != _Show.toConfirm;
+            final showsAccounts =
+                _newAccounts.isNotEmpty &&
+                (_show == _Show.all || _show == _Show.accounts);
+            final showsConfirming =
+                hasConfirming &&
+                (_show == _Show.all || _show == _Show.toConfirm);
+            final showsNotes = _show == _Show.all || _show == _Show.notices;
             final now = widget.now();
             return ListView(
               padding: const EdgeInsets.fromLTRB(
@@ -169,6 +202,11 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                     children: [
                       for (final (show, label) in [
                         (_Show.all, 'All'),
+                        if (_newAccounts.isNotEmpty)
+                          (
+                            _Show.accounts,
+                            'New accounts · ${_newAccounts.length}',
+                          ),
                         (_Show.toConfirm, 'To confirm · ${_toConfirm.length}'),
                         (_Show.notices, 'MoMo notices'),
                       ])
@@ -180,6 +218,14 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                     ],
                   ),
                   const SizedBox(height: RangaSpacing.screen),
+                ],
+                if (showsAccounts) ...[
+                  _Heading('New accounts', action: ('Review', _reviewAccounts)),
+                  for (final account in _newAccounts) ...[
+                    Divider(color: RangaColors.border),
+                    _NewAccountRow(account: account, onTap: _reviewAccounts),
+                  ],
+                  const SizedBox(height: RangaSpacing.screen + 8),
                 ],
                 if (showsConfirming) ...[
                   _Heading(
@@ -563,6 +609,49 @@ class _NoNotifications extends StatelessWidget {
               textAlign: TextAlign.center,
               style: RangaText.sectionTitle.copyWith(fontSize: 21),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// An account texts came about that Ranga doesn't track: its logo, name and
+/// latest balance.
+class _NewAccountRow extends StatelessWidget {
+  const _NewAccountRow({required this.account, required this.onTap});
+
+  final FoundAccount account;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final balance = account.balanceMinor;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            ProviderLogo(provider: account.provider, size: 40),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(account.suggestedName, style: RangaText.body),
+                  const SizedBox(height: 4),
+                  Text(
+                    balance == null
+                        ? 'New in your texts'
+                        : 'New in your texts · '
+                              '${formatMoney(balance, account.currency)}',
+                    style: RangaText.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right, color: RangaColors.softText),
           ],
         ),
       ),

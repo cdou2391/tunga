@@ -70,7 +70,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
   Future<void> _reviewFound() async {
     final added = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => AccountsFoundScreen(found: _found)),
+      MaterialPageRoute(
+        builder: (_) =>
+            AccountsFoundScreen(found: _found, ledger: widget.ledger),
+      ),
     );
     if (added == true && mounted) {
       setState(() {

@@ -426,3 +426,34 @@ String? senderIdFor(String? source) => switch (source) {
   'bank transfer' || 'bank notification' => 'BKeBANK',
   _ => null,
 };
+
+/// An account texts were about that Ranga didn't track when they came.
+class AccountAlert {
+  const AccountAlert({
+    required this.key,
+    required this.currency,
+    required this.texts,
+    required this.follows,
+    required this.firstSeen,
+    this.runningMinor,
+    this.balanceMinor,
+    this.asOf,
+  });
+
+  /// Such as `momo` or `bk:6359`.
+  final String key;
+  final String currency;
+
+  /// How many texts were about it, and how many of those had a balance that
+  /// followed on from the one before.
+  final int texts;
+  final int follows;
+
+  /// The balance as its texts have moved it since the last one given.
+  final int? runningMinor;
+
+  /// The latest balance a text gave, and when.
+  final int? balanceMinor;
+  final DateTime? asOf;
+  final DateTime firstSeen;
+}

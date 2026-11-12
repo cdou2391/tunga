@@ -1641,6 +1641,52 @@ class Ledger {
     }
   }
 
+  /// Each account texts were about that Ranga didn't track when they came.
+  List<AccountAlert> accountAlerts() => [
+    for (final row in _db.select(
+      'SELECT * FROM account_alerts ORDER BY first_seen, account_key',
+    ))
+      _accountAlert(row),
+  ];
+
+  AccountAlert? accountAlert(String key) {
+    final rows = _db.select(
+      'SELECT * FROM account_alerts WHERE account_key = ?',
+      [key],
+    );
+    return rows.isEmpty ? null : _accountAlert(rows.first);
+  }
+
+  void saveAccountAlert(AccountAlert alert) => _db.execute(
+    'INSERT OR REPLACE INTO account_alerts (account_key, currency, texts, '
+    'follows, running_minor, balance_minor, as_of, first_seen) '
+    'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    [
+      alert.key,
+      alert.currency,
+      alert.texts,
+      alert.follows,
+      alert.runningMinor,
+      alert.balanceMinor,
+      alert.asOf?.toUtc().toIso8601String(),
+      alert.firstSeen.toUtc().toIso8601String(),
+    ],
+  );
+
+  AccountAlert _accountAlert(Row row) => AccountAlert(
+    key: row['account_key'] as String,
+    currency: row['currency'] as String,
+    texts: row['texts'] as int,
+    follows: row['follows'] as int,
+    runningMinor: row['running_minor'] as int?,
+    balanceMinor: row['balance_minor'] as int?,
+    asOf: switch (row['as_of']) {
+      final String at => DateTime.parse(at),
+      _ => null,
+    },
+    firstSeen: DateTime.parse(row['first_seen'] as String),
+  );
+
   /// The transaction recorded under [idempotencyKey], if there is one.
   String? transactionIdForKey(String idempotencyKey) =>
       _existing(idempotencyKey);

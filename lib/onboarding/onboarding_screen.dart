@@ -936,7 +936,7 @@ class _AccountsStepState extends State<_AccountsStep> {
 
   void _add() {
     final history = SmsHistoryScope.maybeOf(context);
-    if (history != null) _choices!.add(history);
+    _choices!.add(history);
     widget.onDone();
   }
 

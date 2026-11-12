@@ -3,6 +3,7 @@ import 'package:ranga/beneficiaries/beneficiary_types.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/fx/exchange_rate.dart';
 import 'package:ranga/ledger/ledger_types.dart';
+import 'package:ranga/payments/account_finder.dart';
 import 'package:ranga/payments/payment_orchestrator.dart';
 import 'package:ranga/payments/payment_rail.dart';
 import 'package:ranga/payments/payment_status.dart';
@@ -811,6 +812,58 @@ void main() {
       );
       reopened.receiveMessage(incomingBatch[1]);
       expect(flagged('30000000012'), isFalse);
+    });
+  });
+
+  group('a text about an account Ranga doesn\'t track', () {
+    // Made up, in BK's format.
+    String alert(String ref, String verb, String amount, String balance) =>
+        'Dear TEST PERSON, your account ********9012 has been $verb '
+        'RWF$amount. Ref: $ref on 06-11-2026 18:00:00. Txn Description: '
+        'Test . Txn Charge: RWF0. Notification Charge: RWF0. Available '
+        'Balance: RWF$balance. For inquiries call BK: 250700000000.';
+
+    test('offers to add it, with its latest balance', () {
+      addWallet();
+      addBank();
+      payments.receiveMessage(
+        alert('FT00000TEST41', 'credited', '1,000', '6,000'),
+      );
+      payments.receiveMessage(
+        alert('FT00000TEST42', 'debited', '500', '5,500'),
+      );
+      payments.receiveMessage(
+        alert('FT00000TEST43', 'debited', '500', '5,000'),
+      );
+
+      final found = newAccountAlerts(ledger).single;
+      expect(found.suggestedName, 'BK 9012');
+      expect(found.balanceMinor, 5000);
+      expect(found.texts, 3);
+      expect(found.isTrusted, isTrue);
+    });
+
+    test('accounts Ranga tracks aren\'t offered', () {
+      addWallet();
+      addBank();
+      payments.receiveMessage(receivedFromSomeone());
+
+      expect(newAccountAlerts(ledger), isEmpty);
+    });
+
+    test('once added or turned down, it isn\'t offered any more', () {
+      payments.receiveMessage(
+        alert('FT00000TEST41', 'credited', '1,000', '6,000'),
+      );
+      payments.receiveMessage(receivedFromSomeone());
+      expect(newAccountAlerts(ledger).map((found) => found.key), [
+        'momo',
+        'bk:9012',
+      ]);
+
+      ledger.skipFoundAccounts(['momo']);
+      addBank(digits: '9012');
+      expect(newAccountAlerts(ledger), isEmpty);
     });
   });
 

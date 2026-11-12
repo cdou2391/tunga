@@ -255,3 +255,106 @@ class _Group {
     isTrusted: follows >= 2,
   );
 }
+
+/// Whether Ranga tracks the account [key] names.
+bool _isTracked(List<TrackedAccount> accounts, String key) {
+  if (key == 'momo') {
+    return accounts.any(
+      (a) => a.fundingProvider == _momo || a.institution == _momo,
+    );
+  }
+  final digits = key.substring(3);
+  return accounts.any((account) {
+    final institution = (account.institution ?? '').toLowerCase().replaceAll(
+      RegExp(r'[^a-z0-9]'),
+      '',
+    );
+    final saved = (account.maskedIdentifier ?? '').replaceAll(
+      RegExp(r'\D'),
+      '',
+    );
+    return institution == 'bankofkigali' &&
+        saved.isNotEmpty &&
+        (digits.endsWith(saved) || saved.endsWith(digits));
+  });
+}
+
+/// Keeps track of an account [movement] is about that Ranga doesn't track,
+/// so the person is told about it as its texts come.
+void noteNewAccount(Ledger ledger, MoneyMovement? movement, {DateTime? at}) {
+  if (movement == null) return;
+  final key = _keyOf(movement);
+  if (key == null || ledger.skippedFoundAccounts().contains(key)) return;
+  final accounts = ledger.accounts(includeArchived: true);
+  if (_isTracked(accounts, key) ||
+      (key != 'momo' && MessageCapture(ledger).accountFor(movement) != null)) {
+    return;
+  }
+  final before = ledger.accountAlert(key);
+  final change = movement.isOutgoing
+      ? -movement.amount - movement.fee
+      : movement.amount - movement.fee;
+  final given =
+      movement.balanceCurrency == null ||
+          movement.balanceCurrency == movement.currency
+      ? movement.balanceMinor
+      : null;
+  final running = before?.runningMinor;
+  final follows = given != null && running != null && running + change == given;
+  ledger.saveAccountAlert(
+    AccountAlert(
+      key: key,
+      currency: movement.currency,
+      texts: (before?.texts ?? 0) + 1,
+      follows: (before?.follows ?? 0) + (follows ? 1 : 0),
+      runningMinor: given ?? (running == null ? null : running + change),
+      balanceMinor: given ?? before?.balanceMinor,
+      asOf: given != null
+          ? (movement.isDayOnly ? at : movement.occurredAt)
+          : before?.asOf,
+      firstSeen: before?.firstSeen ?? at ?? movement.occurredAt,
+    ),
+  );
+}
+
+/// The accounts texts have been about since they came that Ranga still
+/// doesn't track, and the person hasn't turned down, MoMo first.
+List<FoundAccount> newAccountAlerts(Ledger ledger) {
+  final accounts = ledger.accounts(includeArchived: true);
+  final skipped = ledger.skippedFoundAccounts();
+  return [
+    for (final alert
+        in ledger.accountAlerts()..sort(
+          (x, y) => (x.key == 'momo' ? '' : x.key).compareTo(
+            y.key == 'momo' ? '' : y.key,
+          ),
+        ))
+      if (!skipped.contains(alert.key) && !_isTracked(accounts, alert.key))
+        FoundAccount(
+          key: alert.key,
+          provider: alert.key == 'momo' ? _momo : _bk,
+          type: alert.key == 'momo'
+              ? TrackedAccountType.mobileWallet
+              : TrackedAccountType.bank,
+          currency: alert.currency,
+          digits: alert.key == 'momo' ? null : alert.key.substring(3),
+          balanceMinor: alert.balanceMinor,
+          asOf: alert.asOf,
+          texts: alert.texts,
+          isTrusted: alert.follows >= 2,
+        ),
+  ];
+}
+
+/// Adds each of [chosen] under its name, and remembers [skipped] so it isn't
+/// offered again.
+void addFound(
+  Ledger ledger,
+  Map<FoundAccount, String> chosen, {
+  Iterable<FoundAccount> skipped = const [],
+}) {
+  ledger.skipFoundAccounts(skipped.map((found) => found.key));
+  for (final MapEntry(key: found, value: name) in chosen.entries) {
+    found.addTo(ledger, name);
+  }
+}

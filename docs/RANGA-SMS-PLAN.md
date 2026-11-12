@@ -164,7 +164,7 @@ Goal: after the import, Ranga offers the accounts it found, and the person confi
 - [x] The MoMo number: BK's transfer text gives the wallet's phone number, and an MTN text of the same amount, the other way, within 5 minutes shows it's the person's own. Found wallets get its last 4 digits; a wallet tracked without a number is offered it (ticked once two transfers agree).
 - [ ] Two MoMo wallets on two SIMs: let capture match a text to the right wallet by SIM. Today it assumes one MoMo account.
 - [x] Add "Accounts found" to onboarding after SMS access.
-- [ ] Later: offer "New account found" when an alert comes from a BK account Ranga doesn't know.
+- [x] Offer a new account as its texts come: each text about an account Ranga doesn't track is noted (schema v17 `account_alerts`), and Notifications shows it under "New accounts", counted on the bell, until it's added or turned down. In-app only; Ranga posts no phone notifications.
 - [x] Tests: grouping, existing accounts, a single faked text, turned down, onboarding, Accounts. Two SIMs left.
 
 ## Phase 5 — Policy, Play review and release
