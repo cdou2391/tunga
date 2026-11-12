@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/profile/profile_screen.dart';
 import 'package:ranga/security/app_lock.dart';
 import 'package:ranga/security/app_lock_gate.dart';
+import 'package:ranga/security/screen_privacy.dart';
 import 'package:ranga/theme/app_theme.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 
@@ -194,17 +195,45 @@ void main() {
   });
 
   group('the screens', () {
+    late _FakeScreen screen;
+    setUp(() => screen = _FakeScreen());
+
     Future<void> pumpGate(WidgetTester tester, AppLock appLock) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: buildRangaTheme(),
           builder: (context, child) =>
-              AppLockGate(lock: appLock, child: child!),
+              AppLockGate(lock: appLock, screen: screen, child: child!),
           home: const Scaffold(body: Text('Secret')),
         ),
       );
       await tester.pumpAndSettle();
     }
+
+    testWidgets('the screen is hidden from previews while the lock is on', (
+      tester,
+    ) async {
+      final appLock = lock();
+      await pumpGate(tester, appLock);
+      expect(screen.calls, [false]);
+
+      await appLock.setEnabled(true);
+      await tester.pumpAndSettle();
+      expect(screen.calls, [false, true]);
+
+      await appLock.setEnabled(false);
+      await tester.pumpAndSettle();
+      expect(screen.calls, [false, true, false]);
+    });
+
+    testWidgets('a lock that\'s on hides the screen from the start', (
+      tester,
+    ) async {
+      store.enabled = true;
+      await pumpGate(tester, lock());
+
+      expect(screen.calls, [true]);
+    });
 
     testWidgets('the lock covers the app, and Unlock opens it', (tester) async {
       store.enabled = true;
@@ -309,4 +338,11 @@ void main() {
       );
     });
   });
+}
+
+class _FakeScreen implements ScreenPrivacy {
+  final calls = <bool>[];
+
+  @override
+  Future<void> setHidden(bool hidden) async => calls.add(hidden);
 }

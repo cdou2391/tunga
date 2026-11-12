@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import android.os.Process
+import android.view.WindowManager
 import androidx.lifecycle.Lifecycle
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -47,6 +48,26 @@ class MainActivity : FlutterFragmentActivity() {
                         restartingForUpdate = false
                         result.error("restart_failed", "Could not restart Ranga.", null)
                     }
+                }
+            }
+        }
+        // While the app lock is on, keep balances out of the app switcher's
+        // preview, screenshots and screen recordings.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "tech.corecrest.ranga/screen",
+        ).setMethodCallHandler { call, result ->
+            val hidden = call.argument<Boolean>("hidden")
+            when {
+                call.method != "setHidden" -> result.notImplemented()
+                hidden == null -> result.error("invalid", "Say whether to hide it.", null)
+                else -> {
+                    if (hidden) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                    result.success(null)
                 }
             }
         }

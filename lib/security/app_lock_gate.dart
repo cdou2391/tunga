@@ -2,13 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../theme/ranga_theme.dart';
 import 'app_lock.dart';
+import 'screen_privacy.dart';
 
 /// Covers the whole app while it's locked. The app stays alive underneath, so
-/// unlocking returns to exactly where the person was.
+/// unlocking returns to exactly where the person was. While the lock is on,
+/// the screen is also kept out of the app switcher and screenshots.
 class AppLockGate extends StatefulWidget {
-  const AppLockGate({super.key, required this.lock, required this.child});
+  const AppLockGate({
+    super.key,
+    required this.lock,
+    this.screen = const AndroidScreenPrivacy(),
+    required this.child,
+  });
 
   final AppLock lock;
+  final ScreenPrivacy screen;
   final Widget child;
 
   @override
@@ -20,13 +28,30 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.lock.addListener(_followLock);
     widget.lock.load();
   }
 
   @override
   void dispose() {
+    widget.lock.removeListener(_followLock);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  bool? _isHidden;
+
+  /// Hides the screen whenever the lock is on, and shows it when it's off.
+  Future<void> _followLock() async {
+    final lock = widget.lock;
+    if (!lock.isLoaded || lock.isEnabled == _isHidden) return;
+    _isHidden = lock.isEnabled;
+    try {
+      await widget.screen.setHidden(lock.isEnabled);
+    } on Exception {
+      // The lock still covers the app; only the preview would show.
+      _isHidden = null;
+    }
   }
 
   @override
