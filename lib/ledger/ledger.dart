@@ -1374,6 +1374,106 @@ class Ledger {
   /// Runs [action] in one database transaction, joining any already running.
   T atomically<T>(T Function() action) => _inTransaction(action);
 
+  /// Moves where [accountId]'s history starts back to [from], with
+  /// [balanceMinor], as a person reads it, as its balance then, so provider
+  /// texts from [from] on can be recorded. The balance typed when the account
+  /// was added stays, moved to [from], with an adjustment for the difference.
+  void startHistoryAt({
+    required String accountId,
+    required DateTime from,
+    required int balanceMinor,
+  }) => _inTransaction(() {
+    final currency = _requireActiveAccount(accountId);
+    final kind = LedgerAccountKind.fromWire(
+      _trackedRow(accountId)['kind'] as String,
+    );
+    final at = from.toUtc().toIso8601String();
+    _db.execute('UPDATE ledger_accounts SET created_at = ? WHERE id = ?', [
+      at,
+      accountId,
+    ]);
+    final opening = _existing('opening:$accountId');
+    var typed = 0;
+    if (opening != null) {
+      _db.execute('UPDATE transactions SET occurred_at = ? WHERE id = ?', [
+        at,
+        opening,
+      ]);
+      typed = _displayBalance(
+        kind,
+        _entriesOf(opening)
+            .where((entry) => entry.ledgerAccountId == accountId)
+            .fold(0, (sum, entry) => sum + entry.amountMinor),
+      );
+    }
+    final delta = balanceMinor - typed;
+    if (delta != 0) {
+      final entry = _displayBalance(kind, delta);
+      _post(
+        type: TransactionType.adjustment,
+        occurredAt: from,
+        description: 'Balance worked out from texts',
+        idempotencyKey: 'history-start:$accountId:$at',
+        origin: TransactionOrigin.imported,
+        evidence: TransactionEvidence.confirmedByMessage,
+        entries: [
+          _NewEntry(accountId, entry, currency),
+          _NewEntry(_balanceAdjustments, -entry, currency),
+        ],
+      );
+    }
+    _db.execute(
+      'INSERT OR REPLACE INTO sms_history_accounts '
+      '(account_id, history_from, created_at) VALUES (?, ?, ?)',
+      [accountId, at, _timestamp()],
+    );
+  });
+
+  /// Where [accountId]'s history was moved back to by [startHistoryAt], or
+  /// null if it never was.
+  DateTime? historyStart(String accountId) {
+    final rows = _db.select(
+      'SELECT history_from FROM sms_history_accounts WHERE account_id = ?',
+      [accountId],
+    );
+    return rows.isEmpty
+        ? null
+        : DateTime.parse(rows.first['history_from'] as String);
+  }
+
+  /// The transaction recorded under [idempotencyKey], if there is one.
+  String? transactionIdForKey(String idempotencyKey) =>
+      _existing(idempotencyKey);
+
+  /// Keeps what an import of past texts did.
+  void recordSmsImport(SmsImportSummary summary) => _db.execute(
+    'INSERT INTO sms_imports (finished_at, texts, recorded, already, not_read) '
+    'VALUES (?, ?, ?, ?, ?)',
+    [
+      summary.finishedAt.toUtc().toIso8601String(),
+      summary.texts,
+      summary.recorded,
+      summary.already,
+      summary.notRead,
+    ],
+  );
+
+  /// The latest import of past texts, or null if none has run.
+  SmsImportSummary? lastSmsImport() {
+    final rows = _db.select(
+      'SELECT * FROM sms_imports ORDER BY id DESC LIMIT 1',
+    );
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    return SmsImportSummary(
+      finishedAt: DateTime.parse(row['finished_at'] as String),
+      texts: row['texts'] as int,
+      recorded: row['recorded'] as int,
+      already: row['already'] as int,
+      notRead: row['not_read'] as int,
+    );
+  }
+
   /// Moves money between two of the person's own accounts in different
   /// currencies, as a provider's message tells it. When the message gives only
   /// one side, [estimatedAccountId]'s amount was worked out from a published

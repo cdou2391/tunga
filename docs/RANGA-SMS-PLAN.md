@@ -11,8 +11,8 @@ Notification reading stays as the fallback for anyone who doesn't allow SMS acce
 | 0 | Decisions and groundwork | Done |
 | 1 | Read SMS directly (new texts) | Built; phone checks left |
 | 1b | Read more formats | Done |
-| 2 | Import past texts | Not started |
-| 3 | Check texts against the balance chain | Not started |
+| 2 | Import past texts | Built; phone check left |
+| 3 | Check texts against the balance chain | In progress: imports done; live texts left |
 | 4 | Suggest accounts | Not started |
 | 5 | Policy, Play review and release | Not started |
 
@@ -124,16 +124,17 @@ Goal: every provider text that's a transaction is read, before history import de
 
 ## Phase 2 — Import past texts
 
-Goal: the person chooses a period, and Ranga records those texts so balances match the latest text.
+Goal: Ranga records the last 6 months of texts so balances match the latest text.
 
-- [ ] Read balances from texts: MoMo's "Balance: …" and BK's "Available Balance: …".
-- [ ] Import the last 6 months of texts. No period to choose.
-- [ ] Record texts oldest first, through the existing capture rules.
-- [ ] For a new account, work out the starting balance from the oldest imported text, so the account ends on the latest text's balance.
-- [ ] For an existing account, import only texts newer than when it was added, unless the person chooses to rebuild it.
-- [ ] Show progress, and let it run without freezing the screen.
-- [ ] Texts Ranga can't read are counted and skipped, never guessed.
-- [ ] Tests: ordering, starting balance, existing accounts, duplicates, unreadable texts.
+- [x] Read balances from texts: MoMo's "Balance: …", "Your new balance: …", BK's "Available Balance: …" and "A/c Balance: …", in francs or dollars.
+- [x] Import the last 6 months of texts. No period to choose.
+- [x] Record texts oldest first, through the same rules as a text that just arrived.
+- [x] An account the texts are about starts from its oldest text with a balance: the balance just before it becomes the account's balance then, so the account ends on the latest text's balance. Its history start moves back; the balance typed when it was added stays, moved to that start, with an adjustment "Balance worked out from texts" for the difference. (Decided 12 Nov 2026: existing accounts are rebuilt from their texts.) An account with no text keeps its typed balance.
+- [x] Importing again records only what's new and doesn't move the start again.
+- [x] Runs once by itself after SMS access is allowed, and again from Profile → Read Messages → "Import past texts". (Decided 12 Nov 2026.)
+- [x] Show progress, and let it run without freezing the screen. Screens refresh once at the end rather than for each text.
+- [x] Texts Ranga can't read are counted and skipped, never guessed.
+- [x] Tests: ordering, starting balance, existing accounts, duplicates, running once.
 
 Done when:
 - [ ] On the phone, importing 6 months gives balances that match the latest MoMo and BK texts.
@@ -142,10 +143,11 @@ Done when:
 
 Goal: fewer "Is this yours?" prompts, and better protection against faked texts.
 
-- [ ] Each text's balance should equal the previous balance, plus or minus the amount and fee.
-- [ ] Texts that fit the chain aren't flagged for review.
-- [ ] Texts that break it, or have no balance, are flagged as today.
-- [ ] Tests, including a faked text in the middle of a real chain.
+- [x] Each text's balance should equal the previous balance, plus or minus the amount and fee. A text with no balance carries the chain on.
+- [x] During an import, texts that fit the chain aren't flagged for review.
+- [x] Texts that break it, or can't be followed, are flagged as today.
+- [ ] Texts that arrive one at a time: keep each account's last texted balance, so new texts are checked too.
+- [x] Tests, including a text in the middle of a real chain whose balance doesn't follow.
 
 ## Phase 4 — Suggest accounts
 

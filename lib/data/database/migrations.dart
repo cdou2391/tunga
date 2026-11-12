@@ -10,6 +10,7 @@ import 'schema_v9.dart';
 import 'schema_v10.dart';
 import 'schema_v11.dart';
 import 'schema_v12.dart';
+import 'schema_v13.dart';
 
 /// A forward-only schema change. Its position in [appMigrations] sets its
 /// version: the first entry is version 1.
@@ -29,4 +30,5 @@ const List<Migration> appMigrations = [
   schemaV10,
   schemaV11,
   schemaV12,
+  schemaV13,
 ];

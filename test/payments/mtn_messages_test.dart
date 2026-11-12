@@ -125,6 +125,11 @@ class _FakeInbox extends _FakeMessages implements SmsInbox {
 
   @override
   Future<void> acknowledgeSms() async => acknowledged++;
+
+  List<SmsText> history = const [];
+
+  @override
+  Future<List<SmsText>> smsSince(DateTime since) async => history;
 }
 
 SmsText _text(String body) => SmsText(

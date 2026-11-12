@@ -7,6 +7,7 @@ import '../notifications/service_notice_book.dart';
 import 'message_senders.dart';
 import 'payment_orchestrator.dart';
 import 'rails/mtn_messages.dart';
+import 'sms_history.dart';
 
 /// Providers' messages, as they show in the phone's notifications.
 abstract class ProviderMessages {
@@ -81,6 +82,10 @@ abstract interface class SmsInbox {
 
   /// Everything [unreadSms] last returned has been recorded.
   Future<void> acknowledgeSms();
+
+  /// The chosen senders' texts since [since], oldest first, for importing
+  /// history.
+  Future<List<SmsText>> smsSince(DateTime since);
 }
 
 /// Informational messages use a separate channel and never reach payments.
@@ -194,12 +199,30 @@ class AndroidProviderMessages
   @override
   Future<void> acknowledgeSms() =>
       _channel.invokeMethod<void>('acknowledgeSms');
+
+  @override
+  Future<List<SmsText>> smsSince(DateTime since) async =>
+      (await _channel.invokeListMethod<Object?>('smsSince', {
+                'since': since.millisecondsSinceEpoch,
+              }) ??
+              const [])
+          .map(SmsText.fromPlatform)
+          .whereType<SmsText>()
+          .toList();
 }
 
 /// Routes transactions to [payments] and service notices to their own inbox,
 /// both live and when the person returns to Ranga.
 class MessageWatcher with WidgetsBindingObserver {
-  MessageWatcher(this.messages, this.payments, {this.serviceNotices});
+  MessageWatcher(
+    this.messages,
+    this.payments, {
+    this.serviceNotices,
+    this.history,
+  });
+
+  /// Imports past texts once, by itself, when SMS access is first allowed.
+  final SmsHistoryController? history;
 
   final ProviderMessages messages;
   final PaymentOrchestrator payments;
@@ -271,6 +294,7 @@ class MessageWatcher with WidgetsBindingObserver {
           }
         }
         if (!_stopped) await inbox.acknowledgeSms();
+        if (!_stopped) unawaited(history?.runIfNeverRun());
       } on Exception {
         // Not acknowledged, so the next catch-up reads them again.
       }

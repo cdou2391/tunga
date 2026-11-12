@@ -181,6 +181,10 @@ class MessageCapture {
     return CaptureResult.recorded;
   }
 
+  /// The tracked account [movement] is about, if there's exactly one.
+  TrackedAccount? accountFor(MoneyMovement movement) =>
+      _ownAccount(_ledger.accounts(), movement);
+
   /// The category, if the person still has it.
   String? _category(String id) => _ledger
       .categories(LedgerAccountKind.expense)

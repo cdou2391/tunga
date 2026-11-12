@@ -71,6 +71,14 @@ internal object ProviderSms {
             .sortedBy { it.receivedAt }
     }
 
+    /** The chosen senders' texts after [since], oldest first, for importing
+     * history. Where the catch-up has read up to doesn't change. */
+    fun since(context: Context, since: Long): List<ProviderText> {
+        val enabled = MessageSenderPreferences.enabled(context)
+        if (!hasAccess(context) || enabled.isEmpty()) return emptyList()
+        return inboxSince(context, since, enabled)
+    }
+
     /** Dart has recorded everything [unread] last returned. */
     @Synchronized
     fun acknowledge(context: Context) {

@@ -388,3 +388,28 @@ class PostedTransaction {
   final String? reversesTransactionId;
   final String? relatedTransactionId;
 }
+
+/// What an import of past provider texts did.
+class SmsImportSummary {
+  const SmsImportSummary({
+    required this.finishedAt,
+    required this.texts,
+    required this.recorded,
+    required this.already,
+    required this.notRead,
+  });
+
+  final DateTime finishedAt;
+
+  /// The texts looked at.
+  final int texts;
+
+  /// Newly recorded, or that settled a payment.
+  final int recorded;
+
+  /// Already in Ranga.
+  final int already;
+
+  /// Not about an account Ranga tracks, or not read.
+  final int notRead;
+}

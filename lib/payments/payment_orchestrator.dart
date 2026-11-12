@@ -502,7 +502,29 @@ class PaymentOrchestrator {
 
   void _tellIfChanged(MessageResult result) {
     if (result == MessageResult.applied || result == MessageResult.recorded) {
-      _settledByMessage.value++;
+      if (_holding > 0) {
+        _held = true;
+      } else {
+        _settledByMessage.value++;
+      }
+    }
+  }
+
+  int _holding = 0;
+  bool _held = false;
+
+  /// Runs [action], telling screens once at the end rather than for each
+  /// message, as when importing hundreds of past texts.
+  Future<T> holdingNews<T>(Future<T> Function() action) async {
+    _holding++;
+    try {
+      return await action();
+    } finally {
+      _holding--;
+      if (_holding == 0 && _held) {
+        _held = false;
+        _settledByMessage.value++;
+      }
     }
   }
 

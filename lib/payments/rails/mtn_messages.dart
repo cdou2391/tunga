@@ -257,7 +257,34 @@ class MoneyMovement {
     this.isCashWithdrawal = false,
     this.currency = 'RWF',
     this.description,
+    this.balanceMinor,
+    this.balanceCurrency,
   });
+
+  /// The account's balance after it, when the message says, in minor units of
+  /// [balanceCurrency].
+  final int? balanceMinor;
+  final String? balanceCurrency;
+
+  MoneyMovement _withBalance(int minor, String currency) => MoneyMovement(
+    isOutgoing: isOutgoing,
+    isFromBank: isFromBank,
+    amount: amount,
+    occurredAt: occurredAt,
+    reference: reference,
+    fee: fee,
+    ownNumber: ownNumber,
+    counterpartyName: counterpartyName,
+    counterpartyNumber: counterpartyNumber,
+    counterpartyBank: counterpartyBank,
+    isAirtime: isAirtime,
+    isUtility: isUtility,
+    isCashWithdrawal: isCashWithdrawal,
+    currency: this.currency,
+    description: description,
+    balanceMinor: minor,
+    balanceCurrency: currency,
+  );
 
   /// Cash taken out, which goes to the person's cash if Ranga tracks it.
   final bool isCashWithdrawal;
@@ -296,7 +323,26 @@ class MoneyMovement {
 
 /// The movement a message describes, or null if it doesn't describe one Ranga
 /// can read.
-MoneyMovement? readMoneyMovement(String message) =>
+MoneyMovement? readMoneyMovement(String message) {
+  final movement = _readMovement(message);
+  if (movement == null) return null;
+  final balance = _balance.firstMatch(message.replaceAll(RegExp(r'\s+'), ' '));
+  if (balance == null) return movement;
+  final currency = (balance.group(1) ?? balance.group(4)!).toUpperCase();
+  final minor = _minor(balance.group(2) ?? balance.group(3)!, currency);
+  return minor == null ? movement : movement._withBalance(minor, currency);
+}
+
+/// The balance a message gives after the money moved, such as `Balance:
+/// 42230RWF`, `Your new balance:778024 RWF`, `Available Balance: RWF5,000` or
+/// `A/c Balance: RWF8,038.00`.
+final RegExp _balance = RegExp(
+  r'(?:new balance|A/c Balance|Available Balance|Balance)\s*:?\s*'
+  r'(?:(RWF|USD)\s*([\d,]+(?:\.\d+)?)\b|([\d,]+(?:\.\d+)?)\s*(RWF|USD)\b)',
+  caseSensitive: false,
+);
+
+MoneyMovement? _readMovement(String message) =>
     _movementFromReceived(message) ??
     _movementFromBank(message) ??
     _movementFromBankAlert(message) ??

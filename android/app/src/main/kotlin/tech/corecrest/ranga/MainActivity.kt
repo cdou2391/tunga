@@ -142,6 +142,28 @@ class MainActivity : FlutterFragmentActivity() {
                     result.success(null)
                 }
                 "unreadSms" -> result.success(ProviderSms.unread(this).map { it.toMap() })
+                "smsSince" -> {
+                    val since = call.argument<Number>("since")?.toLong()
+                    if (since == null) {
+                        result.error("invalid", "Say from when.", null)
+                    } else {
+                        // Thousands of texts can take a moment, so not on the main thread.
+                        Thread {
+                            val texts = try {
+                                ProviderSms.since(this, since).map { it.toMap() }
+                            } catch (_: Exception) {
+                                null
+                            }
+                            runOnUiThread {
+                                if (texts == null) {
+                                    result.error("unreadable", "Couldn't read the texts.", null)
+                                } else {
+                                    result.success(texts)
+                                }
+                            }
+                        }.start()
+                    }
+                }
                 "acknowledgeSms" -> {
                     ProviderSms.acknowledge(this)
                     result.success(null)

@@ -14,6 +14,7 @@ import '../payments/payment_orchestrator.dart';
 import '../payments/payment_rail.dart';
 import '../payments/provider_messages.dart';
 import '../payments/rails/ussd_rail.dart';
+import '../payments/sms_history.dart';
 import '../profile/user_profile.dart';
 import '../security/app_lock.dart';
 import '../security/app_lock_gate.dart';
@@ -86,6 +87,9 @@ class _RangaAppState extends State<RangaApp> {
   MessageWatcher? _watcher;
   RateRefresher? _rates;
   late final AppUpdates _updates = widget.updates ?? AppUpdates.platform();
+
+  /// Imports past provider texts, once the data has opened.
+  final SmsHistoryController _history = SmsHistoryController();
   late final ReportingCurrency _reporting =
       widget.reportingCurrency ?? ReportingCurrency();
 
@@ -102,6 +106,7 @@ class _RangaAppState extends State<RangaApp> {
   void dispose() {
     _appTheme.removeListener(_rebuildEverything);
     _watcher?.stop();
+    _history.dispose();
     _rates?.stop();
     _ledger?.serviceNotices.dispose();
     if (widget.updates == null) _updates.dispose();
@@ -133,12 +138,15 @@ class _RangaAppState extends State<RangaApp> {
       builder: (context, child) => AppUpdateScope(
         updates: _updates,
         restarter: widget.restarter,
-        child: AnnotatedRegion<SystemUiOverlayStyle>(
-          value: rangaOverlayStyle(),
-          child: SplashGate(
-            ready: _database,
-            minimum: widget.splashMinimum,
-            child: AppLockGate(lock: _appLock, child: child!),
+        child: SmsHistoryScope(
+          notifier: _history,
+          child: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: rangaOverlayStyle(),
+            child: SplashGate(
+              ready: _database,
+              minimum: widget.splashMinimum,
+              child: AppLockGate(lock: _appLock, child: child!),
+            ),
           ),
         ),
       ),
@@ -159,10 +167,21 @@ class _RangaAppState extends State<RangaApp> {
             ledger,
             const RailRegistry([UssdRail(AndroidUssdDialer())]),
           );
+          if (!_history.isAvailable && widget.messages is SmsInbox) {
+            _history.attach(
+              inbox: widget.messages as SmsInbox,
+              importer: SmsHistoryImport(
+                ledger: ledger,
+                payments: payments,
+                notices: ledger.serviceNotices,
+              ),
+            );
+          }
           _watcher ??= MessageWatcher(
             widget.messages,
             payments,
             serviceNotices: ledger.serviceNotices,
+            history: _history,
           )..start();
           if (widget.rateProvider case final provider?) {
             _rates ??= RateRefresher(ledger.rates, provider)..start();
