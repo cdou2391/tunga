@@ -71,6 +71,26 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
         }
+        // Opens Ranga's own pages, such as the privacy policy, in the browser.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "tech.corecrest.ranga/links",
+        ).setMethodCallHandler { call, result ->
+            val url = call.argument<String>("url")
+            when {
+                call.method != "open" -> result.notImplemented()
+                url == null || !url.startsWith("https://corecrest.tech/") ->
+                    result.error("invalid_url", "Only Ranga's own pages open here.", null)
+                else -> result.success(
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        true
+                    } catch (_: ActivityNotFoundException) {
+                        false
+                    },
+                )
+            }
+        }
         val messages = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "tech.corecrest.ranga/messages",

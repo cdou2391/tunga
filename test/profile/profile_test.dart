@@ -269,6 +269,8 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text('Open-source licences'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Open-source licences'));
       await tester.pumpAndSettle();
       expect(find.byType(LicensePage), findsOneWidget);

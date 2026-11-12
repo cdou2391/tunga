@@ -1,12 +1,37 @@
 import 'package:flutter/material.dart';
 
 import '../theme/ranga_theme.dart';
+import 'web_links.dart';
 
 /// A short introduction to what Ranga does and how it keeps records.
 class AboutScreen extends StatelessWidget {
-  const AboutScreen({super.key, this.version});
+  const AboutScreen({
+    super.key,
+    this.version,
+    this.links = const AndroidWebLinks(),
+  });
 
   final String? version;
+  final WebLinks links;
+
+  Future<void> _openPrivacyPolicy(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var opened = false;
+    try {
+      opened = await links.open(privacyPolicyUrl);
+    } on Exception {
+      // Said below.
+    }
+    if (!opened) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Couldn’t open it. It’s at corecrest.tech/ranga/privacy-policy',
+          ),
+        ),
+      );
+    }
+  }
 
   static const _features = [
     'Start MTN MoMo transfers, merchant payments and airtime purchases.',
@@ -102,6 +127,13 @@ class AboutScreen extends StatelessWidget {
                 'Built for Rwanda.',
                 style: text.bodyMedium?.copyWith(
                   color: RangaColors.secondaryText,
+                ),
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: () => _openPrivacyPolicy(context),
+                  child: const Text('Privacy policy'),
                 ),
               ),
               Align(
