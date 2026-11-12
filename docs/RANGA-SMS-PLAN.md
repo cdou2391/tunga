@@ -27,6 +27,7 @@ Statuses: Not started, In progress, Done, Blocked. Tick tasks as they land; note
 | Nothing from SMS leaves the phone. | Play's money management rules, and the privacy policy. | Agreed |
 | History import reads the last 6 months of texts. | Enough to rebuild recent balances and spending without a long first import. | Agreed |
 | For cards, read `BKCardalert` only, never `BK Cards`. | Your call. | Agreed |
+| For Bank of Kigali, `BKeBank` and `BK Bank` count as `BKeBANK` and `BK BANK`. | Older BK texts use these spellings. Notification reading already ignores case; the inbox query and receiver must too. | Agreed |
 | Real texts are only read on the phone, never copied into the project. Tests use made-up texts in the providers' formats. | Privacy. | Agreed |
 
 ## Phase 0 — Decisions and groundwork
@@ -53,13 +54,13 @@ Goal: new provider texts are read from the inbox, with or without notifications,
 Android:
 - [ ] Add `READ_SMS` and `RECEIVE_SMS` to the manifest.
 - [ ] Ask for both with Android's permission dialog, through a channel method; report granted, denied, or "don't ask again".
-- [ ] Read the inbox for the chosen sender IDs only, newer than a given point. Return each text's ID, sender, body, time and SIM.
+- [ ] Read the inbox for the chosen sender IDs only, newer than a given point, matching sender IDs regardless of case (the inbox query compares case-sensitively by default, so it must ask not to). Return each text's ID, sender, body, time and SIM.
 - [ ] Apply the same sender and wording filters as `MessageSenders.kt`, so nothing else reaches Dart.
 - [ ] An SMS receiver (`SMS_RECEIVED`) that keeps only the chosen senders' texts, joining a text's parts first.
 - [ ] While Ranga is open, the receiver passes each new text to Dart at once.
 - [ ] While Ranga is closed, the receiver keeps the text in an encrypted backlog (as MoMo notices are kept today) until Dart has recorded it; the inbox catch-up on open covers anything the backlog misses.
 - [ ] The receiver does no parsing and no network work, and stays well within Android's time limit for receivers.
-- [ ] Unit tests for the filters.
+- [ ] Unit tests for the filters, including `BKeBank` and `BK Bank`.
 
 Dart:
 - [ ] An SMS message source beside the notification one.
