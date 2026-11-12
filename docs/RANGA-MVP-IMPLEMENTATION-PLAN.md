@@ -442,6 +442,7 @@ Unconfirmed initiation shall **never** automatically become a completed ledger m
 - [x] Give every transaction and payment a short reference.
 - [x] Build the USSD rail for MTN MoMo phone numbers and merchant codes. Tested with a real SIM.
 - [ ] Support known eligible wallet providers. Airtel waits on a SIM for testing.
+- [ ] Read provider texts from the SMS inbox, import past ones, and suggest accounts. See [RANGA-SMS-PLAN.md](RANGA-SMS-PLAN.md).
 - [x] Funding source selection.
 - [x] Saved/unsaved recipients.
 - [x] Suggestions, centered amount, persistent keypad.
