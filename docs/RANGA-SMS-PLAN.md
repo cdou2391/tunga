@@ -10,7 +10,7 @@ Notification reading stays as the fallback for anyone who doesn't allow SMS acce
 |---|---|---|
 | 0 | Decisions and groundwork | Done |
 | 1 | Read SMS directly (new texts) | Built; phone checks left |
-| 1b | Read more formats | In progress: BKeBANK done; MoMo and BK BANK variants need the phone |
+| 1b | Read more formats | Done |
 | 2 | Import past texts | Not started |
 | 3 | Check texts against the balance chain | Not started |
 | 4 | Suggest accounts | Not started |
@@ -105,18 +105,21 @@ Done when:
 
 ## Phase 1b — Read more formats
 
-Goal: the formats above that are transactions are read, before history import depends on them. Each needs one sample from the person, with made-up values, as with BK BANK.
+Goal: every provider text that's a transaction is read, before history import depends on them. Done 12 Nov 2026: the person allowed reading the unread texts on the phone; none of their content is in the project, and the tests use made-up texts.
 
-- [ ] `M-Money` "TransactionId: … Your payment of …". The sample given is already read, so the unread ones are another variant; find which on the phone.
-- [ ] `M-Money` "*164*TxId:…*S*Your payment of …".
-- [ ] `M-Money` "You have received … RWF" variant. The usual one is read; find the other on the phone.
+- [x] `M-Money` "TransactionId: … Your payment of …" to a person, with no bank named.
+- [x] `M-Money` "*162*TxId:…Your payment of … to <payee> with token…": bills paid through MoMo's menu. Water and electricity (WASAC, EUCL, REG, Cash Power) go to Utilities.
+- [x] `M-Money` "You have received … on your mobile money account … Financial Transaction Id".
+- [x] `M-Money` loan repayments ("… RWF has been used to pay your loan", "Your repayment of …", "Repayment of … initiated by …"). One repayment brings two texts with the same reference; it counts once.
+- [x] `M-Money` cash taken out at an agent ("You have via agent: …"). It goes to the person's cash account when they have exactly one.
 - [x] `BKeBANK` "TRANSFER - MTN mobile money" (bank to MoMo). A transfer when the wallet is the person's own.
-- [x] `BKeBANK` "TRANSFER - Bank of Kigali" (bank to bank). A transfer when the other account is the person's own.
+- [x] `BKeBANK` "TRANSFER - Bank of Kigali", "TRANSFER - <other bank>" and "TRANSFER" with no dash (such as to a virtual card). A transfer when the other account is the person's own, in the same currency.
 - [x] `BKeBANK` "Bank of Kigali Alert Notification" and "Alert Notification - Account Credited". They give the day only, so they're placed at noon; the reference matches the transfer text, so the two count once.
-- [x] `BKeBANK` "Bill payment - …" (credit card, Cash Power), with what it was for. Paying the person's own card is a transfer to it.
-- [ ] `BK BANK` alerts with other wording. The sample given is the one already read; find the others on the phone.
-- [ ] Decide on the loan texts (`M-Money`, `BKeBANK`): read as transactions, or leave out.
-- [ ] Re-run the count; aim for every transaction text read.
+- [x] `BKeBANK` "Bill payment - …" (credit card, Cash Power), with what it was for; a charge of "RWF null" counts as none. Paying the person's own card is a transfer to it.
+- [x] `BKeBANK` "BK Pay Beneficiary: …" payments to businesses, with dates such as "Thu Sep 03 14:00:36 CAT 2026".
+- [x] Dollars: `BK BANK`, `BKeBANK` transfers and alert notifications in USD, written "USD 300" or "15.0USD", kept in cents. They update a USD account with the same last 4 digits; a dollar text never touches a franc account.
+- [x] Loans: money that moves is recorded (a loan paid into MoMo as money received, each repayment as a payment). Loan approvals, closures and "repayment was successful" notices aren't money moving, so they're left out. (Proposed; change if needed.)
+- [x] Re-run the count. In the last 6 months, every text that moves money is read. What's left: loan approvals and closures, promotions, notices, a failed payment, a pending transfer, and a card-expiry reminder.
 
 ## Phase 2 — Import past texts
 

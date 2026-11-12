@@ -10,14 +10,17 @@ final RegExp _sentToMomo = RegExp(
   r'Fee:\s*([\d,]+)\s*RWF',
 );
 
-/// MTN's message after money is sent to a bank account, such as:
+/// MTN's message after money is sent to a bank account, or to a person, such
+/// as:
 ///
 /// `TransactionId: 123 Your payment of 10000 RWF to TEST PERSON at BANK OF
 /// KIGALI with token and ET Id:  SUCCESSFUL at
 /// 2026-11-06T14:52:31.066+02:00.Fee:20 RWF. Balance 32210 RWF.`
+///
+/// To a person, there's no `at` and bank.
 final RegExp _sentToBank = RegExp(
   r'^\s*TransactionId:\s*(\d+)\s+Your payment of\s+([\d,]+)\s*RWF to (.+?) '
-  r'at (.+?) with token.*?\bSUCCESSFUL at '
+  r'(?:at (.+?) )?with token.*?\bSUCCESSFUL at '
   r'(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?[+-]\d{2}:\d{2})\s*\.\s*'
   r'Fee:\s*([\d,]+)\s*RWF',
 );
@@ -40,6 +43,24 @@ final RegExp _boughtAirtime = RegExp(
   r'^\s*\*162\*TxId:\s*(\d+)\*S\*\s*Your payment of\s+([\d,]+)\s*RWF to Airtime\b'
   r'.*?was completed at (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\s*\.\s*'
   r'Fee\s*([\d,]+)\s*RWF',
+);
+
+/// MTN's message after paying a bill through MoMo's menu, such as:
+///
+/// `*162*TxId:123*S*Your payment of 29988 RWF to WASAC with token  and ET Id:
+/// 123 was completed at 2026-09-06 17:53:55. Fee 300 RWF. Balance: 1709 RWF .`
+///
+/// Airtime is paid the same way; it's read first, as airtime.
+final RegExp _paidBill = RegExp(
+  r'^\s*\*162\*TxId:\s*(\d+)\*S\*\s*Your payment of\s+([\d,]+)\s*RWF to (.+?) '
+  r'with token.*?was completed at (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\s*\.\s*'
+  r'Fee\s*([\d,]+)\s*RWF',
+);
+
+/// Water and electricity, whoever bills for them.
+final RegExp _utility = RegExp(
+  r'\b(?:WASAC|EUCL|REG|Cash ?Power|electricity|water)\b',
+  caseSensitive: false,
 );
 
 /// MTN's message after accepting a company's request to pay, such as:
@@ -74,22 +95,30 @@ final RegExp _bankTransfer = RegExp(
 );
 
 /// The bank's message about money it sent from an account by mobile banking,
-/// to another account, a MoMo wallet, or a bill, such as:
+/// to another account or bank, a MoMo wallet, a card, a bill, or a business
+/// through BK Pay, such as:
 ///
 /// `TRANSFER - MTN mobile money Credited account: 250788123456  Debited
 /// account: 100000001234  Amount: RWF 30,000 Transaction Charge: RWF 200
 /// Event #: FTCM00000TEST  Status: COMPLETED Date: 6/11/26, 4:26 PM ...`
 ///
-/// `Bill payment - Credit card payment Credited A/C: 400000xxxxxx1234 Debited
-/// A/C: 100000001234 Amount: RWF 250000.0 Transaction Charge:  Event #:
-/// FTCM00000TEST Status: COMPLETED Date: 9/25/26, 12:43 PM ...`
+/// `BK Pay Beneficiary: TEST SHOP Credited account: 11000000 Debited account:
+/// 100000001234 Amount:RWF 3200 Transaction Charge:RWF 0 Event #:FTCM00000TEST
+/// Status: COMPLETED Available Balance: RWF 400,616 Date: Thu Sep 03 14:00:36
+/// CAT 2026 ...`
+///
+/// The amount can be in dollars, written either way round: `USD 300` or
+/// `15.0USD`. A charge can be missing, or written as `RWF null`.
 final RegExp _bankSent = RegExp(
-  r'^\s*(TRANSFER\s*-\s*(?:Bank of Kigali|MTN mobile money)|Bill payment\s*-\s*.+?)\s+'
+  r'^\s*(TRANSFER(?!\s*-\s*EKASH)(?:\s*-\s*.+?)?|Bill payment\s*-\s*.+?|'
+  r'BK Pay Beneficiary:\s*.+?)\s+'
   r'Credited (?:account|A/C):\s*(\S+)\s+Debited (?:account|A/C):\s*(\d+)\s+'
-  r'Amount:\s*RWF\s*([\d,]+)(?:\.\d+)?\s+'
-  r'Transaction Charge:\s*(?:RWF\s*([\d,]+))?\s*'
+  r'Amount:\s*(?:(RWF|USD)\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(RWF|USD))\s+'
+  r'Transaction Charge:\s*(?:(?:RWF|USD)\s*)?([\d,]+(?:\.\d+)?|null)?\s*'
   r'Event #:\s*(\S+?)\s+Status:\s*COMPLETED\s+'
-  r'Date:\s*(\d{1,2})/(\d{1,2})/(\d{2}),\s*(\d{1,2}):(\d{2})\s*(AM|PM)',
+  r'(?:Available Balance:.*?\s+)?'
+  r'Date:\s*(?:(\d{1,2})/(\d{1,2})/(\d{2}),\s*(\d{1,2}):(\d{2})\s*(AM|PM)|'
+  r'[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{2}:\d{2}:\d{2})\s+CAT\s+(\d{4}))',
   caseSensitive: false,
 );
 
@@ -102,8 +131,8 @@ final RegExp _bankSent = RegExp(
 /// It gives the day but not the time.
 final RegExp _bankNotification = RegExp(
   r'^\s*(?:Bank of Kigali\s+)?Alert Notification\s*-\s*Account (Debited|Credited)\s+'
-  r'A/c No\.?:\s*[*\d]*?(\d+)\s+Txn Des:\s*(.*?)\s*Txn Amt:\s*RWF\s*([\d,]+)'
-  r'(?:\.\d+)?\s*(?:DR|CR)?\s+Txn Date:\s*(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+'
+  r'A/c No\.?:\s*[*\d]*?(\d+)\s+Txn Des:\s*(.*?)\s*Txn Amt:\s*(RWF|USD)\s*'
+  r'([\d,]+(?:\.\d+)?)\s*(?:DR|CR)?\s+Txn Date:\s*(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+'
   r'(?:Txn?|Tx) Ref:\s*(\S+)',
   caseSensitive: false,
 );
@@ -128,9 +157,11 @@ const List<String> _months = [
 /// `Dear TEST PERSON, your account ********1234 has been debited RWF10,000.
 /// Ref: FT00000TEST on 10-11-2026 09:30:00. Txn Description: Test Payment.
 /// Txn Charge: RWF0. Notification Charge: RWF0. Available Balance: RWF5,000.`
+///
+/// A dollar account's alerts are the same, in `USD300.00`.
 final RegExp _bankAlert = RegExp(
   r'^\s*Dear\b.*?,\s*your account\s+[*\d]*?(\d+)\s+has been\s+(debited|credited)\s+'
-  r'RWF\s*([\d,]+)(?:\.\d+)?\s*\.\s*Ref:\s*(\S+?)\s+on\s+'
+  r'(RWF|USD)\s*([\d,]+(?:\.\d+)?)\s*\.\s*Ref:\s*(\S+?)\s+on\s+'
   r'(\d{2})-(\d{2})-(\d{4})\s+(\d{2}:\d{2}:\d{2})\s*\.',
   caseSensitive: false,
 );
@@ -139,7 +170,7 @@ final RegExp _bankAlertDescription = RegExp(
   caseSensitive: false,
 );
 final RegExp _bankAlertCharge = RegExp(
-  r'(?:Txn|Notification) Charge:\s*RWF\s*([\d,]+)',
+  r'(?:Txn|Notification) Charge:\s*(?:RWF|USD)\s*([\d,]+(?:\.\d+)?)',
   caseSensitive: false,
 );
 
@@ -150,10 +181,44 @@ final RegExp _bankAlertCharge = RegExp(
 /// AcctId:100000000000,FSPId:040,FSP:Bank of Kigali. Balance:42210 RWF.
 /// FT Id: 31750000000.`
 final RegExp _received = RegExp(
-  r'^\s*You have received\s+([\d,]+)\s*RWF from (.+?) \([^)]*\) at '
+  r'^\s*You have received\s+([\d,]+)\s*RWF from (.+?) \([^)]*\) '
+  r'(?:on your mobile money account )?at '
   r'(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})',
 );
-final RegExp _receivedReference = RegExp(r'FT Id:\s*(\d+)');
+final RegExp _receivedReference = RegExp(
+  r'(?:FT Id|Financial Transaction Id):\s*(\d+)',
+  caseSensitive: false,
+);
+
+/// M-Money's messages about a loan repayment, such as:
+///
+/// `7250 RWF has been used to pay your loan at 2026-11-01 20:50:51. Your new
+/// balance: 32750 RWF. Financial Transaction Id: 31600000000.`
+///
+/// `Your repayment of 53500 RWF for loan id 123 to Test Loan has been
+/// successfully completed 2026-09-25 12:32:13. ... Financial transaction id:
+/// 31600000000. ...`
+final RegExp _loanRepaid = RegExp(
+  r'^\s*([\d,]+)\s*RWF has been used to pay your loan at '
+  r'(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\b.*?Financial Transaction Id:\s*(\d+)',
+  caseSensitive: false,
+);
+final RegExp _loanRepaidNamed = RegExp(
+  r'^\s*(?:Your repayment|Repayment) of\s+([\d,]+)\s*RWF\s+'
+  r'(?:for loan id \S+ to (.+?)|initiated by (.+?) for loan id \S+) '
+  r'has been successfully completed (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\b'
+  r'.*?Financial transaction id:\s*(\d+)',
+  caseSensitive: false,
+);
+
+/// M-Money's message after cash is taken out at an agent, such as:
+///
+/// `You have via agent: TEST AGENT (*********463), withdrawn 60000 RWF at
+/// 2026-05-16 11:54:10 Balance: 78894 RWF. Fee: 1100 RWF. FT Id: 27900000000.`
+final RegExp _agentWithdrawal = RegExp(
+  r'^\s*You have via agent:\s*(.+?)\s*\([^)]*\),\s*withdrawn\s+([\d,]+)\s*RWF at '
+  r'(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\b.*?Fee:\s*([\d,]+)\s*RWF.*?FT Id:\s*(\d+)',
+);
 final RegExp _receivedFromAccount = RegExp(r'AcctId:(\d+)');
 final RegExp _receivedFromBank = RegExp(r'FSP:([^.,]+)');
 
@@ -163,9 +228,10 @@ final RegExp _receivedFromBank = RegExp(r'FSP:([^.,]+)');
 Iterable<String> providerMessageParts(String notification) => notification
     .split(
       RegExp(
-        r'(?=^\s*(?:You\s+have\s+received\b|\*16[245]\*|TransactionId:|TxId:|'
-        r'TRANSFER\s*-\s*(?:EKASH|Bank of Kigali|MTN mobile money)\b|'
-        r'Bill payment\s*-|(?:Bank of Kigali\s+)?Alert Notification\b|Dear\b))',
+        r'(?=^\s*(?:You\s+have\s+(?:received|via agent)\b|\*16[245]\*|TransactionId:|TxId:|'
+        r'TRANSFER\b|Bill payment\s*-|BK Pay Beneficiary:|'
+        r'(?:Bank of Kigali\s+)?Alert Notification\b|Dear\b|'
+        r'[\d,]+\s*RWF has been used to pay your loan\b|(?:Your repayment|Repayment) of\b))',
         multiLine: true,
       ),
     )
@@ -187,8 +253,20 @@ class MoneyMovement {
     this.counterpartyNumber,
     this.counterpartyBank,
     this.isAirtime = false,
+    this.isUtility = false,
+    this.isCashWithdrawal = false,
+    this.currency = 'RWF',
     this.description,
   });
+
+  /// Cash taken out, which goes to the person's cash if Ranga tracks it.
+  final bool isCashWithdrawal;
+
+  /// The account's currency, as the message gives it.
+  final String currency;
+
+  /// Whether it paid for water or electricity.
+  final bool isUtility;
 
   /// What the provider says it was for, when it says.
   final String? description;
@@ -225,7 +303,10 @@ MoneyMovement? readMoneyMovement(String message) =>
     _movementFromBankSent(message) ??
     _movementFromBankNotification(message) ??
     _movementFromRequest(message) ??
-    _movementFromMtn(message);
+    _movementFromMtn(message) ??
+    _movementFromBill(message) ??
+    _movementFromLoanRepaid(message) ??
+    _movementFromAgentWithdrawal(message);
 
 MoneyMovement? _movementFromRequest(String message) {
   final match = _requestAccepted.firstMatch(message);
@@ -297,16 +378,17 @@ MoneyMovement? _movementFromBankAlert(String message) {
   message = message.replaceAll(RegExp(r'\s+'), ' ').trim();
   final match = _bankAlert.firstMatch(message);
   if (match == null) return null;
-  final amount = _wholeFrancs(match.group(3)!);
+  final currency = match.group(3)!.toUpperCase();
+  final amount = _minor(match.group(4)!, currency);
   // The bank writes day, month, year, in Rwandan time.
   final occurredAt = DateTime.tryParse(
-    '${match.group(7)}-${match.group(6)}-${match.group(5)}T'
-    '${match.group(8)}+02:00',
+    '${match.group(8)}-${match.group(7)}-${match.group(6)}T'
+    '${match.group(9)}+02:00',
   );
   if (amount == null || occurredAt == null) return null;
   var fee = 0;
   for (final charge in _bankAlertCharge.allMatches(message)) {
-    fee += _wholeFrancs(charge.group(1)!) ?? 0;
+    fee += _minor(charge.group(1)!, currency) ?? 0;
   }
   final description = _bankAlertDescription
       .firstMatch(message)
@@ -317,9 +399,10 @@ MoneyMovement? _movementFromBankAlert(String message) {
     isFromBank: true,
     amount: amount,
     fee: fee,
+    currency: currency,
     occurredAt: occurredAt,
     // The same reference as the bank's eKash message, so the two are one.
-    reference: match.group(4)!,
+    reference: match.group(5)!,
     ownNumber: match.group(1),
     description: description == null || description.isEmpty
         ? null
@@ -331,20 +414,40 @@ MoneyMovement? _movementFromBankSent(String message) {
   message = message.replaceAll(RegExp(r'\s+'), ' ').trim();
   final match = _bankSent.firstMatch(message);
   if (match == null) return null;
-  final amount = _wholeFrancs(match.group(4)!);
-  final fee = match.group(5) == null ? 0 : _wholeFrancs(match.group(5)!);
-  // The bank writes month/day/year, with a 12-hour clock, in Rwandan time.
-  var hour = int.parse(match.group(10)!) % 12;
-  if (match.group(12)!.toUpperCase() == 'PM') hour += 12;
-  final occurredAt = DateTime.tryParse(
-    '20${match.group(9)}-${match.group(7)!.padLeft(2, '0')}-'
-    '${match.group(8)!.padLeft(2, '0')}T${'$hour'.padLeft(2, '0')}:'
-    '${match.group(11)}:00+02:00',
-  );
+  final currency = (match.group(4) ?? match.group(7)!).toUpperCase();
+  final amount = _minor(match.group(5) ?? match.group(6)!, currency);
+  final charge = match.group(8);
+  final fee = charge == null || charge.toLowerCase() == 'null'
+      ? 0
+      : _minor(charge, currency);
+  final DateTime? occurredAt;
+  if (match.group(10) != null) {
+    // Month/day/year, with a 12-hour clock, in Rwandan time.
+    var hour = int.parse(match.group(13)!) % 12;
+    if (match.group(15)!.toUpperCase() == 'PM') hour += 12;
+    occurredAt = DateTime.tryParse(
+      '20${match.group(12)}-${match.group(10)!.padLeft(2, '0')}-'
+      '${match.group(11)!.padLeft(2, '0')}T${'$hour'.padLeft(2, '0')}:'
+      '${match.group(14)}:00+02:00',
+    );
+  } else {
+    // Such as "Thu Sep 03 14:00:36 CAT 2026": Central Africa Time.
+    final month = _months.indexOf(match.group(16)!.toLowerCase()) + 1;
+    occurredAt = month == 0
+        ? null
+        : DateTime.tryParse(
+            '${match.group(19)}-${'$month'.padLeft(2, '0')}-'
+            '${match.group(17)!.padLeft(2, '0')}T${match.group(18)}+02:00',
+          );
+  }
   if (amount == null || fee == null || occurredAt == null) return null;
   final kind = match.group(1)!.trim();
   final billPaid = RegExp(
     r'^Bill payment\s*-\s*(.+)$',
+    caseSensitive: false,
+  ).firstMatch(kind)?.group(1)?.trim();
+  final business = RegExp(
+    r'^BK Pay Beneficiary:\s*(.+)$',
     caseSensitive: false,
   ).firstMatch(kind)?.group(1)?.trim();
   return MoneyMovement(
@@ -352,11 +455,14 @@ MoneyMovement? _movementFromBankSent(String message) {
     isFromBank: true,
     amount: amount,
     fee: fee,
+    currency: currency,
     occurredAt: occurredAt,
-    reference: match.group(6)!,
+    reference: match.group(9)!,
     ownNumber: match.group(3),
     counterpartyNumber: match.group(2),
+    counterpartyName: business,
     description: billPaid,
+    isUtility: billPaid != null && _utility.hasMatch(billPaid),
   );
 }
 
@@ -364,14 +470,15 @@ MoneyMovement? _movementFromBankNotification(String message) {
   message = message.replaceAll(RegExp(r'\s+'), ' ').trim();
   final match = _bankNotification.firstMatch(message);
   if (match == null) return null;
-  final amount = _wholeFrancs(match.group(4)!);
-  final month = _months.indexOf(match.group(6)!.toLowerCase()) + 1;
+  final currency = match.group(4)!.toUpperCase();
+  final amount = _minor(match.group(5)!, currency);
+  final month = _months.indexOf(match.group(7)!.toLowerCase()) + 1;
   // Only the day is given, so it's placed at noon, Rwandan time.
   final occurredAt = month == 0
       ? null
       : DateTime.tryParse(
-          '${match.group(7)}-${'$month'.padLeft(2, '0')}-'
-          '${match.group(5)!.padLeft(2, '0')}T12:00:00+02:00',
+          '${match.group(8)}-${'$month'.padLeft(2, '0')}-'
+          '${match.group(6)!.padLeft(2, '0')}T12:00:00+02:00',
         );
   if (amount == null || occurredAt == null) return null;
   final description = match.group(3)!.trim();
@@ -379,10 +486,100 @@ MoneyMovement? _movementFromBankNotification(String message) {
     isOutgoing: match.group(1)!.toLowerCase() == 'debited',
     isFromBank: true,
     amount: amount,
+    currency: currency,
     occurredAt: occurredAt,
-    reference: match.group(8)!,
+    reference: match.group(9)!,
     ownNumber: match.group(2),
     description: description.isEmpty ? null : description,
+  );
+}
+
+MoneyMovement? _movementFromLoanRepaid(String message) {
+  message = message.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final used = _loanRepaid.firstMatch(message);
+  final named = used == null ? _loanRepaidNamed.firstMatch(message) : null;
+  final match = used ?? named;
+  if (match == null) return null;
+  final amount = _wholeFrancs(match.group(1)!);
+  final occurredAt = used != null
+      ? DateTime.tryParse('${used.group(2)}T${used.group(3)}+02:00')
+      : DateTime.tryParse('${named!.group(4)}T${named.group(5)}+02:00');
+  final reference = used?.group(4) ?? named?.group(6);
+  if (amount == null || occurredAt == null || reference == null) return null;
+  return MoneyMovement(
+    isOutgoing: true,
+    isFromBank: false,
+    amount: amount,
+    occurredAt: occurredAt,
+    // One repayment can bring two texts with the same reference.
+    reference: reference,
+    counterpartyName: named == null
+        ? null
+        : (named.group(2) ?? named.group(3))?.trim(),
+    description: 'Loan repayment',
+  );
+}
+
+MoneyMovement? _movementFromAgentWithdrawal(String message) {
+  message = message.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final match = _agentWithdrawal.firstMatch(message);
+  if (match == null) return null;
+  final amount = _wholeFrancs(match.group(2)!);
+  final fee = _wholeFrancs(match.group(5)!);
+  final occurredAt = DateTime.tryParse(
+    '${match.group(3)}T${match.group(4)}+02:00',
+  );
+  if (amount == null || fee == null || occurredAt == null) return null;
+  return MoneyMovement(
+    isOutgoing: true,
+    isFromBank: false,
+    amount: amount,
+    fee: fee,
+    occurredAt: occurredAt,
+    reference: match.group(6)!,
+    counterpartyName: match.group(1)!.trim(),
+    description: 'Cash withdrawal',
+    isCashWithdrawal: true,
+  );
+}
+
+/// Whole units in minor units of [currency], such as `300.00` USD as 30000.
+/// A fraction of zeros is fine for francs, which have no cents.
+int? _minor(String amount, String currency) {
+  final decimals = switch (currency) {
+    'RWF' => 0,
+    'USD' => 2,
+    _ => null,
+  };
+  final match = RegExp(r'^([\d,]+)(?:\.(\d+))?$').firstMatch(amount.trim());
+  if (decimals == null || match == null) return null;
+  final fraction = (match.group(2) ?? '').replaceFirst(RegExp(r'0+$'), '');
+  if (fraction.length > decimals) return null;
+  return int.tryParse(
+    match.group(1)!.replaceAll(',', '') + fraction.padRight(decimals, '0'),
+  );
+}
+
+MoneyMovement? _movementFromBill(String message) {
+  message = message.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final match = _paidBill.firstMatch(message);
+  if (match == null) return null;
+  final amount = _wholeFrancs(match.group(2)!);
+  final fee = _wholeFrancs(match.group(6)!);
+  final occurredAt = DateTime.tryParse(
+    '${match.group(4)}T${match.group(5)}+02:00',
+  );
+  if (amount == null || fee == null || occurredAt == null) return null;
+  final payee = match.group(3)!.trim();
+  return MoneyMovement(
+    isOutgoing: true,
+    isFromBank: false,
+    amount: amount,
+    fee: fee,
+    occurredAt: occurredAt,
+    reference: 'mtn-${match.group(1)}',
+    counterpartyName: payee,
+    isUtility: _utility.hasMatch(payee),
   );
 }
 

@@ -22,6 +22,7 @@ const categoryIconKeys = {
 };
 
 const airtimeCategoryId = 'category:airtime';
+const utilitiesCategoryId = 'category:utilities';
 
 String uncategorizedCategoryId(bool income) =>
     income ? 'category:uncategorized_income' : 'category:uncategorized_expense';

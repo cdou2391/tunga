@@ -758,6 +758,191 @@ void main() {
     });
   });
 
+  group('more MoMo and bank formats', () {
+    // All made up, in the providers' formats.
+    test('a bill paid through MoMo\'s menu, water as a utility', () {
+      final movement = readMoneyMovement(
+        '*162*TxId:30000000001*S*Your payment of 29988 RWF to WASAC with '
+        'token  and ET Id: 4000001 was completed at 2026-11-07 17:53:55. Fee '
+        '300 RWF. Balance: 1709 RWF . Message: - Posted successfully. *EN#',
+      )!;
+      expect(movement.amount, 29988);
+      expect(movement.fee, 300);
+      expect(movement.counterpartyName, 'WASAC');
+      expect(movement.isUtility, isTrue);
+      expect(movement.reference, 'mtn-30000000001');
+    });
+
+    test('airtime is still airtime, not a bill', () {
+      final movement = readMoneyMovement(
+        '*162*TxId:30000000002*S*Your payment of 1000 RWF to Airtime with '
+        'token  and ET Id: 1 was completed at 2026-11-07 21:38:52. Fee 0 RWF. '
+        'Balance: 550 RWF .',
+      )!;
+      expect(movement.isAirtime, isTrue);
+      expect(movement.isUtility, isFalse);
+    });
+
+    test('the water bill lands in Utilities', () {
+      addWallet();
+      payments.receiveMessage(
+        '*162*TxId:30000000003*S*Your payment of 5000 RWF to WASAC with '
+        'token  and ET Id: 1 was completed at 2026-11-07 17:53:55. Fee 300 '
+        'RWF. Balance: 1709 RWF .',
+      );
+      expect(ledger.activities().first.categoryName, 'Utilities');
+    });
+
+    test('a payment to a person, with no bank named', () {
+      final movement = readMoneyMovement(
+        'TransactionId: 31000000004 Your payment of 10000 RWF to TEST PERSON '
+        'with token and ET Id: SUCCESSFUL at 2026-11-07T21:33:26.965+02:00.'
+        'Fee:20 RWF. Balance 22262 RWF.',
+      )!;
+      expect(movement.isOutgoing, isTrue);
+      expect(movement.amount, 10000);
+      expect(movement.fee, 20);
+      expect(movement.counterpartyName, 'TEST PERSON');
+    });
+
+    test('money received, worded the other way', () {
+      final movement = readMoneyMovement(
+        'You have received 100000 RWF from Test Lender (*********009) on your '
+        'mobile money account at 2026-11-07 15:04:02. Message from sender: . '
+        'Your new balance:778024 RWF. Financial Transaction Id: 31000000005.',
+      )!;
+      expect(movement.isOutgoing, isFalse);
+      expect(movement.amount, 100000);
+      expect(movement.reference, '31000000005');
+      expect(movement.counterpartyName, 'Test Lender');
+    });
+
+    test('a loan repayment, told twice, counts once', () {
+      final wallet = addWallet();
+      expect(
+        payments.receiveMessage(
+          '7250 RWF has been used to pay your loan at 2026-11-07 20:50:51. '
+          'Your new balance: 32750 RWF. Financial Transaction Id: 31000000006.',
+        ),
+        MessageResult.recorded,
+      );
+      expect(
+        payments.receiveMessage(
+          'Repayment of 7250 RWF initiated by Test Lender for loan id 1 has '
+          'been successfully completed 2026-11-07 20:50:51. Loan transaction '
+          'id: 1. Financial transaction id: 31000000006. External transaction '
+          'id: TEST-1.',
+        ),
+        MessageResult.duplicate,
+      );
+      expect(ledger.balanceOf(wallet), 50000 - 7250);
+      expect(ledger.activities().first.description, 'Loan repayment');
+    });
+
+    test('cash taken out at an agent goes to the person\'s cash', () {
+      final wallet = addWallet();
+      final cash = ledger.createAccount(
+        name: 'Cash',
+        type: TrackedAccountType.cash,
+        openingBalanceMinor: 0,
+      );
+
+      payments.receiveMessage(
+        'You have via agent: TEST AGENT (*********463), withdrawn 60000 RWF '
+        'at 2026-11-07 11:54:10 Balance: 78894 RWF. Fee: 1100 RWF. FT Id: '
+        '31000000007.',
+      );
+
+      expect(ledger.balanceOf(wallet), 50000 - 60000 - 1100);
+      expect(ledger.balanceOf(cash), 60000);
+    });
+
+    test('a BK Pay payment to a business, with its date written out', () {
+      final movement = readMoneyMovement(
+        'BK Pay Beneficiary: TEST SHOP ltd Credited account: 11000001 Debited '
+        'account: 100000005678 Amount:RWF 32200 Transaction Charge:RWF 0 Event '
+        '#:FTCM00000TEST8 Status: COMPLETED Available Balance: RWF 400,616 '
+        'Date: Sat Nov 07 14:00:36 CAT 2026 Channel:MOBILE For enquiry call '
+        'BK: 250700000000 / 4455',
+      )!;
+      expect(movement.amount, 32200);
+      expect(movement.counterpartyName, 'TEST SHOP ltd');
+      expect(movement.occurredAt.toUtc(), DateTime.utc(2026, 11, 7, 12, 0, 36));
+    });
+
+    test('a charge written as null counts as none', () {
+      final movement = readMoneyMovement(
+        'Bill payment - Credit card payment Credited A/C: 400000xxxxxx1234 '
+        'Debited A/C: 100000005678 Amount: RWF 250000.0 Transaction Charge: '
+        'RWF null Event #: FTCM00000TEST9 Status: COMPLETED Date: 11/7/26, '
+        '1:20 PM Channel:MOBILE Available Balance: RWF null For enquiry call '
+        'BK: 250700000000 / 4455',
+      )!;
+      expect(movement.amount, 250000);
+      expect(movement.fee, 0);
+    });
+
+    test('dollars, written either way round, in cents', () {
+      final toBank = readMoneyMovement(
+        'TRANSFER - Test Bank Rwanda Credited account: 3000000001 Debited '
+        'account: 100000004321 Amount: USD 432 Transaction Charge: USD 5 '
+        'Event #: FTCM00000TESTA Status: COMPLETED Date: 11/7/26, 11:20 AM '
+        'Channel:MOBILE Available Balance: USD 611.44 For enquiry call BK: '
+        '250700000000 / 4455',
+      )!;
+      expect(toBank.currency, 'USD');
+      expect(toBank.amount, 43200);
+      expect(toBank.fee, 500);
+
+      final toCard = readMoneyMovement(
+        'TRANSFER Credited account: 400000******4190 Debited account: '
+        '100000004321 Amount: 15.0USD Transaction Charge: Event #: '
+        'FTCM00000TESTB Status: COMPLETED Date: 11/7/26, 5:44 PM '
+        'Channel:MOBILE Available Balance: For enquiry call BK: '
+        '250700000000 / 4455',
+      )!;
+      expect(toCard.currency, 'USD');
+      expect(toCard.amount, 1500);
+      expect(toCard.fee, 0);
+    });
+
+    test('a dollar account\'s alert updates the dollar account only', () {
+      addBank();
+      final dollars = ledger.createAccount(
+        name: 'BK USD',
+        type: TrackedAccountType.bank,
+        institution: 'Bank of Kigali',
+        currency: 'USD',
+        maskedIdentifier: '4321',
+        openingBalanceMinor: 100000,
+      );
+
+      expect(
+        payments.receiveMessage(
+          'Dear TEST PERSON, your account ********4321 has been debited '
+          'USD300.00. Ref: FT00000TESTC on 07-11-2026 18:31:55. Txn '
+          'Description: Test transfer . Txn Charge: USD. Notification Charge: '
+          'USD0. Available Balance: USD301.34. For inquiries call BK: '
+          '250700000000.',
+        ),
+        MessageResult.recorded,
+      );
+      expect(ledger.balanceOf(dollars), 100000 - 30000);
+    });
+
+    test('a dollar text for a franc account is left alone', () {
+      final bank = addBank(digits: '4321');
+
+      payments.receiveMessage(
+        'Dear TEST PERSON, your account ********4321 has been credited '
+        'USD200.00. Ref: FT00000TESTD on 07-11-2026 18:31:55. Txn '
+        'Description: Test . Txn Charge: USD0. Notification Charge: USD0. '
+        'Available Balance: USD301.34. For inquiries call BK: 250700000000.',
+      );
+      expect(ledger.balanceOf(bank), 200000);
+    });
+  });
+
   group('the bank\'s mobile banking messages', () {
     // Made up, in the formats of BKeBANK's texts.
     String sent({

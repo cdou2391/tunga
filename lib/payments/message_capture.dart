@@ -17,7 +17,6 @@ class MessageCapture {
 
   static const String _walletProvider = 'MTN MoMo';
   static const String _bank = 'Bank of Kigali';
-  static const String _currency = 'RWF';
   static const int _minimumDigits = 4;
 
   /// The most apart two messages about one movement can be, or a movement and
@@ -28,7 +27,7 @@ class MessageCapture {
   CaptureResult? record(MoneyMovement movement) {
     final accounts = _ledger.accounts();
     final account = _ownAccount(accounts, movement);
-    if (account == null || account.currency != _currency) return null;
+    if (account == null || account.currency != movement.currency) return null;
     // The balance entered when the account was added already includes it.
     if (movement.occurredAt.isBefore(_ledger.accountOpenedAt(account.id))) {
       return null;
@@ -79,7 +78,11 @@ class MessageCapture {
       occurredAt: movement.occurredAt,
       counterpartyName: movement.counterpartyName,
       counterpartyIdentifier: movement.counterpartyNumber,
-      categoryId: movement.isAirtime ? _airtimeCategory() : null,
+      categoryId: movement.isAirtime
+          ? _category(airtimeCategoryId)
+          : movement.isUtility
+          ? _category(utilitiesCategoryId)
+          : null,
       description: movement.description,
       // A message can be faked, so the person says whether it's theirs.
       needsReview: true,
@@ -87,9 +90,10 @@ class MessageCapture {
     return CaptureResult.recorded;
   }
 
-  String? _airtimeCategory() => _ledger
+  /// The category, if the person still has it.
+  String? _category(String id) => _ledger
       .categories(LedgerAccountKind.expense)
-      .where((category) => category.id == airtimeCategoryId)
+      .where((category) => category.id == id)
       .firstOrNull
       ?.id;
 
@@ -105,6 +109,14 @@ class MessageCapture {
     MoneyMovement movement,
     TrackedAccount own,
   ) {
+    if (movement.isCashWithdrawal) {
+      return _single(
+        accounts.where(
+          (a) =>
+              a.type == TrackedAccountType.cash && a.currency == own.currency,
+        ),
+      );
+    }
     final number = movement.counterpartyNumber;
     if (number == null) return null;
     final account = movement.isFromBank
@@ -114,7 +126,10 @@ class MessageCapture {
             _isPhoneNumber(number) ? _walletProvider : _bank,
           )
         : _byNumber(accounts, number, movement.counterpartyBank);
-    return account?.id == own.id ? null : account;
+    // Money only moves between two accounts of the same currency here.
+    return account?.id == own.id || account?.currency != own.currency
+        ? null
+        : account;
   }
 
   /// The one account at [institution] whose saved number is how [number] ends.

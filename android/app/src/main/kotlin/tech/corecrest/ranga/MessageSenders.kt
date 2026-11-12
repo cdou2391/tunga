@@ -4,16 +4,30 @@ package tech.corecrest.ranga
 internal object MessageSenders {
     val ids = listOf("M-Money", "BKeBANK", "BK BANK", "MoMo")
     val transactionPrefixes = mapOf(
-        "M-Money" to listOf("*162*", "*164*", "*165*", "TransactionId:", "TxId:", "You have received"),
+        "M-Money" to listOf(
+            "*162*",
+            "*164*",
+            "*165*",
+            "TransactionId:",
+            "TxId:",
+            "You have received",
+            "You have via agent",
+            "Your repayment of",
+            "Repayment of ",
+        ),
         "BKeBANK" to listOf(
-            "TRANSFER - EKASH",
-            "TRANSFER - Bank of Kigali",
-            "TRANSFER - MTN mobile money",
+            "TRANSFER",
             "Bill payment - ",
+            "BK Pay Beneficiary:",
             "Bank of Kigali Alert Notification",
             "Alert Notification - Account",
         ),
         "BK BANK" to listOf("Dear "),
+    )
+
+    /** Transactions that start with an amount rather than words. */
+    private val transactionPatterns = mapOf(
+        "M-Money" to listOf(Regex("^[\\d,]+ RWF has been used to pay your loan")),
     )
 
     /** A sender added later starts as the one it was added beside. */
@@ -31,9 +45,9 @@ internal object MessageSenders {
 
     /** Whether [body] from [sender] is a transaction Ranga reads. */
     fun isTransaction(sender: String, body: String): Boolean {
-        val prefixes = transactionPrefixes[sender] ?: return false
         val plain = body.trim().replace(Regex("\\s+"), " ")
-        return prefixes.any { plain.startsWith(it) }
+        return transactionPrefixes[sender].orEmpty().any { plain.startsWith(it) } ||
+            transactionPatterns[sender].orEmpty().any { it.containsMatchIn(plain) }
     }
 
     /** A text Ranga reads: a transaction, or a MoMo service notice. */

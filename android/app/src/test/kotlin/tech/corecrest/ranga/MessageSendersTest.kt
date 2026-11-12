@@ -72,4 +72,18 @@ class MessageSendersTest {
         ).forEach { body -> assertTrue(body, MessageSenders.isTransaction("BKeBANK", body)) }
         assertFalse(MessageSenders.isTransaction("BKeBANK", "123456 This is your one-time passcode"))
     }
+    @Test fun moreMoMoAndBankTransactionsAreRead() {
+        listOf(
+            "You have via agent: TEST (*1), withdrawn 100 RWF",
+            "7,250 RWF has been used to pay your loan at 2026-11-01",
+            "Your repayment of 100 RWF for loan id 1",
+            "Repayment of 100 RWF initiated by Test",
+        ).forEach { assertTrue(it, MessageSenders.isTransaction("M-Money", it)) }
+        listOf(
+            "TRANSFER - Test Bank Rwanda Credited account: 1",
+            "TRANSFER Credited account: 1",
+            "BK Pay Beneficiary: TEST Credited account: 1",
+        ).forEach { assertTrue(it, MessageSenders.isTransaction("BKeBANK", it)) }
+        assertFalse(MessageSenders.isTransaction("M-Money", "Your loan application of 100 RWF"))
+    }
 }

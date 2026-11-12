@@ -83,7 +83,7 @@ class ProviderMessageListener : NotificationListenerService() {
         // Decide from the sender header before extracting any message bodies.
         val id = MessageSenders.senderIn(sender, MessageSenderPreferences.enabled(this))
             ?: return emptyList()
-        val prefixes = MessageSenders.transactionPrefixes[id] ?: return emptyList()
+        if (id !in MessageSenders.transactionPrefixes) return emptyList()
         val texts = mutableListOf(
             extras.getCharSequence(Notification.EXTRA_TEXT),
             extras.getCharSequence(Notification.EXTRA_BIG_TEXT),
@@ -97,10 +97,7 @@ class ProviderMessageListener : NotificationListenerService() {
         }
         return texts
             .mapNotNull { it?.toString()?.trim() }
-            .filter { text ->
-                val plain = text.replace(Regex("\\s+"), " ")
-                prefixes.any { plain.startsWith(it) }
-            }
+            .filter { MessageSenders.isTransaction(id, it) }
             .distinct()
     }
 
