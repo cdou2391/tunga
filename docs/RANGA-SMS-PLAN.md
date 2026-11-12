@@ -98,9 +98,9 @@ Screens:
 - [x] If SMS access is denied, fall back to the notification flow without fuss.
 
 Done when:
-- [ ] On the phone, a MoMo payment made through Ranga is confirmed from the inbox, with notifications for the SMS app turned off.
-- [ ] A text that arrived while Ranga was closed is recorded on the next open, from the receiver's backlog.
-- [ ] A text that arrives while Ranga is open shows up straight away, without leaving and coming back.
+- [x] On the phone, a MoMo payment made through Ranga is confirmed from the inbox, with notification access off. (12 Nov 2026; the waiting screen then needed a fix, ad44fe0.)
+- [x] A text that arrived while Ranga was closed is recorded on the next open, from the receiver's backlog. (12 Nov 2026)
+- [x] A text that arrives while Ranga is open shows up straight away, without leaving and coming back. (12 Nov 2026)
 - [ ] Turning SMS access off falls back to notifications.
 
 ## Phase 1b — Read more formats
