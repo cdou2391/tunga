@@ -1,4 +1,5 @@
 import '../categories/category_keys.dart';
+import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import 'rails/mtn_messages.dart';
@@ -27,16 +28,59 @@ class MessageCapture {
   CaptureResult? record(MoneyMovement movement) {
     final accounts = _ledger.accounts();
     final account = _ownAccount(accounts, movement);
-    if (account == null || account.currency != movement.currency) return null;
+    if (account == null) return null;
+    var other = _counterpart(accounts, movement, account);
+    // The amount is in the account's currency, or, when the bank texts a
+    // transfer out of a dollar account in francs, in the other account's.
+    final statedHere = account.currency == movement.currency;
+    if (!statedHere && other?.currency != movement.currency) return null;
     // The balance entered when the account was added already includes it.
     if (movement.occurredAt.isBefore(_ledger.accountOpenedAt(account.id))) {
       return null;
     }
 
     final key = 'message:${movement.reference}';
+    // A transfer between currencies recorded with this side estimated: this
+    // message has its real amount.
+    if (statedHere) {
+      final estimate = _ledger.openEstimate(
+        accountId: account.id,
+        isOutgoing: movement.isOutgoing,
+        around: movement.occurredAt,
+        within: _sameMovement,
+        idempotencyKey: key,
+      );
+      if (estimate != null) {
+        _ledger.correctEstimate(
+          transactionId: estimate,
+          accountId: account.id,
+          actualMinor: movement.amount,
+          // Under this message's own key where it's free, so it isn't read
+          // again as something new.
+          idempotencyKey: _ledger.hasTransactionWithKey(key)
+              ? '$key:${account.id}'
+              : key,
+          occurredAt: movement.occurredAt,
+        );
+        return CaptureResult.recorded;
+      }
+    }
     if (_ledger.hasTransactionWithKey(key)) return CaptureResult.duplicate;
 
-    final other = _counterpart(accounts, movement, account);
+    if (other != null && other.currency != account.currency) {
+      final recorded = _recordAcrossCurrencies(
+        movement,
+        account,
+        other,
+        key,
+        statedHere: statedHere,
+      );
+      if (recorded != null) return recorded;
+      // With no rate to work the other side out, only this side is recorded.
+      if (!statedHere) return null;
+      other = null;
+    }
+
     final signed = movement.isOutgoing ? -movement.amount : movement.amount;
     bool done(String id, int amount, {bool mineOnly = false}) =>
         _ledger.hasRecentMovement(
@@ -90,6 +134,53 @@ class MessageCapture {
     return CaptureResult.recorded;
   }
 
+  /// A transfer between [account] and [other], in different currencies. The
+  /// message gives one side's amount; the other is worked out from the latest
+  /// published rate, until its own message gives the real amount. Null if
+  /// there's no rate to work it out with.
+  CaptureResult? _recordAcrossCurrencies(
+    MoneyMovement movement,
+    TrackedAccount account,
+    TrackedAccount other,
+    String key, {
+    required bool statedHere,
+  }) {
+    final known = statedHere ? account : other;
+    final unknown = statedHere ? other : account;
+    final cached = _ledger.rates.latest(known.currency, unknown.currency);
+    if (cached == null) return null;
+    final estimate = cached.rate
+        .convert(Money(movement.amount, known.currency))
+        .minor;
+    if (estimate <= 0) return null;
+    final from = movement.isOutgoing ? account : other;
+    final to = movement.isOutgoing ? other : account;
+    // A fee is in the sending account's currency, so only then is it part of
+    // the transfer; otherwise it's recorded on its own.
+    final feeInTransfer = from.id == known.id ? movement.fee : 0;
+    _ledger.recordTransferFromMessage(
+      fromAccountId: from.id,
+      toAccountId: to.id,
+      amountMinor: from.id == known.id ? movement.amount : estimate,
+      receivedMinor: to.id == known.id ? movement.amount : estimate,
+      estimatedAccountId: unknown.id,
+      feeMinor: feeInTransfer,
+      idempotencyKey: key,
+      occurredAt: movement.occurredAt,
+      description: movement.description,
+      needsReview: true,
+    );
+    if (movement.fee > 0 && feeInTransfer == 0) {
+      _ledger.recordFeeFromMessage(
+        accountId: known.id,
+        feeMinor: movement.fee,
+        idempotencyKey: '$key:fee',
+        occurredAt: movement.occurredAt,
+      );
+    }
+    return CaptureResult.recorded;
+  }
+
   /// The category, if the person still has it.
   String? _category(String id) => _ledger
       .categories(LedgerAccountKind.expense)
@@ -126,10 +217,7 @@ class MessageCapture {
             _isPhoneNumber(number) ? _walletProvider : _bank,
           )
         : _byNumber(accounts, number, movement.counterpartyBank);
-    // Money only moves between two accounts of the same currency here.
-    return account?.id == own.id || account?.currency != own.currency
-        ? null
-        : account;
+    return account?.id == own.id ? null : account;
   }
 
   /// The one account at [institution] whose saved number is how [number] ends.

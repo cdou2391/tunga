@@ -1374,6 +1374,156 @@ class Ledger {
   /// Runs [action] in one database transaction, joining any already running.
   T atomically<T>(T Function() action) => _inTransaction(action);
 
+  /// Moves money between two of the person's own accounts in different
+  /// currencies, as a provider's message tells it. When the message gives only
+  /// one side, [estimatedAccountId]'s amount was worked out from a published
+  /// rate; [correctEstimate] puts it right when its own message arrives.
+  String recordTransferFromMessage({
+    required String fromAccountId,
+    required String toAccountId,
+    required int amountMinor,
+    required int receivedMinor,
+    required String idempotencyKey,
+    String? estimatedAccountId,
+    int feeMinor = 0,
+    DateTime? occurredAt,
+    String? description,
+    bool needsReview = false,
+  }) => _inTransaction(() {
+    final existing = _existing(idempotencyKey);
+    if (existing != null) return existing;
+    _requirePositive(amountMinor);
+    _requirePositive(receivedMinor);
+    final from = _requireActiveAccount(fromAccountId);
+    final to = _requireActiveAccount(toAccountId);
+    if (from == to) {
+      throw const LedgerException(
+        LedgerErrorCode.currencyMismatch,
+        'This is for a transfer between two currencies.',
+      );
+    }
+    final original = Money(amountMinor, from);
+    final settled = Money(receivedMinor, to);
+    final id = _post(
+      type: TransactionType.transfer,
+      occurredAt: occurredAt,
+      description: description,
+      idempotencyKey: idempotencyKey,
+      reference: newUniqueReference(),
+      origin: TransactionOrigin.imported,
+      evidence: TransactionEvidence.confirmedByMessage,
+      entries: [
+        _NewEntry(fromAccountId, -amountMinor, from),
+        _NewEntry(_currencyExchange, amountMinor, from),
+        _NewEntry(_currencyExchange, -receivedMinor, to),
+        _NewEntry(toAccountId, receivedMinor, to),
+        if (feeMinor > 0) ...[
+          _NewEntry(fromAccountId, -feeMinor, from, isFee: true),
+          _NewEntry(_fees, feeMinor, from, isFee: true),
+        ],
+      ],
+    );
+    _recordConversion(
+      id,
+      Conversion(
+        original: original,
+        settled: settled,
+        rate: ExchangeRate.fromAmounts(original, settled).readable,
+        // An estimate's rate is the published one, not what the bank used.
+        kind: estimatedAccountId == null ? RateKind.actual : RateKind.reference,
+      ),
+    );
+    final at = _timestamp();
+    if (estimatedAccountId != null) {
+      _db.execute(
+        'INSERT INTO message_estimates (transaction_id, account_id, created_at) '
+        'VALUES (?, ?, ?)',
+        [id, estimatedAccountId, at],
+      );
+    }
+    if (needsReview) {
+      _db.execute(
+        'INSERT INTO message_reviews (transaction_id, flagged_at) VALUES (?, ?)',
+        [id, at],
+      );
+    }
+    return id;
+  });
+
+  /// The transfer still waiting for [accountId]'s real amount: the one with
+  /// [idempotencyKey], or else one within [within] of [around] that took
+  /// money out of the account when [isOutgoing], or put money in when not.
+  String? openEstimate({
+    required String accountId,
+    required bool isOutgoing,
+    required DateTime around,
+    required Duration within,
+    String? idempotencyKey,
+  }) {
+    final rows = _db.select(
+      '''
+      SELECT t.id FROM message_estimates me
+      JOIN transactions t ON t.id = me.transaction_id
+      JOIN ledger_entries e ON e.transaction_id = t.id
+        AND e.ledger_account_id = me.account_id AND e.line = 'PRINCIPAL'
+      WHERE me.account_id = ? AND me.resolved_at IS NULL
+        AND (e.amount_minor < 0) = ?
+        AND NOT EXISTS (
+          SELECT 1 FROM transactions r WHERE r.reverses_transaction_id = t.id
+        )
+        AND (t.idempotency_key = ? OR (t.occurred_at >= ? AND t.occurred_at <= ?))
+      ORDER BY t.idempotency_key = ? DESC, t.occurred_at DESC
+      LIMIT 1
+      ''',
+      [
+        accountId,
+        isOutgoing ? 1 : 0,
+        idempotencyKey,
+        around.subtract(within).toUtc().toIso8601String(),
+        around.add(within).toUtc().toIso8601String(),
+        idempotencyKey,
+      ],
+    );
+    return rows.isEmpty ? null : rows.first['id'] as String;
+  }
+
+  /// Puts right an estimated side of a transfer: [actualMinor] is what really
+  /// left or reached [accountId]. The difference is a linked correction, so
+  /// the original stays as it was recorded.
+  void correctEstimate({
+    required String transactionId,
+    required String accountId,
+    required int actualMinor,
+    required String idempotencyKey,
+    DateTime? occurredAt,
+  }) => _inTransaction(() {
+    _requirePositive(actualMinor);
+    final entry = _entriesOf(transactionId)
+        .firstWhere((e) => e.ledgerAccountId == accountId && !e.isFee);
+    final signedActual = entry.amountMinor < 0 ? -actualMinor : actualMinor;
+    final delta = signedActual - entry.amountMinor;
+    final currency = _trackedRow(accountId)['currency'] as String;
+    if (delta != 0) {
+      _post(
+        type: TransactionType.adjustment,
+        occurredAt: occurredAt,
+        description: 'Exchange rate correction',
+        relatedTransactionId: transactionId,
+        idempotencyKey: idempotencyKey,
+        origin: TransactionOrigin.imported,
+        evidence: TransactionEvidence.confirmedByMessage,
+        entries: [
+          _NewEntry(accountId, delta, currency),
+          _NewEntry(_currencyExchange, -delta, currency),
+        ],
+      );
+    }
+    _db.execute(
+      'UPDATE message_estimates SET resolved_at = ? WHERE transaction_id = ?',
+      [_timestamp(), transactionId],
+    );
+  });
+
   /// Moves money between two of the user's own accounts.
   ///
   /// Between different currencies, [receivedMinor] is the amount that arrived.

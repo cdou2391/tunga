@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/beneficiaries/beneficiary_types.dart';
 import 'package:ranga/ledger/ledger.dart';
+import 'package:ranga/fx/exchange_rate.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/payments/payment_orchestrator.dart';
 import 'package:ranga/payments/payment_rail.dart';
@@ -755,6 +756,116 @@ void main() {
       expect(payments.receiveMessage(mtnToMoMo()), MessageResult.duplicate);
 
       expect(ledger.balanceOf(wallet), 50000 - 520);
+    });
+  });
+
+  group('transfers between a dollar and a franc account', () {
+    late String francs;
+    late String dollars;
+
+    setUp(() {
+      francs = addBank();
+      dollars = ledger.createAccount(
+        name: 'BK USD',
+        type: TrackedAccountType.bank,
+        institution: 'Bank of Kigali',
+        currency: 'USD',
+        maskedIdentifier: '4321',
+        openingBalanceMinor: 100000,
+      );
+    });
+
+    void publish(String rwfPerUsd) => ledger.rates.save(
+      provider: 'Test',
+      base: 'USD',
+      effectiveAt: DateTime.utc(2026, 11, 7, 6),
+      rates: {'RWF': rwfPerUsd},
+    );
+
+    // Made up, in BKeBANK's and BK BANK's formats.
+    String transfer({String amount = 'USD 300', String charge = 'USD 0'}) =>
+        'TRANSFER - Bank of Kigali Credited account: 100000005678 Debited '
+        'account: 100000004321 Amount: $amount Transaction Charge: $charge '
+        'Event #: FTCM00000TESTX Status: COMPLETED Date: 11/7/26, 2:24 PM '
+        'Channel:MOBILE Available Balance: USD 1.34 For enquiry call BK: '
+        '250700000000 / 4455';
+
+    String alert({
+      String account = '5678',
+      String change = 'credited',
+      String amount = 'RWF420,000',
+    }) =>
+        'Dear TEST PERSON, your account ********$account has been $change '
+        '$amount. Ref: FT00000TESTY on 07-11-2026 14:26:00. Txn Description: '
+        'Test . Txn Charge: RWF0. Notification Charge: RWF0. Available '
+        'Balance: RWF5,000. For inquiries call BK: 250700000000.';
+
+    test('one side is worked out from the latest rate', () {
+      publish('1400');
+
+      expect(payments.receiveMessage(transfer()), MessageResult.recorded);
+
+      expect(ledger.balanceOf(dollars), 100000 - 30000);
+      expect(ledger.balanceOf(francs), 200000 + 420000);
+      final item = ledger.activities().first;
+      expect(item.type, TransactionType.transfer);
+      expect(item.conversion!.kind, RateKind.reference);
+    });
+
+    test('the other account\'s message puts the estimate right', () {
+      publish('1400');
+      payments.receiveMessage(transfer());
+
+      expect(
+        payments.receiveMessage(alert(amount: 'RWF415,500')),
+        MessageResult.recorded,
+      );
+
+      expect(ledger.balanceOf(francs), 200000 + 415500);
+      expect(ledger.balanceOf(dollars), 100000 - 30000);
+      // The same message again changes nothing.
+      expect(
+        payments.receiveMessage(alert(amount: 'RWF415,500')),
+        MessageResult.duplicate,
+      );
+      expect(ledger.balanceOf(francs), 200000 + 415500);
+    });
+
+    test('the dollar side\'s own alert doesn\'t count it twice', () {
+      publish('1400');
+      payments.receiveMessage(transfer());
+
+      payments.receiveMessage(
+        alert(account: '4321', change: 'debited', amount: 'USD300.00'),
+      );
+
+      expect(ledger.balanceOf(dollars), 100000 - 30000);
+    });
+
+    test('a transfer out of dollars, texted in francs', () {
+      publish('1400');
+
+      expect(
+        payments.receiveMessage(
+          transfer(amount: 'RWF 15,000', charge: 'USD 0'),
+        ),
+        MessageResult.recorded,
+      );
+      // 15,000 francs at 1,400 a dollar: $10.71.
+      expect(ledger.balanceOf(francs), 200000 + 15000);
+      expect(ledger.balanceOf(dollars), 100000 - 1071);
+
+      payments.receiveMessage(
+        alert(account: '4321', change: 'debited', amount: 'USD10.80'),
+      );
+      expect(ledger.balanceOf(dollars), 100000 - 1080);
+    });
+
+    test('with no rate yet, only the side in the message is recorded', () {
+      payments.receiveMessage(transfer());
+
+      expect(ledger.balanceOf(dollars), 100000 - 30000);
+      expect(ledger.balanceOf(francs), 200000);
     });
   });
 

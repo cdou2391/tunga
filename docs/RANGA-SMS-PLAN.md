@@ -118,6 +118,7 @@ Goal: every provider text that's a transaction is read, before history import de
 - [x] `BKeBANK` "Bill payment - …" (credit card, Cash Power), with what it was for; a charge of "RWF null" counts as none. Paying the person's own card is a transfer to it.
 - [x] `BKeBANK` "BK Pay Beneficiary: …" payments to businesses, with dates such as "Thu Sep 03 14:00:36 CAT 2026".
 - [x] Dollars: `BK BANK`, `BKeBANK` transfers and alert notifications in USD, written "USD 300" or "15.0USD", kept in cents. They update a USD account with the same last 4 digits; a dollar text never touches a franc account.
+- [x] Transfers between a dollar and a franc account: recorded as one transfer between currencies, each account in its own currency. When the message gives one side, the other is worked out from the latest published rate and marked as an estimate; the other account's own message then puts it right with a linked "Exchange rate correction", matched by reference or by time (within 10 minutes). With no rate yet, only the side in the message is recorded.
 - [x] Loans: money that moves is recorded (a loan paid into MoMo as money received, each repayment as a payment). Loan approvals, closures and "repayment was successful" notices aren't money moving, so they're left out. (Proposed; change if needed.)
 - [x] Re-run the count. In the last 6 months, every text that moves money is read. What's left: loan approvals and closures, promotions, notices, a failed payment, a pending transfer, and a card-expiry reminder.
 
