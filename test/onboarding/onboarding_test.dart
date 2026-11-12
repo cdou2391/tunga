@@ -49,7 +49,14 @@ void main() {
 
   tearDown(() => database.dispose());
 
-  Future<void> pump(WidgetTester tester, {double textScale = 1}) async {
+  /// Still by default: the rings move for as long as a step shows, so the
+  /// screen would never settle.
+  Future<void> pump(
+    WidgetTester tester, {
+    double textScale = 1,
+    bool still = true,
+    bool settle = true,
+  }) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -59,17 +66,22 @@ void main() {
         home: MediaQuery.withClampedTextScaling(
           minScaleFactor: textScale,
           maxScaleFactor: textScale,
-          child: OnboardingGate(
-            ledger: ledger,
-            appLock: appLock,
-            store: store,
-            messages: messages,
-            child: const Text('The app'),
+          child: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: still),
+              child: OnboardingGate(
+                ledger: ledger,
+                appLock: appLock,
+                store: store,
+                messages: messages,
+                child: const Text('The app'),
+              ),
+            ),
           ),
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
   }
 
   Future<void> tap(WidgetTester tester, String label) async {
@@ -292,6 +304,50 @@ void main() {
     await pump(tester);
 
     expect(find.text('The app'), findsOneWidget);
+  });
+
+  double opacityOf(WidgetTester tester, String text) => tester
+      .widget<Opacity>(
+        find
+            .ancestor(of: find.text(text), matching: find.byType(Opacity))
+            .first,
+      )
+      .opacity;
+
+  testWidgets('each picture plays in, and the rings keep moving', (
+    tester,
+  ) async {
+    await pump(tester, still: false, settle: false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // The accounts arrive one after another.
+    expect(opacityOf(tester, 'Cash'), lessThan(1));
+
+    await tester.pumpAndSettle();
+    expect(opacityOf(tester, 'Cash'), 1);
+    expect(find.text('754,602'), findsOneWidget);
+
+    await tester.tap(find.text('Skip'));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text(sendersTitle), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isTrue);
+
+    // Gone, so nothing is left running.
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('with less motion asked for, everything shows as it ends', (
+    tester,
+  ) async {
+    await pump(tester, settle: false);
+    await tester.pump();
+
+    expect(opacityOf(tester, 'Cash'), 1);
+    expect(find.text('754,602'), findsOneWidget);
+
+    await tap(tester, 'Skip');
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
   testWidgets('every screen fits a compact phone at large text', (

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -291,9 +293,15 @@ class _IntroPage extends StatelessWidget {
           child: Center(child: MediaQuery.withNoTextScaling(child: picture)),
         ),
         const SizedBox(height: RangaSpacing.screen),
-        _Headline(title),
+        _Reveal(
+          delay: const Duration(milliseconds: 150),
+          child: _Headline(title),
+        ),
         const SizedBox(height: 14),
-        _Message(message),
+        _Reveal(
+          delay: const Duration(milliseconds: 250),
+          child: _Message(message),
+        ),
         const SizedBox(height: 26),
       ],
     );
@@ -310,29 +318,41 @@ class _NetWorthPicture extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('NET WORTH', style: RangaText.overline),
+          _Reveal(child: Text('NET WORTH', style: RangaText.overline)),
           const SizedBox(height: 10),
-          const _BigFigure('754,602', size: 54),
+          const _BigFigure(754602, size: 54),
           const SizedBox(height: 26),
-          const _SampleAccount(
-            logo: ProviderLogo(provider: 'MTN MoMo', size: 36),
-            name: 'MTN MoMo',
-            kind: 'Mobile money',
-            balance: 'RWF 512,400',
+          const _Reveal(
+            delay: Duration(milliseconds: 300),
+            from: Offset(0, 28),
+            child: _SampleAccount(
+              logo: ProviderLogo(provider: 'MTN MoMo', size: 36),
+              name: 'MTN MoMo',
+              kind: 'Mobile money',
+              balance: 'RWF 512,400',
+            ),
           ),
           const SizedBox(height: 8),
-          const _SampleAccount(
-            logo: ProviderLogo(provider: 'Bank of Kigali', size: 36),
-            name: 'Bank of Kigali',
-            kind: 'Bank account',
-            balance: 'RWF 230,000',
+          const _Reveal(
+            delay: Duration(milliseconds: 420),
+            from: Offset(0, 28),
+            child: _SampleAccount(
+              logo: ProviderLogo(provider: 'Bank of Kigali', size: 36),
+              name: 'Bank of Kigali',
+              kind: 'Bank account',
+              balance: 'RWF 230,000',
+            ),
           ),
           const SizedBox(height: 8),
-          _SampleAccount(
-            logo: _IconTile(Icons.payments_outlined, size: 36),
-            name: 'Cash',
-            kind: 'In your wallet',
-            balance: 'RWF 12,202',
+          _Reveal(
+            delay: const Duration(milliseconds: 540),
+            from: const Offset(0, 28),
+            child: _SampleAccount(
+              logo: _IconTile(Icons.payments_outlined, size: 36),
+              name: 'Cash',
+              kind: 'In your wallet',
+              balance: 'RWF 12,202',
+            ),
           ),
         ],
       ),
@@ -406,42 +426,45 @@ class _MessagePicture extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // The provider's SMS.
-          FractionallySizedBox(
-            alignment: Alignment.centerLeft,
-            widthFactor: 0.85,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-              decoration: BoxDecoration(
-                color: RangaColors.raised,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(20),
-                  topRight: Radius.circular(20),
-                  bottomRight: Radius.circular(20),
-                  bottomLeft: Radius.circular(4),
+          _Reveal(
+            from: const Offset(-24, 0),
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: 0.85,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                decoration: BoxDecoration(
+                  color: RangaColors.raised,
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(20),
+                    topRight: Radius.circular(20),
+                    bottomRight: Radius.circular(20),
+                    bottomLeft: Radius.circular(4),
+                  ),
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text('MTN MOMO', style: RangaText.overline),
-                      ),
-                      Text('now', style: RangaText.caption),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'You have paid RWF 1,500 to IREMBO Ltd. Your new balance '
-                    'is RWF 743,000.',
-                    style: RangaText.body.copyWith(
-                      fontWeight: FontWeight.w400,
-                      color: RangaColors.softText,
-                      height: 1.4,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text('MTN MOMO', style: RangaText.overline),
+                        ),
+                        Text('now', style: RangaText.caption),
+                      ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    Text(
+                      'You have paid RWF 1,500 to IREMBO Ltd. Your new balance '
+                      'is RWF 743,000.',
+                      style: RangaText.body.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: RangaColors.softText,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -451,68 +474,84 @@ class _MessagePicture extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Column(
                 children: [
-                  dot,
-                  const SizedBox(height: 6),
-                  dot,
-                  const SizedBox(height: 6),
-                  dot,
+                  for (final (index, delay) in const [
+                    450,
+                    600,
+                    750,
+                  ].indexed) ...[
+                    if (index > 0) const SizedBox(height: 6),
+                    _Reveal(
+                      delay: Duration(milliseconds: delay),
+                      from: const Offset(0, -6),
+                      scale: 0.2,
+                      child: dot,
+                    ),
+                  ],
                 ],
               ),
             ),
           ),
           // What Ranga made of it.
-          _Panel(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                _IconTile(Icons.people_outline, size: 40),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Family support · IREMBO Ltd',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: RangaText.body.copyWith(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+          _Reveal(
+            delay: const Duration(milliseconds: 900),
+            scale: 0.94,
+            child: _Panel(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  _IconTile(Icons.people_outline, size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Family support · IREMBO Ltd',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: RangaText.body.copyWith(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            const TextSpan(text: 'Today  '),
-                            WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: Icon(
-                                Icons.check,
-                                size: 13,
-                                color: RangaColors.positive,
-                              ),
-                            ),
+                        const SizedBox(height: 3),
+                        _Reveal(
+                          delay: const Duration(milliseconds: 1300),
+                          from: const Offset(-10, 0),
+                          child: Text.rich(
                             TextSpan(
-                              text: ' Confirmed by message',
-                              style: TextStyle(color: RangaColors.positive),
+                              children: [
+                                const TextSpan(text: 'Today  '),
+                                WidgetSpan(
+                                  alignment: PlaceholderAlignment.middle,
+                                  child: Icon(
+                                    Icons.check,
+                                    size: 13,
+                                    color: RangaColors.positive,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: ' Confirmed by message',
+                                  style: TextStyle(color: RangaColors.positive),
+                                ),
+                              ],
                             ),
-                          ],
+                            style: RangaText.bodySmall,
+                          ),
                         ),
-                        style: RangaText.bodySmall,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '−RWF 1,500',
-                  style: RangaText.figure.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
+                  const SizedBox(width: 8),
+                  Text(
+                    '−RWF 1,500',
+                    style: RangaText.figure.copyWith(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -532,14 +571,7 @@ class _SpendingPicture extends StatelessWidget {
     ('Other', 15450),
   ];
 
-  static String _money(int amount) {
-    final digits = '$amount';
-    final grouped = digits.replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => ',',
-    );
-    return 'RWF $grouped';
-  }
+  static String _money(int amount) => 'RWF ${_grouped(amount)}';
 
   @override
   Widget build(BuildContext context) {
@@ -550,42 +582,49 @@ class _SpendingPicture extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('SPENT THIS MONTH', style: RangaText.overline),
+          _Reveal(child: Text('SPENT THIS MONTH', style: RangaText.overline)),
           const SizedBox(height: 10),
-          _BigFigure(_money(total).substring(4), size: 40),
+          _BigFigure(total, size: 40),
           const SizedBox(height: 22),
           for (final (index, (label, amount)) in _spent.indexed) ...[
             if (index > 0) const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: RangaText.body,
+            _Reveal(
+              delay: Duration(milliseconds: 250 + index * 110),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: RangaText.body,
+                    ),
                   ),
-                ),
-                Text(
-                  _money(amount),
-                  style: RangaText.body.copyWith(
-                    fontWeight: FontWeight.w400,
-                    color: RangaColors.secondaryText,
+                  Text(
+                    _money(amount),
+                    style: RangaText.body.copyWith(
+                      fontWeight: FontWeight.w400,
+                      color: RangaColors.secondaryText,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: amount / most,
-                minHeight: 7,
-                backgroundColor: RangaColors.raised,
-                color: index == 0
-                    ? RangaColors.primary
-                    : RangaColors.tertiaryText,
+            _Entrance(
+              delay: Duration(milliseconds: 350 + index * 110),
+              duration: const Duration(milliseconds: 900),
+              builder: (context, t) => ClipRRect(
                 borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: amount / most * t,
+                  minHeight: 7,
+                  backgroundColor: RangaColors.raised,
+                  color: index == 0
+                      ? RangaColors.primary
+                      : RangaColors.tertiaryText,
+                  borderRadius: BorderRadius.circular(4),
+                ),
               ),
             ),
           ],
@@ -597,38 +636,44 @@ class _SpendingPicture extends StatelessWidget {
 
 /// A large amount with its small accent currency, as on Home.
 class _BigFigure extends StatelessWidget {
-  const _BigFigure(this.digits, {required this.size});
+  const _BigFigure(this.amount, {required this.size});
 
-  final String digits;
+  final int amount;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    return FittedBox(
-      alignment: Alignment.centerLeft,
-      fit: BoxFit.scaleDown,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: EdgeInsets.only(top: size * 0.12),
-            child: Text(
-              'RWF',
-              style: RangaText.currencyPrefix.copyWith(
-                fontSize: size < 50 ? 13 : 14,
-                letterSpacing: 1,
+    return _Reveal(
+      child: FittedBox(
+        alignment: Alignment.centerLeft,
+        fit: BoxFit.scaleDown,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: EdgeInsets.only(top: size * 0.12),
+              child: Text(
+                'RWF',
+                style: RangaText.currencyPrefix.copyWith(
+                  fontSize: size < 50 ? 13 : 14,
+                  letterSpacing: 1,
+                ),
               ),
             ),
-          ),
-          SizedBox(width: size * 0.18),
-          Text(
-            digits,
-            style: RangaText.hero.copyWith(
-              fontSize: size,
-              letterSpacing: -size * 0.03,
+            SizedBox(width: size * 0.18),
+            _Entrance(
+              delay: const Duration(milliseconds: 100),
+              duration: const Duration(milliseconds: 1100),
+              builder: (context, t) => Text(
+                _grouped((amount * t).round()),
+                style: RangaText.hero.copyWith(
+                  fontSize: size,
+                  letterSpacing: -size * 0.03,
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -755,49 +800,63 @@ class _SendersStepState extends State<_SendersStep> {
       children: [
         const SizedBox(height: 28),
         const Center(
-          child: _Rings(icon: Icons.sms_outlined, outer: 168, tile: 72),
+          child: _Reveal(
+            from: Offset.zero,
+            scale: 0.8,
+            child: _Rings(icon: Icons.sms_outlined, outer: 168, tile: 72),
+          ),
         ),
         const SizedBox(height: 32),
-        const _Headline('Choose who\nRanga can read.'),
+        const _Reveal(
+          delay: Duration(milliseconds: 150),
+          child: _Headline('Choose who\nRanga can read.'),
+        ),
         const SizedBox(height: 14),
-        const _Message(
-          'Ranga only reads messages from the senders you turn on. You can '
-          'change this anytime in Profile.',
+        const _Reveal(
+          delay: Duration(milliseconds: 250),
+          child: _Message(
+            'Ranga only reads messages from the senders you turn on. You can '
+            'change this anytime in Profile.',
+          ),
         ),
         const SizedBox(height: 24),
         Divider(height: 1, color: RangaColors.border),
-        for (final group in _SenderGroup.values) ...[
-          MergeSemantics(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Row(
-                children: [
-                  ProviderLogo(provider: group.provider, size: 40),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          group.provider,
-                          style: RangaText.body.copyWith(fontSize: 17),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          group.description,
-                          style: RangaText.bodySmall.copyWith(fontSize: 13),
-                        ),
-                      ],
+        for (final (index, group) in _SenderGroup.values.indexed) ...[
+          _Reveal(
+            delay: Duration(milliseconds: 380 + index * 120),
+            from: const Offset(24, 0),
+            child: MergeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  children: [
+                    ProviderLogo(provider: group.provider, size: 40),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            group.provider,
+                            style: RangaText.body.copyWith(fontSize: 17),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            group.description,
+                            style: RangaText.bodySmall.copyWith(fontSize: 13),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Switch(
-                    value: _isOn[group]!,
-                    onChanged: _isSaving
-                        ? null
-                        : (isOn) => setState(() => _isOn[group] = isOn),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Switch(
+                      value: _isOn[group]!,
+                      onChanged: _isSaving
+                          ? null
+                          : (isOn) => setState(() => _isOn[group] = isOn),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -865,14 +924,24 @@ class _FingerprintStepState extends State<_FingerprintStep> {
           child: Center(
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
-              child: _Rings(icon: Icons.fingerprint, outer: 220, tile: 104),
+              child: _Reveal(
+                from: Offset.zero,
+                scale: 0.8,
+                child: _Rings(icon: Icons.fingerprint, outer: 220, tile: 104),
+              ),
             ),
           ),
         ),
-        _Headline('Lock it to you.'),
+        _Reveal(
+          delay: Duration(milliseconds: 200),
+          child: _Headline('Lock it to you.'),
+        ),
         SizedBox(height: 14),
-        _Message(
-          'Use your fingerprint to open Ranga, so your balances stay private.',
+        _Reveal(
+          delay: Duration(milliseconds: 300),
+          child: _Message(
+            'Use your fingerprint to open Ranga, so your balances stay private.',
+          ),
         ),
         SizedBox(height: 26),
       ],
@@ -990,13 +1059,11 @@ class _TopBar extends StatelessWidget {
               )
             else
               ?leading,
-            const Spacer(),
-            Flexible(
-              flex: 4,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
+            // Shrinks at large text rather than overflowing.
+            Expanded(
+              child: Align(
                 alignment: Alignment.centerRight,
-                child: trailing,
+                child: FittedBox(fit: BoxFit.scaleDown, child: trailing),
               ),
             ),
           ],
@@ -1092,15 +1159,19 @@ class _MainButton extends StatelessWidget {
           fontWeight: FontWeight.w600,
         ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(child: Text(label, textAlign: TextAlign.center)),
-          if (hasArrow) ...[
-            const SizedBox(width: 10),
-            const Icon(Icons.arrow_forward, size: 20),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        child: Row(
+          key: ValueKey(label),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(child: Text(label, textAlign: TextAlign.center)),
+            if (hasArrow) ...[
+              const SizedBox(width: 10),
+              const Icon(Icons.arrow_forward, size: 20),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -1148,8 +1219,9 @@ class _IconTile extends StatelessWidget {
   }
 }
 
-/// An icon in a rounded tile, inside an accent ring and a faint one.
-class _Rings extends StatelessWidget {
+/// An icon in a rounded tile, inside an accent ring and a faint one. The rings
+/// breathe, a ripple spreads from the tile, and the tile floats.
+class _Rings extends StatefulWidget {
   const _Rings({required this.icon, required this.outer, required this.tile});
 
   final IconData icon;
@@ -1157,39 +1229,206 @@ class _Rings extends StatelessWidget {
   final double tile;
 
   @override
+  State<_Rings> createState() => _RingsState();
+}
+
+class _RingsState extends State<_Rings> with SingleTickerProviderStateMixin {
+  late final AnimationController _loop = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3200),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_isStill(context)) {
+      _loop.stop();
+    } else if (!_loop.isAnimating) {
+      _loop.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _loop.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final outer = widget.outer;
+    final tile = widget.tile;
     final inner = (outer + tile) / 2 + outer * 0.04;
+    final still = _isStill(context);
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: outer,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: RangaColors.primary),
-              ),
-            ),
-            Container(
-              width: inner,
-              height: inner,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: RangaColors.border),
-              ),
-            ),
-            Container(
-              width: tile,
-              height: tile,
-              decoration: BoxDecoration(
-                color: RangaColors.raised,
-                borderRadius: BorderRadius.circular(tile * 0.3),
-                border: Border.all(color: RangaColors.border),
-              ),
-              child: Icon(icon, size: tile * 0.36, color: RangaColors.primary),
-            ),
-          ],
+        child: AnimatedBuilder(
+          animation: _loop,
+          builder: (context, _) {
+            final t = _loop.value;
+            // One slow breath per loop, from -1 to 1 and back.
+            final breath = still ? 0.0 : math.sin(t * 2 * math.pi);
+            final spread = Curves.easeOut.transform(t);
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                if (!still)
+                  _Circle(
+                    size: tile + (outer - tile) * spread,
+                    color: RangaColors.primary.withValues(
+                      alpha: 0.5 * (1 - spread),
+                    ),
+                  ),
+                Transform.scale(
+                  scale: 1 + 0.025 * breath,
+                  child: _Circle(
+                    size: outer / 1.03,
+                    color: RangaColors.primary.withValues(
+                      alpha: 0.75 + 0.25 * breath,
+                    ),
+                  ),
+                ),
+                Transform.scale(
+                  scale: 1 - 0.03 * breath,
+                  child: _Circle(size: inner, color: RangaColors.border),
+                ),
+                Transform.translate(
+                  offset: Offset(0, -3 * breath),
+                  child: Container(
+                    width: tile,
+                    height: tile,
+                    decoration: BoxDecoration(
+                      color: RangaColors.raised,
+                      borderRadius: BorderRadius.circular(tile * 0.3),
+                      border: Border.all(color: RangaColors.border),
+                    ),
+                    child: Icon(
+                      widget.icon,
+                      size: tile * 0.36,
+                      color: RangaColors.primary,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _Circle extends StatelessWidget {
+  const _Circle({required this.size, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: color),
+      ),
+    );
+  }
+}
+
+// Motion.
+
+/// Whether the phone asks for less motion. Everything then shows as it ends.
+bool _isStill(BuildContext context) =>
+    MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+/// Such as `754,602`.
+String _grouped(int amount) =>
+    '$amount'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+
+/// Runs once from 0 to 1 after [delay], building with how far along it is.
+class _Entrance extends StatefulWidget {
+  const _Entrance({
+    this.delay = Duration.zero,
+    this.duration = const Duration(milliseconds: 560),
+    required this.builder,
+  });
+
+  final Duration delay;
+  final Duration duration;
+  final Widget Function(BuildContext context, double t) builder;
+
+  @override
+  State<_Entrance> createState() => _EntranceState();
+}
+
+class _EntranceState extends State<_Entrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: widget.delay + widget.duration,
+  );
+  late final Animation<double> _progress = CurvedAnimation(
+    parent: _controller,
+    curve: Interval(
+      widget.delay.inMicroseconds /
+          (widget.delay + widget.duration).inMicroseconds,
+      1,
+      curve: Curves.easeOutCubic,
+    ),
+  );
+  bool _hasStarted = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_hasStarted) return;
+    _hasStarted = true;
+    if (_isStill(context)) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _progress,
+    builder: (context, _) => widget.builder(context, _progress.value),
+  );
+}
+
+/// Fades in while moving from [from] and growing from [scale] into place.
+class _Reveal extends StatelessWidget {
+  const _Reveal({
+    this.delay = Duration.zero,
+    this.from = const Offset(0, 18),
+    this.scale = 1,
+    required this.child,
+  });
+
+  final Duration delay;
+  final Offset from;
+  final double scale;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Entrance(
+      delay: delay,
+      builder: (context, t) => Opacity(
+        opacity: t.clamp(0, 1),
+        child: Transform.translate(
+          offset: from * (1 - t),
+          child: Transform.scale(scale: scale + (1 - scale) * t, child: child),
         ),
       ),
     );
