@@ -8,7 +8,7 @@ Notification reading stays as the fallback for anyone who doesn't allow SMS acce
 
 | Phase | What | Status |
 |---|---|---|
-| 0 | Decisions and groundwork | In progress |
+| 0 | Decisions and groundwork | Done (formats check moved to Phase 1) |
 | 1 | Read SMS directly (new texts) | Not started |
 | 2 | Import past texts | Not started |
 | 3 | Check texts against the balance chain | Not started |
@@ -31,9 +31,19 @@ Statuses: Not started, In progress, Done, Blocked. Tick tasks as they land; note
 ## Phase 0 — Decisions and groundwork
 
 - [x] Agree the permissions: `READ_SMS` and `RECEIVE_SMS`.
-- [ ] Check on the phone how sender IDs appear in the inbox's `address` column (expected `M-Money`, `MoMo`, `BKeBANK`, `BK BANK`), including on the second SIM.
-- [ ] Check how far back the phone keeps MoMo and BK texts.
-- [ ] List the MoMo and BK message formats seen in the inbox, including older wording, and which ones Ranga's parsers don't read yet. Only counts and wording patterns, no real values.
+- [x] Check on the phone how sender IDs appear in the inbox's `address` column, including on the second SIM. (12 Nov 2026)
+- [x] Check how far back the phone keeps MoMo and BK texts. (12 Nov 2026)
+- [ ] List the MoMo and BK message formats seen in the inbox, including older wording, and which ones Ranga's parsers don't read yet. Moved to Phase 1: the debug build reads the texts on the phone and reports only counts of what it could and couldn't read.
+
+### Findings (12 Nov 2026, test phone)
+
+Read over USB, senders and dates only, no message text.
+
+- The `address` column holds the sender ID exactly as Ranga expects: `M-Money`, `MoMo`, `BKeBANK`, `BK BANK`. Older texts also use `BKeBank`, `BK Bank` and `MOMO`; Ranga's sender match ignores case, so these already match.
+- Texts go back to November 2022, so 6 months of history is there.
+- In the last 6 months: `M-Money` 871, `BKeBANK` 573, `BK BANK` 90, `MoMo` 22. The whole inbox has about 14,700 texts, so reading is filtered by sender in the query, not in Ranga.
+- SIM: current texts carry a SIM number (`2`, and `3` for a few). Texts from before September 2025 carry `-1`, no SIM, likely restored from an older phone. Grouping by SIM (Phase 4) must treat `-1` as unknown, not as another wallet. The 6-month window only holds texts with a SIM number.
+- Other provider senders not read today: `BKCardalert` (135 in 6 months) and `BK Cards` (114), likely card alerts; also `MTNMoney`, `MobileMoney`, `BankToMoMo`, `BK`, `MTN`. See Open items.
 
 ## Phase 1 — Read SMS directly
 
@@ -117,6 +127,11 @@ Goal: after the import, Ranga offers the accounts it found, and the person confi
 - [ ] Update the README and About.
 - [ ] Release as a full release (new native code and permission), not a Shorebird patch.
 - [ ] If Play refuses: ship the Play build without the SMS permissions, on notifications only. The GitHub APK can keep SMS reading.
+
+## Open items
+
+- BK card alerts (`BKCardalert`, `BK Cards`) are frequent. Reading them could track card spending and suggest card accounts. Needs their formats checked, then a decision.
+- `MTNMoney`, `MobileMoney` and `BankToMoMo` send a few texts. Check whether any are transactions Ranga should read.
 
 ## Risks
 
