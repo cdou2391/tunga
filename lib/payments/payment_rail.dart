@@ -15,6 +15,8 @@ class PaymentRequest {
     this.knownFeeMinor,
     this.categoryId,
     this.note,
+    this.plannedPlanId,
+    this.plannedDueOn,
   });
 
   final String sourceAccountId;
@@ -36,6 +38,10 @@ class PaymentRequest {
   final int? knownFeeMinor;
   final String? categoryId;
   final String? note;
+
+  /// The planned payment, and the day it's due, that this pays.
+  final String? plannedPlanId;
+  final DateTime? plannedDueOn;
 }
 
 /// A payment someone has confirmed.
@@ -57,6 +63,8 @@ class PaymentIntent {
     this.knownFeeMinor,
     this.categoryId,
     this.note,
+    this.plannedPlanId,
+    this.plannedDueOn,
   });
 
   final String id;
@@ -77,6 +85,8 @@ class PaymentIntent {
   final int? knownFeeMinor;
   final String? categoryId;
   final String? note;
+  final String? plannedPlanId;
+  final DateTime? plannedDueOn;
 }
 
 /// Whether a rail can make a payment, and why not if it can't.

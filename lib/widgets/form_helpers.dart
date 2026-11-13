@@ -39,6 +39,8 @@ class DateField extends StatelessWidget {
     required this.value,
     required this.now,
     required this.onChanged,
+    this.firstDate,
+    this.lastDate,
   });
 
   final String label;
@@ -46,12 +48,22 @@ class DateField extends StatelessWidget {
   final DateTime now;
   final ValueChanged<DateTime> onChanged;
 
+  /// The range to choose from: by default, any day up to [now].
+  final DateTime? firstDate;
+  final DateTime? lastDate;
+
   Future<void> _pick(BuildContext context) async {
+    final first = firstDate ?? DateTime(2000);
+    final last = lastDate ?? now;
     final picked = await showDatePicker(
       context: context,
-      initialDate: value.isAfter(now) ? now : value,
-      firstDate: DateTime(2000),
-      lastDate: now,
+      initialDate: value.isAfter(last)
+          ? last
+          : value.isBefore(first)
+          ? first
+          : value,
+      firstDate: first,
+      lastDate: last,
     );
     if (picked != null) onChanged(picked);
   }

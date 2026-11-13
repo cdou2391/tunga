@@ -70,6 +70,9 @@ CREATE TABLE planned_settlements (
 ) STRICT
 ''',
   'CREATE INDEX ix_planned_settlements_transaction ON planned_settlements (transaction_id)',
+  // A payment started from a plan settles that occurrence once it's posted.
+  'ALTER TABLE payment_intents ADD COLUMN planned_plan_id TEXT',
+  'ALTER TABLE payment_intents ADD COLUMN planned_due_on TEXT',
   '''
 INSERT INTO ledger_accounts (id, kind, name, created_at)
 SELECT 'category_account:subscriptions', 'EXPENSE', 'Subscriptions', '2026-11-13T00:00:00.000Z'

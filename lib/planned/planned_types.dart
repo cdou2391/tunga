@@ -172,3 +172,22 @@ class PlannedException implements Exception {
   @override
   String toString() => message;
 }
+
+/// A posted transaction that could have paid an occurrence.
+class LinkCandidate {
+  const LinkCandidate({
+    required this.transactionId,
+    required this.availableMinor,
+    required this.occurredAt,
+    required this.isSamePerson,
+  });
+
+  final String transactionId;
+
+  /// How much of it isn't counted towards any occurrence yet.
+  final int availableMinor;
+  final DateTime occurredAt;
+
+  /// Paid to the plan's beneficiary.
+  final bool isSamePerson;
+}

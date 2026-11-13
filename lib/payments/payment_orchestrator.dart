@@ -6,6 +6,8 @@ import '../beneficiaries/beneficiary_matching.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../planned/due_dates.dart';
+import '../planned/planned_types.dart';
 import 'account_finder.dart';
 import 'balance_chain.dart';
 import 'message_capture.dart';
@@ -142,8 +144,8 @@ class PaymentOrchestrator {
             source_account_id, beneficiary_id, recipient_name, destination_kind,
             destination_identifier, destination_account_id, amount_minor,
             currency, known_fee_minor, category_id, note, client_key,
-            created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            created_at, updated_at, planned_plan_id, planned_due_on)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ''',
           [
             id,
@@ -165,6 +167,11 @@ class PaymentOrchestrator {
             clientKey,
             at,
             at,
+            request.plannedPlanId,
+            switch (request.plannedDueOn) {
+              final due? => dayKey(due),
+              null => null,
+            },
           ],
         );
         _recordEvent(
@@ -761,6 +768,26 @@ class PaymentOrchestrator {
       occurredAt: occurredAt ?? _lastAttempt(intent.id)?.startedAt,
       note: intent.note,
     );
+    _settlePlanned(intent);
+  }
+
+  /// A payment started from a plan settles that occurrence, now that it's
+  /// posted. If it's been settled some other way meanwhile, it's left alone.
+  void _settlePlanned(PaymentIntent intent) {
+    final planId = intent.plannedPlanId;
+    final dueOn = intent.plannedDueOn;
+    final transactionId = _transactionIdOf(intent.id);
+    if (planId == null || dueOn == null || transactionId == null) return;
+    try {
+      _ledger.plans.settleWith(
+        planId: planId,
+        dueOn: dueOn,
+        transactionId: transactionId,
+        amountMinor: intent.amountMinor,
+      );
+    } on PlannedException {
+      // Done already, or no longer due: the payment stands on its own.
+    }
   }
 
   /// A failure after posting undoes the posting with a linked reversal.
@@ -926,6 +953,8 @@ class PaymentOrchestrator {
     knownFeeMinor: intent.knownFeeMinor,
     categoryId: intent.categoryId,
     note: intent.note,
+    plannedPlanId: intent.plannedPlanId,
+    plannedDueOn: intent.plannedDueOn,
   );
 
   PaymentIntent _intentFrom(Row row) => PaymentIntent(
@@ -947,6 +976,11 @@ class PaymentOrchestrator {
     knownFeeMinor: row['known_fee_minor'] as int?,
     categoryId: row['category_id'] as String?,
     note: row['note'] as String?,
+    plannedPlanId: row['planned_plan_id'] as String?,
+    plannedDueOn: switch (row['planned_due_on']) {
+      final String due => parseDay(due),
+      _ => null,
+    },
   );
 
   String _timestamp() => _now().toUtc().toIso8601String();

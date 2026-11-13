@@ -1,0 +1,346 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/beneficiaries/beneficiary_types.dart';
+import 'package:ranga/ledger/ledger.dart';
+import 'package:ranga/ledger/ledger_types.dart';
+import 'package:ranga/payments/payment_orchestrator.dart';
+import 'package:ranga/payments/payment_rail.dart';
+import 'package:ranga/payments/payment_status.dart';
+import 'package:ranga/payments/rails/ussd_rail.dart';
+import 'package:ranga/planned/due_dates.dart';
+import 'package:ranga/planned/planned_payments_screen.dart';
+import 'package:ranga/planned/planned_types.dart';
+import 'package:ranga/theme/ranga_theme.dart';
+import 'package:ranga/transactions/activity_tile.dart';
+import 'package:ranga/transactions/transaction_detail_screen.dart';
+
+import '../support/test_database.dart';
+
+class _Dialer implements UssdDialer {
+  @override
+  Future<bool> open(String code) async => true;
+}
+
+void main() {
+  late TestDatabase database;
+  late Ledger ledger;
+  late PaymentOrchestrator payments;
+  late String wallet;
+  // Midday in Rwanda on 13 Nov 2026.
+  final now = DateTime.utc(2026, 11, 13, 10);
+
+  DateTime day(int year, int month, int date) => calendarDay(year, month, date);
+
+  setUp(() {
+    database = TestDatabase();
+    ledger = Ledger(database.db, now: () => now);
+    payments = PaymentOrchestrator(
+      database.db,
+      ledger,
+      RailRegistry([UssdRail(_Dialer())]),
+      now: () => now,
+    );
+    wallet = ledger.createAccount(
+      name: 'MoMo',
+      type: TrackedAccountType.mobileWallet,
+      institution: 'MTN MoMo',
+      fundingProvider: 'MTN MoMo',
+      openingBalanceMinor: 1000000,
+      openedAt: DateTime.utc(2026, 1, 1),
+    );
+  });
+
+  tearDown(() => database.dispose());
+
+  String rent() => ledger.plans.add(
+    title: 'Rent',
+    amountMinor: 150000,
+    firstDueOn: day(2026, 10, 31),
+    repeat: Repeat.monthly,
+    categoryId: 'category:housing',
+    sourceAccountId: wallet,
+  );
+
+  Future<void> pump(WidgetTester tester, {Widget? screen}) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildRangaTheme(),
+        home:
+            screen ??
+            PlannedPaymentsScreen(
+              ledger: ledger,
+              payments: payments,
+              now: () => now,
+            ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Finder field(String label) =>
+      find.ancestor(of: find.text(label), matching: find.byType(TextFormField));
+
+  testWidgets('adding one shows it as coming up', (tester) async {
+    await pump(tester);
+    expect(find.text('No planned payments yet'), findsOneWidget);
+
+    await tap(tester, find.text('Add a planned payment'));
+    await tester.enterText(field('Name'), 'Internet');
+    await tester.enterText(field('Amount'), '25000');
+    await tap(tester, find.text('Add planned payment'));
+
+    expect(find.text('Internet'), findsOneWidget);
+    expect(find.text('Due 13 Nov'), findsNothing);
+    expect(find.text('Due today'), findsOneWidget);
+    expect(find.text('RWF 25,000'), findsOneWidget);
+    final plan = ledger.plans.plans().single;
+    expect(plan.schedule.repeat, Repeat.monthly);
+    expect(plan.schedule.startsOn, day(2026, 11, 13));
+  });
+
+  testWidgets('overdue ones have their own filter', (tester) async {
+    rent();
+    await pump(tester);
+
+    expect(find.text('Overdue · 1'), findsOneWidget);
+    expect(find.text('Due 30 Nov'), findsOneWidget);
+    await tap(tester, find.text('Overdue · 1'));
+    expect(find.text('Was due 31 Oct'), findsOneWidget);
+  });
+
+  testWidgets('recording a payment settles it, and the receipt says so', (
+    tester,
+  ) async {
+    final id = rent();
+    await pump(
+      tester,
+      screen: PlanDetailScreen(ledger: ledger, planId: id, now: () => now),
+    );
+
+    await tap(tester, find.text('Due 30 Nov'));
+    await tap(tester, find.text('Record payment'));
+    // The amount, category and description are filled in.
+    expect(find.text('150,000'), findsOneWidget);
+    await tester.enterText(field('Paid to'), 'Landlord');
+    await tap(tester, find.text('Save transaction'));
+
+    final november = ledger.plans.occurrence(id, day(2026, 11, 30));
+    expect(november.status, OccurrenceStatus.paid);
+    final paid = ledger.plans.settlementsOf(id, day(2026, 11, 30)).single;
+    final item = ledger.activityItem(paid.transactionId);
+    expect(item.categoryId, 'category:housing');
+
+    await pump(
+      tester,
+      screen: TransactionDetailScreen(
+        ledger: ledger,
+        transactionId: paid.transactionId,
+        now: () => now,
+      ),
+    );
+    expect(find.text('Rent · due 30 Nov 2026'), findsOneWidget);
+  });
+
+  testWidgets('linking a payment made for less asks how to count it', (
+    tester,
+  ) async {
+    final id = rent();
+    ledger.recordManualPayment(
+      accountId: wallet,
+      amountMinor: 100000,
+      idempotencyKey: 'pay:1',
+      counterpartyName: 'Landlord',
+      occurredAt: DateTime.utc(2026, 11, 29, 9),
+    );
+    await pump(
+      tester,
+      screen: PlanDetailScreen(ledger: ledger, planId: id, now: () => now),
+    );
+
+    await tap(tester, find.text('Due 30 Nov'));
+    await tap(tester, find.text('Link a transaction'));
+    await tap(tester, find.text('Landlord'));
+    expect(find.text('RWF 100,000 paid, RWF 150,000 due'), findsOneWidget);
+    await tap(tester, find.text('Part of it'));
+
+    final november = ledger.plans.occurrence(id, day(2026, 11, 30));
+    expect(november.status, OccurrenceStatus.partlyPaid);
+    expect(november.remainingMinor, 50000);
+    expect(find.text('RWF 50,000 left · due 30 Nov'), findsOneWidget);
+    // It had no category, so it takes the plan's.
+    final linked = ledger.plans.settlementsOf(id, day(2026, 11, 30)).single;
+    expect(
+      ledger.activityItem(linked.transactionId).categoryId,
+      'category:housing',
+    );
+  });
+
+  testWidgets('a linked payment the person categorised keeps its category', (
+    tester,
+  ) async {
+    final id = rent();
+    final paid = ledger.recordManualPayment(
+      accountId: wallet,
+      amountMinor: 150000,
+      idempotencyKey: 'pay:1',
+      counterpartyName: 'Landlord',
+      categoryId: 'category:family',
+      occurredAt: DateTime.utc(2026, 11, 29, 9),
+    );
+    await pump(
+      tester,
+      screen: PlanDetailScreen(ledger: ledger, planId: id, now: () => now),
+    );
+
+    await tap(tester, find.text('Due 30 Nov'));
+    await tap(tester, find.text('Link a transaction'));
+    await tap(tester, find.byType(ActivityTile).first);
+
+    expect(
+      ledger.plans.occurrence(id, day(2026, 11, 30)).status,
+      OccurrenceStatus.paid,
+    );
+    expect(ledger.activityItem(paid).categoryId, 'category:family');
+  });
+
+  testWidgets('fits a narrow phone at large text', (tester) async {
+    final id = rent();
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final screen in [
+      PlannedPaymentsScreen(ledger: ledger, now: () => now),
+      PlanDetailScreen(ledger: ledger, planId: id, now: () => now),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildRangaTheme(),
+          home: MediaQuery.withClampedTextScaling(
+            minScaleFactor: 2,
+            maxScaleFactor: 2,
+            child: screen,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('one can be skipped, then reopened', (tester) async {
+    final id = rent();
+    await pump(
+      tester,
+      screen: PlanDetailScreen(ledger: ledger, planId: id, now: () => now),
+    );
+
+    await tap(tester, find.text('Due 30 Nov'));
+    await tap(tester, find.text('Skip this one'));
+    expect(find.text('Skipped · due 30 Nov'), findsOneWidget);
+
+    await tap(tester, find.text('Skipped · due 30 Nov'));
+    await tap(tester, find.text('Reopen'));
+    expect(
+      ledger.plans.occurrence(id, day(2026, 11, 30)).status,
+      OccurrenceStatus.upcoming,
+    );
+  });
+
+  testWidgets('editing the amount changes it from the next one on', (
+    tester,
+  ) async {
+    final id = rent();
+    await pump(
+      tester,
+      screen: PlanDetailScreen(ledger: ledger, planId: id, now: () => now),
+    );
+
+    await tap(tester, find.byTooltip('Edit'));
+    await tester.enterText(field('Amount'), '170000');
+    await tap(tester, find.text('Save changes'));
+
+    expect(
+      ledger.plans.occurrence(id, day(2026, 10, 31)).expectedMinor,
+      150000,
+    );
+    expect(
+      ledger.plans.occurrence(id, day(2026, 11, 30)).expectedMinor,
+      170000,
+    );
+    expect(find.text('RWF 170,000'), findsWidgets);
+  });
+
+  test('a payment started from a plan settles it once it\'s posted', () async {
+    final id = rent();
+    final landlord = ledger.beneficiaries.add(
+      name: 'Landlord',
+      partyType: PartyType.person,
+      kind: DestinationKind.phone,
+      provider: 'MTN MoMo',
+      identifier: '0788123456',
+    );
+    final intent = payments.create(
+      PaymentRequest(
+        sourceAccountId: wallet,
+        destinationKind: DestinationKind.phone,
+        destinationIdentifier: '250788123456',
+        amountMinor: 150000,
+        beneficiaryId: landlord,
+        plannedPlanId: id,
+        plannedDueOn: day(2026, 11, 30),
+      ),
+      clientKey: 'plan-pay',
+    );
+    expect(
+      ledger.plans.occurrence(id, day(2026, 11, 30)).status,
+      OccurrenceStatus.upcoming,
+    );
+
+    await payments.send(intent.id);
+    payments.returnedFromRail(intent.id);
+    expect(
+      ledger.plans.occurrence(id, day(2026, 11, 30)).status,
+      OccurrenceStatus.upcoming,
+    );
+
+    final reported = payments.reportCompleted(intent.id);
+    expect(reported.status, PaymentStatus.userReportedCompleted);
+    expect(
+      ledger.plans.occurrence(id, day(2026, 11, 30)).status,
+      OccurrenceStatus.paid,
+    );
+  });
+
+  test('a failed payment started from a plan doesn\'t settle it', () async {
+    final id = rent();
+    final intent = payments.create(
+      PaymentRequest(
+        sourceAccountId: wallet,
+        destinationKind: DestinationKind.phone,
+        destinationIdentifier: '250788123456',
+        amountMinor: 150000,
+        plannedPlanId: id,
+        plannedDueOn: day(2026, 11, 30),
+      ),
+      clientKey: 'plan-pay',
+    );
+    await payments.send(intent.id);
+    payments.returnedFromRail(intent.id);
+
+    payments.reportFailed(intent.id);
+    expect(
+      ledger.plans.occurrence(id, day(2026, 11, 30)).status,
+      OccurrenceStatus.upcoming,
+    );
+  });
+}

@@ -33,9 +33,17 @@ class AddTransactionScreen extends StatefulWidget {
     required this.ledger,
     this.accountId,
     this.now = DateTime.now,
+    this.start,
+    this.onRecorded,
   });
 
   final Ledger ledger;
+
+  /// A payment to start with, such as one from a planned payment.
+  final RecordStart? start;
+
+  /// Told what was recorded, before the screen closes.
+  final void Function(String transactionId, int amountMinor)? onRecorded;
 
   /// The account to start on.
   final String? accountId;
@@ -45,6 +53,21 @@ class AddTransactionScreen extends StatefulWidget {
 
   @override
   State<AddTransactionScreen> createState() => _AddTransactionScreenState();
+}
+
+/// What a payment starts with.
+class RecordStart {
+  const RecordStart({
+    this.amountMinor,
+    this.categoryId,
+    this.beneficiary,
+    this.description,
+  });
+
+  final int? amountMinor;
+  final String? categoryId;
+  final Beneficiary? beneficiary;
+  final String? description;
 }
 
 class _AddTransactionScreenState extends State<AddTransactionScreen> {
@@ -79,6 +102,22 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   TrackedAccount get _account =>
       _accounts.firstWhere((account) => account.id == _accountId);
+
+  @override
+  void initState() {
+    super.initState();
+    final start = widget.start;
+    if (start == null) return;
+    if (start.amountMinor case final amount?) {
+      _amount.text = formatAmount(amount, _account.currency);
+    }
+    _categoryId = start.categoryId;
+    if (start.beneficiary case final beneficiary?) {
+      _beneficiary = beneficiary;
+      _recipient.text = beneficiary.displayName;
+    }
+    _description.text = start.description ?? '';
+  }
 
   @override
   void dispose() {
@@ -134,9 +173,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final occurredAt = occurredAtOn(_date, widget.now());
     final description = _description.text.trim();
     try {
+      final String recorded;
       switch (_kind) {
         case _Kind.income:
-          widget.ledger.recordIncome(
+          recorded = widget.ledger.recordIncome(
             accountId: _accountId,
             amountMinor: amount,
             idempotencyKey: _idempotencyKey,
@@ -147,7 +187,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         case _Kind.payment:
           final fee = _fee.text.trim();
           final original = _foreignAmount;
-          widget.ledger.recordManualPayment(
+          recorded = widget.ledger.recordManualPayment(
             accountId: _accountId,
             amountMinor: amount,
             originalAmount: original,
@@ -161,6 +201,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             description: description.isEmpty ? null : description,
           );
       }
+      widget.onRecorded?.call(recorded, amount);
       Navigator.of(context).pop(true);
     } on LedgerException catch (error) {
       setState(() => _saving = false);

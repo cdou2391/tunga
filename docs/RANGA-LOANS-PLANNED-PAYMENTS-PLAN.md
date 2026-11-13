@@ -11,7 +11,7 @@ Notifications. Insights stays out of scope.
 | Phase | What | Status |
 |---|---|---|
 | 1 | Planned payments: data and due dates | Done |
-| 2 | Planned payments: screens, Pay, Record and Link | Not started |
+| 2 | Planned payments: screens, Pay, Record and Link | Done |
 | 3 | Planned payments: Home, Notifications and text suggestions | Not started |
 | 4 | Loans: setup and posting | Not started |
 | 5 | Loans: installments and MoMo loan texts | Not started |
@@ -117,20 +117,20 @@ balance ever changes.
 
 ## Phase 2 — Planned payments: screens, Pay, Record and Link
 
-- [ ] More → Planned payments: Upcoming, Overdue, Done and Archived.
-- [ ] Create and edit: title, amount, due date, repeat, end date; beneficiary,
+- [x] More → Planned payments: Upcoming, Overdue, Done and Archived.
+- [x] Create and edit: title, amount, due date, repeat, end date; beneficiary,
   category and source account optional, shown progressively.
-- [ ] Details: next occurrences, history with linked transactions, Skip, Pay,
+- [x] Details: next occurrences, history with linked transactions, Skip, Pay,
   Record, Link.
-- [ ] Pay now: opens Pay prefilled (beneficiary, amount, source, category); the
+- [x] Pay now: opens Pay prefilled (beneficiary, amount, source, category); the
   intent carries the occurrence and settles it once its transaction posts.
-- [ ] Record: opens Add transaction prefilled, category included; links what's
+- [x] Record: opens Add transaction prefilled, category included; links what's
   saved.
-- [ ] Link existing: lists likely transactions (beneficiary, amount, date), the
+- [x] Link existing: lists likely transactions (beneficiary, amount, date), the
   person picks. A linked transaction that's uncategorised takes the plan's
   category; one the person already categorised keeps theirs.
-- [ ] Activities and transaction details show the plan a transaction settled.
-- [ ] Tests: each path settles once; failed or cancelled payments don't; 2×
+- [x] Transaction details show the plan a transaction settled. (Activities rows don't, to keep them short.)
+- [x] Tests: each path settles once; failed or cancelled payments don't; 2×
   text and narrow screens.
 
 Done when: monthly rent can be planned, paid or recorded, and shows as paid

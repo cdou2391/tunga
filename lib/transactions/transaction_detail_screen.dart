@@ -9,6 +9,7 @@ import '../fx/exchange_rate.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../planned/planned_labels.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/form_helpers.dart';
 import 'activity_labels.dart';
@@ -373,6 +374,16 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                       _ReceiptDetailRow(
                         label: 'Description',
                         value: description,
+                      ),
+                    // The planned payments it was counted towards.
+                    for (final settled in widget.ledger.plans.settlementsBy(
+                      item.id,
+                    ))
+                      _ReceiptDetailRow(
+                        label: 'Planned payment',
+                        value:
+                            '${widget.ledger.plans.plan(settled.planId).title}'
+                            ' · due ${dayLabel(settled.dueOn)}',
                       ),
                     if (item.reversedMinor > 0)
                       _ReceiptDetailRow(

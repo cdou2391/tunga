@@ -314,6 +314,109 @@ class PlannedBook {
     });
   }
 
+  /// Counts all of [amountMinor] towards an occurrence: what's left at most as
+  /// part of it, or more as "amount was different".
+  void settleWith({
+    required String planId,
+    required DateTime dueOn,
+    required String transactionId,
+    required int amountMinor,
+  }) => settle(
+    planId: planId,
+    dueOn: dueOn,
+    transactionId: transactionId,
+    amountMinor: amountMinor,
+    amountWasDifferent: amountMinor > occurrence(planId, dueOn).remainingMinor,
+  );
+
+  /// Each plan's next occurrence still waiting for money, due today or later,
+  /// by due date.
+  List<Occurrence> upcoming({int days = 400}) {
+    final today = this.today;
+    final until = today.add(Duration(days: days));
+    return [
+      for (final plan in plans())
+        if (plan.status == PlanStatus.active)
+          ?_occurrencesOf(
+            plan,
+            today,
+            until,
+          ).where((occurrence) => occurrence.status.isOpen).firstOrNull,
+    ]..sort((x, y) => x.dueOn.compareTo(y.dueOn));
+  }
+
+  /// Occurrences still waiting for money that were due before today.
+  List<Occurrence> overdue() =>
+      openUpTo(today.subtract(const Duration(days: 1)));
+
+  /// Occurrences paid, skipped or cancelled in the last [days], newest first.
+  List<Occurrence> done({int days = 365}) =>
+      occurrences(
+          from: today.subtract(Duration(days: days)),
+          to: today.add(const Duration(days: 400)),
+          includeArchived: true,
+        ).where((occurrence) => !occurrence.status.isOpen).toList()
+        ..sort((x, y) => y.dueOn.compareTo(x.dueOn));
+
+  /// Posted transactions that could have paid an occurrence, most likely
+  /// first: in its currency, within six weeks of its due date, not reversed,
+  /// with some of their amount not yet counted anywhere. Paid to the plan's
+  /// beneficiary, or for exactly what's left, ranks higher.
+  List<LinkCandidate> linkCandidates(String planId, DateTime dueOn) {
+    final plan = this.plan(planId);
+    final current = occurrence(planId, dueOn);
+    final day = dayOf(dueOn);
+    final rows = _db.select(
+      '''
+      SELECT t.id, t.occurred_at, t.beneficiary_id,
+             (SELECT COALESCE(SUM(e.amount_minor), 0) FROM ledger_entries e
+              WHERE e.transaction_id = t.id AND e.currency = ?
+                AND e.amount_minor > 0) AS moved,
+             (SELECT COALESCE(SUM(s.amount_minor), 0) FROM planned_settlements s
+              WHERE s.transaction_id = t.id) AS counted,
+             (SELECT COUNT(*) FROM planned_settlements s
+              WHERE s.transaction_id = t.id AND s.plan_id = ?
+                AND s.due_on = ?) AS here
+      FROM transactions t
+      WHERE t.type IN ('PAYMENT', 'EXPENSE')
+        AND t.reverses_transaction_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM transactions r
+                        WHERE r.reverses_transaction_id = t.id)
+        AND t.occurred_at BETWEEN ? AND ?
+      ''',
+      [
+        plan.currency,
+        planId,
+        dayKey(day),
+        day.subtract(const Duration(days: 42)).toIso8601String(),
+        day.add(const Duration(days: 43)).toIso8601String(),
+      ],
+    );
+    final candidates = [
+      for (final row in rows)
+        if ((row['moved'] as int) > (row['counted'] as int) && row['here'] == 0)
+          LinkCandidate(
+            transactionId: row['id'] as String,
+            availableMinor: (row['moved'] as int) - (row['counted'] as int),
+            occurredAt: DateTime.parse(row['occurred_at'] as String),
+            isSamePerson:
+                plan.beneficiaryId != null &&
+                row['beneficiary_id'] == plan.beneficiaryId,
+          ),
+    ];
+    int score(LinkCandidate candidate) =>
+        (candidate.isSamePerson ? 2 : 0) +
+        (candidate.availableMinor == current.remainingMinor ? 2 : 0);
+    return candidates..sort((x, y) {
+      final byScore = score(y).compareTo(score(x));
+      if (byScore != 0) return byScore;
+      return x.occurredAt
+          .difference(day)
+          .abs()
+          .compareTo(y.occurredAt.difference(day).abs());
+    });
+  }
+
   /// Stops counting [transactionId] towards the occurrence.
   void unsettle({
     required String planId,

@@ -49,7 +49,12 @@ class SendMoneyScreen extends StatefulWidget {
     this.profileStore = const SecureProfileStore(),
     this.startCount = 0,
     this.sourceAccountId,
+    this.planned,
   });
+
+  /// A planned payment to pay: its amount and category to start with, and the
+  /// occurrence the payment settles.
+  final PlannedPay? planned;
 
   final Ledger ledger;
   final PaymentOrchestrator payments;
@@ -77,6 +82,21 @@ class SendMoneyScreen extends StatefulWidget {
 
   @override
   State<SendMoneyScreen> createState() => _SendMoneyScreenState();
+}
+
+/// What paying a planned payment starts with.
+class PlannedPay {
+  const PlannedPay({
+    required this.planId,
+    required this.dueOn,
+    required this.amountMinor,
+    this.categoryId,
+  });
+
+  final String planId;
+  final DateTime dueOn;
+  final int amountMinor;
+  final String? categoryId;
 }
 
 class _SendMoneyScreenState extends State<SendMoneyScreen> {
@@ -110,7 +130,19 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       _target = _Target.amount;
       _matchBeneficiary(_beneficiary!);
     }
+    _planned = widget.planned;
+    if (_planned case final planned?) {
+      _amount = _plainAmount(planned.amountMinor, _source.currency);
+      _categoryId = planned.categoryId;
+    }
   }
+
+  /// The planned occurrence this pays, until it's been paid.
+  PlannedPay? _planned;
+
+  /// [minor] as the keypad types it, without separators.
+  String _plainAmount(int minor, String currency) =>
+      formatAmount(minor, currency).replaceAll(',', '');
 
   /// Sets what kind of payment this is from who's being paid.
   void _matchBeneficiary(Beneficiary beneficiary) {
@@ -466,6 +498,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       recipientName: _isAirtime ? 'Airtime' : beneficiary?.displayName,
       destinationProvider: beneficiary?.provider,
       categoryId: _categoryId,
+      plannedPlanId: _planned?.planId,
+      plannedDueOn: _planned?.dueOn,
     );
     final PaymentPreview preview;
     try {
@@ -502,6 +536,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   }
 
   void _clear() {
+    _planned = null;
     _categoryId = null;
     _number = '';
     _amount = '';
@@ -558,7 +593,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     // Pay is the first screen, so as a tab there's nothing to go back to.
-    final appBar = widget.beneficiary == null
+    final appBar = widget.beneficiary == null && widget.planned == null
         ? AppBar(
             titleSpacing: RangaSpacing.gutter,
             title: Text('Pay', style: RangaText.screenTitle),
