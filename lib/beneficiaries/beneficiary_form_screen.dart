@@ -91,8 +91,9 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
     final book = widget.ledger.beneficiaries;
     try {
       final beneficiary = widget.beneficiary;
+      final String id;
       if (beneficiary == null) {
-        book.add(
+        id = book.add(
           name: _name.text,
           partyType: _partyType,
           kind: _kind,
@@ -102,6 +103,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
           note: _note.text,
         );
       } else {
+        id = beneficiary.id;
         book.update(
           id: beneficiary.id,
           name: _name.text,
@@ -113,6 +115,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
           note: _note.text,
         );
       }
+      _tellLinked(context, book.linkTransactions(id));
       Navigator.of(context).pop(true);
     } on BeneficiaryException catch (error) {
       setState(() => _saving = false);
@@ -444,6 +447,7 @@ class _BeneficiaryDestinationScreenState
           identifier: _identifier.text,
         );
       }
+      _tellLinked(context, book.linkTransactions(widget.beneficiary.id));
       Navigator.of(context).pop();
     } on BeneficiaryException catch (error) {
       _showError(error);
@@ -512,4 +516,16 @@ class _BeneficiaryDestinationScreenState
       ),
     );
   }
+}
+
+/// Says how many past transactions saving linked, if any.
+void _tellLinked(BuildContext context, int linked) {
+  if (linked == 0) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        linked == 1 ? '1 transaction linked' : '$linked transactions linked',
+      ),
+    ),
+  );
 }

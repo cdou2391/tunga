@@ -65,7 +65,9 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
 
   void _restore() {
     try {
-      widget.ledger.beneficiaries.restore(_beneficiary.id);
+      widget.ledger.beneficiaries
+        ..restore(_beneficiary.id)
+        ..linkTransactions(_beneficiary.id);
       setState(_load);
     } on BeneficiaryException catch (error) {
       ScaffoldMessenger.of(context)

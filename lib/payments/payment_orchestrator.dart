@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 
+import '../beneficiaries/beneficiary_matching.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
@@ -483,6 +484,10 @@ class PaymentOrchestrator {
       BalanceChain(_ledger).follow(movement);
       // A text about an account Ranga doesn't track offers to add it.
       noteNewAccount(_ledger, movement, at: _now());
+      if (result == MessageResult.recorded && movement != null) {
+        final id = _ledger.transactionIdForKey('message:${movement.reference}');
+        if (id != null) BeneficiaryMatcher(_db, now: _now).link(id);
+      }
     }
     return result;
   }

@@ -73,6 +73,34 @@ void main() {
     expect(find.text('MTN MoMo · +250 788 123 456'), findsOneWidget);
   });
 
+  testWidgets('saving says how many past transactions it linked', (
+    tester,
+  ) async {
+    final wallet = ledger.createAccount(
+      name: 'MoMo',
+      type: TrackedAccountType.mobileWallet,
+      openingBalanceMinor: 1000,
+    );
+    // Made up.
+    ledger.recordFromMessage(
+      fromAccountId: wallet,
+      feeAccountId: wallet,
+      amountMinor: 500,
+      idempotencyKey: 'message:1',
+      counterpartyName: 'Test Person',
+      counterpartyIdentifier: '250788123456',
+    );
+    await pump(tester, BeneficiariesScreen(ledger: ledger));
+
+    await tester.tap(find.text('Add your first beneficiary'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Name'), 'Annette');
+    await tester.enterText(field('Phone number'), '0788 123 456');
+    await tapSave(tester, 'Add beneficiary');
+
+    expect(find.text('1 transaction linked'), findsOneWidget);
+  });
+
   group('a bank account', () {
     Future<void> openForm(WidgetTester tester) async {
       await pump(tester, BeneficiariesScreen(ledger: ledger));

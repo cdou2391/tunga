@@ -1,6 +1,7 @@
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 
+import 'beneficiary_matching.dart';
 import 'beneficiary_types.dart';
 
 const String _select = '''
@@ -22,8 +23,8 @@ const String _select = '''
 
 /// Saves the people and businesses the person pays.
 ///
-/// Nothing here touches past transactions: they keep their own copy of the
-/// recipient's name and destination. A beneficiary is archived, never deleted.
+/// Past transactions keep their own copy of the recipient's name and
+/// destination. [linkTransactions] only links them to whoever they were with. A beneficiary is archived, never deleted.
 /// They can have several destinations, and a changed or removed one is archived.
 class BeneficiaryBook {
   BeneficiaryBook(
@@ -73,6 +74,11 @@ class BeneficiaryBook {
         .map(_fromRow)
         .toList();
   }
+
+  /// Links transactions not yet linked that were with [id], going by the
+  /// numbers and names providers' texts gave, and says how many.
+  int linkTransactions(String id) =>
+      BeneficiaryMatcher(_db, now: _now).linkPast(id);
 
   List<Beneficiary> archived() => _db
       .select(
