@@ -1,0 +1,243 @@
+# Ranga Loans and Planned Payments Plan
+
+How Ranga adds planned payments and loans on top of what it already has. It
+replaces the generic proposal in
+[RANGA-LOANS-PLANNED-PAYMENTS-IMPLEMENTATION-PLAN.md](RANGA-LOANS-PLANNED-PAYMENTS-IMPLEMENTATION-PLAN.md),
+keeping its rules and fitting them to Ranga's ledger, payments, text reading and
+Notifications. Insights stays out of scope.
+
+## Tracker
+
+| Phase | What | Status |
+|---|---|---|
+| 1 | Planned payments: data and due dates | Not started |
+| 2 | Planned payments: screens, Pay, Record and Link | Not started |
+| 3 | Planned payments: Home, Notifications and text suggestions | Not started |
+| 4 | Loans: setup and posting | Not started |
+| 5 | Loans: installments and MoMo loan texts | Not started |
+| 6 | Phone reminders | Not started |
+| 7 | QA, docs and release | Not started |
+
+Statuses: Not started, In progress, Done, Blocked. Tick tasks as they land; note
+the commit or release beside the ones that need it.
+
+## Rules that never bend
+
+1. A plan never changes a balance. Only posted ledger transactions do.
+2. One real movement exists once in the ledger, however many plans or loans it
+   settles.
+3. A pending, failed or cancelled payment never settles anything.
+4. A loan repayment counts as spending in full, under the Loan repayment
+   category. The loan's balance goes down by the principal part only, so it
+   matches the lender's figure. A loan received isn't income.
+5. A transaction confirmed by the person stays "user-reported"; only a text
+   confirms it.
+6. History is never rewritten: corrections are reversals or new linked
+   transactions, as today.
+
+## Decisions
+
+| Decision | Why | Status |
+|---|---|---|
+| Reminders are in-app first: Home, Notifications and the bell. Phone notifications come later (Phase 6). | Phone notifications need a native plugin, Android's notification permission, a full release and a privacy policy update. | Agreed |
+| A text that matches a planned payment is always a suggestion, confirmed in Notifications → To confirm. Nothing is linked by itself. | Your call. | Agreed |
+| A MoMo loan repayment text uses the matched installment's principal, interest and fee split. Unmatched, it's all principal and waits in To confirm. | Texts give only a total. | Agreed |
+| Past MoMo loan repayments recorded as spending stay as they are when a loan is added. | Your call. | Agreed |
+| A loan is its own entity with its own screens, not an account type. Behind it is a liability ledger account that only the loan uses, so its outstanding principal still comes from the ledger. | Your call. It also avoids rebuilding the accounts table. | Agreed |
+| A repayment counts as spending for its full amount, under a built-in Loan repayment category. The loan's balance goes down by principal only. | Your call: what you pay is what you spend, and the loan still matches the lender. A fixed installment (such as RWF 569,669) is principal plus interest, and the principal share grows each month. | Agreed |
+| The principal part of a repayment comes from the lender's figure: the person enters the balance after the payment (as lenders' schedules show), and principal is the old balance minus the new. Entering principal directly also works. | No interest maths in Ranga; the lender's own numbers decide. | Agreed |
+| Outstanding loans count in net worth as debt. They don't appear in the Accounts list. | Net worth should be true; Accounts lists what you hold. | Agreed |
+| Money received from a loan isn't income: the account goes up, and so does the loan. | It's borrowed, not earned. | Agreed |
+| A monthly date that doesn't exist (29–31) falls on the month's last day. | Rent on the 31st is still paid in February. | Agreed |
+| An occurrence can be settled for more or less than planned, with "Amount was different" rather than staying partly paid. | Bills and family support vary. | Agreed |
+| Extra or early loan repayments ask each time: reduce principal, settle the next installment, or leave unapplied. | No silent schedule changes. | Agreed |
+| Ranga doesn't calculate interest in this release. | Lenders' methods vary (the first installment of a loan can cover part of a month); wrong figures are worse than none. | Agreed |
+| A planned payment whose source account is archived asks for a new one before Pay. | Archived accounts can't start payments. | Agreed |
+| Due dates are calendar dates in Rwandan time. | Rwanda has one fixed time zone, and texts use it. | Agreed |
+
+## How it fits what Ranga has
+
+| Need | Ranga already has | New work |
+|---|---|---|
+| Storing plans | The encrypted database, migrations, backup and restore, all-or-nothing saves | Tables, reached through the ledger like beneficiaries (`ledger.plans`, `ledger.loans`) |
+| Repeats | — | A small due-date function: once, weekly, monthly, yearly, with month-end and leap years. No generator: an occurrence is saved only once something happens to it (settled, skipped, amount changed) |
+| Settling | Permanent transactions; the claims table that stops one text counting twice | A settlements table linking occurrences to existing transactions, with allocated amounts |
+| Suggesting matches | Beneficiary matching; amount-and-time matching; To confirm | Occurrence candidates scored by beneficiary, amount and due window |
+| Paying | Pay, USSD, payment intents, evidence states | A planned occurrence attached to the intent; linked once its transaction posts |
+| Loans' balance | Liability ledger accounts; opening balances against equity; transfers with fees; reversals | The loan entity and its hidden liability account |
+| Loan texts | MoMo repayment texts are read today, as spending | Routed to the loan as a repayment |
+| Showing what's due | Home, Notifications, the bell | "Coming up" and "Due" sections |
+
+## Data (schema v18)
+
+- `planned_payments`: id, kind (`one_time`, `recurring`, `loan_installment`),
+  title, amount and currency, first due date, repeat (`once`, `weekly`,
+  `monthly`, `yearly`), end date, beneficiary, category, source account, loan
+  (for installments), status (`active`, `paused`, `archived`), created and
+  updated.
+- `planned_occurrences`: planned payment, due date (the occurrence's key, unique
+  together), amount override, state (`skipped`, `cancelled`, `settled_different`)
+  and note. Only occurrences something happened to are stored.
+- `planned_settlements`: occurrence, transaction, allocated amount and currency,
+  created. Unique per (occurrence, transaction); the sum allocated from one
+  transaction can't exceed its amount.
+- `loans`: id, lender, name, currency, liability ledger account, original
+  principal, started on, rate (optional, for display), installment amount and
+  frequency (optional), repaid-from provider (such as MTN MoMo, for texts),
+  status (`active`, `closed`), notes.
+- `loan_installments`: loan, planned payment (`loan_installment` kind), due date,
+  principal, interest and fee parts.
+- `loan_repayments`: transaction, loan, installment (optional), principal,
+  interest and fee applied. Unique per transaction.
+- Payment intents gain an optional planned occurrence.
+
+States like upcoming, due, overdue and partly paid aren't stored: they're worked
+out from today, the due date and what's been settled.
+
+## Phase 1 — Planned payments: data and due dates
+
+- [ ] Schema v18 tables and ledger access (`ledger.plans`).
+- [ ] Due-date function: once, weekly, monthly, yearly; month-end falls on the
+  last day; leap years; end dates.
+- [ ] Occurrences for a date range, merged with stored ones; state worked out
+  from settled amounts.
+- [ ] Settle: link a transaction with an amount; partial and several
+  settlements; no over-allocation; unlinking.
+- [ ] Skip, cancel, "Amount was different", pause, resume, archive.
+- [ ] Editing a recurring plan changes future occurrences only; past ones keep
+  their dates, amounts and settlements.
+- [ ] Tests: the 31st, February, leap years, end dates, restarts, edits,
+  partial and over-allocation, linking never posts anything.
+
+Done when: plans and their occurrences survive restarts and edits, and no
+balance ever changes.
+
+## Phase 2 — Planned payments: screens, Pay, Record and Link
+
+- [ ] More → Planned payments: Upcoming, Overdue, Done and Archived.
+- [ ] Create and edit: title, amount, due date, repeat, end date; beneficiary,
+  category and source account optional, shown progressively.
+- [ ] Details: next occurrences, history with linked transactions, Skip, Pay,
+  Record, Link.
+- [ ] Pay now: opens Pay prefilled (beneficiary, amount, source); the intent
+  carries the occurrence and settles it once its transaction posts.
+- [ ] Record: opens Add transaction prefilled; links what's saved.
+- [ ] Link existing: lists likely transactions (beneficiary, amount, date), the
+  person picks.
+- [ ] Activities and transaction details show the plan a transaction settled.
+- [ ] Tests: each path settles once; failed or cancelled payments don't; 2×
+  text and narrow screens.
+
+Done when: monthly rent can be planned, paid or recorded, and shows as paid
+with one transaction in Activities.
+
+## Phase 3 — Planned payments: Home, Notifications and text suggestions
+
+- [ ] Home → Coming up: the next due or overdue occurrence, under the existing
+  sections.
+- [ ] Notifications → Due: due and overdue occurrences, with Pay and Record, as
+  their own filter, counted on the bell.
+- [ ] Text suggestions: a recorded transaction that fits an open occurrence
+  (same beneficiary or number, amount, within the due window) shows in To
+  confirm as "Settles Rent, due 1 Dec?". Confirming links it; rejecting leaves
+  both as they are.
+- [ ] Tests: suggestions never link by themselves; one transaction is never
+  suggested for two occurrences at once.
+
+## Phase 4 — Loans: setup and posting
+
+- [ ] Loans and their hidden liability ledger account (`ledger.loans`).
+- [ ] Add an existing loan: outstanding principal as its opening balance against
+  equity. No income, no cash movement.
+- [ ] Add a loan received now: a transfer from the loan into the chosen account
+  for the amount received. Fees taken from it are recorded as a fee, not
+  subtracted from principal.
+- [ ] Repayment: one transaction, categorised Loan repayment (a new built-in
+  category). In the ledger, the principal part moves from the paying account to
+  the loan and the rest (interest, any fees) is a Loan repayment expense, so
+  every balance is exact.
+- [ ] Spending totals and the category breakdown count a repayment's full
+  amount under Loan repayment, principal included.
+- [ ] The principal part is entered as the balance after the payment (or as
+  principal); without it, the whole payment waits as "split needed" and the
+  loan isn't moved.
+- [ ] Extra or early repayment asks how to apply it.
+- [ ] Reversal restores the loan and unwinds the expenses through the existing
+  reversal.
+- [ ] Net worth counts outstanding loans as debt; Accounts doesn't list them.
+- [ ] More → Loans: Active and Closed, with lender, outstanding and next due.
+- [ ] Loan details: original, outstanding, principal repaid, total paid,
+  interest paid, rate, maturity date, schedule, repayments; Record repayment,
+  Pay installment, Edit, Close.
+- [ ] Tests: opening debt, disbursement, splits balance exactly, partial
+  repayments, reversals, closing at zero, spending totals.
+
+Done when: an existing loan is onboarded without income, and a repayment
+matches the lender. For example, a loan of RWF 28,859,157 at 7.5% with
+RWF 569,669 a month: the first repayment, with the balance after it entered as
+28,431,807, lowers the paying account by 569,669, adds 569,669 to Loan
+repayment spending, and lowers the loan by 427,350 (the other 142,319 is
+interest).
+
+## Phase 5 — Loans: installments and MoMo loan texts
+
+- [ ] Installments: a fixed repeated amount (such as RWF 569,669 on the 25th
+  until the maturity date), or by hand; each is a `loan_installment` planned
+  payment. The split is known only once the lender applies the payment, so it's
+  entered as the balance after when the installment is paid; a lender's full
+  schedule with balances can also be entered ahead.
+- [ ] Installments show once: in the loan, in Planned payments, on Home.
+- [ ] Paying or recording an installment posts the split repayment and settles
+  the occurrence.
+- [ ] MoMo repayment texts ("…has been used to pay your loan", "Your repayment
+  of … for loan id …"): with a matching active loan (repaid from MTN MoMo; by
+  lender name when the text gives one), recorded as a repayment from the wallet
+  under Loan repayment. It waits in To confirm with the likely installment;
+  confirming applies that installment's split (or asks for the balance after,
+  when the installment has none yet) and moves the loan by the principal.
+- [ ] Linking an existing transaction to an installment (such as a bank
+  transfer to the lender) sets its category to Loan repayment and moves the
+  loan by the principal through a linked correction; nothing is posted twice.
+- [ ] With no matching loan, texts stay as they are today.
+- [ ] Past repayments recorded as spending aren't changed.
+- [ ] Tests: text with one loan, two loans, named lender, no loan; split on
+  confirm; duplicate texts.
+
+## Phase 6 — Phone reminders
+
+- [ ] Notification plugin and Android 13's notification permission, asked when
+  the first reminder is turned on.
+- [ ] Per plan: off, on the day, 1 day before, 3 days before.
+- [ ] Rescheduled on edit, cancelled when settled, skipped or archived; no
+  duplicates.
+- [ ] No amounts on the lock screen unless the person chooses.
+- [ ] Privacy policy and data safety updated before release.
+- [ ] Full release, not a patch.
+
+## Phase 7 — QA, docs and release
+
+- [ ] Migration to v18 on a copy of a real-shaped database; balances identical
+  before and after; backup and restore.
+- [ ] A failed save leaves neither half a repayment nor half a settlement.
+- [ ] Hundreds of occurrences and loans stay quick.
+- [ ] 320–412dp widths, 2× text, light and dark.
+- [ ] README and About updated.
+
+## Open items
+
+- MoMo loan payout texts ("you received a loan…"): not read yet. Needs samples
+  from the phone, then they can post the disbursement.
+- Amortization schedules and variable rates: later, once a method and rounding
+  rules are chosen.
+- Cross-currency loans and plans: follow the existing transfer and estimate
+  rules; check once a real case exists.
+
+## Risks
+
+- A loan's figure from the lender may include accrued interest. Ranga's
+  outstanding is principal only; show the difference as a note rather than
+  changing principal.
+- Text suggestions depend on beneficiary matching; plans without a beneficiary
+  match on amount and date only, so they're weaker.
+- Phone reminders depend on Android's battery rules; they're "around" the time,
+  not exact.
