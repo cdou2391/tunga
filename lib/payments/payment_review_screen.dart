@@ -124,9 +124,6 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
             children: [
               FilledButton(
                 onPressed: _sending ? null : _confirm,
-                style: FilledButton.styleFrom(
-                  backgroundColor: RangaColors.darkEvergreen,
-                ),
                 child: const Text('Confirm & continue'),
               ),
               gap,
