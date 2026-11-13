@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../backup/backup.dart' as backup;
 import '../beneficiaries/beneficiary_book.dart';
 import '../notifications/service_notice_book.dart';
+import '../planned/planned_book.dart';
 import 'ledger_types.dart';
 import 'reference.dart';
 
@@ -82,6 +83,10 @@ class Ledger {
     now: _now,
     newId: _newId,
   );
+
+  /// Planned payments. They never post anything; they're settled only by
+  /// linking transactions posted on their own.
+  late final PlannedBook plans = PlannedBook(_db, now: _now, newId: _newId);
 
   // ---------------------------------------------------------------- Accounts
 

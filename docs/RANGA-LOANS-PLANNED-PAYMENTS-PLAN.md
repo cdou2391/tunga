@@ -10,7 +10,7 @@ Notifications. Insights stays out of scope.
 
 | Phase | What | Status |
 |---|---|---|
-| 1 | Planned payments: data and due dates | Not started |
+| 1 | Planned payments: data and due dates | Done |
 | 2 | Planned payments: screens, Pay, Record and Link | Not started |
 | 3 | Planned payments: Home, Notifications and text suggestions | Not started |
 | 4 | Loans: setup and posting | Not started |
@@ -68,7 +68,7 @@ the commit or release beside the ones that need it.
 | Loan texts | MoMo repayment texts are read today, as spending | Routed to the loan as a repayment |
 | Showing what's due | Home, Notifications, the bell | "Coming up" and "Due" sections |
 
-## Data (schema v18)
+## Data (schema v18 for planned payments, v19 for loans)
 
 - `planned_payments`: id, kind (`one_time`, `recurring`, `loan_installment`),
   title, amount and currency, first due date, repeat (`once`, `weekly`,
@@ -96,20 +96,20 @@ out from today, the due date and what's been settled.
 
 ## Phase 1 — Planned payments: data and due dates
 
-- [ ] Schema v18 tables and ledger access (`ledger.plans`).
-- [ ] Built-in expense categories Subscriptions, Bills and Software, each with
+- [x] Schema v18 tables and ledger access (`ledger.plans`). It replaces an unused `planned_payments` table from the first schema. A plan's schedule is kept in stretches (`planned_schedules`), and pauses in `planned_pauses`.
+- [x] Built-in expense categories Subscriptions, Bills and Software, each with
   its own icon, added beside the existing ones. They can be renamed or archived
-  like any category.
-- [ ] Due-date function: once, weekly, monthly, yearly; month-end falls on the
+  like any category. One the person already made by that name isn't doubled.
+- [x] Due-date function: once, weekly, monthly, yearly; month-end falls on the
   last day; leap years; end dates.
-- [ ] Occurrences for a date range, merged with stored ones; state worked out
+- [x] Occurrences for a date range, merged with stored ones; state worked out
   from settled amounts.
-- [ ] Settle: link a transaction with an amount; partial and several
-  settlements; no over-allocation; unlinking.
-- [ ] Skip, cancel, "Amount was different", pause, resume, archive.
-- [ ] Editing a recurring plan changes future occurrences only; past ones keep
+- [x] Settle: link a transaction with an amount; partial and several
+  settlements; no over-allocation; unlinking. A reversed transaction stops counting.
+- [x] Skip, cancel, "Amount was different", pause, resume, archive.
+- [x] Editing a recurring plan changes future occurrences only; past ones keep
   their dates, amounts and settlements.
-- [ ] Tests: the 31st, February, leap years, end dates, restarts, edits,
+- [x] Tests: the 31st, February, leap years, end dates, restarts, edits,
   partial and over-allocation, linking never posts anything.
 
 Done when: plans and their occurrences survive restarts and edits, and no

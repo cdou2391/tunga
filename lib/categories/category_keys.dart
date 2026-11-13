@@ -19,6 +19,9 @@ const categoryIconKeys = {
   'fitness',
   'pets',
   'savings',
+  'subscriptions',
+  'bills',
+  'software',
 };
 
 const airtimeCategoryId = 'category:airtime';
@@ -41,6 +44,9 @@ String defaultCategoryIconKey(String? id) => switch (id) {
   'category:entertainment' ||
   'category:salary' ||
   'category:business' ||
-  'category:fees' => id!.substring('category:'.length),
+  'category:fees' ||
+  'category:subscriptions' ||
+  'category:bills' ||
+  'category:software' => id!.substring('category:'.length),
   _ => 'category',
 };

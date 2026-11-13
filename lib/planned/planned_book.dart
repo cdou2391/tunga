@@ -1,0 +1,693 @@
+import 'package:sqlite3/sqlite3.dart';
+import 'package:uuid/uuid.dart';
+
+import 'due_dates.dart';
+import 'planned_types.dart';
+
+/// Planned payments: commitments, when they fall due, and the transactions
+/// that settled them.
+///
+/// Nothing here posts to the ledger or changes a balance. An occurrence is
+/// settled only by linking a transaction that was posted on its own, and one
+/// transaction's amount can't be counted twice.
+class PlannedBook {
+  PlannedBook(this._db, {DateTime Function()? now, String Function()? newId})
+    : _now = now ?? DateTime.now,
+      _newId = newId ?? const Uuid().v7;
+
+  final Database _db;
+  final DateTime Function() _now;
+  final String Function() _newId;
+
+  DateTime get today => rwandaToday(_now());
+
+  // ------------------------------------------------------------------ Plans
+
+  /// Saves a new plan. Throws [PlannedException] if it isn't valid.
+  String add({
+    required String title,
+    required int amountMinor,
+    required DateTime firstDueOn,
+    String currency = 'RWF',
+    Repeat repeat = Repeat.once,
+    DateTime? endsOn,
+    String? beneficiaryId,
+    String? categoryId,
+    String? sourceAccountId,
+    String? note,
+    PlanKind? kind,
+  }) {
+    final cleanTitle = _requireTitle(title);
+    final first = dayOf(firstDueOn);
+    _requireSchedule(amountMinor, first, endsOn);
+    return _inTransaction(() {
+      final id = _newId();
+      final at = _timestamp();
+      _db.execute(
+        'INSERT INTO planned_payments (id, kind, title, currency, '
+        'beneficiary_id, category_id, source_account_id, status, note, '
+        'created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          id,
+          (kind ?? _kindFor(repeat)).wire,
+          cleanTitle,
+          currency,
+          beneficiaryId,
+          categoryId,
+          sourceAccountId,
+          PlanStatus.active.wire,
+          _clean(note),
+          at,
+          at,
+        ],
+      );
+      _insertSchedule(id, first, repeat, amountMinor, endsOn, at);
+      return id;
+    });
+  }
+
+  /// Changes what a plan is and who it's for, everywhere it shows. Its
+  /// schedule changes only through [changeSchedule].
+  void update({
+    required String id,
+    required String title,
+    String? beneficiaryId,
+    String? categoryId,
+    String? sourceAccountId,
+    String? note,
+  }) {
+    final cleanTitle = _requireTitle(title);
+    _inTransaction(() {
+      plan(id);
+      _db.execute(
+        'UPDATE planned_payments SET title = ?, beneficiary_id = ?, '
+        'category_id = ?, source_account_id = ?, note = ?, updated_at = ? '
+        'WHERE id = ?',
+        [
+          cleanTitle,
+          beneficiaryId,
+          categoryId,
+          sourceAccountId,
+          _clean(note),
+          _timestamp(),
+          id,
+        ],
+      );
+    });
+  }
+
+  /// A new schedule from [from] on. Occurrences before it keep the old one,
+  /// and any something happened to keep their own amounts.
+  void changeSchedule({
+    required String id,
+    required DateTime from,
+    required Repeat repeat,
+    required int amountMinor,
+    DateTime? endsOn,
+  }) {
+    final first = dayOf(from);
+    _requireSchedule(amountMinor, first, endsOn);
+    _inTransaction(() {
+      final current = plan(id);
+      final at = _timestamp();
+      _db.execute(
+        'DELETE FROM planned_schedules WHERE plan_id = ? AND starts_on >= ?',
+        [id, dayKey(first)],
+      );
+      _insertSchedule(id, first, repeat, amountMinor, endsOn, at);
+      final kind = current.kind == PlanKind.loanInstallment
+          ? current.kind
+          : _kindFor(repeat);
+      _db.execute(
+        'UPDATE planned_payments SET kind = ?, updated_at = ? WHERE id = ?',
+        [kind.wire, at, id],
+      );
+    });
+  }
+
+  /// Stops occurrences falling due from [from] (today by default) until it's
+  /// resumed.
+  void pause(String id, {DateTime? from}) => _inTransaction(() {
+    final current = plan(id);
+    if (current.status != PlanStatus.active) return;
+    _db.execute(
+      'INSERT OR REPLACE INTO planned_pauses (plan_id, from_on, to_on) '
+      'VALUES (?, ?, NULL)',
+      [id, dayKey(dayOf(from ?? today))],
+    );
+    _setStatus(id, PlanStatus.paused);
+  });
+
+  /// Occurrences fall due again from today; those while it was paused don't.
+  void resume(String id) => _inTransaction(() {
+    plan(id);
+    _closePauses(id);
+    _setStatus(id, PlanStatus.active);
+  });
+
+  void archive(String id) => _inTransaction(() {
+    plan(id);
+    _setStatus(id, PlanStatus.archived);
+  });
+
+  void restore(String id) => _inTransaction(() {
+    plan(id);
+    _closePauses(id);
+    _setStatus(id, PlanStatus.active);
+  });
+
+  PlannedPayment plan(String id) {
+    final rows = _db.select('SELECT * FROM planned_payments WHERE id = ?', [
+      id,
+    ]);
+    if (rows.isEmpty) {
+      throw const PlannedException(
+        PlannedErrorCode.notFound,
+        'This planned payment no longer exists.',
+      );
+    }
+    return _planFrom(rows.first);
+  }
+
+  /// Plans by title.
+  List<PlannedPayment> plans({bool includeArchived = false}) => [
+    for (final row in _db.select(
+      'SELECT * FROM planned_payments '
+      '${includeArchived ? '' : "WHERE status != 'ARCHIVED' "}'
+      'ORDER BY title COLLATE NOCASE, id',
+    ))
+      _planFrom(row),
+  ];
+
+  // ------------------------------------------------------------ Occurrences
+
+  /// The occurrences due from [from] to [to], both included, by due date. An
+  /// archived plan shows only occurrences something happened to.
+  List<Occurrence> occurrences({
+    required DateTime from,
+    required DateTime to,
+    String? planId,
+    bool includeArchived = false,
+  }) {
+    final start = dayOf(from);
+    final end = dayOf(to);
+    final plans = planId == null
+        ? this.plans(includeArchived: includeArchived)
+        : [plan(planId)];
+    return [for (final plan in plans) ..._occurrencesOf(plan, start, end)]
+      ..sort((x, y) {
+        final byDate = x.dueOn.compareTo(y.dueOn);
+        return byDate != 0 ? byDate : x.planId.compareTo(y.planId);
+      });
+  }
+
+  /// Every occurrence still waiting for money that's due by [day]: overdue,
+  /// due, partly paid, and upcoming up to that day.
+  List<Occurrence> openUpTo(DateTime day) {
+    final end = dayOf(day);
+    return [
+      for (final plan in plans())
+        for (final occurrence in _occurrencesOf(
+          plan,
+          plan.schedules.first.startsOn,
+          end,
+        ))
+          if (occurrence.status.isOpen) occurrence,
+    ]..sort((x, y) => x.dueOn.compareTo(y.dueOn));
+  }
+
+  /// The occurrence of [planId] due on [dueOn]. Throws if it isn't one.
+  Occurrence occurrence(String planId, DateTime dueOn) {
+    final day = dayOf(dueOn);
+    final found = _occurrencesOf(plan(planId), day, day);
+    if (found.isEmpty) {
+      throw const PlannedException(
+        PlannedErrorCode.notFound,
+        'This plan isn\'t due on that day.',
+      );
+    }
+    return found.single;
+  }
+
+  List<Settlement> settlementsOf(String planId, DateTime dueOn) => [
+    for (final row in _db.select(
+      'SELECT * FROM planned_settlements WHERE plan_id = ? AND due_on = ? '
+      'ORDER BY created_at, transaction_id',
+      [planId, dayKey(dayOf(dueOn))],
+    ))
+      _settlementFrom(row),
+  ];
+
+  /// The occurrences [transactionId] was counted towards.
+  List<Settlement> settlementsBy(String transactionId) => [
+    for (final row in _db.select(
+      'SELECT * FROM planned_settlements WHERE transaction_id = ? '
+      'ORDER BY due_on, plan_id',
+      [transactionId],
+    ))
+      _settlementFrom(row),
+  ];
+
+  // ------------------------------------------------------------- Settling
+
+  /// Counts [amountMinor] of [transactionId] towards an occurrence. With
+  /// [amountWasDifferent], the occurrence is done whatever the amount;
+  /// otherwise it can't take more than what's left. A transaction can't be
+  /// counted for more than it moved, across all occurrences.
+  void settle({
+    required String planId,
+    required DateTime dueOn,
+    required String transactionId,
+    required int amountMinor,
+    bool amountWasDifferent = false,
+  }) {
+    if (amountMinor <= 0) {
+      throw const PlannedException(
+        PlannedErrorCode.invalidAmount,
+        'Enter an amount above zero.',
+      );
+    }
+    final day = dayOf(dueOn);
+    _inTransaction(() {
+      final current = occurrence(planId, day);
+      if (!current.status.isOpen) {
+        throw const PlannedException(
+          PlannedErrorCode.notOpen,
+          'This one is already done.',
+        );
+      }
+      final already = _allocated(planId, day, transactionId);
+      final moved = _transactionTotal(transactionId, current.currency);
+      final elsewhere =
+          _db.select(
+                'SELECT COALESCE(SUM(amount_minor), 0) AS total '
+                'FROM planned_settlements WHERE transaction_id = ? '
+                'AND NOT (plan_id = ? AND due_on = ?)',
+                [transactionId, planId, dayKey(day)],
+              ).first['total']
+              as int;
+      if (elsewhere + already + amountMinor > moved) {
+        throw const PlannedException(
+          PlannedErrorCode.overAllocated,
+          'That\'s more than this transaction moved.',
+        );
+      }
+      if (!amountWasDifferent && amountMinor > current.remainingMinor) {
+        throw const PlannedException(
+          PlannedErrorCode.overAllocated,
+          'That\'s more than what\'s left. Mark the amount as different '
+          'instead.',
+        );
+      }
+      _keep(current);
+      final at = _timestamp();
+      _db.execute(
+        'INSERT INTO planned_settlements (plan_id, due_on, transaction_id, '
+        'amount_minor, currency, created_at) VALUES (?, ?, ?, ?, ?, ?) '
+        'ON CONFLICT (plan_id, due_on, transaction_id) DO UPDATE SET '
+        'amount_minor = amount_minor + excluded.amount_minor',
+        [planId, dayKey(day), transactionId, amountMinor, current.currency, at],
+      );
+      if (amountWasDifferent) {
+        _setChoice(planId, day, OccurrenceChoice.settledDifferent);
+      }
+    });
+  }
+
+  /// Stops counting [transactionId] towards the occurrence.
+  void unsettle({
+    required String planId,
+    required DateTime dueOn,
+    required String transactionId,
+  }) {
+    final day = dayOf(dueOn);
+    _inTransaction(() {
+      _db.execute(
+        'DELETE FROM planned_settlements WHERE plan_id = ? AND due_on = ? '
+        'AND transaction_id = ?',
+        [planId, dayKey(day), transactionId],
+      );
+      if (settlementsOf(planId, day).isEmpty) {
+        _db.execute(
+          "UPDATE planned_occurrences SET state = NULL, updated_at = ? "
+          "WHERE plan_id = ? AND due_on = ? AND state = 'SETTLED_DIFFERENT'",
+          [_timestamp(), planId, dayKey(day)],
+        );
+      }
+    });
+  }
+
+  /// Not paid this time, by choice.
+  void skip(String planId, DateTime dueOn) =>
+      _choose(planId, dueOn, OccurrenceChoice.skipped);
+
+  /// Won't be paid at all.
+  void cancel(String planId, DateTime dueOn) =>
+      _choose(planId, dueOn, OccurrenceChoice.cancelled);
+
+  /// Undoes skipping, cancelling or "amount was different".
+  void reopen(String planId, DateTime dueOn) {
+    final day = dayOf(dueOn);
+    _inTransaction(() {
+      occurrence(planId, day);
+      _db.execute(
+        'UPDATE planned_occurrences SET state = NULL, updated_at = ? '
+        'WHERE plan_id = ? AND due_on = ?',
+        [_timestamp(), planId, dayKey(day)],
+      );
+    });
+  }
+
+  /// This occurrence is for [amountMinor] instead of the plan's amount.
+  void setAmount(String planId, DateTime dueOn, int amountMinor) {
+    if (amountMinor <= 0) {
+      throw const PlannedException(
+        PlannedErrorCode.invalidAmount,
+        'Enter an amount above zero.',
+      );
+    }
+    final day = dayOf(dueOn);
+    _inTransaction(() {
+      _keep(occurrence(planId, day));
+      _db.execute(
+        'UPDATE planned_occurrences SET amount_minor = ?, updated_at = ? '
+        'WHERE plan_id = ? AND due_on = ?',
+        [amountMinor, _timestamp(), planId, dayKey(day)],
+      );
+    });
+  }
+
+  // -------------------------------------------------------------- Helpers
+
+  void _choose(String planId, DateTime dueOn, OccurrenceChoice choice) {
+    final day = dayOf(dueOn);
+    _inTransaction(() {
+      final current = occurrence(planId, day);
+      if (!current.status.isOpen || current.settledMinor > 0) {
+        throw const PlannedException(
+          PlannedErrorCode.notOpen,
+          'Only one with nothing paid yet can be skipped or cancelled.',
+        );
+      }
+      _keep(current);
+      _setChoice(planId, day, choice);
+    });
+  }
+
+  void _setChoice(String planId, DateTime day, OccurrenceChoice choice) =>
+      _db.execute(
+        'UPDATE planned_occurrences SET state = ?, updated_at = ? '
+        'WHERE plan_id = ? AND due_on = ?',
+        [choice.wire, _timestamp(), planId, dayKey(day)],
+      );
+
+  /// Stores an occurrence, with the amount it's for now, so later schedule
+  /// changes leave it as it is.
+  void _keep(Occurrence occurrence) => _db.execute(
+    'INSERT OR IGNORE INTO planned_occurrences (plan_id, due_on, '
+    'amount_minor, state, updated_at) VALUES (?, ?, ?, NULL, ?)',
+    [
+      occurrence.planId,
+      dayKey(occurrence.dueOn),
+      occurrence.expectedMinor,
+      _timestamp(),
+    ],
+  );
+
+  int _allocated(String planId, DateTime day, String transactionId) =>
+      _db.select(
+            'SELECT amount_minor FROM planned_settlements WHERE plan_id = ? '
+            'AND due_on = ? AND transaction_id = ?',
+            [planId, dayKey(day), transactionId],
+          ).firstOrNull?['amount_minor']
+          as int? ??
+      0;
+
+  /// How much [transactionId] moved in [currency]. Throws if it can't settle
+  /// anything: it doesn't exist, it's a correction, or it's been reversed.
+  int _transactionTotal(String transactionId, String currency) {
+    final rows = _db.select(
+      '''
+      SELECT t.type, t.reverses_transaction_id,
+             EXISTS (SELECT 1 FROM transactions r
+                     WHERE r.reverses_transaction_id = t.id) AS reversed,
+             (SELECT COALESCE(SUM(e.amount_minor), 0) FROM ledger_entries e
+              WHERE e.transaction_id = t.id AND e.currency = ?
+                AND e.amount_minor > 0) AS moved
+      FROM transactions t WHERE t.id = ?
+      ''',
+      [currency, transactionId],
+    );
+    final row = rows.firstOrNull;
+    if (row == null ||
+        row['reverses_transaction_id'] != null ||
+        row['reversed'] == 1 ||
+        const {
+          'OPENING_BALANCE',
+          'ADJUSTMENT',
+          'REVERSAL',
+        }.contains(row['type']) ||
+        (row['moved'] as int) == 0) {
+      throw const PlannedException(
+        PlannedErrorCode.invalidTransaction,
+        'This transaction can\'t settle a planned payment.',
+      );
+    }
+    return row['moved'] as int;
+  }
+
+  List<Occurrence> _occurrencesOf(
+    PlannedPayment plan,
+    DateTime from,
+    DateTime to,
+  ) {
+    if (to.isBefore(from)) return const [];
+    final key = (from: dayKey(from), to: dayKey(to));
+    final stored = {
+      for (final row in _db.select(
+        'SELECT * FROM planned_occurrences WHERE plan_id = ? '
+        'AND due_on BETWEEN ? AND ?',
+        [plan.id, key.from, key.to],
+      ))
+        row['due_on'] as String: row,
+    };
+    final settled = <String, int>{
+      for (final row in _db.select(
+        '''
+        SELECT s.due_on, SUM(s.amount_minor) AS total
+        FROM planned_settlements s
+        JOIN transactions t ON t.id = s.transaction_id
+        WHERE s.plan_id = ? AND s.due_on BETWEEN ? AND ?
+          AND NOT EXISTS (SELECT 1 FROM transactions r
+                          WHERE r.reverses_transaction_id = t.id)
+        GROUP BY s.due_on
+        ''',
+        [plan.id, key.from, key.to],
+      ))
+        row['due_on'] as String: row['total'] as int,
+    };
+    final expected = <String, int>{};
+    if (plan.status != PlanStatus.archived) {
+      final pauses = _pauses(plan.id);
+      final schedules = plan.schedules;
+      for (var i = 0; i < schedules.length; i++) {
+        final schedule = schedules[i];
+        final next = i + 1 < schedules.length
+            ? schedules[i + 1].startsOn.subtract(const Duration(days: 1))
+            : null;
+        final until = next != null && next.isBefore(to) ? next : to;
+        for (final due in dueDatesBetween(
+          first: schedule.startsOn,
+          repeat: schedule.repeat,
+          from: from,
+          to: until,
+          endsOn: schedule.endsOn,
+        )) {
+          if (pauses.any((pause) => pause.covers(due))) continue;
+          expected[dayKey(due)] = schedule.amountMinor;
+        }
+      }
+    }
+    final today = this.today;
+    return [
+      for (final day in {...expected.keys, ...stored.keys})
+        _occurrence(
+          plan,
+          parseDay(day),
+          stored[day]?['amount_minor'] as int? ?? expected[day]!,
+          settled[day] ?? 0,
+          OccurrenceChoice.fromWire(stored[day]?['state'] as String?),
+          today,
+        ),
+    ]..sort((x, y) => x.dueOn.compareTo(y.dueOn));
+  }
+
+  Occurrence _occurrence(
+    PlannedPayment plan,
+    DateTime dueOn,
+    int expectedMinor,
+    int settledMinor,
+    OccurrenceChoice? choice,
+    DateTime today,
+  ) {
+    final status = switch (choice) {
+      OccurrenceChoice.skipped => OccurrenceStatus.skipped,
+      OccurrenceChoice.cancelled => OccurrenceStatus.cancelled,
+      OccurrenceChoice.settledDifferent => OccurrenceStatus.paid,
+      null when settledMinor >= expectedMinor => OccurrenceStatus.paid,
+      null when settledMinor > 0 => OccurrenceStatus.partlyPaid,
+      null when dueOn.isAfter(today) => OccurrenceStatus.upcoming,
+      null when dueOn == today => OccurrenceStatus.due,
+      null => OccurrenceStatus.overdue,
+    };
+    return Occurrence(
+      planId: plan.id,
+      dueOn: dueOn,
+      expectedMinor: expectedMinor,
+      settledMinor: settledMinor,
+      currency: plan.currency,
+      status: status,
+      choice: choice,
+    );
+  }
+
+  List<_Pause> _pauses(String planId) => [
+    for (final row in _db.select(
+      'SELECT from_on, to_on FROM planned_pauses WHERE plan_id = ?',
+      [planId],
+    ))
+      _Pause(parseDay(row['from_on'] as String), switch (row['to_on']) {
+        final String to => parseDay(to),
+        _ => null,
+      }),
+  ];
+
+  void _closePauses(String planId) => _db.execute(
+    'UPDATE planned_pauses SET to_on = ? WHERE plan_id = ? AND to_on IS NULL',
+    [dayKey(today), planId],
+  );
+
+  void _setStatus(String id, PlanStatus status) => _db.execute(
+    'UPDATE planned_payments SET status = ?, updated_at = ? WHERE id = ?',
+    [status.wire, _timestamp(), id],
+  );
+
+  void _insertSchedule(
+    String planId,
+    DateTime first,
+    Repeat repeat,
+    int amountMinor,
+    DateTime? endsOn,
+    String at,
+  ) => _db.execute(
+    'INSERT INTO planned_schedules (plan_id, starts_on, repeat, amount_minor, '
+    'ends_on, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    [
+      planId,
+      dayKey(first),
+      repeat.wire,
+      amountMinor,
+      endsOn == null ? null : dayKey(dayOf(endsOn)),
+      at,
+    ],
+  );
+
+  PlannedPayment _planFrom(Row row) {
+    final id = row['id'] as String;
+    return PlannedPayment(
+      id: id,
+      kind: PlanKind.fromWire(row['kind'] as String),
+      title: row['title'] as String,
+      currency: row['currency'] as String,
+      status: PlanStatus.fromWire(row['status'] as String),
+      createdAt: DateTime.parse(row['created_at'] as String),
+      beneficiaryId: row['beneficiary_id'] as String?,
+      categoryId: row['category_id'] as String?,
+      sourceAccountId: row['source_account_id'] as String?,
+      note: row['note'] as String?,
+      schedules: [
+        for (final schedule in _db.select(
+          'SELECT * FROM planned_schedules WHERE plan_id = ? ORDER BY starts_on',
+          [id],
+        ))
+          PlanSchedule(
+            startsOn: parseDay(schedule['starts_on'] as String),
+            repeat: Repeat.fromWire(schedule['repeat'] as String),
+            amountMinor: schedule['amount_minor'] as int,
+            endsOn: switch (schedule['ends_on']) {
+              final String ends => parseDay(ends),
+              _ => null,
+            },
+          ),
+      ],
+    );
+  }
+
+  Settlement _settlementFrom(Row row) => Settlement(
+    planId: row['plan_id'] as String,
+    dueOn: parseDay(row['due_on'] as String),
+    transactionId: row['transaction_id'] as String,
+    amountMinor: row['amount_minor'] as int,
+    currency: row['currency'] as String,
+  );
+
+  PlanKind _kindFor(Repeat repeat) =>
+      repeat == Repeat.once ? PlanKind.oneTime : PlanKind.recurring;
+
+  String _requireTitle(String title) {
+    final clean = title.trim();
+    if (clean.isEmpty) {
+      throw const PlannedException(
+        PlannedErrorCode.invalidTitle,
+        'A planned payment needs a name.',
+      );
+    }
+    return clean;
+  }
+
+  void _requireSchedule(int amountMinor, DateTime first, DateTime? endsOn) {
+    if (amountMinor <= 0) {
+      throw const PlannedException(
+        PlannedErrorCode.invalidAmount,
+        'Enter an amount above zero.',
+      );
+    }
+    if (endsOn != null && dayOf(endsOn).isBefore(first)) {
+      throw const PlannedException(
+        PlannedErrorCode.invalidSchedule,
+        'The end date can\'t be before the first due date.',
+      );
+    }
+  }
+
+  String? _clean(String? text) {
+    final clean = text?.trim();
+    return clean == null || clean.isEmpty ? null : clean;
+  }
+
+  String _timestamp() => _now().toUtc().toIso8601String();
+
+  T _inTransaction<T>(T Function() action) {
+    if (!_db.autocommit) return action();
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      final result = action();
+      _db.execute('COMMIT');
+      return result;
+    } catch (_) {
+      if (!_db.autocommit) _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+}
+
+/// Occurrences don't fall due from [from] until [to], or ever while open.
+class _Pause {
+  const _Pause(this.from, this.to);
+
+  final DateTime from;
+  final DateTime? to;
+
+  bool covers(DateTime day) =>
+      !day.isBefore(from) && (to == null || day.isBefore(to!));
+}
