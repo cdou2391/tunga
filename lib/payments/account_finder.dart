@@ -162,6 +162,9 @@ List<FoundAccount> accountsInTexts(
 /// that gives its account's number.
 String? _keyOf(MoneyMovement movement) {
   if (!movement.isFromBank) return 'momo';
+  // A card isn't offered yet: its text gives what's available, not what's
+  // owed.
+  if (movement.source == 'card alert') return null;
   final number = (movement.ownNumber ?? '').replaceAll(RegExp(r'\D'), '');
   return number.length < 4 ? null : 'bk:${number.substring(number.length - 4)}';
 }

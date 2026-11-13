@@ -733,6 +733,7 @@ enum _SenderGroup {
   bk('Bank of Kigali', 'Account alerts', {
     MessageSender.bk,
     MessageSender.bkBank,
+    MessageSender.bkCard,
   });
 
   const _SenderGroup(this.provider, this.description, this.senders);

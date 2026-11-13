@@ -9,7 +9,7 @@ class MessageSendersTest {
     }
 
     @Test fun existingAccessPreservesThePreviouslySupportedSenders() {
-        assertEquals(setOf("M-Money", "BKeBANK", "BK BANK", "MoMo"), MessageSenders.initialSelection(true))
+        assertEquals(setOf("M-Money", "BKeBANK", "BK BANK", "BKCardalert", "MoMo"), MessageSenders.initialSelection(true))
     }
 
     @Test fun eachSenderCanBeDisabledIndependently() {
@@ -51,12 +51,18 @@ class MessageSendersTest {
         assertEquals("BK BANK", MessageSenders.senderFor("BK Bank", enabled))
         assertEquals("MoMo", MessageSenders.senderFor("MOMO", enabled))
         assertNull(MessageSenders.senderFor("BK Cards", enabled))
-        assertNull(MessageSenders.senderFor("BKCardalert", enabled))
+        assertEquals("BKCardalert", MessageSenders.senderFor("BKCardalert", enabled))
     }
 
     @Test fun onlyTransactionsAndMoMoNoticesAreRead() {
         assertTrue(MessageSenders.isRead(ProviderText("M-Money", "TxId: 1 You have paid RWF 100", 1)))
         assertTrue(MessageSenders.isRead(ProviderText("BK BANK", "Dear TEST, your account", 1)))
+        assertTrue(
+            MessageSenders.isRead(
+                ProviderText("BKCardalert", "TEST,EUR49 Purchase approved with **1234 at Dublin on 12:02 01.11.26.", 1),
+            ),
+        )
+        assertNull(MessageSenders.senderFor("BK Cards", MessageSenders.ids.toSet()))
         assertTrue(MessageSenders.isRead(ProviderText("MoMo", "Service notice", 1)))
         assertFalse(MessageSenders.isRead(ProviderText("M-Money", "Win a prize today", 1)))
         assertFalse(MessageSenders.isRead(ProviderText("BKeBANK", "Your OTP is 1234", 1)))

@@ -29,6 +29,9 @@ class MessageCapture {
     final accounts = _ledger.accounts();
     final account = _ownAccount(accounts, movement);
     if (account == null) return null;
+    if (movement.source == 'card alert') {
+      return _recordCardPurchase(movement, account);
+    }
     var other = _counterpart(accounts, movement, account);
     // The amount is in the account's currency, or, when the bank texts a
     // transfer out of a dollar account in francs, in the other account's.
@@ -164,6 +167,67 @@ class MessageCapture {
     _ledger.claimMovement(
       transactionId: recorded,
       accountId: account.id,
+      messageKey: key,
+      source: movement.source,
+    );
+    return CaptureResult.recorded;
+  }
+
+  /// A purchase with a card. Paid in another currency, the card's own amount is
+  /// how far its available balance fell since its last text, or else worked
+  /// out from the latest published rate. Null if neither can say.
+  CaptureResult? _recordCardPurchase(
+    MoneyMovement movement,
+    TrackedAccount card,
+  ) {
+    if (movement.occurredAt.isBefore(_ledger.accountOpenedAt(card.id))) {
+      return null;
+    }
+    final key = 'message:${movement.reference}';
+    if (_ledger.hasTransactionWithKey(key) || _ledger.hasClaim(key)) {
+      return CaptureResult.duplicate;
+    }
+    final available = movement.balanceCurrency == card.currency
+        ? movement.balanceMinor
+        : null;
+    final before = _ledger.textBalance(card.id)?.latestMinor;
+    if (available != null) {
+      _ledger.saveTextBalance(
+        card.id,
+        trustedMinor: null,
+        latestMinor: available,
+      );
+    }
+    final paidHere = movement.currency == card.currency;
+    final int amount;
+    if (paidHere) {
+      amount = movement.amount;
+    } else if (before != null && available != null && before > available) {
+      amount = before - available;
+    } else {
+      final cached = _ledger.rates.latest(movement.currency, card.currency);
+      if (cached == null) return null;
+      amount = cached.rate
+          .convert(Money(movement.amount, movement.currency))
+          .minor;
+      if (amount <= 0) return null;
+    }
+    final recorded = _ledger.recordFromMessage(
+      fromAccountId: card.id,
+      amountMinor: amount,
+      feeAccountId: card.id,
+      idempotencyKey: key,
+      occurredAt: movement.occurredAt,
+      counterpartyName: movement.counterpartyName,
+      description: paidHere
+          ? null
+          : formatMoney(movement.amount, movement.currency),
+      // A message can be faked, so the person says whether it's theirs.
+      needsReview: true,
+    );
+    _ledger.claimMovement(
+      transactionId: recorded,
+      accountId: card.id,
       messageKey: key,
       source: movement.source,
     );

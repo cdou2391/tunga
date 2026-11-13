@@ -2,7 +2,7 @@ package tech.corecrest.ranga
 
 /** Exact sender IDs, never arbitrary prefixes or message-body guesses. */
 internal object MessageSenders {
-    val ids = listOf("M-Money", "BKeBANK", "BK BANK", "MoMo")
+    val ids = listOf("M-Money", "BKeBANK", "BK BANK", "BKCardalert", "MoMo")
     val transactionPrefixes = mapOf(
         "M-Money" to listOf(
             "*162*",
@@ -28,10 +28,12 @@ internal object MessageSenders {
     /** Transactions that start with an amount rather than words. */
     private val transactionPatterns = mapOf(
         "M-Money" to listOf(Regex("^[\\d,]+ RWF has been used to pay your loan")),
+        // Card texts start with the cardholder's name.
+        "BKCardalert" to listOf(Regex("^[^,]*,\\s*[A-Z]{3}\\s*[\\d ,.]+ Purchase approved with \\*+\\d{4}")),
     )
 
     /** A sender added later starts as the one it was added beside. */
-    val followsSender = mapOf("BK BANK" to "BKeBANK")
+    val followsSender = mapOf("BK BANK" to "BKeBANK", "BKCardalert" to "BKeBANK")
 
     fun initialSelection(hasNotificationAccess: Boolean): Set<String> =
         if (hasNotificationAccess) ids.toSet() else emptySet()

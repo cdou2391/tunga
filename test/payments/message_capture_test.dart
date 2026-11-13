@@ -867,6 +867,93 @@ void main() {
     });
   });
 
+  group('card texts', () {
+    // Made up, in BKCardalert's format.
+    String purchase({
+      String paid = 'EUR49',
+      String time = '16:02',
+      String available = 'RWF136 757',
+    }) =>
+        'TEST,$paid Purchase approved with **1234 at Dublin on $time '
+        '06.11.26.Avail Bal $available.Queries?Call +250700000000.';
+
+    String addCard() => ledger.createAccount(
+      name: 'BK card',
+      type: TrackedAccountType.creditCard,
+      institution: 'Bank of Kigali',
+      maskedIdentifier: '1234',
+      openingBalanceMinor: 0,
+      creditLimitMinor: 300000,
+    );
+
+    test('reading a purchase', () {
+      final movement = readMoneyMovement(purchase())!;
+
+      expect(movement.isOutgoing, isTrue);
+      expect(movement.currency, 'EUR');
+      expect(movement.amount, 4900);
+      expect(movement.ownNumber, '1234');
+      expect(movement.counterpartyName, 'Dublin');
+      expect(movement.occurredAt, DateTime.parse('2026-11-06T16:02:00+02:00'));
+      expect(movement.balanceMinor, 136757);
+      expect(movement.balanceCurrency, 'RWF');
+    });
+
+    test('a purchase in francs is what the card owes', () {
+      final card = addCard();
+
+      expect(
+        payments.receiveMessage(purchase(paid: 'RWF5 000')),
+        MessageResult.recorded,
+      );
+      expect(ledger.balanceOf(card).abs(), 5000);
+      expect(
+        payments.receiveMessage(purchase(paid: 'RWF5 000')),
+        MessageResult.duplicate,
+      );
+    });
+
+    test('abroad, it\'s how far the available balance fell', () {
+      final card = addCard();
+      payments.receiveMessage(
+        purchase(paid: 'RWF5 000', time: '16:00', available: 'RWF215 000'),
+      );
+
+      payments.receiveMessage(purchase(available: 'RWF136 757'));
+
+      expect(ledger.balanceOf(card).abs(), 5000 + 78243);
+      final item = ledger.activities(accountId: card).first;
+      expect(item.description, 'EUR 49.00');
+      expect(item.counterpartyName, 'Dublin');
+    });
+
+    test('abroad with no text before, it\'s worked out from the rate', () {
+      final card = addCard();
+      ledger.rates.save(
+        provider: 'Test',
+        base: 'EUR',
+        effectiveAt: DateTime.utc(2026, 11, 6, 6),
+        rates: {'RWF': '1600'},
+      );
+
+      payments.receiveMessage(purchase());
+
+      expect(ledger.balanceOf(card).abs(), 78400);
+    });
+
+    test('abroad with neither, the person records it', () {
+      addCard();
+
+      expect(payments.receiveMessage(purchase()), MessageResult.needsPerson);
+    });
+
+    test('a card isn\'t offered as a new account', () {
+      payments.receiveMessage(purchase(paid: 'RWF5 000'));
+
+      expect(newAccountAlerts(ledger), isEmpty);
+    });
+  });
+
   group('which sender confirmed it', () {
     test('each transaction names the sender ID of its message', () {
       addWallet();

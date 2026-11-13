@@ -178,7 +178,7 @@ Goal: after the import, Ranga offers the accounts it found, and the person confi
 
 ## Open items
 
-- BK card alerts: read `BKCardalert` only, never `BK Cards` (decided 12 Nov 2026). Reading it could track card spending and suggest card accounts. Needs its formats checked, then planning as a phase.
+- BK card alerts: read `BKCardalert` only, never `BK Cards` (decided 12 Nov 2026). Purchases are read (13 Nov 2026): recorded on a tracked card by its last 4 digits; paid in another currency, the card's amount is how far "Avail Bal" fell since its last text, or else the published rate. Left: other formats (top-ups or repayments, ATM, declines, refunds) from the phone, and offering cards as found accounts.
 - `MTNMoney`, `MobileMoney` and `BankToMoMo` send a few texts. Check whether any are transactions Ranga should read.
 
 ## Risks

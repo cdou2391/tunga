@@ -49,6 +49,7 @@ void main() {
         MessageSender.mMoney: true,
         MessageSender.bk: false,
         MessageSender.bkBank: false,
+        MessageSender.bkCard: false,
         MessageSender.momo: false,
       });
       await tester.pumpWidget(const SizedBox());
@@ -165,6 +166,7 @@ void main() {
   testWidgets('SMS access can be allowed from here', (tester) async {
     final source = FakeMessageSource();
     await pump(tester, source);
+    await tester.scrollUntilVisible(find.text('SMS access is needed'), 200);
     expect(find.text('SMS access is needed'), findsOneWidget);
 
     await tapText(tester, 'Allow SMS access');
@@ -179,6 +181,7 @@ void main() {
   ) async {
     final source = FakeMessageSource()..smsAnswer = SmsAccess.blocked;
     await pump(tester, source);
+    await tester.scrollUntilVisible(find.text('Allow SMS access'), 200);
 
     await tapText(tester, 'Allow SMS access');
 

@@ -1,3 +1,4 @@
+import '../../ledger/currency.dart';
 import '../payment_rail.dart';
 
 /// MTN's message after money is sent to a MoMo number, such as:
@@ -341,6 +342,8 @@ class MoneyMovement {
 /// The movement a message describes, or null if it doesn't describe one Ranga
 /// can read.
 MoneyMovement? readMoneyMovement(String message) {
+  final card = _movementFromCard(message);
+  if (card != null) return card;
   final movement = _readMovement(message);
   if (movement == null) return null;
   final balance = _balance.firstMatch(message.replaceAll(RegExp(r'\s+'), ' '));
@@ -618,6 +621,8 @@ int? _minor(String amount, String currency) {
   final decimals = switch (currency) {
     'RWF' => 0,
     'USD' => 2,
+    _ when supportedCurrencies.any((known) => known.code == currency) =>
+      currencyFor(currency).decimals,
     _ => null,
   };
   final match = RegExp(r'^([\d,]+)(?:\.(\d+))?$').firstMatch(amount.trim());
@@ -789,3 +794,51 @@ RailMessage? _readSentToMomo(String message) {
 }
 
 int? _wholeFrancs(String digits) => int.tryParse(digits.replaceAll(',', ''));
+
+/// BK's text when a card is used, such as:
+///
+/// `TEST,EUR49 Purchase approved with **1234 at Dublin on 12:02 01.11.26.Avail
+/// Bal RWF136 757.Queries?Call +250788000000.`
+///
+/// It starts with the cardholder's name, which isn't kept. The amount is in
+/// the currency paid, and the available balance in the card's own; amounts
+/// can have spaces between thousands.
+final RegExp _cardPurchase = RegExp(
+  r'^\s*[^,]*,\s*([A-Z]{3})\s*([\d ,]+(?:\.\d+)?) Purchase approved with '
+  r'\*+(\d{4}) at (.+?) on (\d{2}):(\d{2}) (\d{2})\.(\d{2})\.(\d{2})\s*\.\s*'
+  r'Avail Bal\s*([A-Z]{3})\s*([\d ,]+(?:\.\d+)?)',
+);
+
+MoneyMovement? _movementFromCard(String message) {
+  final match = _cardPurchase.firstMatch(message);
+  if (match == null) return null;
+  String digits(String text) => text.replaceAll(' ', '');
+  final currency = match.group(1)!;
+  final amount = _minor(digits(match.group(2)!), currency);
+  final balanceCurrency = match.group(10)!;
+  final balance = _minor(digits(match.group(11)!), balanceCurrency);
+  // BK writes Rwandan time, wherever the card was used.
+  final occurredAt = DateTime.tryParse(
+    '20${match.group(9)}-${match.group(8)}-${match.group(7)}'
+    'T${match.group(5)}:${match.group(6)}:00+02:00',
+  );
+  if (amount == null || amount <= 0 || occurredAt == null) return null;
+  final card = match.group(3)!;
+  final movement = MoneyMovement(
+    isOutgoing: true,
+    isFromBank: true,
+    amount: amount,
+    currency: currency,
+    occurredAt: occurredAt,
+    // The text has no reference of its own, but one card can't pay the same
+    // amount twice in the same minute.
+    reference:
+        'card-$card-${occurredAt.toUtc().toIso8601String()}-$currency-$amount',
+    ownNumber: card,
+    counterpartyName: match.group(4)!.trim(),
+    source: 'card alert',
+  );
+  return balance == null
+      ? movement
+      : movement._withBalance(balance, balanceCurrency);
+}

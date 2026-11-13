@@ -171,6 +171,7 @@ void main() {
       MessageSender.momo: true,
       MessageSender.bk: false,
       MessageSender.bkBank: false,
+      MessageSender.bkCard: false,
     });
     expect(messages.smsRequests, 1);
     // Allowed, so notification access isn't needed.
