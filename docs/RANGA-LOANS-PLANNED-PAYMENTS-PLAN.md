@@ -97,6 +97,9 @@ out from today, the due date and what's been settled.
 ## Phase 1 — Planned payments: data and due dates
 
 - [ ] Schema v18 tables and ledger access (`ledger.plans`).
+- [ ] Built-in expense categories Subscriptions, Bills and Software, each with
+  its own icon, added beside the existing ones. They can be renamed or archived
+  like any category.
 - [ ] Due-date function: once, weekly, monthly, yearly; month-end falls on the
   last day; leap years; end dates.
 - [ ] Occurrences for a date range, merged with stored ones; state worked out
@@ -119,11 +122,13 @@ balance ever changes.
   category and source account optional, shown progressively.
 - [ ] Details: next occurrences, history with linked transactions, Skip, Pay,
   Record, Link.
-- [ ] Pay now: opens Pay prefilled (beneficiary, amount, source); the intent
-  carries the occurrence and settles it once its transaction posts.
-- [ ] Record: opens Add transaction prefilled; links what's saved.
+- [ ] Pay now: opens Pay prefilled (beneficiary, amount, source, category); the
+  intent carries the occurrence and settles it once its transaction posts.
+- [ ] Record: opens Add transaction prefilled, category included; links what's
+  saved.
 - [ ] Link existing: lists likely transactions (beneficiary, amount, date), the
-  person picks.
+  person picks. A linked transaction that's uncategorised takes the plan's
+  category; one the person already categorised keeps theirs.
 - [ ] Activities and transaction details show the plan a transaction settled.
 - [ ] Tests: each path settles once; failed or cancelled payments don't; 2×
   text and narrow screens.
