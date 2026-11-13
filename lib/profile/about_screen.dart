@@ -38,20 +38,23 @@ class AboutScreen extends StatelessWidget {
     'Track bank accounts, mobile money, cash and other balances in multiple currencies.',
     'Record income and spending, and transfer money between your own accounts.',
     'Review transaction history, payment details and net worth.',
-    'Save beneficiaries for quicker payments.',
+    'Record transactions from your MTN MoMo and Bank of Kigali texts, and find your accounts in them.',
+    'Save beneficiaries for quicker payments, with their past transactions linked.',
   ];
 
   static const _sections = [
     (
       'Clear records',
-      'Find your transactions and payment details in Activities. With notification '
-          'access enabled, Ranga uses MTN MoMo and Bank of Kigali messages to help '
-          'confirm payments and update your balances.',
+      'Find your transactions and payment details in Activities. With SMS access, '
+          'Ranga reads texts from the MTN MoMo and Bank of Kigali senders you choose '
+          'to record transactions, confirm payments and keep balances up to date. '
+          'Anything it can\'t check waits in Notifications for you to confirm.',
     ),
     (
       'Privacy on your phone',
-      'Your financial records stay encrypted on your phone. Turn on fingerprint '
-          'access in Profile to protect access to Ranga.',
+      'Your financial records, and everything Ranga reads from your texts, stay '
+          'encrypted on your phone. Turn on fingerprint access in Profile to protect '
+          'access to Ranga.',
     ),
     (
       'Need a hand?',

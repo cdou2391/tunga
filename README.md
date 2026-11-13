@@ -6,6 +6,7 @@ Ranga is a separate codebase. Menya/Montra is a working example to learn from, s
 
 - [Product requirements](docs/RANGA-PRD.md)
 - [MVP implementation plan](docs/RANGA-MVP-IMPLEMENTATION-PLAN.md)
+- [SMS reading plan and tracker](docs/RANGA-SMS-PLAN.md)
 
 ## Development
 
@@ -37,15 +38,13 @@ APK baseline. The checker does not check for newer full APK releases.
 Requires Flutter 3.47.8 and Java 17.
 
 **Profile → Read Messages** lists the exact supported sender IDs: `M-Money`
-(MTN transactions), `BKeBANK` (Bank of Kigali transactions), and `MoMo` (service
-notices). Each has an independent switch saved in native Android preferences.
-Android filters disabled senders before extracting message content, including
-while Flutter is closed. Notification access is a separate Android permission;
-the screen explains its broad scope and Ranga's sender filtering. New users
-start with no selected senders. On upgrade, people who already granted access
-retain the three previously supported senders. Turning a sender off leaves
-saved transactions and notices intact; queued MoMo notices are held while that
-sender or notification access is disabled. This requires a new APK.
+(MTN transactions), `BKeBANK` (Bank of Kigali transactions), `BK BANK` (Bank of
+Kigali account alerts), `BKCardalert` (Bank of Kigali card alerts) and `MoMo`
+(service notices). Older spellings such as `BKeBank` and `BK Bank` count as the
+same senders; `BK Cards` is never read. Each sender has its own switch, saved in
+native Android preferences and applied before any message content is read,
+including while Flutter is closed. Turning a sender off leaves saved
+transactions and notices intact. See [Reading texts](#reading-texts).
 
 ```bash
 flutter pub get
@@ -82,9 +81,51 @@ flutter test integration_test -d <device-id>
 | `lib/widgets/` | Form fields shared across screens |
 | `lib/theme/` | Colors, spacing, and the Material theme |
 | `lib/app/` | App startup |
+| `lib/payments/` | Payments, reading providers' texts, the history import and account finding |
+| `lib/beneficiaries/` | Saved recipients, and linking transactions to them |
+| `lib/notifications/` | Notifications: MoMo notices, new accounts and transactions to confirm |
+| `lib/onboarding/` | First-time setup |
+| `lib/profile/` | Profile, Read Messages and About |
 | `integration_test/` | Tests that need a real device |
 
 The design behind these is in the [data model](docs/RANGA-DATA-MODEL.md).
+
+## Reading texts
+
+Ranga reads money texts from the chosen senders and records them. Everything
+stays on the phone; no text or anything taken from one is sent anywhere.
+
+- **SMS access** (`READ_SMS` and `RECEIVE_SMS`) is optional and asked for in
+  setup. Ranga reads the inbox for the chosen senders only, hears each new text
+  as it arrives (even while closed, held in an Android Keystore-encrypted
+  backlog until recorded), and catches up on open and on return. Without it,
+  **notification access** reads new messages from the default SMS app instead,
+  but can't read past texts.
+- **Past texts.** Once SMS access is allowed and there's an account to record
+  to, Ranga imports the last 6 months, oldest first. Each account's history
+  starts at its oldest text with a balance, and money that moved without a text
+  is recorded as "Not in your texts" once two texts agree on the gap. It can be
+  run again from Read Messages.
+- **Checking texts.** Each account's balance is followed from text to text. A
+  text whose balance follows on is confirmed; any other recorded text waits in
+  **Notifications → To confirm** (It's mine / Not mine, or Confirm all).
+  Confirmed transactions name their sender, such as "Confirmed by M-Money".
+- **Accounts found.** After SMS access in setup, and on Accounts, Ranga offers
+  the accounts its texts are about: MoMo, and Bank of Kigali accounts by the
+  last 4 digits, each with its latest balance. Only accounts whose texts follow
+  on start ticked. The MoMo number is worked out from transfers both BK and MTN
+  texted. Accounts turned down aren't offered again. New ones that appear in
+  later texts show under **Notifications → New accounts**.
+- **Beneficiaries.** Saving a beneficiary links their past transactions, and
+  new texts are linked as they arrive: by phone number, bank account or merchant
+  code, or, for money received (MTN masks the sender's number), by the name MTN
+  gives.
+- **Cards.** `BKCardalert` purchases are recorded on a tracked card by its last
+  4 digits. Paid in another currency, the card's amount is how far its
+  available balance fell, or else the latest published rate.
+
+Real texts are never copied into the project; tests use made-up texts in the
+providers' formats. The [SMS plan](docs/RANGA-SMS-PLAN.md) tracks what's left.
 
 ## CSV export
 
@@ -108,9 +149,9 @@ requires a new APK.
 
 ## MoMo service notices
 
-With notification access and the `MoMo` sender enabled, Ranga captures informational messages from the exact sender `MoMo` in the default SMS app. Home's notification bell shows an unread badge and opens the saved notices. Opening a notice marks it read; the inbox also offers **Mark all read**. The complete provider text is preserved, without interpreting maintenance windows or changing balances.
+With the `MoMo` sender enabled, Ranga captures informational messages from the exact sender `MoMo`. Home's notification bell counts unread notices, new accounts and transactions to confirm, and opens Notifications. Opening a notice marks it read; the inbox also offers **Mark all read**. The complete provider text is preserved, without interpreting maintenance windows or changing balances.
 
-Android keeps up to 100 pending notices in an Android Keystore-encrypted backlog while Flutter is closed. A notice is acknowledged only after it is saved in the SQLCipher database. Repeated deliveries preserve the original notice and its read state. Service notices never enter the financial message parser or ledger. This uses notification access, not SMS inbox/history access, and requires an APK containing the native capture support.
+Android keeps up to 100 pending notices in an Android Keystore-encrypted backlog while Flutter is closed. A notice is acknowledged only after it is saved in the SQLCipher database. Repeated deliveries preserve the original notice and its read state. Service notices never enter the financial message parser or ledger. They're read from the SMS inbox with SMS access, or from notifications without it.
 
 ## Continuous integration
 
@@ -128,8 +169,10 @@ Pushing a version tag runs those checks, builds a signed Shorebird APK and app b
 git tag v0.2.0
 ```
 
+Push `main` and the tag together, so neither lands without the other:
+
 ```bash
-git push origin v0.2.0
+git push --atomic origin main v0.2.0
 ```
 
 A version with a suffix, such as `0.2.0-beta.1`, is published as a pre-release.

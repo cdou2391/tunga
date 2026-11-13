@@ -172,7 +172,7 @@ Goal: after the import, Ranga offers the accounts it found, and the person confi
 - [ ] Update the privacy policy at corecrest.tech/ranga/privacy-policy: SMS access instead of notification access, history import, account suggestions, all on the phone.
 - [ ] Update the Play data safety form.
 - [ ] Play permissions declaration for `READ_SMS` and `RECEIVE_SMS`: core use "SMS-based money management", review instructions, and a video of the feature. Review can take several weeks.
-- [ ] Update the README and About.
+- [x] Update the README and About.
 - [ ] Release as a full release (new native code and permission), not a Shorebird patch.
 - [ ] If Play refuses: ship the Play build without the SMS permissions, on notifications only. The GitHub APK can keep SMS reading.
 
