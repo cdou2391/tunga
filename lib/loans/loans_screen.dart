@@ -257,6 +257,10 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
   late bool _throughMoMo = widget.loan?.repaidFromProvider == 'MTN MoMo';
   String? _accountId;
   DateTime? _maturity;
+
+  /// For a loan already had: the last repayment before it was added, so the
+  /// next one's interest can be worked out.
+  DateTime? _lastRepaid;
   bool _saving = false;
 
   bool get _isEditing => widget.loan != null;
@@ -276,6 +280,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
       _installment.text = formatAmount(installment, loan.currency);
     }
     _maturity = loan.maturityOn;
+    _lastRepaid = loan.interestFrom;
     _note.text = loan.note ?? '';
   }
 
@@ -323,6 +328,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
           installmentMinor: _optional(_installment),
           repaidFromProvider: _throughMoMo ? 'MTN MoMo' : null,
           note: _note.text,
+          interestFrom: _receivedNow ? null : _lastRepaid,
         );
       } else {
         widget.ledger.updateLoan(
@@ -336,6 +342,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
           installmentMinor: _optional(_installment),
           repaidFromProvider: _throughMoMo ? 'MTN MoMo' : null,
           note: _note.text,
+          interestFrom: _lastRepaid,
         );
       }
       Navigator.of(context).pop(true);
@@ -481,6 +488,26 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                   currency: _currency,
                   required: false,
                 ),
+                if (_isEditing || !_receivedNow) ...[
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Last repaid on a date'),
+                    subtitle: const Text(
+                      'So the next repayment\'s interest can be worked out',
+                    ),
+                    value: _lastRepaid != null,
+                    onChanged: (known) =>
+                        setState(() => _lastRepaid = known ? today : null),
+                  ),
+                  if (_lastRepaid case final last?)
+                    DateField(
+                      label: 'Last repaid on',
+                      value: last,
+                      now: widget.now(),
+                      onChanged: (value) =>
+                          setState(() => _lastRepaid = dayOf(value)),
+                    ),
+                ],
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Repaid through MoMo'),
@@ -796,7 +823,7 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
               for (final repayment in _repayments) ...[
                 Divider(color: RangaColors.border),
                 InkWell(
-                  onTap: repayment.needsSplit ? () => _split(repayment) : null,
+                  onTap: () => _split(repayment),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Row(
@@ -817,7 +844,8 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
                                 repayment.needsSplit
                                     ? 'Split needed'
                                     : 'Principal ${money(repayment.principalMinor!)} · '
-                                          'interest ${money(repayment.interestMinor!)}',
+                                          'interest ${money(repayment.interestMinor!)}'
+                                          '${repayment.isEstimated ? ' · worked out' : ''}',
                                 style: RangaText.bodySmall.copyWith(
                                   color: repayment.needsSplit
                                       ? RangaColors.warningText
@@ -923,7 +951,7 @@ class LoanSplitDialogState extends State<LoanSplitDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Split this repayment'),
+      title: const Text('What the lender says'),
       content: Form(
         key: _key,
         child: Column(
@@ -1144,7 +1172,9 @@ class _RepaymentFormScreenState extends State<RepaymentFormScreen> {
                     controller: _balanceAfter,
                     currency: currency,
                     required: false,
-                    helperText: 'What your lender says is left after it',
+                    helperText: widget.loan.rate == null
+                        ? 'What your lender says is left after it'
+                        : 'Worked out from the rate if left empty',
                   ),
                 ],
                 gap,

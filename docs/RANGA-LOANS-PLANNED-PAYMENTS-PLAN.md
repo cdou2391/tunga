@@ -51,7 +51,7 @@ the commit or release beside the ones that need it.
 | A monthly date that doesn't exist (29–31) falls on the month's last day. | Rent on the 31st is still paid in February. | Agreed |
 | An occurrence can be settled for more or less than planned, with "Amount was different" rather than staying partly paid. | Bills and family support vary. | Agreed |
 | Extra or early loan repayments ask each time: reduce principal, settle the next installment, or leave unapplied. | No silent schedule changes. | Agreed |
-| Ranga doesn't calculate interest in this release. | Lenders' methods vary (the first installment of a loan can cover part of a month); wrong figures are worse than none. | Agreed |
+| With a rate, Ranga works out each repayment's interest: what's left × the yearly rate ÷ 365 × the days since the previous repayment (or since the loan was received, or its last repayment before it was added). The loan goes down by the rest. The lender's balance after, when entered, replaces it. Without a rate or a day to count from, the split is entered. | Changed 14 Nov 2026: your call. Checked against a real loan, it matched the first repayment exactly and was 82 RWF off after three. | Agreed |
 | A planned payment whose source account is archived asks for a new one before Pay. | Archived accounts can't start payments. | Agreed |
 | Due dates are calendar dates in Rwandan time. | Rwanda has one fixed time zone, and texts use it. | Agreed |
 
@@ -206,6 +206,9 @@ interest).
   under Loan repayment. It waits in To confirm with the likely installment;
   confirming asks for the balance after (no splits are known ahead yet) and moves
   the loan by the principal. The loan form has "Repaid through MoMo".
+- [x] Interest worked out from the rate (schema v21: `loans.interest_from`,
+  `loan_repayments.is_estimated`); a split marked "worked out" can be replaced by
+  the lender's figure by tapping it.
 - [x] Linking an existing transaction to an installment (such as a bank
   transfer to the lender) sets its category to Loan repayment and moves the
   loan by the principal through a linked correction; nothing is posted twice.

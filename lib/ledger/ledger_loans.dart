@@ -33,6 +33,7 @@ extension LedgerLoans on Ledger {
     String? repaidFromProvider,
     String? note,
     DateTime? occurredAt,
+    DateTime? interestFrom,
   }) {
     final cleanName = _requireName(name);
     final cleanLender = _requireName(lender);
@@ -56,7 +57,8 @@ extension LedgerLoans on Ledger {
         'INSERT INTO loans (id, name, lender, currency, ledger_account_id, '
         'original_principal_minor, started_on, rate, maturity_on, '
         'installment_minor, repaid_from_provider, status, note, created_at, '
-        'updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'updated_at, interest_from) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           id,
           cleanName,
@@ -73,6 +75,15 @@ extension LedgerLoans on Ledger {
           _cleanText(note),
           at,
           at,
+          // Money received now starts accruing now.
+          _day(
+            interestFrom ??
+                (receivedIntoAccountId == null
+                    ? null
+                    : (occurredAt ?? _now()).toUtc().add(
+                        const Duration(hours: 2),
+                      )),
+          ),
         ],
       );
       if (receivedIntoAccountId == null) {
@@ -124,6 +135,7 @@ extension LedgerLoans on Ledger {
     int? installmentMinor,
     String? repaidFromProvider,
     String? note,
+    DateTime? interestFrom,
   }) {
     final cleanName = _requireName(name);
     final cleanLender = _requireName(lender);
@@ -132,7 +144,8 @@ extension LedgerLoans on Ledger {
       _db.execute(
         'UPDATE loans SET name = ?, lender = ?, original_principal_minor = ?, '
         'started_on = ?, rate = ?, maturity_on = ?, installment_minor = ?, '
-        'repaid_from_provider = ?, note = ?, updated_at = ? WHERE id = ?',
+        'repaid_from_provider = ?, note = ?, updated_at = ?, interest_from = ? '
+        'WHERE id = ?',
         [
           cleanName,
           cleanLender,
@@ -144,6 +157,7 @@ extension LedgerLoans on Ledger {
           repaidFromProvider,
           _cleanText(note),
           _timestamp(),
+          _day(interestFrom),
           id,
         ],
       );
@@ -357,8 +371,55 @@ extension LedgerLoans on Ledger {
         balanceAfterMinor: balanceAfterMinor,
         principalMinor: principalMinor,
       );
+    } else if (_estimatedPrincipal(loanId, transactionId)
+        case final estimate?) {
+      _split(transactionId, principalMinor: estimate, isEstimated: true);
     }
   });
+
+  /// The principal part of [transactionId] worked out from [loanId]'s rate:
+  /// the payment less what's left times the yearly rate for the days since the
+  /// previous repayment, or since the loan's `interestFrom` for the first.
+  /// Null without a rate or a day to count from.
+  int? _estimatedPrincipal(String loanId, String transactionId) {
+    final current = loan(loanId);
+    final rate = double.tryParse((current.rate ?? '').replaceAll(',', '.'));
+    if (rate == null || rate <= 0) return null;
+    DateTime rwandaDay(DateTime at) {
+      final local = at.toUtc().add(const Duration(hours: 2));
+      return DateTime.utc(local.year, local.month, local.day);
+    }
+
+    final paidAt = activityItem(transactionId).occurredAt;
+    final previous =
+        _db
+                .select(
+                  '''
+          SELECT MAX(t.occurred_at) AS at FROM loan_repayments r
+          JOIN transactions t ON t.id = r.transaction_id
+          WHERE r.loan_id = ? AND r.transaction_id != ? AND t.occurred_at < ?
+            AND NOT EXISTS (SELECT 1 FROM transactions back
+                            WHERE back.reverses_transaction_id = t.id)
+          ''',
+                  [loanId, transactionId, paidAt.toUtc().toIso8601String()],
+                )
+                .first['at']
+            as String?;
+    final from = previous != null
+        ? rwandaDay(DateTime.parse(previous))
+        : current.interestFrom;
+    if (from == null) return null;
+    final days = rwandaDay(paidAt).difference(from).inDays;
+    if (days < 0) return null;
+    final interest = (current.outstandingMinor * rate / 100 * days / 365)
+        .round();
+    final principal =
+        _repaymentPaid(transactionId, current.currency) - interest;
+    if (principal <= 0) return null;
+    return principal > current.outstandingMinor
+        ? current.outstandingMinor
+        : principal;
+  }
 
   /// Says how much of a repayment was principal: from what the lender says is
   /// left after it, or directly. The loan goes down by that much; the rest of
@@ -367,6 +428,17 @@ extension LedgerLoans on Ledger {
     required String transactionId,
     int? balanceAfterMinor,
     int? principalMinor,
+  }) => _split(
+    transactionId,
+    balanceAfterMinor: balanceAfterMinor,
+    principalMinor: principalMinor,
+  );
+
+  void _split(
+    String transactionId, {
+    int? balanceAfterMinor,
+    int? principalMinor,
+    bool isEstimated = false,
   }) => _inTransaction(() {
     final rows = _db.select(
       'SELECT * FROM loan_repayments WHERE transaction_id = ?',
@@ -379,10 +451,21 @@ extension LedgerLoans on Ledger {
       );
     }
     final row = rows.first;
-    if (row['principal_minor'] != null) {
-      throw const LedgerException(
-        LedgerErrorCode.alreadyLinked,
-        'This repayment is already split.',
+    // A split already made, worked out or typed, is replaced: its principal
+    // goes back on the loan first.
+    if (row['principal_transaction_id'] case final String earlier) {
+      if (_reversedSoFar(earlier) == 0) {
+        reverse(
+          transactionId: earlier,
+          idempotencyKey: 'loan-principal-undo:$earlier',
+          note: 'Split corrected',
+        );
+      }
+      _db.execute(
+        'UPDATE loan_repayments SET principal_minor = NULL, '
+        'balance_after_minor = NULL, principal_transaction_id = NULL, '
+        'is_estimated = 0 WHERE transaction_id = ?',
+        [transactionId],
       );
     }
     final current = loan(row['loan_id'] as String);
@@ -408,7 +491,7 @@ extension LedgerLoans on Ledger {
     final occurredAt = activityItem(transactionId).occurredAt;
     final posted = _post(
       type: TransactionType.adjustment,
-      idempotencyKey: 'loan-principal:$transactionId',
+      idempotencyKey: 'loan-principal:$transactionId:${_newId()}',
       occurredAt: occurredAt,
       description: 'Principal repaid · ${current.name}',
       relatedTransactionId: transactionId,
@@ -419,12 +502,13 @@ extension LedgerLoans on Ledger {
     );
     _db.execute(
       'UPDATE loan_repayments SET principal_minor = ?, '
-      'balance_after_minor = ?, principal_transaction_id = ? '
-      'WHERE transaction_id = ?',
+      'balance_after_minor = ?, principal_transaction_id = ?, '
+      'is_estimated = ? WHERE transaction_id = ?',
       [
         principal,
         balanceAfterMinor ?? current.outstandingMinor - principal,
         posted,
+        isEstimated ? 1 : 0,
         transactionId,
       ],
     );
@@ -455,6 +539,7 @@ extension LedgerLoans on Ledger {
           ),
           principalMinor: row['principal_minor'] as int?,
           balanceAfterMinor: row['balance_after_minor'] as int?,
+          isEstimated: row['is_estimated'] == 1,
         ),
     ];
   }
@@ -505,6 +590,7 @@ extension LedgerLoans on Ledger {
       installmentMinor: row['installment_minor'] as int?,
       repaidFromProvider: row['repaid_from_provider'] as String?,
       note: row['note'] as String?,
+      interestFrom: day(row['interest_from']),
     );
   }
 

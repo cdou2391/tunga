@@ -489,6 +489,7 @@ class Loan {
     this.installmentMinor,
     this.repaidFromProvider,
     this.note,
+    this.interestFrom,
   });
 
   final String id;
@@ -513,6 +514,10 @@ class Loan {
   /// Who texts its repayments, such as MTN MoMo.
   final String? repaidFromProvider;
   final String? note;
+
+  /// When interest started counting for the first repayment Ranga records:
+  /// the day it was received, or the last repayment before it was added.
+  final DateTime? interestFrom;
 }
 
 /// A payment counted towards a loan.
@@ -524,6 +529,7 @@ class LoanRepayment {
     required this.paidMinor,
     this.principalMinor,
     this.balanceAfterMinor,
+    this.isEstimated = false,
   });
 
   final String transactionId;
@@ -536,6 +542,10 @@ class LoanRepayment {
   /// How much of it lowered the loan; null until the person says.
   final int? principalMinor;
   final int? balanceAfterMinor;
+
+  /// Whether Ranga worked the split out from the rate, rather than the
+  /// lender's figure.
+  final bool isEstimated;
 
   bool get needsSplit => principalMinor == null;
 

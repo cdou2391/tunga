@@ -2332,7 +2332,13 @@ class Ledger {
     }
     // Reversing a loan repayment in full puts its principal back on the loan.
     if (clearsTheRest) {
-      final principal = _existing('loan-principal:$transactionId');
+      final principal =
+          _db.select(
+                'SELECT principal_transaction_id FROM loan_repayments '
+                'WHERE transaction_id = ?',
+                [transactionId],
+              ).firstOrNull?['principal_transaction_id']
+              as String?;
       if (principal != null && _reversedSoFar(principal) == 0) {
         reverse(
           transactionId: principal,

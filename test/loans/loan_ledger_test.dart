@@ -196,6 +196,78 @@ void main() {
     });
   });
 
+  group('working out the interest from the rate', () {
+    String rated() => ledger.addLoan(
+      name: 'Staff loan',
+      lender: 'Test Bank',
+      currency: 'RWF',
+      outstandingMinor: 28859157,
+      rate: '7.5',
+      interestFrom: DateTime.utc(2025, 9, 1),
+    );
+
+    String repay(String loanId, int month, {String? key}) =>
+        ledger.recordLoanRepayment(
+          loanId: loanId,
+          accountId: bank,
+          amountMinor: 569669,
+          idempotencyKey: key ?? 'repay:$month',
+          // Morning in Rwanda on the 25th.
+          occurredAt: DateTime.utc(2025, month, 25, 7),
+        );
+
+    test('matches the lender, day by day since the last repayment', () {
+      final id = rated();
+
+      repay(id, 9);
+      // 24 days from 1 Sep at 7.5% on 28,859,157 is 142,319.
+      final first = ledger.loanRepayments(id).single;
+      expect(first.interestMinor, 142319);
+      expect(first.principalMinor, 427350);
+      expect(first.isEstimated, isTrue);
+      expect(ledger.loan(id).outstandingMinor, 28431807);
+
+      repay(id, 10);
+      repay(id, 11);
+      // The lender's figure after November is 27,646,409.
+      expect(ledger.loan(id).outstandingMinor, closeTo(27646409, 200));
+      // Spending is the whole payment each time.
+      expect(repaymentSpending(), 3 * 569669);
+    });
+
+    test('the lender\'s figure replaces a worked-out split', () {
+      final id = rated();
+      final paid = repay(id, 9);
+
+      ledger.splitLoanRepayment(
+        transactionId: paid,
+        balanceAfterMinor: 28431800,
+      );
+
+      final corrected = ledger.loanRepayments(id).single;
+      expect(corrected.isEstimated, isFalse);
+      expect(corrected.principalMinor, 427357);
+      expect(ledger.loan(id).outstandingMinor, 28431800);
+
+      // Reversing it still puts the whole principal back.
+      ledger.reverse(transactionId: paid, idempotencyKey: 'undo:1');
+      expect(ledger.loan(id).outstandingMinor, 28859157);
+    });
+
+    test('without a day to count from, it waits for the split', () {
+      final id = ledger.addLoan(
+        name: 'Staff loan',
+        lender: 'Test Bank',
+        currency: 'RWF',
+        outstandingMinor: 28859157,
+        rate: '7.5',
+      );
+
+      repay(id, 9);
+      expect(ledger.loanRepayments(id).single.needsSplit, isTrue);
+    });
+  });
+
   test('a closed loan leaves net worth', () {
     final id = staffLoan();
 
