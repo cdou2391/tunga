@@ -263,7 +263,11 @@ class MoneyMovement {
     this.description,
     this.balanceMinor,
     this.balanceCurrency,
+    this.isLoanRepayment = false,
   });
+
+  /// Whether it repaid a loan, such as MoMo's.
+  final bool isLoanRepayment;
 
   /// The account's balance after it, when the message says, in minor units of
   /// [balanceCurrency].
@@ -291,6 +295,7 @@ class MoneyMovement {
     description: description,
     balanceMinor: minor,
     balanceCurrency: currency,
+    isLoanRepayment: isLoanRepayment,
   );
 
   /// The kind of message it came from: one movement can be texted by two
@@ -589,6 +594,7 @@ MoneyMovement? _movementFromLoanRepaid(String message) {
         ? null
         : (named.group(2) ?? named.group(3))?.trim(),
     description: 'Loan repayment',
+    isLoanRepayment: true,
   );
 }
 

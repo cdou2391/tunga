@@ -36,6 +36,7 @@ class PlannedBook {
     String? sourceAccountId,
     String? note,
     PlanKind? kind,
+    String? loanId,
   }) {
     final cleanTitle = _requireTitle(title);
     final first = dayOf(firstDueOn);
@@ -46,7 +47,8 @@ class PlannedBook {
       _db.execute(
         'INSERT INTO planned_payments (id, kind, title, currency, '
         'beneficiary_id, category_id, source_account_id, status, note, '
-        'created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'created_at, updated_at, loan_id) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           id,
           (kind ?? _kindFor(repeat)).wire,
@@ -59,6 +61,7 @@ class PlannedBook {
           _clean(note),
           at,
           at,
+          loanId,
         ],
       );
       _insertSchedule(id, first, repeat, amountMinor, endsOn, at);
@@ -484,8 +487,17 @@ class PlannedBook {
               .toUtc()
               .add(const Duration(hours: 2)),
         ).difference(occurrence.dueOn).inDays.abs();
+        // A repayment already counted towards the plan's loan is its own.
+        final sameLoan =
+            plan.loanId != null &&
+            _db.select(
+              'SELECT 1 FROM loan_repayments WHERE transaction_id = ? '
+              'AND loan_id = ?',
+              [id, plan.loanId],
+            ).isNotEmpty;
         final samePerson =
-            plan.beneficiaryId != null && beneficiary == plan.beneficiaryId;
+            sameLoan ||
+            (plan.beneficiaryId != null && beneficiary == plan.beneficiaryId);
         final someoneElse =
             plan.beneficiaryId != null &&
             beneficiary != null &&
@@ -830,6 +842,7 @@ class PlannedBook {
       categoryId: row['category_id'] as String?,
       sourceAccountId: row['source_account_id'] as String?,
       note: row['note'] as String?,
+      loanId: row['loan_id'] as String?,
       schedules: [
         for (final schedule in _db.select(
           'SELECT * FROM planned_schedules WHERE plan_id = ? ORDER BY starts_on',

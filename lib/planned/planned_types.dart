@@ -90,6 +90,7 @@ class PlannedPayment {
     this.categoryId,
     this.sourceAccountId,
     this.note,
+    this.loanId,
   });
 
   final String id;
@@ -105,6 +106,9 @@ class PlannedPayment {
   final String? categoryId;
   final String? sourceAccountId;
   final String? note;
+
+  /// The loan whose installments these are.
+  final String? loanId;
 
   PlanSchedule get schedule => schedules.last;
 }

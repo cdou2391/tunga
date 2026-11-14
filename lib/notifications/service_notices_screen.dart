@@ -5,6 +5,7 @@ import '../accounts/accounts_screen.dart' show RangaBackButton;
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../loans/loans_screen.dart';
 import '../payments/account_finder.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/sms_history.dart';
@@ -130,12 +131,33 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
     _reload();
   }
 
-  void _confirmSuggestion(PlanSuggestion suggestion) {
+  Future<void> _confirmSuggestion(PlanSuggestion suggestion) async {
+    final ledger = widget.ledger!;
     try {
-      widget.ledger!.plans.confirmSuggestion(suggestion);
+      ledger.plans.confirmSuggestion(suggestion);
+      ledger.repayLoanOfPlan(suggestion.planId, suggestion.transactionId);
+      final loanId = ledger.plans.plan(suggestion.planId).loanId;
+      final repayment = loanId == null
+          ? null
+          : ledger
+                .loanRepayments(loanId)
+                .where((r) => r.transactionId == suggestion.transactionId)
+                .firstOrNull;
+      if (loanId != null && repayment != null && repayment.needsSplit) {
+        await showDialog<bool>(
+          context: context,
+          builder: (_) => LoanSplitDialog(
+            ledger: ledger,
+            loan: ledger.loan(loanId),
+            transactionId: suggestion.transactionId,
+          ),
+        );
+      }
     } on PlannedException catch (error) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
     }
     _reload();
   }

@@ -7,6 +7,7 @@ import '../categories/category_keys.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../loans/loans_screen.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/send_money_screen.dart';
 import '../theme/ranga_theme.dart';
@@ -948,6 +949,7 @@ class LinkTransactionScreen extends StatelessWidget {
     if (paid == left) {
       settle(paid);
       _adoptCategory(candidate.transactionId);
+      ledger.repayLoanOfPlan(plan.id, candidate.transactionId);
       navigator.pop();
       return;
     }
@@ -987,6 +989,7 @@ class LinkTransactionScreen extends StatelessWidget {
         settle(paid, different: true);
     }
     _adoptCategory(candidate.transactionId);
+    ledger.repayLoanOfPlan(plan.id, candidate.transactionId);
     navigator.pop();
   }
 
@@ -1075,37 +1078,45 @@ Widget payScreenFor(
   ),
 );
 
-/// Add transaction, filled in from [occurrence]; what's saved settles it.
+/// Add transaction, filled in from [occurrence]; what's saved settles it. A
+/// loan's installment is recorded as a repayment of it.
 Widget recordScreenFor(
   Ledger ledger,
   PlannedPayment plan,
   Occurrence occurrence,
   Beneficiary? beneficiary,
   DateTime Function() now,
-) => AddTransactionScreen(
-  ledger: ledger,
-  accountId: ledger.accounts().any((a) => a.id == plan.sourceAccountId)
-      ? plan.sourceAccountId
-      : null,
-  now: now,
-  start: RecordStart(
-    amountMinor: occurrence.remainingMinor,
-    currency: occurrence.currency,
-    categoryId: plan.categoryId,
-    beneficiary: beneficiary,
-    description: plan.title,
-  ),
-  onRecorded: (transactionId, amountMinor, currency) {
-    // Recorded in another currency, it can still be linked by hand.
-    if (currency != occurrence.currency) return;
-    ledger.plans.settleWith(
-      planId: plan.id,
-      dueOn: occurrence.dueOn,
-      transactionId: transactionId,
-      amountMinor: amountMinor,
-    );
-  },
-);
+) => plan.loanId != null
+    ? RepaymentFormScreen(
+        ledger: ledger,
+        loan: ledger.loan(plan.loanId!),
+        installment: occurrence,
+        now: now,
+      )
+    : AddTransactionScreen(
+        ledger: ledger,
+        accountId: ledger.accounts().any((a) => a.id == plan.sourceAccountId)
+            ? plan.sourceAccountId
+            : null,
+        now: now,
+        start: RecordStart(
+          amountMinor: occurrence.remainingMinor,
+          currency: occurrence.currency,
+          categoryId: plan.categoryId,
+          beneficiary: beneficiary,
+          description: plan.title,
+        ),
+        onRecorded: (transactionId, amountMinor, currency) {
+          // Recorded in another currency, it can still be linked by hand.
+          if (currency != occurrence.currency) return;
+          ledger.plans.settleWith(
+            planId: plan.id,
+            dueOn: occurrence.dueOn,
+            transactionId: transactionId,
+            amountMinor: amountMinor,
+          );
+        },
+      );
 
 /// The plan's beneficiary, if it still has one saved.
 Beneficiary? beneficiaryOf(Ledger ledger, PlannedPayment plan) {

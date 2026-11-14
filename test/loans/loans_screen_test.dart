@@ -66,6 +66,11 @@ void main() {
     await tester.enterText(field('Left to repay'), '23223645');
     await tester.enterText(field('Borrowed (optional)'), '28859157');
     await tester.enterText(field('Rate (optional)'), '7.5');
+    await tester.scrollUntilVisible(
+      find.text('Add loan'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tap(tester, find.text('Add loan'));
 
     expect(find.text('Staff loan'), findsOneWidget);
@@ -83,6 +88,11 @@ void main() {
     await tester.enterText(field('Lender'), 'Test Bank');
     await tap(tester, find.text('Received now'));
     await tester.enterText(field('Amount received'), '500000');
+    await tester.scrollUntilVisible(
+      find.text('Add loan'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tap(tester, find.text('Add loan'));
 
     expect(ledger.balanceOf(bank), 2500000);

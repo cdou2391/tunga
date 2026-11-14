@@ -494,6 +494,20 @@ class PaymentOrchestrator {
       if (result == MessageResult.recorded && movement != null) {
         final id = _ledger.transactionIdForKey('message:${movement.reference}');
         if (id != null) BeneficiaryMatcher(_db, now: _now).link(id);
+        // MoMo's loan repayment repays the loan Ranga tracks for it.
+        if (id != null && movement.isLoanRepayment) {
+          final loanId = _ledger.loanForText(
+            'MTN MoMo',
+            movement.counterpartyName,
+          );
+          if (loanId != null && _ledger.loanRepaidBy(id) == null) {
+            try {
+              _ledger.linkLoanRepayment(loanId: loanId, transactionId: id);
+            } on LedgerException {
+              // It stays an ordinary payment.
+            }
+          }
+        }
       }
     }
     return result;
@@ -785,6 +799,7 @@ class PaymentOrchestrator {
         transactionId: transactionId,
         amountMinor: intent.amountMinor,
       );
+      _ledger.repayLoanOfPlan(planId, transactionId);
     } on PlannedException {
       // Done already, or no longer due: the payment stands on its own.
     }

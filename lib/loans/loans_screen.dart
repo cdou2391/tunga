@@ -9,6 +9,7 @@ import '../ledger/ledger_types.dart';
 import '../planned/due_dates.dart';
 import '../planned/planned_labels.dart';
 import '../planned/planned_payments_screen.dart' show PlanChip;
+import '../planned/planned_types.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/form_helpers.dart';
 import '../widgets/ranga_dropdown_field.dart';
@@ -139,6 +140,7 @@ class _LoansScreenState extends State<LoansScreen> {
                       Divider(color: RangaColors.border),
                       _LoanRow(
                         loan: loan,
+                        nextDue: _nextInstallment(widget.ledger, loan.id),
                         onTap: () => _open(
                           LoanDetailScreen(
                             ledger: widget.ledger,
@@ -156,9 +158,10 @@ class _LoansScreenState extends State<LoansScreen> {
 }
 
 class _LoanRow extends StatelessWidget {
-  const _LoanRow({required this.loan, required this.onTap});
+  const _LoanRow({required this.loan, required this.onTap, this.nextDue});
 
   final Loan loan;
+  final Occurrence? nextDue;
   final VoidCallback onTap;
 
   @override
@@ -198,7 +201,10 @@ class _LoanRow extends StatelessWidget {
                   Text(
                     [
                       loan.lender,
-                      if (loan.rate case final rate?) '$rate% a year',
+                      if (nextDue case final next?)
+                        'next due ${dayLabel(next.dueOn)}'
+                      else if (loan.rate case final rate?)
+                        '$rate% a year',
                     ].join(' · '),
                     style: RangaText.bodySmall,
                   ),
@@ -248,6 +254,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
 
   late String _currency = widget.loan?.currency ?? 'RWF';
   bool _receivedNow = false;
+  late bool _throughMoMo = widget.loan?.repaidFromProvider == 'MTN MoMo';
   String? _accountId;
   DateTime? _maturity;
   bool _saving = false;
@@ -314,6 +321,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
           rate: _rate.text,
           maturityOn: _maturity,
           installmentMinor: _optional(_installment),
+          repaidFromProvider: _throughMoMo ? 'MTN MoMo' : null,
           note: _note.text,
         );
       } else {
@@ -326,7 +334,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
           rate: _rate.text,
           maturityOn: _maturity,
           installmentMinor: _optional(_installment),
-          repaidFromProvider: loan.repaidFromProvider,
+          repaidFromProvider: _throughMoMo ? 'MTN MoMo' : null,
           note: _note.text,
         );
       }
@@ -475,6 +483,15 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
+                  title: const Text('Repaid through MoMo'),
+                  subtitle: const Text(
+                    'MoMo\'s repayment texts count towards it',
+                  ),
+                  value: _throughMoMo,
+                  onChanged: (value) => setState(() => _throughMoMo = value),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
                   title: const Text('Ends on a date'),
                   value: _maturity != null,
                   onChanged: (ends) => setState(
@@ -537,6 +554,8 @@ class LoanDetailScreen extends StatefulWidget {
 class _LoanDetailScreenState extends State<LoanDetailScreen> {
   late Loan _loan;
   List<LoanRepayment> _repayments = const [];
+  List<Occurrence> _due = const [];
+  PlannedPayment? _plan;
 
   @override
   void initState() {
@@ -547,6 +566,8 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
   void _load() {
     _loan = widget.ledger.loan(widget.loanId);
     _repayments = widget.ledger.loanRepayments(widget.loanId);
+    _plan = widget.ledger.loanPlan(widget.loanId);
+    _due = loanInstallmentsDue(widget.ledger, widget.loanId);
   }
 
   void _reload() {
@@ -562,10 +583,10 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
   Future<void> _split(LoanRepayment repayment) async {
     final done = await showDialog<bool>(
       context: context,
-      builder: (_) => _SplitDialog(
+      builder: (_) => LoanSplitDialog(
         ledger: widget.ledger,
         loan: _loan,
-        repayment: repayment,
+        transactionId: repayment.transactionId,
       ),
     );
     if (done == true) _reload();
@@ -662,6 +683,12 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
               _Fact('Monthly installment', money(installment)),
             if (loan.maturityOn case final maturity?)
               _Fact('Matures', dayLabel(maturity)),
+            if (_due.firstOrNull case final next?)
+              _Fact(
+                'Next due',
+                '${dayLabel(next.dueOn, today: today)} · '
+                    '${money(next.remainingMinor)}',
+              ),
             if (loan.note case final note?) _Fact('Note', note),
             if (loan.status == LoanStatus.active) ...[
               const SizedBox(height: RangaSpacing.screen),
@@ -675,6 +702,90 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
                 ),
                 child: const Text('Record repayment'),
               ),
+              if (_plan == null) ...[
+                const SizedBox(height: RangaSpacing.base),
+                OutlinedButton(
+                  onPressed: () => _open(
+                    InstallmentFormScreen(
+                      ledger: widget.ledger,
+                      loan: loan,
+                      now: widget.now,
+                    ),
+                  ),
+                  child: const Text('Set up installments'),
+                ),
+              ],
+            ],
+            if (_plan != null && loan.status == LoanStatus.active) ...[
+              const SizedBox(height: RangaSpacing.screen + 8),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text('Installments', style: RangaText.sectionTitle),
+                  ),
+                  TextButton(
+                    onPressed: () => _open(
+                      InstallmentFormScreen(
+                        ledger: widget.ledger,
+                        loan: loan,
+                        now: widget.now,
+                      ),
+                    ),
+                    child: const Text('Edit'),
+                  ),
+                ],
+              ),
+              if (_due.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text('None left.', style: RangaText.bodySmall),
+                )
+              else
+                for (final occurrence in _due) ...[
+                  Divider(color: RangaColors.border),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              occurrenceLabel(occurrence, today),
+                              style: RangaText.body.copyWith(
+                                color:
+                                    occurrence.status ==
+                                        OccurrenceStatus.overdue
+                                    ? RangaColors.warningText
+                                    : null,
+                              ),
+                            ),
+                            Text(
+                              money(occurrence.remainingMinor),
+                              style: RangaText.bodySmall,
+                            ),
+                          ],
+                        ),
+                        TextButton(
+                          onPressed: () => _open(
+                            RepaymentFormScreen(
+                              ledger: widget.ledger,
+                              loan: loan,
+                              installment: occurrence,
+                              now: widget.now,
+                            ),
+                          ),
+                          child: const Text('Pay'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
             ],
             if (_repayments.isNotEmpty) ...[
               const SizedBox(height: RangaSpacing.screen + 8),
@@ -766,22 +877,23 @@ class _Fact extends StatelessWidget {
 
 /// How much of a repayment lowered the loan: what the lender says is left
 /// after it, or the principal itself.
-class _SplitDialog extends StatefulWidget {
-  const _SplitDialog({
+class LoanSplitDialog extends StatefulWidget {
+  const LoanSplitDialog({
+    super.key,
     required this.ledger,
     required this.loan,
-    required this.repayment,
+    required this.transactionId,
   });
 
   final Ledger ledger;
   final Loan loan;
-  final LoanRepayment repayment;
+  final String transactionId;
 
   @override
-  State<_SplitDialog> createState() => _SplitDialogState();
+  State<LoanSplitDialog> createState() => LoanSplitDialogState();
 }
 
-class _SplitDialogState extends State<_SplitDialog> {
+class LoanSplitDialogState extends State<LoanSplitDialog> {
   final _key = GlobalKey<FormState>();
   final _amount = TextEditingController();
   bool _byPrincipal = false;
@@ -798,7 +910,7 @@ class _SplitDialogState extends State<_SplitDialog> {
     final minor = parseAmount(_amount.text, widget.loan.currency)!;
     try {
       widget.ledger.splitLoanRepayment(
-        transactionId: widget.repayment.transactionId,
+        transactionId: widget.transactionId,
         balanceAfterMinor: _byPrincipal ? null : minor,
         principalMinor: _byPrincipal ? minor : null,
       );
@@ -857,11 +969,15 @@ class RepaymentFormScreen extends StatefulWidget {
     super.key,
     required this.ledger,
     required this.loan,
+    this.installment,
     this.now = DateTime.now,
   });
 
   final Ledger ledger;
   final Loan loan;
+
+  /// The installment this pays, which it settles.
+  final Occurrence? installment;
   final DateTime Function() now;
 
   @override
@@ -878,12 +994,23 @@ class _RepaymentFormScreenState extends State<RepaymentFormScreen> {
   String? _accountId;
   bool _saving = false;
 
+  /// For a repayment not made for an installment, where it goes.
+  _ApplyTo _applyTo = _ApplyTo.nextInstallment;
+
+  /// The next installment still waiting, when the loan has them.
+  late final Occurrence? _next = widget.installment == null
+      ? _nextInstallment(widget.ledger, widget.loan.id)
+      : null;
+
   @override
   void initState() {
     super.initState();
-    if (widget.loan.installmentMinor case final installment?) {
-      _amount.text = formatAmount(installment, widget.loan.currency);
+    final amount =
+        widget.installment?.remainingMinor ?? widget.loan.installmentMinor;
+    if (amount != null) {
+      _amount.text = formatAmount(amount, widget.loan.currency);
     }
+    if (_next == null) _applyTo = _ApplyTo.nothing;
   }
 
   @override
@@ -898,15 +1025,31 @@ class _RepaymentFormScreenState extends State<RepaymentFormScreen> {
     setState(() => _saving = true);
     final currency = widget.loan.currency;
     final after = _balanceAfter.text.trim();
+    final amount = parseAmount(_amount.text, currency)!;
+    final extra = widget.installment == null && _applyTo == _ApplyTo.extra;
     try {
-      widget.ledger.recordLoanRepayment(
+      final paid = widget.ledger.recordLoanRepayment(
         loanId: widget.loan.id,
         accountId: _accountId!,
-        amountMinor: parseAmount(_amount.text, currency)!,
-        balanceAfterMinor: after.isEmpty ? null : parseAmount(after, currency),
+        amountMinor: amount,
+        balanceAfterMinor: extra || after.isEmpty
+            ? null
+            : parseAmount(after, currency),
+        principalMinor: extra ? amount : null,
         idempotencyKey: _idempotencyKey,
         occurredAt: occurredAtOn(_date, widget.now()),
       );
+      final settles =
+          widget.installment ??
+          (_applyTo == _ApplyTo.nextInstallment ? _next : null);
+      if (settles != null) {
+        widget.ledger.plans.settleWith(
+          planId: settles.planId,
+          dueOn: settles.dueOn,
+          transactionId: paid,
+          amountMinor: amount,
+        );
+      }
       Navigator.of(context).pop(true);
     } on LedgerException catch (error) {
       setState(() => _saving = false);
@@ -931,7 +1074,11 @@ class _RepaymentFormScreenState extends State<RepaymentFormScreen> {
     return MenuBackGuard(
       menus: [_accountMenu],
       child: Scaffold(
-        appBar: AppBar(title: const Text('Record repayment')),
+        appBar: AppBar(
+          title: Text(
+            widget.installment == null ? 'Record repayment' : 'Pay installment',
+          ),
+        ),
         body: SafeArea(
           child: Form(
             key: _formKey,
@@ -963,14 +1110,43 @@ class _RepaymentFormScreenState extends State<RepaymentFormScreen> {
                   controller: _amount,
                   currency: currency,
                 ),
-                gap,
-                AmountField(
-                  label: 'Balance after (optional)',
-                  controller: _balanceAfter,
-                  currency: currency,
-                  required: false,
-                  helperText: 'What your lender says is left after it',
-                ),
+                if (_next case final next?) ...[
+                  gap,
+                  Text('Counts as', style: RangaText.bodySmall),
+                  RadioGroup<_ApplyTo>(
+                    groupValue: _applyTo,
+                    onChanged: (value) =>
+                        setState(() => _applyTo = value ?? _applyTo),
+                    child: Column(
+                      children: [
+                        for (final (choice, label) in [
+                          (
+                            _ApplyTo.nextInstallment,
+                            'The installment due ${dayLabel(next.dueOn)}',
+                          ),
+                          (_ApplyTo.extra, 'Extra, all off the principal'),
+                          (_ApplyTo.nothing, 'Neither, for now'),
+                        ])
+                          RadioListTile<_ApplyTo>(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(label),
+                            value: choice,
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (widget.installment != null ||
+                    _applyTo != _ApplyTo.extra) ...[
+                  gap,
+                  AmountField(
+                    label: 'Balance after (optional)',
+                    controller: _balanceAfter,
+                    currency: currency,
+                    required: false,
+                    helperText: 'What your lender says is left after it',
+                  ),
+                ],
                 gap,
                 DateField(
                   label: 'Date',
@@ -985,6 +1161,171 @@ class _RepaymentFormScreenState extends State<RepaymentFormScreen> {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Where a repayment not made for an installment goes.
+enum _ApplyTo { nextInstallment, extra, nothing }
+
+/// [loanId]'s next installment still waiting for money, overdue first.
+Occurrence? _nextInstallment(Ledger ledger, String loanId) {
+  final plan = ledger.loanPlan(loanId);
+  if (plan == null || plan.status == PlanStatus.archived) return null;
+  final today = ledger.plans.today;
+  return ledger.plans
+      .occurrences(
+        from: plan.schedules.first.startsOn,
+        to: today.add(const Duration(days: 400)),
+        planId: plan.id,
+      )
+      .where((occurrence) => occurrence.status.isOpen)
+      .firstOrNull;
+}
+
+/// The occurrences of [loanId]'s installments still waiting: those overdue,
+/// then the next [ahead].
+List<Occurrence> loanInstallmentsDue(
+  Ledger ledger,
+  String loanId, {
+  int ahead = 3,
+}) {
+  final plan = ledger.loanPlan(loanId);
+  if (plan == null || plan.status == PlanStatus.archived) return const [];
+  final today = ledger.plans.today;
+  final open = ledger.plans
+      .occurrences(
+        from: plan.schedules.first.startsOn,
+        to: today.add(const Duration(days: 400)),
+        planId: plan.id,
+      )
+      .where((occurrence) => occurrence.status.isOpen)
+      .toList();
+  return [
+    ...open.where((o) => o.dueOn.isBefore(today)),
+    ...open.where((o) => !o.dueOn.isBefore(today)).take(ahead),
+  ];
+}
+
+/// Sets a loan's installments: how much, from when, and until when.
+class InstallmentFormScreen extends StatefulWidget {
+  const InstallmentFormScreen({
+    super.key,
+    required this.ledger,
+    required this.loan,
+    this.now = DateTime.now,
+  });
+
+  final Ledger ledger;
+  final Loan loan;
+  final DateTime Function() now;
+
+  @override
+  State<InstallmentFormScreen> createState() => _InstallmentFormScreenState();
+}
+
+class _InstallmentFormScreenState extends State<InstallmentFormScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _amount = TextEditingController();
+  late final DateTime _today = rwandaToday(widget.now());
+  late DateTime _first = _today;
+  late DateTime? _ends = widget.loan.maturityOn;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final plan = widget.ledger.loanPlan(widget.loan.id);
+    final amount = plan?.schedule.amountMinor ?? widget.loan.installmentMinor;
+    if (amount != null) {
+      _amount.text = formatAmount(amount, widget.loan.currency);
+    }
+    if (plan != null) {
+      _first =
+          _nextInstallment(widget.ledger, widget.loan.id)?.dueOn ??
+          plan.schedule.startsOn;
+      _ends = plan.schedule.endsOn ?? _ends;
+    }
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (_saving || !_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    try {
+      widget.ledger.setLoanInstallments(
+        loanId: widget.loan.id,
+        amountMinor: parseAmount(_amount.text, widget.loan.currency)!,
+        firstDueOn: _first,
+        endsOn: _ends,
+      );
+      Navigator.of(context).pop(true);
+    } on PlannedException catch (error) {
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = SizedBox(height: RangaSpacing.screen);
+    final later = _today.add(const Duration(days: 365 * 40));
+    return Scaffold(
+      appBar: AppBar(title: const Text('Installments')),
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(RangaSpacing.screen),
+            children: [
+              AmountField(
+                label: 'Monthly installment',
+                controller: _amount,
+                currency: widget.loan.currency,
+              ),
+              gap,
+              DateField(
+                label: 'Next due on',
+                value: _first,
+                now: widget.now(),
+                firstDate: DateTime(2000),
+                lastDate: later,
+                onChanged: (value) => setState(() => _first = dayOf(value)),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Ends'),
+                value: _ends != null,
+                onChanged: (ends) => setState(
+                  () => _ends = ends
+                      ? nthDueDate(_first, Repeat.monthly, 11)
+                      : null,
+                ),
+              ),
+              if (_ends case final ends?)
+                DateField(
+                  label: 'Last due on',
+                  value: ends,
+                  now: widget.now(),
+                  firstDate: _first,
+                  lastDate: later,
+                  onChanged: (value) => setState(() => _ends = dayOf(value)),
+                ),
+              const SizedBox(height: RangaSpacing.screen * 1.5),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                child: const Text('Save installments'),
+              ),
+            ],
           ),
         ),
       ),

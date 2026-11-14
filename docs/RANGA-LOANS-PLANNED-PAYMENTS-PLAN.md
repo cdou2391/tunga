@@ -13,8 +13,8 @@ Notifications. Insights stays out of scope.
 | 1 | Planned payments: data and due dates | Done |
 | 2 | Planned payments: screens, Pay, Record and Link | Done |
 | 3 | Planned payments: Home, Notifications and text suggestions | Done |
-| 4 | Loans: setup and posting | Done (installment parts in Phase 5) |
-| 5 | Loans: installments and MoMo loan texts | Not started |
+| 4 | Loans: setup and posting | Done |
+| 5 | Loans: installments and MoMo loan texts | Done (entering a lender's whole schedule ahead is left) |
 | 6 | Phone reminders | Not started |
 | 7 | QA, docs and release | Not started |
 
@@ -168,7 +168,7 @@ with one transaction in Activities.
 - [x] The principal part is entered as the balance after the payment (or as
   principal); without it, the whole payment waits as "split needed" and the
   loan isn't moved.
-- [ ] Extra or early repayment asks how to apply it. (With installments, in Phase 5.)
+- [x] Extra or early repayment asks how to apply it: the next installment, extra (all off the principal), or neither for now. (Phase 5.)
 - [x] Reversal restores the loan and unwinds the expenses through the existing
   reversal: reversing a repayment in full reverses its principal posting too.
 - [x] Net worth counts outstanding loans as debt; Accounts doesn't list them. A closed loan leaves net worth.
@@ -188,27 +188,31 @@ interest).
 
 ## Phase 5 — Loans: installments and MoMo loan texts
 
-- [ ] Installments: a fixed repeated amount (such as RWF 569,669 on the 25th
+- [x] Installments: a fixed repeated amount (such as RWF 569,669 on the 25th
   until the maturity date), or by hand; each is a `loan_installment` planned
   payment. The split is known only once the lender applies the payment, so it's
   entered as the balance after when the installment is paid; a lender's full
-  schedule with balances can also be entered ahead.
-- [ ] Installments show once: in the loan, in Planned payments, on Home.
-- [ ] Paying or recording an installment posts the split repayment and settles
-  the occurrence.
-- [ ] MoMo repayment texts ("…has been used to pay your loan", "Your repayment
+  schedule with balances can also be entered ahead (left for later: today the
+  split is entered per payment). Installments are a plan linked to the loan
+  (schema v20 `planned_payments.loan_id`); closing the loan archives them.
+- [x] Installments show once: in the loan, in Planned payments, on Home.
+- [x] Paying or recording an installment posts the split repayment and settles
+  the occurrence: Pay on the loan, Record from Planned payments or Notifications
+  (opens the repayment form), and Pay now, whose payment repays the loan once
+  posted. Loans show Next due and their next installments.
+- [x] MoMo repayment texts ("…has been used to pay your loan", "Your repayment
   of … for loan id …"): with a matching active loan (repaid from MTN MoMo; by
   lender name when the text gives one), recorded as a repayment from the wallet
   under Loan repayment. It waits in To confirm with the likely installment;
-  confirming applies that installment's split (or asks for the balance after,
-  when the installment has none yet) and moves the loan by the principal.
-- [ ] Linking an existing transaction to an installment (such as a bank
+  confirming asks for the balance after (no splits are known ahead yet) and moves
+  the loan by the principal. The loan form has "Repaid through MoMo".
+- [x] Linking an existing transaction to an installment (such as a bank
   transfer to the lender) sets its category to Loan repayment and moves the
   loan by the principal through a linked correction; nothing is posted twice.
-- [ ] With no matching loan, texts stay as they are today.
-- [ ] Past repayments recorded as spending aren't changed.
-- [ ] Tests: text with one loan, two loans, named lender, no loan; split on
-  confirm; duplicate texts.
+- [x] With no matching loan, or two it can't tell between, texts stay as they are today.
+- [x] Past repayments recorded as spending aren't changed.
+- [x] Tests: text with one loan, two loans, named lender, no loan; suggestion for
+  the installment; duplicate texts; paying, extra and next-installment repayments.
 
 ## Phase 6 — Phone reminders
 

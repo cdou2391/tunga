@@ -154,9 +154,90 @@ extension LedgerLoans on Ledger {
     });
   }
 
-  void closeLoan(String id) => _setLoanStatus(id, LoanStatus.closed);
+  /// Closing a loan puts its installments away too; reopening brings them
+  /// back.
+  void closeLoan(String id) => _inTransaction(() {
+    _setLoanStatus(id, LoanStatus.closed);
+    if (loanPlan(id) case final plan?) plans.archive(plan.id);
+  });
 
-  void reopenLoan(String id) => _setLoanStatus(id, LoanStatus.active);
+  void reopenLoan(String id) => _inTransaction(() {
+    _setLoanStatus(id, LoanStatus.active);
+    if (loanPlan(id) case final plan?) plans.restore(plan.id);
+  });
+
+  /// The planned payment [loanId]'s installments fall due on, if it has one.
+  PlannedPayment? loanPlan(String loanId) => plans
+      .plans(includeArchived: true)
+      .where((plan) => plan.loanId == loanId)
+      .firstOrNull;
+
+  /// Sets [loanId]'s installments: [amountMinor] from [firstDueOn], monthly
+  /// by default, until [endsOn]. Changing them only changes what's due from
+  /// [firstDueOn] on.
+  String setLoanInstallments({
+    required String loanId,
+    required int amountMinor,
+    required DateTime firstDueOn,
+    Repeat repeat = Repeat.monthly,
+    DateTime? endsOn,
+  }) => _inTransaction(() {
+    final current = loan(loanId);
+    final existing = loanPlan(loanId);
+    if (existing != null) {
+      plans.changeSchedule(
+        id: existing.id,
+        from: firstDueOn,
+        repeat: repeat,
+        amountMinor: amountMinor,
+        endsOn: endsOn,
+      );
+      return existing.id;
+    }
+    return plans.add(
+      title: current.name,
+      amountMinor: amountMinor,
+      currency: current.currency,
+      firstDueOn: firstDueOn,
+      repeat: repeat,
+      endsOn: endsOn,
+      categoryId: loanRepaymentCategoryId,
+      kind: PlanKind.loanInstallment,
+      loanId: loanId,
+    );
+  });
+
+  /// When a payment settles one of a loan's installments, it repays that
+  /// loan, if it doesn't already.
+  void repayLoanOfPlan(String planId, String transactionId) {
+    final loanId = plans.plan(planId).loanId;
+    if (loanId == null || loanRepaidBy(transactionId) != null) return;
+    linkLoanRepayment(loanId: loanId, transactionId: transactionId);
+  }
+
+  /// The active loan a provider's repayment text is about: the only one
+  /// repaid through [provider], or the one whose lender the text names.
+  String? loanForText(String provider, String? lender) {
+    final candidates = [
+      for (final loan in loans())
+        if (loan.repaidFromProvider == provider) loan,
+    ];
+    String plain(String text) =>
+        text.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final named = lender == null
+        ? const <Loan>[]
+        : [
+            for (final loan in candidates)
+              if (plain(loan.lender).isNotEmpty &&
+                  (plain(lender).contains(plain(loan.lender)) ||
+                      plain(loan.lender).contains(plain(lender))))
+                loan,
+          ];
+    if (named.length == 1) return named.single.id;
+    return candidates.length == 1 && named.isEmpty
+        ? candidates.single.id
+        : null;
+  }
 
   void _setLoanStatus(String id, LoanStatus status) => _inTransaction(() {
     loan(id);
