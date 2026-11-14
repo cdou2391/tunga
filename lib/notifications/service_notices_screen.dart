@@ -6,7 +6,12 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../payments/account_finder.dart';
+import '../payments/payment_orchestrator.dart';
 import '../payments/sms_history.dart';
+import '../planned/due_dates.dart';
+import '../planned/planned_labels.dart';
+import '../planned/planned_payments_screen.dart';
+import '../planned/planned_types.dart';
 import '../theme/ranga_theme.dart';
 import '../transactions/activity_labels.dart';
 import '../transactions/activity_summary.dart';
@@ -22,7 +27,7 @@ String _receivedLabel(BuildContext context, DateTime at) {
 }
 
 /// What the screen shows.
-enum _Show { all, accounts, toConfirm, notices }
+enum _Show { all, accounts, due, toConfirm, notices }
 
 /// Transactions recorded from messages that wait for the person to say
 /// they're theirs, and MoMo's service notices, with a filter for each.
@@ -31,10 +36,14 @@ class ServiceNoticesScreen extends StatefulWidget {
     super.key,
     required this.notices,
     this.ledger,
+    this.payments,
     this.now = DateTime.now,
   });
 
   final ServiceNoticeBook notices;
+
+  /// Lets a planned payment that's due be paid from here.
+  final PaymentOrchestrator? payments;
 
   /// Where the transactions to confirm come from, when given.
   final Ledger? ledger;
@@ -52,6 +61,13 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
   /// Accounts texts were about that Ranga doesn't track yet.
   List<FoundAccount> _newAccounts = const [];
 
+  /// Planned payments due today or overdue.
+  List<Occurrence> _due = const [];
+
+  /// Transactions from texts that look like they paid a planned payment.
+  List<PlanSuggestion> _suggestions = const [];
+  Map<String, PlannedPayment> _plans = const {};
+
   @override
   void initState() {
     super.initState();
@@ -63,6 +79,15 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
     final ledger = widget.ledger;
     _newAccounts = ledger == null ? const [] : newAccountAlerts(ledger);
     if (_newAccounts.isEmpty && _show == _Show.accounts) _show = _Show.all;
+    if (ledger != null) {
+      final plans = ledger.plans;
+      _plans = {
+        for (final plan in plans.plans(includeArchived: true)) plan.id: plan,
+      };
+      _due = plans.openUpTo(rwandaToday(widget.now()));
+      _suggestions = plans.suggestions();
+    }
+    if (_due.isEmpty && _show == _Show.due) _show = _Show.all;
   }
 
   void _reload() {
@@ -96,6 +121,27 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
         ),
       ),
     );
+    _reload();
+  }
+
+  Future<void> _openScreen(Widget screen) async {
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => screen));
+    _reload();
+  }
+
+  void _confirmSuggestion(PlanSuggestion suggestion) {
+    try {
+      widget.ledger!.plans.confirmSuggestion(suggestion);
+    } on PlannedException catch (error) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    }
+    _reload();
+  }
+
+  void _dismissSuggestion(PlanSuggestion suggestion) {
+    widget.ledger!.plans.dismissSuggestion(suggestion);
     _reload();
   }
 
@@ -175,13 +221,21 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
           listenable: widget.notices,
           builder: (context, _) {
             final notes = widget.notices.all();
-            if (notes.isEmpty && _toConfirm.isEmpty && _newAccounts.isEmpty) {
+            if (notes.isEmpty &&
+                _toConfirm.isEmpty &&
+                _newAccounts.isEmpty &&
+                _due.isEmpty &&
+                _suggestions.isEmpty) {
               return const _NoNotifications();
             }
             final hasConfirming = widget.ledger != null;
             final showsAccounts =
                 _newAccounts.isNotEmpty &&
                 (_show == _Show.all || _show == _Show.accounts);
+            final showsDue =
+                _due.isNotEmpty && (_show == _Show.all || _show == _Show.due);
+            final confirmCount = _toConfirm.length + _suggestions.length;
+            final ledger = widget.ledger;
             final showsConfirming =
                 hasConfirming &&
                 (_show == _Show.all || _show == _Show.toConfirm);
@@ -207,7 +261,9 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                             _Show.accounts,
                             'New accounts · ${_newAccounts.length}',
                           ),
-                        (_Show.toConfirm, 'To confirm · ${_toConfirm.length}'),
+                        if (_due.isNotEmpty)
+                          (_Show.due, 'Due · ${_due.length}'),
+                        (_Show.toConfirm, 'To confirm · $confirmCount'),
                         (_Show.notices, 'MoMo notices'),
                       ])
                         _ShowChip(
@@ -227,6 +283,47 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                   ],
                   const SizedBox(height: RangaSpacing.screen + 8),
                 ],
+                if (showsDue && ledger != null) ...[
+                  const _Heading('Due'),
+                  for (final occurrence in _due)
+                    if (_plans[occurrence.planId] case final plan?) ...[
+                      Divider(color: RangaColors.border),
+                      _DueRow(
+                        plan: plan,
+                        occurrence: occurrence,
+                        today: rwandaToday(now),
+                        onOpen: () => _openScreen(
+                          PlanDetailScreen(
+                            ledger: ledger,
+                            planId: plan.id,
+                            payments: widget.payments,
+                            now: widget.now,
+                          ),
+                        ),
+                        onRecord: () => _openScreen(
+                          recordScreenFor(
+                            ledger,
+                            plan,
+                            occurrence,
+                            beneficiaryOf(ledger, plan),
+                            widget.now,
+                          ),
+                        ),
+                        onPay: widget.payments != null && canPayFrom(ledger)
+                            ? () => _openScreen(
+                                payScreenFor(
+                                  ledger,
+                                  widget.payments!,
+                                  plan,
+                                  occurrence,
+                                  beneficiaryOf(ledger, plan),
+                                ),
+                              )
+                            : null,
+                      ),
+                    ],
+                  const SizedBox(height: RangaSpacing.screen + 8),
+                ],
                 if (showsConfirming) ...[
                   _Heading(
                     'To confirm',
@@ -234,9 +331,9 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                         ? null
                         : ('Confirm all', _confirmAll),
                   ),
-                  if (_toConfirm.isEmpty)
+                  if (confirmCount == 0)
                     const _Nothing('Nothing to confirm.')
-                  else
+                  else ...[
                     for (final item in _toConfirm) ...[
                       Divider(color: RangaColors.border),
                       _ConfirmRow(
@@ -247,6 +344,23 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                         onNotMine: () => _notMine(item),
                       ),
                     ],
+                    for (final suggestion in _suggestions)
+                      if (_plans[suggestion.planId] case final plan?) ...[
+                        Divider(color: RangaColors.border),
+                        _SuggestionRow(
+                          item: ledger!.activityItem(suggestion.transactionId),
+                          question:
+                              'Settles ${plan.title}, due '
+                              '${dayLabel(suggestion.dueOn, today: rwandaToday(now))}?',
+                          now: now,
+                          onOpen: () => _open(
+                            ledger.activityItem(suggestion.transactionId),
+                          ),
+                          onConfirm: () => _confirmSuggestion(suggestion),
+                          onDismiss: () => _dismissSuggestion(suggestion),
+                        ),
+                      ],
+                  ],
                   const SizedBox(height: RangaSpacing.screen + 8),
                 ],
                 if (showsNotes) ...[
@@ -655,6 +769,139 @@ class _NewAccountRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A planned payment that's due: what and when, and ways to pay it.
+class _DueRow extends StatelessWidget {
+  const _DueRow({
+    required this.plan,
+    required this.occurrence,
+    required this.today,
+    required this.onOpen,
+    required this.onRecord,
+    this.onPay,
+  });
+
+  final PlannedPayment plan;
+  final Occurrence occurrence;
+  final DateTime today;
+  final VoidCallback onOpen;
+  final VoidCallback onRecord;
+  final VoidCallback? onPay;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 4),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: RangaSpacing.base,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(plan.title, style: RangaText.body),
+                    const SizedBox(height: 2),
+                    Text(
+                      occurrenceLabel(occurrence, today),
+                      style: RangaText.bodySmall.copyWith(
+                        color: occurrence.status == OccurrenceStatus.overdue
+                            ? RangaColors.warningText
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
+                Text(
+                  formatMoney(occurrence.remainingMinor, occurrence.currency),
+                  style: RangaText.body.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            TextButton(onPressed: onRecord, child: const Text('Record')),
+            if (onPay case final pay?) ...[
+              const SizedBox(width: RangaSpacing.base),
+              OutlinedButton(
+                onPressed: pay,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, RangaSpacing.tapTarget),
+                  shape: const StadiumBorder(),
+                ),
+                child: const Text('Pay'),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: RangaSpacing.base),
+      ],
+    );
+  }
+}
+
+/// A transaction from a text that looks like it paid a planned payment, and
+/// the two answers.
+class _SuggestionRow extends StatelessWidget {
+  const _SuggestionRow({
+    required this.item,
+    required this.question,
+    required this.now,
+    required this.onOpen,
+    required this.onConfirm,
+    required this.onDismiss,
+  });
+
+  final ActivityItem item;
+  final String question;
+  final DateTime now;
+  final VoidCallback onOpen;
+  final VoidCallback onConfirm;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ActivityTile(
+          padding: const EdgeInsets.only(top: 12, bottom: 4),
+          icon: itemIcon(item),
+          title: itemListTitle(item),
+          subtitle: formatActivityWhen(item.occurredAt, now),
+          amount: itemAmount(item),
+          isPositive: itemIsPositive(item),
+          onTap: onOpen,
+        ),
+        Text(question, style: RangaText.bodySmall),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            TextButton(onPressed: onDismiss, child: const Text('Not this')),
+            const SizedBox(width: RangaSpacing.base),
+            OutlinedButton(
+              onPressed: onConfirm,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, RangaSpacing.tapTarget),
+                shape: const StadiumBorder(),
+              ),
+              child: const Text('Confirm'),
+            ),
+          ],
+        ),
+        const SizedBox(height: RangaSpacing.base),
+      ],
     );
   }
 }

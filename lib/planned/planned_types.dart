@@ -191,3 +191,20 @@ class LinkCandidate {
   /// Paid to the plan's beneficiary.
   final bool isSamePerson;
 }
+
+/// A transaction recorded from a text that looks like it paid an occurrence.
+class PlanSuggestion {
+  const PlanSuggestion({
+    required this.transactionId,
+    required this.planId,
+    required this.dueOn,
+    required this.amountMinor,
+  });
+
+  final String transactionId;
+  final String planId;
+  final DateTime dueOn;
+
+  /// What the transaction paid, without its fee.
+  final int amountMinor;
+}

@@ -417,6 +417,120 @@ class PlannedBook {
     });
   }
 
+  /// Transactions recorded from texts that look like they paid an open
+  /// occurrence, for the person to confirm. Nothing is linked by itself.
+  ///
+  /// A transaction fits when it's to the plan's beneficiary within ten days of
+  /// the due date, or for exactly what's left within three days. It isn't
+  /// counted towards anything yet, and the person hasn't turned it down for
+  /// that occurrence. Each transaction, and each occurrence, is suggested at
+  /// most once: the closest fit wins.
+  List<PlanSuggestion> suggestions({int days = 45}) {
+    final today = this.today;
+    final open = [
+      for (final occurrence in openUpTo(today.add(const Duration(days: 7))))
+        if (!occurrence.dueOn.isBefore(today.subtract(Duration(days: days))))
+          occurrence,
+    ];
+    if (open.isEmpty) return const [];
+    final plans = {for (final plan in this.plans()) plan.id: plan};
+    final dismissed = {
+      for (final row in _db.select(
+        'SELECT transaction_id, plan_id, due_on '
+        'FROM planned_suggestions_dismissed',
+      ))
+        '${row['transaction_id']}|${row['plan_id']}|${row['due_on']}',
+    };
+    final pairs = <(int, PlanSuggestion)>[];
+    for (final occurrence in open) {
+      final plan = plans[occurrence.planId];
+      if (plan == null) continue;
+      final rows = _db.select(
+        '''
+        SELECT t.id, t.occurred_at, t.beneficiary_id,
+               (SELECT COALESCE(SUM(e.amount_minor), 0) FROM ledger_entries e
+                WHERE e.transaction_id = t.id AND e.currency = ?
+                  AND e.amount_minor > 0 AND e.line = 'PRINCIPAL') AS amount
+        FROM transactions t
+        WHERE t.origin = 'IMPORTED'
+          AND t.type IN ('PAYMENT', 'EXPENSE')
+          AND t.reverses_transaction_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM transactions r
+                          WHERE r.reverses_transaction_id = t.id)
+          AND NOT EXISTS (SELECT 1 FROM planned_settlements s
+                          WHERE s.transaction_id = t.id)
+          AND t.occurred_at BETWEEN ? AND ?
+        ''',
+        [
+          plan.currency,
+          occurrence.dueOn.subtract(const Duration(days: 10)).toIso8601String(),
+          occurrence.dueOn.add(const Duration(days: 11)).toIso8601String(),
+        ],
+      );
+      for (final row in rows) {
+        final id = row['id'] as String;
+        if (dismissed.contains('$id|${plan.id}|${dayKey(occurrence.dueOn)}')) {
+          continue;
+        }
+        final amount = row['amount'] as int;
+        final beneficiary = row['beneficiary_id'] as String?;
+        final days = dayOf(
+          DateTime.parse(row['occurred_at'] as String)
+              .toUtc()
+              .add(const Duration(hours: 2)),
+        ).difference(occurrence.dueOn).inDays.abs();
+        final samePerson =
+            plan.beneficiaryId != null && beneficiary == plan.beneficiaryId;
+        final someoneElse =
+            plan.beneficiaryId != null &&
+            beneficiary != null &&
+            beneficiary != plan.beneficiaryId;
+        final exact = amount == occurrence.remainingMinor;
+        if (someoneElse || amount <= 0) continue;
+        if (!(samePerson && days <= 10) && !(exact && days <= 3)) continue;
+        pairs.add((
+          (samePerson ? 0 : 20) + (exact ? 0 : 10) + days,
+          PlanSuggestion(
+            transactionId: id,
+            planId: plan.id,
+            dueOn: occurrence.dueOn,
+            amountMinor: amount,
+          ),
+        ));
+      }
+    }
+    pairs.sort((x, y) => x.$1.compareTo(y.$1));
+    final usedTransactions = <String>{};
+    final usedOccurrences = <String>{};
+    return [
+      for (final (_, suggestion) in pairs)
+        if (usedTransactions.add(suggestion.transactionId) &&
+            usedOccurrences.add(
+              '${suggestion.planId}|${dayKey(suggestion.dueOn)}',
+            ))
+          suggestion,
+    ];
+  }
+
+  /// Links a suggestion the person confirmed.
+  void confirmSuggestion(PlanSuggestion suggestion) => settleWith(
+    planId: suggestion.planId,
+    dueOn: suggestion.dueOn,
+    transactionId: suggestion.transactionId,
+    amountMinor: suggestion.amountMinor,
+  );
+
+  /// The person said this transaction didn't pay that occurrence.
+  void dismissSuggestion(PlanSuggestion suggestion) => _db.execute(
+    'INSERT OR IGNORE INTO planned_suggestions_dismissed '
+    '(transaction_id, plan_id, due_on) VALUES (?, ?, ?)',
+    [suggestion.transactionId, suggestion.planId, dayKey(suggestion.dueOn)],
+  );
+
+  /// The open occurrence to show first: the oldest overdue, or else the next
+  /// one due.
+  Occurrence? next() => overdue().firstOrNull ?? upcoming().firstOrNull;
+
   /// Stops counting [transactionId] towards the occurrence.
   void unsettle({
     required String planId,

@@ -12,7 +12,7 @@ Notifications. Insights stays out of scope.
 |---|---|---|
 | 1 | Planned payments: data and due dates | Done |
 | 2 | Planned payments: screens, Pay, Record and Link | Done |
-| 3 | Planned payments: Home, Notifications and text suggestions | Not started |
+| 3 | Planned payments: Home, Notifications and text suggestions | Done |
 | 4 | Loans: setup and posting | Not started |
 | 5 | Loans: installments and MoMo loan texts | Not started |
 | 6 | Phone reminders | Not started |
@@ -138,15 +138,15 @@ with one transaction in Activities.
 
 ## Phase 3 — Planned payments: Home, Notifications and text suggestions
 
-- [ ] Home → Coming up: the next due or overdue occurrence, under the existing
+- [x] Home → Coming up: the next due or overdue occurrence (the oldest overdue first), under the existing
   sections.
-- [ ] Notifications → Due: due and overdue occurrences, with Pay and Record, as
+- [x] Notifications → Due: due and overdue occurrences, with Pay and Record, as
   their own filter, counted on the bell.
-- [ ] Text suggestions: a recorded transaction that fits an open occurrence
-  (same beneficiary or number, amount, within the due window) shows in To
-  confirm as "Settles Rent, due 1 Dec?". Confirming links it; rejecting leaves
-  both as they are.
-- [ ] Tests: suggestions never link by themselves; one transaction is never
+- [x] Text suggestions: a transaction recorded from a text that fits an open
+  occurrence (to its beneficiary within 10 days, or for exactly what's left within
+  3 days) shows in To confirm as "Settles Rent, due 1 Dec?". Confirming links it;
+  "Not this" leaves both as they are and isn't asked again (`planned_suggestions_dismissed`).
+- [x] Tests: suggestions never link by themselves; one transaction is never
   suggested for two occurrences at once.
 
 ## Phase 4 — Loans: setup and posting

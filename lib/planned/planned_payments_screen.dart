@@ -720,47 +720,12 @@ class OccurrenceSheet extends StatelessWidget {
   final PaymentOrchestrator? payments;
   final DateTime Function() now;
 
-  void _pay(BuildContext context) {
-    Navigator.of(context).pop<Widget>(
-      SendMoneyScreen(
-        ledger: ledger,
-        payments: payments!,
-        beneficiary: beneficiary,
-        sourceAccountId: plan.sourceAccountId,
-        planned: PlannedPay(
-          planId: plan.id,
-          dueOn: occurrence.dueOn,
-          amountMinor: occurrence.remainingMinor,
-          categoryId: plan.categoryId,
-        ),
-      ),
-    );
-  }
+  void _pay(BuildContext context) => Navigator.of(
+    context,
+  ).pop<Widget>(payScreenFor(ledger, payments!, plan, occurrence, beneficiary));
 
-  void _record(BuildContext context) {
-    final accounts = ledger.accounts();
-    Navigator.of(context).pop<Widget>(
-      AddTransactionScreen(
-        ledger: ledger,
-        accountId: accounts.any((a) => a.id == plan.sourceAccountId)
-            ? plan.sourceAccountId
-            : null,
-        now: now,
-        start: RecordStart(
-          amountMinor: occurrence.remainingMinor,
-          categoryId: plan.categoryId,
-          beneficiary: beneficiary,
-          description: plan.title,
-        ),
-        onRecorded: (transactionId, amountMinor) => ledger.plans.settleWith(
-          planId: plan.id,
-          dueOn: occurrence.dueOn,
-          transactionId: transactionId,
-          amountMinor: amountMinor,
-        ),
-      ),
-    );
-  }
+  void _record(BuildContext context) => Navigator.of(context)
+      .pop<Widget>(recordScreenFor(ledger, plan, occurrence, beneficiary, now));
 
   void _link(BuildContext context) {
     Navigator.of(context).pop<Widget>(
@@ -1091,3 +1056,65 @@ class LinkTransactionScreen extends StatelessWidget {
 }
 
 enum _LinkAs { part, different }
+
+/// Pay, filled in from [occurrence]; the payment settles it once it's posted.
+Widget payScreenFor(
+  Ledger ledger,
+  PaymentOrchestrator payments,
+  PlannedPayment plan,
+  Occurrence occurrence,
+  Beneficiary? beneficiary,
+) => SendMoneyScreen(
+  ledger: ledger,
+  payments: payments,
+  beneficiary: beneficiary,
+  sourceAccountId: plan.sourceAccountId,
+  planned: PlannedPay(
+    planId: plan.id,
+    dueOn: occurrence.dueOn,
+    amountMinor: occurrence.remainingMinor,
+    categoryId: plan.categoryId,
+  ),
+);
+
+/// Add transaction, filled in from [occurrence]; what's saved settles it.
+Widget recordScreenFor(
+  Ledger ledger,
+  PlannedPayment plan,
+  Occurrence occurrence,
+  Beneficiary? beneficiary,
+  DateTime Function() now,
+) => AddTransactionScreen(
+  ledger: ledger,
+  accountId: ledger.accounts().any((a) => a.id == plan.sourceAccountId)
+      ? plan.sourceAccountId
+      : null,
+  now: now,
+  start: RecordStart(
+    amountMinor: occurrence.remainingMinor,
+    categoryId: plan.categoryId,
+    beneficiary: beneficiary,
+    description: plan.title,
+  ),
+  onRecorded: (transactionId, amountMinor) => ledger.plans.settleWith(
+    planId: plan.id,
+    dueOn: occurrence.dueOn,
+    transactionId: transactionId,
+    amountMinor: amountMinor,
+  ),
+);
+
+/// The plan's beneficiary, if it still has one saved.
+Beneficiary? beneficiaryOf(Ledger ledger, PlannedPayment plan) {
+  final id = plan.beneficiaryId;
+  if (id == null) return null;
+  try {
+    return ledger.beneficiaries.byId(id);
+  } on BeneficiaryException {
+    return null;
+  }
+}
+
+/// Whether there's an account Ranga can start payments from.
+bool canPayFrom(Ledger ledger) =>
+    ledger.accounts().any((account) => account.fundingProvider != null);

@@ -11,6 +11,7 @@ import 'package:ranga/notifications/service_notice_book.dart';
 import 'package:ranga/notifications/service_notices_screen.dart';
 import 'package:ranga/payments/payment_orchestrator.dart';
 import 'package:ranga/payments/payment_rail.dart';
+import 'package:ranga/planned/due_dates.dart';
 import 'package:ranga/theme/app_theme.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 import 'package:ranga/transactions/add_transaction_screen.dart';
@@ -804,5 +805,32 @@ void main() {
       await openTab(tester, label);
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('Home shows the planned payment to deal with first', (
+    tester,
+  ) async {
+    final today = rwandaToday(DateTime.now());
+    ledger.plans.add(
+      title: 'Netflix',
+      amountMinor: 11000,
+      firstDueOn: today.add(const Duration(days: 5)),
+    );
+    ledger.plans.add(
+      title: 'Rent',
+      amountMinor: 150000,
+      firstDueOn: today.subtract(const Duration(days: 2)),
+    );
+    await pump(tester, height: 1800);
+
+    await tester.scrollUntilVisible(
+      find.text('Coming up'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    // Overdue first.
+    expect(find.text('Rent'), findsOneWidget);
+    expect(find.text('Netflix'), findsNothing);
   });
 }

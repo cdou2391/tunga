@@ -20,6 +20,9 @@ import '../ledger/ledger_types.dart';
 import '../notifications/service_notices_screen.dart';
 import '../payments/account_finder.dart';
 import '../payments/payment_orchestrator.dart';
+import '../planned/planned_labels.dart';
+import '../planned/planned_payments_screen.dart';
+import '../planned/planned_types.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/hidden_amount.dart';
 import '../updates/app_update_notice.dart';
@@ -100,6 +103,10 @@ class _HomeScreenState extends State<HomeScreen> {
   List<TrackedAccount> _accounts = const [];
   List<Beneficiary> _recipients = const [];
   List<ActivityItem> _recent = const [];
+
+  /// The planned payment to show first: the oldest overdue, or the next due.
+  Occurrence? _next;
+  PlannedPayment? _nextPlan;
   ConsolidatedTotal? _netWorth;
   ConsolidatedTotal? _assets;
   bool _isHidden = false;
@@ -146,6 +153,9 @@ class _HomeScreenState extends State<HomeScreen> {
         ..remove(TransactionType.openingBalance),
       limit: _recentSize,
     );
+    final plans = widget.ledger.plans;
+    _next = plans.next();
+    _nextPlan = _next == null ? null : plans.plan(_next!.planId);
     final book = widget.ledger.beneficiaries;
     // The most recently paid, then anyone else who's saved.
     final recent = book.recent(limit: _quickSendSize);
@@ -205,11 +215,16 @@ class _HomeScreenState extends State<HomeScreen> {
               unreadCount:
                   widget.ledger.serviceNotices.unreadCount +
                   widget.ledger.countNeedingReview() +
-                  newAccountAlerts(widget.ledger).length,
+                  newAccountAlerts(widget.ledger).length +
+                  widget.ledger.plans
+                      .openUpTo(widget.ledger.plans.today)
+                      .length +
+                  widget.ledger.plans.suggestions().length,
               onPressed: () => _push(
                 ServiceNoticesScreen(
                   notices: widget.ledger.serviceNotices,
                   ledger: widget.ledger,
+                  payments: widget.payments,
                 ),
               ),
             ),
@@ -352,6 +367,37 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
+            if ((_next, _nextPlan) case (final next?, final plan?)) ...[
+              gap,
+              inset(
+                _SectionHeading(
+                  'Coming up',
+                  onViewAll: () => _push(
+                    PlannedPaymentsScreen(
+                      ledger: widget.ledger,
+                      payments: widget.payments,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: RangaSpacing.fine),
+              inset(
+                _ComingUp(
+                  plan: plan,
+                  occurrence: next,
+                  today: widget.ledger.plans.today,
+                  icon: planIcon(widget.ledger, plan),
+                  isHidden: _isHidden,
+                  onOpen: () => _push(
+                    PlanDetailScreen(
+                      ledger: widget.ledger,
+                      planId: plan.id,
+                      payments: widget.payments,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -1152,6 +1198,41 @@ class _QuickAction extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The planned payment to deal with first: what, when, and how much.
+class _ComingUp extends StatelessWidget {
+  const _ComingUp({
+    required this.plan,
+    required this.occurrence,
+    required this.today,
+    required this.icon,
+    required this.isHidden,
+    required this.onOpen,
+  });
+
+  final PlannedPayment plan;
+  final Occurrence occurrence;
+  final IconData icon;
+  final DateTime today;
+  final bool isHidden;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final amount = isHidden
+        ? '${occurrence.currency} $hiddenAmount'
+        : formatMoney(occurrence.remainingMinor, occurrence.currency);
+    return ActivityTile(
+      icon: icon,
+      title: plan.title,
+      subtitle: occurrenceLabel(occurrence, today),
+      isWarning: occurrence.status == OccurrenceStatus.overdue,
+      amount: amount,
+      isPositive: false,
+      onTap: onOpen,
     );
   }
 }

@@ -70,6 +70,15 @@ CREATE TABLE planned_settlements (
 ) STRICT
 ''',
   'CREATE INDEX ix_planned_settlements_transaction ON planned_settlements (transaction_id)',
+  // A suggestion the person turned down isn't made again.
+  '''
+CREATE TABLE planned_suggestions_dismissed (
+  transaction_id TEXT NOT NULL REFERENCES transactions(id),
+  plan_id        TEXT NOT NULL,
+  due_on         TEXT NOT NULL,
+  PRIMARY KEY (transaction_id, plan_id, due_on)
+) STRICT
+''',
   // A payment started from a plan settles that occurrence once it's posted.
   'ALTER TABLE payment_intents ADD COLUMN planned_plan_id TEXT',
   'ALTER TABLE payment_intents ADD COLUMN planned_due_on TEXT',
