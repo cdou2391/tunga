@@ -9,6 +9,7 @@ import '../data/database/database_key.dart';
 import '../fx/rate_provider.dart';
 import '../fx/reporting_currency.dart';
 import '../ledger/ledger.dart';
+import '../notifications/phone_notices.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/payment_rail.dart';
@@ -166,6 +167,7 @@ class _RangaAppState extends State<RangaApp> {
             snapshot.data!,
             ledger,
             const RailRegistry([UssdRail(AndroidUssdDialer())]),
+            onNewAccount: const AndroidPhoneNotices().accountFound,
           );
           if (!_history.isAvailable && widget.messages is SmsInbox) {
             _history.attach(

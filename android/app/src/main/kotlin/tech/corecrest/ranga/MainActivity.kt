@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.os.Process
 import android.view.WindowManager
@@ -16,6 +17,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     private var waitingForPermission: Pair<String, MethodChannel.Result>? = null
     private var waitingForSms: MethodChannel.Result? = null
+    private var waitingForNotifications: MethodChannel.Result? = null
     private var restartingForUpdate = false
     private var csvExports: CsvExports? = null
     private var backupFiles: BackupFiles? = null
@@ -166,6 +168,64 @@ class MainActivity : FlutterFragmentActivity() {
                 }
                 "acknowledgeSms" -> {
                     ProviderSms.acknowledge(this)
+                    PhoneNotices.clearNewTexts(this)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        // Planned payment reminders: Dart sends the whole list each time.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "tech.corecrest.ranga/reminders",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "sync" -> {
+                    val reminders = PlannedReminders.fromDart(call.argument<Any>("reminders"))
+                    if (reminders == null) {
+                        result.error("invalid", "Send a list of reminders.", null)
+                    } else {
+                        try {
+                            PlannedReminders.sync(this, reminders)
+                            result.success(null)
+                        } catch (_: Exception) {
+                            result.error("not_saved", "Could not set reminders.", null)
+                        }
+                    }
+                }
+                "requestAccess" -> requestNotificationAccess(result)
+                "noticesEnabled" -> result.success(PhoneNotices.isEnabled(this))
+                "setNoticesEnabled" -> {
+                    val enabled = call.argument<Boolean>("enabled")
+                    if (enabled == null) {
+                        result.error("invalid", "Say whether to notify.", null)
+                    } else {
+                        try {
+                            PhoneNotices.setEnabled(this, enabled)
+                            result.success(null)
+                        } catch (_: Exception) {
+                            result.error("not_saved", "Could not save the setting.", null)
+                        }
+                    }
+                }
+                "accountFound" -> {
+                    val key = call.argument<String>("key")
+                    val name = call.argument<String>("name")
+                    if (key != null && name != null) PhoneNotices.accountFound(this, key, name)
+                    result.success(null)
+                }
+                "openSettings" -> {
+                    startActivity(
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        } else {
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", packageName, null),
+                            )
+                        },
+                    )
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -196,6 +256,18 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        PhoneNotices.appVisible = true
+        // Ranga reads the waiting texts now.
+        PhoneNotices.clearNewTexts(this)
+    }
+
+    override fun onPause() {
+        PhoneNotices.appVisible = false
+        super.onPause()
+    }
+
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         csvExports?.close()
         csvExports = null
@@ -204,6 +276,7 @@ class MainActivity : FlutterFragmentActivity() {
         ProviderMessageListener.onMessage = null
         ProviderMessageListener.onNotice = null
         waitingForSms = null
+        waitingForNotifications = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -221,12 +294,41 @@ class MainActivity : FlutterFragmentActivity() {
         requestPermissions(needed, SMS_PERMISSION_REQUEST)
     }
 
+    /** Asks to show notifications on Android 13 and later. Answers granted,
+     * denied, or blocked when Android won't ask again. */
+    private fun requestNotificationAccess(result: MethodChannel.Result) {
+        if (PlannedReminders.canNotify(this)) {
+            result.success("granted")
+            return
+        }
+        waitingForNotifications?.success("denied")
+        waitingForNotifications = result
+        requestPermissions(
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            NOTIFICATION_PERMISSION_REQUEST,
+        )
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
+            val result = waitingForNotifications ?: return
+            waitingForNotifications = null
+            result.success(
+                when {
+                    PlannedReminders.canNotify(this) -> "granted"
+                    shouldShowRequestPermissionRationale(
+                        Manifest.permission.POST_NOTIFICATIONS,
+                    ) -> "denied"
+                    else -> "blocked"
+                },
+            )
+            return
+        }
         if (requestCode == SMS_PERMISSION_REQUEST) {
             val result = waitingForSms ?: return
             waitingForSms = null
@@ -260,5 +362,6 @@ class MainActivity : FlutterFragmentActivity() {
     private companion object {
         const val CALL_PERMISSION_REQUEST = 4101
         const val SMS_PERMISSION_REQUEST = 4102
+        const val NOTIFICATION_PERMISSION_REQUEST = 4103
     }
 }

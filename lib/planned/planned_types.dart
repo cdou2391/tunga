@@ -91,6 +91,8 @@ class PlannedPayment {
     this.sourceAccountId,
     this.note,
     this.loanId,
+    this.remindBefore,
+    this.remindShowsAmount = false,
   });
 
   final String id;
@@ -109,6 +111,12 @@ class PlannedPayment {
 
   /// The loan whose installments these are.
   final String? loanId;
+
+  /// When the phone reminds about each due date, or null for never.
+  final RemindBefore? remindBefore;
+
+  /// Whether the reminder shows the amount. Off, it only says what's due.
+  final bool remindShowsAmount;
 
   PlanSchedule get schedule => schedules.last;
 }
@@ -211,4 +219,18 @@ class PlanSuggestion {
 
   /// What the transaction paid, without its fee.
   final int amountMinor;
+}
+
+/// How long before a due date the phone reminds about it.
+enum RemindBefore {
+  onTheDay(0),
+  oneDay(1),
+  threeDays(3);
+
+  const RemindBefore(this.days);
+
+  final int days;
+
+  static RemindBefore? fromDays(int? days) =>
+      values.where((before) => before.days == days).firstOrNull;
 }

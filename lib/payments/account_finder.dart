@@ -284,14 +284,21 @@ bool _isTracked(List<TrackedAccount> accounts, String key) {
 
 /// Keeps track of an account [movement] is about that Ranga doesn't track,
 /// so the person is told about it as its texts come.
-void noteNewAccount(Ledger ledger, MoneyMovement? movement, {DateTime? at}) {
-  if (movement == null) return;
+///
+/// Returns the account when this is the first text about it, so the person can
+/// be told.
+FoundAccount? noteNewAccount(
+  Ledger ledger,
+  MoneyMovement? movement, {
+  DateTime? at,
+}) {
+  if (movement == null) return null;
   final key = _keyOf(movement);
-  if (key == null || ledger.skippedFoundAccounts().contains(key)) return;
+  if (key == null || ledger.skippedFoundAccounts().contains(key)) return null;
   final accounts = ledger.accounts(includeArchived: true);
   if (_isTracked(accounts, key) ||
       (key != 'momo' && MessageCapture(ledger).accountFor(movement) != null)) {
-    return;
+    return null;
   }
   final before = ledger.accountAlert(key);
   final change = movement.isOutgoing
@@ -318,6 +325,10 @@ void noteNewAccount(Ledger ledger, MoneyMovement? movement, {DateTime? at}) {
       firstSeen: before?.firstSeen ?? at ?? movement.occurredAt,
     ),
   );
+  if (before != null) return null;
+  return newAccountAlerts(ledger)
+      .where((found) => found.key == key)
+      .firstOrNull;
 }
 
 /// The accounts texts have been about since they came that Ranga still

@@ -49,6 +49,7 @@ class PaymentOrchestrator {
     this.messageClockSlack = const Duration(minutes: 2),
     DateTime Function()? now,
     String Function()? newId,
+    this.onNewAccount,
   }) : _now = now ?? DateTime.now,
        _newId = newId ?? const Uuid().v7 {
     _ledger.onPaymentReversed = _reversedInLedger;
@@ -59,6 +60,9 @@ class PaymentOrchestrator {
   final RailRegistry _rails;
   final DateTime Function() _now;
   final String Function() _newId;
+
+  /// Told the first time a text is about an account Ranga doesn't track.
+  final void Function(FoundAccount found)? onNewAccount;
 
   /// How long after an attempt a provider's message can match it.
   final Duration messageWindow;
@@ -490,7 +494,9 @@ class PaymentOrchestrator {
       final movement = readMoneyMovement(message);
       BalanceChain(_ledger).follow(movement);
       // A text about an account Ranga doesn't track offers to add it.
-      noteNewAccount(_ledger, movement, at: _now());
+      if (noteNewAccount(_ledger, movement, at: _now()) case final found?) {
+        onNewAccount?.call(found);
+      }
       if (result == MessageResult.recorded && movement != null) {
         final id = _ledger.transactionIdForKey('message:${movement.reference}');
         if (id != null) BeneficiaryMatcher(_db, now: _now).link(id);

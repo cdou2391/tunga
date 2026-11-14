@@ -182,6 +182,21 @@ class PlannedBook {
       _planFrom(row),
   ];
 
+  /// Sets when the phone reminds about [id]'s due dates, or turns it off
+  /// with null.
+  void setReminder(
+    String id,
+    RemindBefore? before, {
+    bool showAmount = false,
+  }) => _inTransaction(() {
+    plan(id);
+    _db.execute(
+      'UPDATE planned_payments SET remind_days = ?, remind_amount = ?, '
+      'updated_at = ? WHERE id = ?',
+      [before?.days, before != null && showAmount ? 1 : 0, _timestamp(), id],
+    );
+  });
+
   // ------------------------------------------------------------ Occurrences
 
   /// The occurrences due from [from] to [to], both included, by due date. An
@@ -843,6 +858,8 @@ class PlannedBook {
       sourceAccountId: row['source_account_id'] as String?,
       note: row['note'] as String?,
       loanId: row['loan_id'] as String?,
+      remindBefore: RemindBefore.fromDays(row['remind_days'] as int?),
+      remindShowsAmount: row['remind_amount'] == 1,
       schedules: [
         for (final schedule in _db.select(
           'SELECT * FROM planned_schedules WHERE plan_id = ? ORDER BY starts_on',

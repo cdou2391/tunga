@@ -15,7 +15,7 @@ Notifications. Insights stays out of scope.
 | 3 | Planned payments: Home, Notifications and text suggestions | Done |
 | 4 | Loans: setup and posting | Done |
 | 5 | Loans: installments and MoMo loan texts | Done (entering a lender's whole schedule ahead is left) |
-| 6 | Phone reminders | Not started |
+| 6 | Phone reminders | In progress |
 | 7 | QA, docs and release | Not started |
 
 Statuses: Not started, In progress, Done, Blocked. Tick tasks as they land; note
@@ -219,14 +219,28 @@ interest).
 
 ## Phase 6 — Phone reminders
 
-- [ ] Notification plugin and Android 13's notification permission, asked when
-  the first reminder is turned on.
-- [ ] Per plan: off, on the day, 1 day before, 3 days before.
-- [ ] Rescheduled on edit, cancelled when settled, skipped or archived; no
-  duplicates.
-- [ ] No amounts on the lock screen unless the person chooses.
-- [ ] Privacy policy and data safety updated before release.
-- [ ] Full release, not a patch.
+- [x] Android alarms and notifications, built in (no plugin); Android 13's
+  notification permission is asked when the first reminder is turned on, with a
+  way to Settings if it's refused.
+- [x] Per plan, on the form ("Remind me"): off, on the day, 1 day before, 3 days
+  before, at 9:00 Rwanda time (schema v22: `remind_days`, `remind_amount`).
+- [x] The whole list is sent again when the app opens or closes and after a plan
+  is saved: edits reschedule, and a due date paid, skipped, paused or archived is
+  cancelled and taken down if showing. Keyed by plan and due date, so no
+  duplicates. Kept encrypted on the phone and set again after a restart or update.
+- [x] No amount unless the person turns on "Show the amount"; the lock screen
+  shows only "Payment due" when the phone hides sensitive content.
+- [x] The other notifications too, behind one switch in Read Messages ("Phone
+  notifications", off by default, asks permission when turned on): MoMo notices
+  (posted by Android as they arrive, once even when seen as a text and a
+  notification), and new accounts found (the first text about one). While Ranga
+  is closed, provider texts give a "N new texts to record · Open Ranga"
+  heads-up, cleared when Ranga opens. None show while Ranga is on screen. To
+  confirm stays in-app.
+- [ ] Privacy policy and data safety updated before release (notifications are
+  shown on the phone only; nothing leaves it).
+- [ ] Full release, not a patch (new permissions and receivers).
+- [ ] Checked on the Pixel.
 
 ## Phase 7 — QA, docs and release
 

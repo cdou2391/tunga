@@ -142,9 +142,14 @@ class ProviderSmsReceiver : BroadcastReceiver() {
         texts.forEach { text ->
             if (text.isNotice) {
                 ProviderMessageListener.onNotice?.invoke(text.toMap())
+                PhoneNotices.notice(context, text.body)
             } else {
                 ProviderMessageListener.onMessage?.invoke(text.body)
             }
+        }
+        // Without Ranga running, nothing can tell yet what the texts need.
+        if (ProviderMessageListener.onMessage == null && texts.any { !it.isNotice }) {
+            PhoneNotices.newTexts(context)
         }
     }
 }

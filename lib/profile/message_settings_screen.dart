@@ -1,13 +1,24 @@
 import 'package:flutter/material.dart';
 
+import '../notifications/phone_notices.dart';
 import '../payments/message_senders.dart';
 import '../payments/provider_messages.dart';
 import '../payments/sms_history.dart';
+import '../planned/phone_reminders.dart';
 import '../theme/ranga_theme.dart';
 
 class MessageSettingsScreen extends StatefulWidget {
-  const MessageSettingsScreen({super.key, required this.messages});
+  const MessageSettingsScreen({
+    super.key,
+    required this.messages,
+    this.phoneNotices = const AndroidPhoneNotices(),
+    this.phoneReminders = const AndroidPhoneReminders(),
+  });
   final ProviderMessages messages;
+  final PhoneNotices phoneNotices;
+
+  /// Asks for permission to notify.
+  final PhoneReminders phoneReminders;
 
   @override
   State<MessageSettingsScreen> createState() => _MessageSettingsScreenState();
@@ -24,11 +35,20 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
   MessageSender? _saving;
   String? _error;
 
+  /// Phone notifications for accounts found and MoMo notices.
+  bool _notify = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
+    _loadNotify();
+  }
+
+  Future<void> _loadNotify() async {
+    final notify = await widget.phoneNotices.isEnabled();
+    if (mounted) setState(() => _notify = notify);
   }
 
   @override
@@ -75,6 +95,36 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
       }
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// Turning them on asks for permission to notify, where Android asks.
+  Future<void> _setNotify(bool notify) async {
+    setState(() => _notify = notify);
+    try {
+      if (notify &&
+          await widget.phoneReminders.requestAccess() !=
+              NotificationAccess.granted) {
+        if (!mounted) return;
+        setState(() => _notify = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Notifications are off for Ranga'),
+            action: SnackBarAction(
+              label: 'Settings',
+              onPressed: widget.phoneReminders.openSettings,
+            ),
+          ),
+        );
+        return;
+      }
+      await widget.phoneNotices.setEnabled(notify);
+    } on Exception {
+      if (!mounted) return;
+      setState(() => _notify = !notify);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Couldn’t save that. Please try again.')),
+      );
     }
   }
 
@@ -178,6 +228,15 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
             const SizedBox(height: RangaSpacing.base),
             const Text(
               'Turning a sender off does not remove saved transactions or notices.',
+            ),
+            const SizedBox(height: RangaSpacing.screen),
+            Card(
+              child: SwitchListTile(
+                title: const Text('Phone notifications'),
+                subtitle: const Text('New accounts found and MoMo notices'),
+                value: _notify,
+                onChanged: _setNotify,
+              ),
             ),
             if (_sms == true)
               if (SmsHistoryScope.maybeOf(context) case final history?)

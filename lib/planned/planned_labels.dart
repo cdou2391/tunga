@@ -58,3 +58,11 @@ String occurrenceLabel(Occurrence occurrence, DateTime today) {
     OccurrenceStatus.cancelled => 'Cancelled · due $due',
   };
 }
+
+extension RemindBeforeLabels on RemindBefore {
+  String get label => switch (this) {
+    RemindBefore.onTheDay => 'On the day',
+    RemindBefore.oneDay => '1 day before',
+    RemindBefore.threeDays => '3 days before',
+  };
+}

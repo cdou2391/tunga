@@ -28,7 +28,10 @@ class ProviderMessageListener : NotificationListenerService() {
         messagesIn(notification).forEach { onMessage?.invoke(it) }
         val notices = noticesIn(notification)
         ServiceNoticeQueue.add(this, notices)
-        notices.forEach { onNotice?.invoke(it) }
+        notices.forEach {
+            onNotice?.invoke(it)
+            PhoneNotices.notice(this, it["body"] as String)
+        }
     }
 
     private fun noticesIn(notification: StatusBarNotification): List<Map<String, Any>> {

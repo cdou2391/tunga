@@ -6,6 +6,7 @@ import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/send_money_screen.dart';
+import '../planned/phone_reminders.dart';
 import '../profile/profile_screen.dart';
 import '../profile/user_profile.dart';
 import '../security/app_lock.dart';
@@ -31,6 +32,7 @@ class AppShell extends StatefulWidget {
     this.profileStore = const SecureProfileStore(),
     this.reportingCurrency,
     this.ratesUpdated,
+    this.phoneReminders = const AndroidPhoneReminders(),
   });
 
   final Ledger ledger;
@@ -48,11 +50,14 @@ class AppShell extends StatefulWidget {
   /// Goes up when new exchange rates arrive.
   final ValueListenable<int>? ratesUpdated;
 
+  /// Kept in line with the plans whenever the app opens or closes.
+  final PhoneReminders phoneReminders;
+
   @override
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   static const int _homeIndex = 0;
   static const int _payIndex = 2;
   static const int _activitiesIndex = 3;
@@ -76,6 +81,25 @@ class _AppShellState extends State<AppShell> {
     widget.payments.settledByMessage.addListener(_refreshTabs);
     _reporting.addListener(_refreshTabs);
     widget.ratesUpdated?.addListener(_refreshTabs);
+    WidgetsBinding.instance.addObserver(this);
+    _syncReminders();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Plans may have changed while it was open, and texts while it was away.
+    if (state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.paused) {
+      _syncReminders();
+    }
+  }
+
+  void _syncReminders() {
+    try {
+      syncPhoneReminders(widget.ledger.plans, widget.phoneReminders);
+    } on Exception {
+      // Reminders never stop the app; they're set again next time.
+    }
   }
 
   late final ReportingCurrency _reporting =
@@ -86,6 +110,7 @@ class _AppShellState extends State<AppShell> {
     widget.payments.settledByMessage.removeListener(_refreshTabs);
     _reporting.removeListener(_refreshTabs);
     widget.ratesUpdated?.removeListener(_refreshTabs);
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 

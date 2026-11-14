@@ -12,6 +12,7 @@ import '../theme/ranga_theme.dart';
 import '../widgets/form_helpers.dart';
 import '../widgets/ranga_dropdown_field.dart';
 import 'due_dates.dart';
+import 'phone_reminders.dart';
 import 'planned_labels.dart';
 import 'planned_types.dart';
 
@@ -23,9 +24,11 @@ class PlanFormScreen extends StatefulWidget {
     required this.ledger,
     this.plan,
     this.now = DateTime.now,
+    this.phoneReminders = const AndroidPhoneReminders(),
   });
 
   final Ledger ledger;
+  final PhoneReminders phoneReminders;
 
   /// The plan to change, or null for a new one.
   final PlannedPayment? plan;
@@ -37,6 +40,8 @@ class PlanFormScreen extends StatefulWidget {
 
 /// Choosing it means "no account yet".
 const String _anyAccount = '';
+
+const String _off = '';
 
 class _PlanFormScreenState extends State<PlanFormScreen> {
   final _formKey = GlobalKey<FormState>();
@@ -59,6 +64,11 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
   Beneficiary? _beneficiary;
   String _accountId = _anyAccount;
   bool _saving = false;
+
+  /// Off is the empty key.
+  String _remind = _off;
+  bool _remindAmount = false;
+  final _remindMenu = MenuController();
 
   /// Where the schedule started, to tell whether it changed.
   PlanSchedule? _was;
@@ -97,6 +107,8 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
         schedule.startsOn;
     _wasDueOn = _dueOn;
     _categoryId = plan.categoryId;
+    _remind = plan.remindBefore?.name ?? _off;
+    _remindAmount = plan.remindShowsAmount;
     _note.text = plan.note ?? '';
     if (plan.sourceAccountId case final account?
         when _accounts.any((a) => a.id == account)) {
@@ -130,6 +142,26 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
     if (chosen != null && mounted) setState(() => _beneficiary = chosen);
   }
 
+  /// Turning reminders on asks for permission to notify, where Android asks.
+  Future<void> _chooseReminder(String? value) async {
+    final chosen = value ?? _off;
+    final wasOff = _remind == _off;
+    setState(() => _remind = chosen);
+    if (chosen == _off || !wasOff) return;
+    final access = await widget.phoneReminders.requestAccess();
+    if (access == NotificationAccess.granted || !mounted) return;
+    setState(() => _remind = _off);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Notifications are off for Ranga'),
+        action: SnackBarAction(
+          label: 'Settings',
+          onPressed: widget.phoneReminders.openSettings,
+        ),
+      ),
+    );
+  }
+
   void _save() {
     if (_saving || !_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
@@ -142,8 +174,9 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
     final endsOn = _repeat == Repeat.once ? null : _endsOn;
     try {
       final plan = widget.plan;
+      final String id;
       if (plan == null) {
-        plans.add(
+        id = plans.add(
           title: _title.text,
           amountMinor: amount,
           currency: _currency,
@@ -156,6 +189,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
           note: _note.text,
         );
       } else {
+        id = plan.id;
         plans.update(
           id: plan.id,
           title: _title.text,
@@ -178,6 +212,11 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
           );
         }
       }
+      final remind = RemindBefore.values
+          .where((before) => before.name == _remind)
+          .firstOrNull;
+      plans.setReminder(id, remind, showAmount: _remindAmount);
+      syncPhoneReminders(plans, widget.phoneReminders);
       Navigator.of(context).pop(true);
     } on PlannedException catch (error) {
       setState(() => _saving = false);
@@ -192,7 +231,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
     final categories = widget.ledger.categories(LedgerAccountKind.expense);
     final later = _today.add(const Duration(days: 365 * 10));
     return MenuBackGuard(
-      menus: [_categoryMenu, _accountMenu, _currencyMenu],
+      menus: [_categoryMenu, _accountMenu, _currencyMenu, _remindMenu],
       child: Scaffold(
         appBar: AppBar(
           title: Text(
@@ -354,6 +393,26 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
                         _currency = account.currency;
                       }
                     }),
+                  ),
+                gap,
+                RangaDropdownField<String>(
+                  label: 'Remind me',
+                  menuController: _remindMenu,
+                  value: _remind,
+                  entries: {
+                    _off: 'Off',
+                    for (final before in RemindBefore.values)
+                      before.name: before.label,
+                  },
+                  onSelected: _chooseReminder,
+                ),
+                if (_remind != _off)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Show the amount'),
+                    subtitle: const Text('Also on the lock screen'),
+                    value: _remindAmount,
+                    onChanged: (show) => setState(() => _remindAmount = show),
                   ),
                 gap,
                 TextFormField(

@@ -579,6 +579,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
             if (beneficiary != null) _Fact('Pay to', beneficiary.displayName),
             if (account != null) _Fact('Pay from', account.name),
             if (plan.note case final note?) _Fact('Note', note),
+            if (plan.remindBefore case final before?)
+              _Fact('Remind me', before.label),
             if (_coming.isNotEmpty) ...[
               const SizedBox(height: RangaSpacing.screen),
               Semantics(
