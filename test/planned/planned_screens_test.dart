@@ -108,6 +108,58 @@ void main() {
     expect(plan.schedule.startsOn, day(2026, 11, 13));
   });
 
+  testWidgets('a plan can be in any currency Ranga supports', (tester) async {
+    await pump(tester);
+
+    await tap(tester, find.text('Add a planned payment'));
+    await tester.enterText(field('Name'), 'Netflix');
+    await tap(tester, find.text('RWF · Rwandan franc'));
+    await tap(tester, find.text('USD · US dollar').last);
+    await tester.enterText(field('Amount'), '11');
+    await tap(tester, find.text('Add planned payment'));
+
+    final plan = ledger.plans.plans().single;
+    expect(plan.currency, 'USD');
+    expect(plan.schedule.amountMinor, 1100);
+    expect(find.text('USD 11.00'), findsOneWidget);
+  });
+
+  testWidgets(
+    'recording a dollar plan from a franc account starts in dollars',
+    (tester) async {
+      final id = ledger.plans.add(
+        title: 'Netflix',
+        amountMinor: 1100,
+        currency: 'USD',
+        firstDueOn: day(2026, 11, 20),
+        sourceAccountId: wallet,
+      );
+      await pump(
+        tester,
+        screen: PlanDetailScreen(
+          ledger: ledger,
+          planId: id,
+          payments: payments,
+          now: () => now,
+        ),
+      );
+
+      await tap(tester, find.text('Due 20 Nov'));
+      // MoMo pays in francs, so this can't be paid from here.
+      expect(find.text('Pay now'), findsNothing);
+      await tap(tester, find.text('Record payment'));
+      expect(find.text('11.00'), findsOneWidget);
+      await tester.enterText(field('Charged to the account'), '15950');
+      await tester.enterText(field('Paid to'), 'Netflix');
+      await tap(tester, find.text('Save transaction'));
+
+      expect(
+        ledger.plans.occurrence(id, day(2026, 11, 20)).status,
+        OccurrenceStatus.paid,
+      );
+    },
+  );
+
   testWidgets('overdue ones have their own filter', (tester) async {
     rent();
     await pump(tester);

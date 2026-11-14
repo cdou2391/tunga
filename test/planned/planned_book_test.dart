@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/data/database/schema_v18.dart';
+import 'package:ranga/ledger/currency.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/planned/due_dates.dart';
@@ -288,6 +289,38 @@ void main() {
         ),
       );
     });
+  });
+
+  test('a plan in dollars is settled by a payment made in dollars', () {
+    final id = plans.add(
+      title: 'Netflix',
+      amountMinor: 1100,
+      currency: 'USD',
+      firstDueOn: day(2026, 11, 20),
+    );
+    // Charged to the franc wallet.
+    final paid = ledger.recordManualPayment(
+      accountId: wallet,
+      amountMinor: 15950,
+      originalAmount: const Money(1100, 'USD'),
+      idempotencyKey: 'netflix',
+      occurredAt: DateTime.utc(2026, 11, 20, 9),
+    );
+
+    expect(
+      plans.linkCandidates(id, day(2026, 11, 20)).single.availableMinor,
+      1100,
+    );
+    plans.settle(
+      planId: id,
+      dueOn: day(2026, 11, 20),
+      transactionId: paid,
+      amountMinor: 1100,
+    );
+    expect(
+      plans.occurrence(id, day(2026, 11, 20)).status,
+      OccurrenceStatus.paid,
+    );
   });
 
   group('the person\'s choices', () {

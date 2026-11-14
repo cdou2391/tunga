@@ -785,9 +785,7 @@ class OccurrenceSheet extends StatelessWidget {
     final settlements = plans.settlementsOf(plan.id, occurrence.dueOn);
     final open = occurrence.status.isOpen;
     final canPay =
-        open &&
-        payments != null &&
-        ledger.accounts().any((account) => account.fundingProvider != null);
+        open && payments != null && canPayFrom(ledger, occurrence.currency);
     void run(void Function() action) {
       action();
       Navigator.of(context).pop();
@@ -1092,16 +1090,21 @@ Widget recordScreenFor(
   now: now,
   start: RecordStart(
     amountMinor: occurrence.remainingMinor,
+    currency: occurrence.currency,
     categoryId: plan.categoryId,
     beneficiary: beneficiary,
     description: plan.title,
   ),
-  onRecorded: (transactionId, amountMinor) => ledger.plans.settleWith(
-    planId: plan.id,
-    dueOn: occurrence.dueOn,
-    transactionId: transactionId,
-    amountMinor: amountMinor,
-  ),
+  onRecorded: (transactionId, amountMinor, currency) {
+    // Recorded in another currency, it can still be linked by hand.
+    if (currency != occurrence.currency) return;
+    ledger.plans.settleWith(
+      planId: plan.id,
+      dueOn: occurrence.dueOn,
+      transactionId: transactionId,
+      amountMinor: amountMinor,
+    );
+  },
 );
 
 /// The plan's beneficiary, if it still has one saved.
@@ -1115,6 +1118,7 @@ Beneficiary? beneficiaryOf(Ledger ledger, PlannedPayment plan) {
   }
 }
 
-/// Whether there's an account Ranga can start payments from.
-bool canPayFrom(Ledger ledger) =>
-    ledger.accounts().any((account) => account.fundingProvider != null);
+/// Whether there's an account Ranga can start payments from, in [currency].
+bool canPayFrom(Ledger ledger, String currency) => ledger.accounts().any(
+  (account) => account.fundingProvider != null && account.currency == currency,
+);

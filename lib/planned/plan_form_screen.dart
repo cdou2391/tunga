@@ -66,13 +66,11 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
 
   bool get _isEditing => widget.plan != null;
 
-  String get _currency =>
-      widget.plan?.currency ??
-      _accounts
-          .where((account) => account.id == _accountId)
-          .firstOrNull
-          ?.currency ??
-      'RWF';
+  /// What the plan is in. A new one starts in RWF, or the chosen account's
+  /// currency until one is picked.
+  late String _currency = widget.plan?.currency ?? 'RWF';
+  bool _currencyPicked = false;
+  final _currencyMenu = MenuController();
 
   @override
   void initState() {
@@ -194,7 +192,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
     final categories = widget.ledger.categories(LedgerAccountKind.expense);
     final later = _today.add(const Duration(days: 365 * 10));
     return MenuBackGuard(
-      menus: [_categoryMenu, _accountMenu],
+      menus: [_categoryMenu, _accountMenu, _currencyMenu],
       child: Scaffold(
         appBar: AppBar(
           title: Text(
@@ -221,6 +219,25 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
                   controller: _amount,
                   currency: _currency,
                 ),
+                if (!_isEditing) ...[
+                  gap,
+                  RangaDropdownField<String>(
+                    label: 'Currency',
+                    menuController: _currencyMenu,
+                    value: _currency,
+                    entries: {
+                      for (final currency in supportedCurrencies)
+                        currency.code: '${currency.code} · ${currency.name}',
+                    },
+                    onSelected: (value) {
+                      if (value == null) return;
+                      setState(() {
+                        _currency = value;
+                        _currencyPicked = true;
+                      });
+                    },
+                  ),
+                ],
                 gap,
                 SegmentedButton<Repeat>(
                   showSelectedIcon: false,
@@ -328,8 +345,15 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
                       for (final account in _accounts)
                         account.id: account.type.icon,
                     },
-                    onSelected: (value) =>
-                        setState(() => _accountId = value ?? _anyAccount),
+                    onSelected: (value) => setState(() {
+                      _accountId = value ?? _anyAccount;
+                      final account = _accounts
+                          .where((a) => a.id == _accountId)
+                          .firstOrNull;
+                      if (!_isEditing && !_currencyPicked && account != null) {
+                        _currency = account.currency;
+                      }
+                    }),
                   ),
                 gap,
                 TextFormField(

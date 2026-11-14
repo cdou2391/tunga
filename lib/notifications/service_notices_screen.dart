@@ -309,7 +309,9 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                             widget.now,
                           ),
                         ),
-                        onPay: widget.payments != null && canPayFrom(ledger)
+                        onPay:
+                            widget.payments != null &&
+                                canPayFrom(ledger, plan.currency)
                             ? () => _openScreen(
                                 payScreenFor(
                                   ledger,

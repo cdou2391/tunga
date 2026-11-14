@@ -369,9 +369,10 @@ class PlannedBook {
     final rows = _db.select(
       '''
       SELECT t.id, t.occurred_at, t.beneficiary_id,
-             (SELECT COALESCE(SUM(e.amount_minor), 0) FROM ledger_entries e
+             COALESCE(NULLIF((SELECT SUM(e.amount_minor) FROM ledger_entries e
               WHERE e.transaction_id = t.id AND e.currency = ?
-                AND e.amount_minor > 0) AS moved,
+                AND e.amount_minor > 0), 0), (SELECT c.original_amount_minor FROM transaction_conversions c
+                WHERE c.transaction_id = t.id AND c.original_currency = ?), 0) AS moved,
              (SELECT COALESCE(SUM(s.amount_minor), 0) FROM planned_settlements s
               WHERE s.transaction_id = t.id) AS counted,
              (SELECT COUNT(*) FROM planned_settlements s
@@ -385,6 +386,7 @@ class PlannedBook {
         AND t.occurred_at BETWEEN ? AND ?
       ''',
       [
+        plan.currency,
         plan.currency,
         planId,
         dayKey(day),
@@ -448,9 +450,11 @@ class PlannedBook {
       final rows = _db.select(
         '''
         SELECT t.id, t.occurred_at, t.beneficiary_id,
-               (SELECT COALESCE(SUM(e.amount_minor), 0) FROM ledger_entries e
+               COALESCE(NULLIF((SELECT SUM(e.amount_minor) FROM ledger_entries e
                 WHERE e.transaction_id = t.id AND e.currency = ?
-                  AND e.amount_minor > 0 AND e.line = 'PRINCIPAL') AS amount
+                  AND e.amount_minor > 0 AND e.line = 'PRINCIPAL'), 0),
+                (SELECT c.original_amount_minor FROM transaction_conversions c
+                WHERE c.transaction_id = t.id AND c.original_currency = ?), 0) AS amount
         FROM transactions t
         WHERE t.origin = 'IMPORTED'
           AND t.type IN ('PAYMENT', 'EXPENSE')
@@ -462,6 +466,7 @@ class PlannedBook {
           AND t.occurred_at BETWEEN ? AND ?
         ''',
         [
+          plan.currency,
           plan.currency,
           occurrence.dueOn.subtract(const Duration(days: 10)).toIso8601String(),
           occurrence.dueOn.add(const Duration(days: 11)).toIso8601String(),
@@ -640,7 +645,9 @@ class PlannedBook {
           as int? ??
       0;
 
-  /// How much [transactionId] moved in [currency]. Throws if it can't settle
+  /// How much [transactionId] moved in [currency]: in its entries, or as the
+  /// amount it was paid in, when it was paid in [currency] from an account in
+  /// another. Throws if it can't settle
   /// anything: it doesn't exist, it's a correction, or it's been reversed.
   int _transactionTotal(String transactionId, String currency) {
     final rows = _db.select(
@@ -648,12 +655,13 @@ class PlannedBook {
       SELECT t.type, t.reverses_transaction_id,
              EXISTS (SELECT 1 FROM transactions r
                      WHERE r.reverses_transaction_id = t.id) AS reversed,
-             (SELECT COALESCE(SUM(e.amount_minor), 0) FROM ledger_entries e
+             COALESCE(NULLIF((SELECT SUM(e.amount_minor) FROM ledger_entries e
               WHERE e.transaction_id = t.id AND e.currency = ?
-                AND e.amount_minor > 0) AS moved
+                AND e.amount_minor > 0), 0), (SELECT c.original_amount_minor FROM transaction_conversions c
+                WHERE c.transaction_id = t.id AND c.original_currency = ?), 0) AS moved
       FROM transactions t WHERE t.id = ?
       ''',
-      [currency, transactionId],
+      [currency, currency, transactionId],
     );
     final row = rows.firstOrNull;
     if (row == null ||

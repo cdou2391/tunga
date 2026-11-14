@@ -43,7 +43,10 @@ class AddTransactionScreen extends StatefulWidget {
   final RecordStart? start;
 
   /// Told what was recorded, before the screen closes.
-  final void Function(String transactionId, int amountMinor)? onRecorded;
+  ///
+  /// The amount is what was paid, in the currency it was paid in.
+  final void Function(String transactionId, int amountMinor, String currency)?
+  onRecorded;
 
   /// The account to start on.
   final String? accountId;
@@ -59,12 +62,17 @@ class AddTransactionScreen extends StatefulWidget {
 class RecordStart {
   const RecordStart({
     this.amountMinor,
+    this.currency,
     this.categoryId,
     this.beneficiary,
     this.description,
   });
 
   final int? amountMinor;
+
+  /// The currency [amountMinor] is in. One other than the account's starts
+  /// as paid in another currency.
+  final String? currency;
   final String? categoryId;
   final Beneficiary? beneficiary;
   final String? description;
@@ -108,8 +116,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     super.initState();
     final start = widget.start;
     if (start == null) return;
+    final currency = start.currency ?? _account.currency;
     if (start.amountMinor case final amount?) {
-      _amount.text = formatAmount(amount, _account.currency);
+      if (currency == _account.currency) {
+        _amount.text = formatAmount(amount, currency);
+      } else {
+        _isForeign = true;
+        _originalCurrency = currency;
+        _original.text = formatAmount(amount, currency);
+      }
     }
     _categoryId = start.categoryId;
     if (start.beneficiary case final beneficiary?) {
@@ -201,7 +216,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             description: description.isEmpty ? null : description,
           );
       }
-      widget.onRecorded?.call(recorded, amount);
+      final original = _kind == _Kind.payment ? _foreignAmount : null;
+      widget.onRecorded?.call(
+        recorded,
+        original?.minor ?? amount,
+        original?.currency ?? currency,
+      );
       Navigator.of(context).pop(true);
     } on LedgerException catch (error) {
       setState(() => _saving = false);
