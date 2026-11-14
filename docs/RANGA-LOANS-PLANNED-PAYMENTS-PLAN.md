@@ -253,8 +253,16 @@ interest).
 
 ## Open items
 
-- MoMo loan payout texts ("you received a loan…"): not read yet. Needs samples
-  from the phone, then they can post the disbursement.
+- [x] MoMo loan payouts ("You have received … from Shuga Loan …"): money
+  received by text from a name with "loan" in it is offered in To confirm as
+  "Loan from …?". Add loan opens the loan form filled in (lender, repaid through
+  MoMo) and makes that payout a new loan: the text stays one row, moved to the
+  built-in Loan received category, and a hidden linked posting puts it on the
+  loan (schema v23: `loan_payouts`, `loan_payouts_dismissed`). Interest counts
+  from the day it arrived. Each payout is its own loan. Not a loan leaves it as
+  money received. Reversing it takes the loan back off.
+- With several MoMo loans active, a repayment text that names no lender can't
+  tell which it repays, so it stays spending until linked by hand.
 - Amortization schedules and variable rates: later, once a method and rounding
   rules are chosen.
 - Cross-currency loans and plans: follow the existing transfer and estimate

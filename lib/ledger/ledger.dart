@@ -2330,13 +2330,16 @@ class Ledger {
         );
       }
     }
-    // Reversing a loan repayment in full puts its principal back on the loan.
+    // Reversing a loan repayment in full puts its principal back on the loan,
+    // and reversing a loan payout takes it off.
     if (clearsTheRest) {
       final principal =
           _db.select(
                 'SELECT principal_transaction_id FROM loan_repayments '
+                'WHERE transaction_id = ? '
+                'UNION ALL SELECT principal_transaction_id FROM loan_payouts '
                 'WHERE transaction_id = ?',
-                [transactionId],
+                [transactionId, transactionId],
               ).firstOrNull?['principal_transaction_id']
               as String?;
       if (principal != null && _reversedSoFar(principal) == 0) {

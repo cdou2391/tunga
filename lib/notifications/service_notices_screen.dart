@@ -67,6 +67,9 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
 
   /// Transactions from texts that look like they paid a planned payment.
   List<PlanSuggestion> _suggestions = const [];
+
+  /// Money from a lender, such as a MoMo loan payout, that may be a loan.
+  List<LoanPayout> _payouts = const [];
   Map<String, PlannedPayment> _plans = const {};
 
   @override
@@ -87,6 +90,7 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
       };
       _due = plans.openUpTo(rwandaToday(widget.now()));
       _suggestions = plans.suggestions();
+      _payouts = ledger.loanPayouts();
     }
     if (_due.isEmpty && _show == _Show.due) _show = _Show.all;
   }
@@ -159,6 +163,24 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
             .showSnackBar(SnackBar(content: Text(error.message)));
       }
     }
+    _reload();
+  }
+
+  Future<void> _addPayoutLoan(LoanPayout payout) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => LoanFormScreen(
+          ledger: widget.ledger!,
+          payout: payout,
+          now: widget.now,
+        ),
+      ),
+    );
+    _reload();
+  }
+
+  void _notALoan(LoanPayout payout) {
+    widget.ledger!.dismissLoanPayout(payout.transactionId);
     _reload();
   }
 
@@ -247,7 +269,8 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                 _toConfirm.isEmpty &&
                 _newAccounts.isEmpty &&
                 _due.isEmpty &&
-                _suggestions.isEmpty) {
+                _suggestions.isEmpty &&
+                _payouts.isEmpty) {
               return const _NoNotifications();
             }
             final hasConfirming = widget.ledger != null;
@@ -256,7 +279,8 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                 (_show == _Show.all || _show == _Show.accounts);
             final showsDue =
                 _due.isNotEmpty && (_show == _Show.all || _show == _Show.due);
-            final confirmCount = _toConfirm.length + _suggestions.length;
+            final confirmCount =
+                _toConfirm.length + _suggestions.length + _payouts.length;
             final ledger = widget.ledger;
             final showsConfirming =
                 hasConfirming &&
@@ -384,6 +408,20 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                           onDismiss: () => _dismissSuggestion(suggestion),
                         ),
                       ],
+                    for (final payout in _payouts) ...[
+                      Divider(color: RangaColors.border),
+                      _SuggestionRow(
+                        item: ledger!.activityItem(payout.transactionId),
+                        question: 'Loan from ${payout.lender}?',
+                        confirmLabel: 'Add loan',
+                        dismissLabel: 'Not a loan',
+                        now: now,
+                        onOpen: () =>
+                            _open(ledger.activityItem(payout.transactionId)),
+                        onConfirm: () => _addPayoutLoan(payout),
+                        onDismiss: () => _notALoan(payout),
+                      ),
+                    ],
                   ],
                   const SizedBox(height: RangaSpacing.screen + 8),
                 ],
@@ -885,8 +923,12 @@ class _SuggestionRow extends StatelessWidget {
     required this.onOpen,
     required this.onConfirm,
     required this.onDismiss,
+    this.confirmLabel = 'Confirm',
+    this.dismissLabel = 'Not this',
   });
 
+  final String confirmLabel;
+  final String dismissLabel;
   final ActivityItem item;
   final String question;
   final DateTime now;
@@ -912,7 +954,7 @@ class _SuggestionRow extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            TextButton(onPressed: onDismiss, child: const Text('Not this')),
+            TextButton(onPressed: onDismiss, child: Text(dismissLabel)),
             const SizedBox(width: RangaSpacing.base),
             OutlinedButton(
               onPressed: onConfirm,
@@ -920,7 +962,7 @@ class _SuggestionRow extends StatelessWidget {
                 minimumSize: const Size(0, RangaSpacing.tapTarget),
                 shape: const StadiumBorder(),
               ),
-              child: const Text('Confirm'),
+              child: Text(confirmLabel),
             ),
           ],
         ),

@@ -228,11 +228,15 @@ class LoanFormScreen extends StatefulWidget {
     super.key,
     required this.ledger,
     this.loan,
+    this.payout,
     this.now = DateTime.now,
   });
 
   final Ledger ledger;
   final Loan? loan;
+
+  /// Money already received by text that becomes this new loan.
+  final LoanPayout? payout;
   final DateTime Function() now;
 
   @override
@@ -268,6 +272,12 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.payout case final payout?) {
+      _name.text = payout.lender;
+      _lender.text = payout.lender;
+      _currency = payout.currency;
+      _throughMoMo = true;
+    }
     final loan = widget.loan;
     if (loan == null) return;
     _name.text = loan.name;
@@ -313,7 +323,20 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
     setState(() => _saving = true);
     try {
       final loan = widget.loan;
-      if (loan == null) {
+      if (widget.payout case final payout?) {
+        widget.ledger.addLoan(
+          name: _name.text,
+          lender: _lender.text,
+          currency: payout.currency,
+          outstandingMinor: payout.amountMinor,
+          rate: _rate.text,
+          maturityOn: _maturity,
+          installmentMinor: _optional(_installment),
+          repaidFromProvider: _throughMoMo ? 'MTN MoMo' : null,
+          note: _note.text,
+          payoutTransactionId: payout.transactionId,
+        );
+      } else if (loan == null) {
         widget.ledger.addLoan(
           name: _name.text,
           lender: _lender.text,
@@ -393,7 +416,15 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                   decoration: const InputDecoration(labelText: 'Lender'),
                   validator: required,
                 ),
-                if (!_isEditing) ...[
+                if (widget.payout case final payout?) ...[
+                  gap,
+                  Text(
+                    'Received ${formatMoney(payout.amountMinor, payout.currency)} '
+                    'into ${widget.ledger.account(payout.accountId).name} on '
+                    '${dayLabel(dayOf(payout.occurredAt.toUtc().add(const Duration(hours: 2))), today: today)}',
+                    style: RangaText.bodySmall,
+                  ),
+                ] else if (!_isEditing) ...[
                   gap,
                   RangaDropdownField<String>(
                     label: 'Currency',
@@ -461,7 +492,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                     ),
                   ],
                 ],
-                if (_isEditing || !_receivedNow) ...[
+                if (widget.payout == null && (_isEditing || !_receivedNow)) ...[
                   gap,
                   AmountField(
                     label: 'Borrowed (optional)',
@@ -488,7 +519,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                   currency: _currency,
                   required: false,
                 ),
-                if (_isEditing || !_receivedNow) ...[
+                if (widget.payout == null && (_isEditing || !_receivedNow)) ...[
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Last repaid on a date'),

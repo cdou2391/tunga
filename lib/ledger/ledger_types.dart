@@ -553,3 +553,25 @@ class LoanRepayment {
   int? get interestMinor =>
       principalMinor == null ? null : paidMinor - principalMinor!;
 }
+
+/// Money received by text from a lender, such as a MoMo loan payout, that
+/// isn't a loan in Ranga yet.
+class LoanPayout {
+  const LoanPayout({
+    required this.transactionId,
+    required this.lender,
+    required this.accountId,
+    required this.amountMinor,
+    required this.currency,
+    required this.occurredAt,
+  });
+
+  final String transactionId;
+  final String lender;
+
+  /// The account it came into.
+  final String accountId;
+  final int amountMinor;
+  final String currency;
+  final DateTime occurredAt;
+}

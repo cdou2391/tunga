@@ -5,6 +5,12 @@ const String _loanPrincipal = 'system:loan_principal';
 /// The built-in category a loan repayment is recorded under.
 const String loanRepaymentCategoryId = 'category:loan_repayment';
 
+/// The built-in category a loan received by text is moved to.
+const String loanReceivedCategoryId = 'category:loan_received';
+
+/// A name like "Shuga Loan": money from it is likely a loan payout.
+final RegExp _lenderName = RegExp(r'\bloans?\b', caseSensitive: false);
+
 /// Loans: what's left to repay, from each loan's own ledger account.
 ///
 /// A repayment is an ordinary payment, categorised Loan repayment, so all of
@@ -34,9 +40,22 @@ extension LedgerLoans on Ledger {
     String? note,
     DateTime? occurredAt,
     DateTime? interestFrom,
+    String? payoutTransactionId,
   }) {
     final cleanName = _requireName(name);
     final cleanLender = _requireName(lender);
+    if (payoutTransactionId != null) {
+      return _addLoanFromPayout(
+        payoutTransactionId,
+        name: cleanName,
+        lender: cleanLender,
+        rate: rate,
+        maturityOn: maturityOn,
+        installmentMinor: installmentMinor,
+        repaidFromProvider: repaidFromProvider,
+        note: note,
+      );
+    }
     if (outstandingMinor <= 0 || feeMinor < 0) {
       throw const LedgerException(
         LedgerErrorCode.invalidAmount,
@@ -231,6 +250,141 @@ extension LedgerLoans on Ledger {
 
   /// The active loan a provider's repayment text is about: the only one
   /// repaid through [provider], or the one whose lender the text names.
+  /// Money received by text in the last [days] from a name like a lender's,
+  /// such as "Shuga Loan", that's still recorded as income and the person
+  /// hasn't said isn't a loan. Newest first.
+  List<LoanPayout> loanPayouts({int days = 60}) {
+    final from = _now().subtract(Duration(days: days));
+    final linked = {
+      for (final row in _db.select(
+        'SELECT transaction_id FROM loan_payouts '
+        'UNION SELECT transaction_id FROM loan_payouts_dismissed',
+      ))
+        row['transaction_id'] as String,
+    };
+    final tracked = {for (final account in accounts()) account.id};
+    return [
+      for (final item in activities(
+        types: {TransactionType.income},
+        from: from,
+      ))
+        if (item.messageSender != null &&
+            item.reversedMinor == 0 &&
+            item.categoryId != loanReceivedCategoryId &&
+            !linked.contains(item.id) &&
+            _lenderName.hasMatch(item.counterpartyName ?? ''))
+          if (item.lines
+                  .where(
+                    (line) =>
+                        tracked.contains(line.accountId) &&
+                        line.amountMinor > 0,
+                  )
+                  .firstOrNull
+              case final into?)
+            LoanPayout(
+              transactionId: item.id,
+              lender: item.counterpartyName!.trim(),
+              accountId: into.accountId,
+              amountMinor: into.amountMinor,
+              currency: into.currency,
+              occurredAt: item.occurredAt,
+            ),
+    ];
+  }
+
+  /// The person says [transactionId] isn't a loan; it's not offered again.
+  void dismissLoanPayout(String transactionId) => _db.execute(
+    'INSERT OR IGNORE INTO loan_payouts_dismissed (transaction_id) VALUES (?)',
+    [transactionId],
+  );
+
+  /// The loan [transactionId] was received as, if it was.
+  String? loanReceivedBy(String transactionId) =>
+      _db.select('SELECT loan_id FROM loan_payouts WHERE transaction_id = ?', [
+            transactionId,
+          ]).firstOrNull?['loan_id']
+          as String?;
+
+  /// A loan from a payout already recorded from its text. The text stays, moved
+  /// to Loan received; a linked posting puts its amount on the loan. Interest
+  /// counts from the day it arrived.
+  String _addLoanFromPayout(
+    String transactionId, {
+    required String name,
+    required String lender,
+    String? rate,
+    DateTime? maturityOn,
+    int? installmentMinor,
+    String? repaidFromProvider,
+    String? note,
+  }) => _inTransaction(() {
+    final payout = loanPayouts(days: 3650)
+        .where((p) => p.transactionId == transactionId)
+        .firstOrNull;
+    if (payout == null) {
+      throw const LedgerException(
+        LedgerErrorCode.alreadyLinked,
+        'This money can\'t be a loan received.',
+      );
+    }
+    final id = _newId();
+    final accountId = 'loan:$id';
+    final at = _timestamp();
+    final local = payout.occurredAt.toUtc().add(const Duration(hours: 2));
+    final day = DateTime.utc(local.year, local.month, local.day);
+    _db.execute(
+      'INSERT INTO ledger_accounts (id, kind, name, currency, created_at) '
+      'VALUES (?, ?, ?, ?, ?)',
+      [accountId, LedgerAccountKind.liability.wire, name, payout.currency, at],
+    );
+    _db.execute(
+      'INSERT INTO loans (id, name, lender, currency, ledger_account_id, '
+      'original_principal_minor, started_on, rate, maturity_on, '
+      'installment_minor, repaid_from_provider, status, note, created_at, '
+      'updated_at, interest_from) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        id,
+        name,
+        lender,
+        payout.currency,
+        accountId,
+        payout.amountMinor,
+        _day(day),
+        _cleanText(rate),
+        _day(maturityOn),
+        installmentMinor,
+        repaidFromProvider,
+        LoanStatus.active.wire,
+        _cleanText(note),
+        at,
+        at,
+        _day(day),
+      ],
+    );
+    changeCategory(
+      transactionId: transactionId,
+      categoryId: loanReceivedCategoryId,
+    );
+    final posted = _post(
+      type: TransactionType.adjustment,
+      idempotencyKey: 'loan-payout:$transactionId',
+      occurredAt: payout.occurredAt,
+      description: 'Borrowed · $name',
+      relatedTransactionId: transactionId,
+      entries: [
+        _NewEntry(accountId, -payout.amountMinor, payout.currency),
+        _NewEntry(_loanPrincipal, payout.amountMinor, payout.currency),
+      ],
+    );
+    _db.execute(
+      'INSERT INTO loan_payouts (transaction_id, loan_id, '
+      'principal_transaction_id, created_at) VALUES (?, ?, ?, ?)',
+      [transactionId, id, posted, at],
+    );
+    return id;
+  });
+
   String? loanForText(String provider, String? lender) {
     final candidates = [
       for (final loan in loans())
