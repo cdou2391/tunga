@@ -114,9 +114,9 @@ void main() {
     await tester.enterText(field('Balance after (optional)'), '28431807');
     await tap(tester, find.text('Save repayment'));
 
-    expect(find.text('RWF 28,431,807'), findsOneWidget);
+    expect(find.text('28,431,807'), findsOneWidget);
     expect(
-      find.text('Principal RWF 427,350 · interest RWF 142,319'),
+      find.text('Principal RWF 427,350 · Interest RWF 142,319'),
       findsOneWidget,
     );
     expect(find.text('RWF 427,350'), findsOneWidget);

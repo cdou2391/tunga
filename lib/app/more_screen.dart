@@ -67,7 +67,7 @@ class MoreScreen extends StatelessWidget {
       _MoreRow(
         icon: Icons.account_balance_outlined,
         label: 'Loans',
-        onTap: () => open(LoansScreen(ledger: ledger)),
+        onTap: () => open(LoansScreen(ledger: ledger, payments: payments)),
       ),
       _MoreRow(
         icon: Icons.person_outline,

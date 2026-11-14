@@ -8,7 +8,9 @@ import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../planned/due_dates.dart';
 import '../planned/planned_labels.dart';
-import '../planned/planned_payments_screen.dart' show PlanChip;
+import '../payments/payment_orchestrator.dart';
+import '../planned/planned_payments_screen.dart'
+    show PlanChip, beneficiaryOf, canPayFrom, payScreenFor;
 import '../planned/planned_types.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/form_helpers.dart';
@@ -16,9 +18,15 @@ import '../widgets/ranga_dropdown_field.dart';
 
 /// Loans: what's left on each, active or closed.
 class LoansScreen extends StatefulWidget {
-  const LoansScreen({super.key, required this.ledger, this.now = DateTime.now});
+  const LoansScreen({
+    super.key,
+    required this.ledger,
+    this.payments,
+    this.now = DateTime.now,
+  });
 
   final Ledger ledger;
+  final PaymentOrchestrator? payments;
   final DateTime Function() now;
 
   @override
@@ -143,6 +151,7 @@ class _LoansScreenState extends State<LoansScreen> {
                         nextDue: _nextInstallment(widget.ledger, loan.id),
                         onTap: () => _open(
                           LoanDetailScreen(
+                            payments: widget.payments,
                             ledger: widget.ledger,
                             loanId: loan.id,
                             now: widget.now,
@@ -598,11 +607,16 @@ class LoanDetailScreen extends StatefulWidget {
     super.key,
     required this.ledger,
     required this.loanId,
+    this.payments,
     this.now = DateTime.now,
   });
 
   final Ledger ledger;
   final String loanId;
+
+  /// Lets an installment be paid through Ranga. Without it, installments are
+  /// only recorded.
+  final PaymentOrchestrator? payments;
   final DateTime Function() now;
 
   @override
@@ -650,6 +664,41 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
     if (done == true) _reload();
   }
 
+  /// Records a repayment, for [installment] when given.
+  void _record([Occurrence? installment]) => _open(
+    RepaymentFormScreen(
+      ledger: widget.ledger,
+      loan: _loan,
+      installment: installment,
+      now: widget.now,
+    ),
+  );
+
+  /// Pays [installment] through Ranga, where it can pay in the loan's
+  /// currency; null where it can't.
+  VoidCallback? _payment(Occurrence installment) {
+    final payments = widget.payments;
+    final plan = _plan;
+    if (payments == null ||
+        plan == null ||
+        !canPayFrom(widget.ledger, _loan.currency)) {
+      return null;
+    }
+    return () => _open(
+      payScreenFor(
+        widget.ledger,
+        payments,
+        plan,
+        installment,
+        beneficiaryOf(widget.ledger, plan),
+      ),
+    );
+  }
+
+  void _editSchedule() => _open(
+    InstallmentFormScreen(ledger: widget.ledger, loan: _loan, now: widget.now),
+  );
+
   @override
   Widget build(BuildContext context) {
     final loan = _loan;
@@ -660,6 +709,17 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
       (sum, r) => sum + (r.interestMinor ?? 0),
     );
     final today = rwandaToday(widget.now());
+    final isActive = loan.status == LoanStatus.active;
+    final original = loan.originalMinor;
+    final repaid = original == null ? null : original - loan.outstandingMinor;
+    final next = isActive ? _due.firstOrNull : null;
+    final later = isActive ? _due.skip(1).toList() : const <Occurrence>[];
+    final terms = [
+      if (loan.installmentMinor case final installment?)
+        '${money(installment)} a month',
+      if (loan.rate case final rate?) '$rate% a year',
+    ].join(' · ');
+    const sectionGap = SizedBox(height: RangaSpacing.screen + 12);
     return Scaffold(
       appBar: AppBar(
         leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
@@ -691,10 +751,8 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
             },
             itemBuilder: (_) => [
               PopupMenuItem(
-                value: loan.status == LoanStatus.active,
-                child: Text(
-                  loan.status == LoanStatus.active ? 'Close' : 'Reopen',
-                ),
+                value: isActive,
+                child: Text(isActive ? 'Close' : 'Reopen'),
               ),
             ],
           ),
@@ -710,195 +768,499 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
             RangaSpacing.screen,
           ),
           children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                money(loan.outstandingMinor),
-                style: RangaText.amount,
+            Text(
+              isActive ? 'LEFT TO REPAY' : 'CLOSED · LEFT TO REPAY',
+              semanticsLabel: isActive ? 'Left to repay' : 'Closed',
+              style: RangaText.overline,
+            ),
+            Semantics(
+              label: money(loan.outstandingMinor),
+              excludeSemantics: true,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8, right: 6),
+                      child: Text(
+                        loan.currency,
+                        style: RangaText.currencyPrefix,
+                      ),
+                    ),
+                    Text(
+                      formatAmount(loan.outstandingMinor, loan.currency),
+                      style: RangaText.hero,
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: RangaSpacing.fine),
+            const SizedBox(height: RangaSpacing.base),
             Text(
-              loan.status == LoanStatus.closed
-                  ? 'Closed · left to repay'
-                  : 'Left to repay',
+              original == null
+                  ? 'Borrowed from ${loan.lender}'
+                  : 'of ${money(original)} borrowed from ${loan.lender}',
               style: RangaText.bodySmall,
             ),
-            const SizedBox(height: RangaSpacing.screen),
-            _Fact('Lender', loan.lender),
-            if (loan.originalMinor case final original?) ...[
-              _Fact('Borrowed', money(original)),
-              _Fact(
-                'Principal repaid',
-                money(original - loan.outstandingMinor),
+            if (original != null && original > 0) ...[
+              const SizedBox(height: RangaSpacing.screen),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(
+                  value: (repaid! / original).clamp(0.0, 1.0),
+                  minHeight: 6,
+                  backgroundColor: RangaColors.raised,
+                  color: RangaColors.primary,
+                ),
               ),
             ],
-            if (_repayments.isNotEmpty) _Fact('Paid so far', money(paid)),
-            if (interest > 0) _Fact('Interest and fees paid', money(interest)),
-            if (loan.rate case final rate?) _Fact('Rate', '$rate% a year'),
-            if (loan.installmentMinor case final installment?)
-              _Fact('Monthly installment', money(installment)),
-            if (loan.maturityOn case final maturity?)
-              _Fact('Matures', dayLabel(maturity)),
-            if (_due.firstOrNull case final next?)
-              _Fact(
-                'Next due',
-                '${dayLabel(next.dueOn, today: today)} · '
-                    '${money(next.remainingMinor)}',
+            if (original != null || terms.isNotEmpty) ...[
+              const SizedBox(height: RangaSpacing.base),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: RangaSpacing.base,
+                children: [
+                  if (original != null && original > 0)
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text:
+                                '${(repaid! * 100 / original).clamp(0, 100).round()}%',
+                            style: _small.copyWith(
+                              color: RangaColors.text,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const TextSpan(text: ' repaid'),
+                        ],
+                      ),
+                      style: _small,
+                    ),
+                  if (terms.isNotEmpty) Text(terms, style: _small),
+                ],
               ),
-            if (loan.note case final note?) _Fact('Note', note),
-            if (loan.status == LoanStatus.active) ...[
+            ],
+            if (repaid != null || interest > 0) ...[
               const SizedBox(height: RangaSpacing.screen),
-              FilledButton(
-                onPressed: () => _open(
-                  RepaymentFormScreen(
-                    ledger: widget.ledger,
-                    loan: loan,
-                    now: widget.now,
-                  ),
+              Divider(color: RangaColors.border, height: 1),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (repaid != null)
+                      Expanded(child: _Stat('Principal repaid', money(repaid))),
+                    if (repaid != null && interest > 0)
+                      VerticalDivider(
+                        color: RangaColors.border,
+                        width: RangaSpacing.screen * 2,
+                        indent: 14,
+                        endIndent: 14,
+                      ),
+                    if (interest > 0)
+                      Expanded(
+                        child: _Stat('Interest and fees paid', money(interest)),
+                      ),
+                  ],
                 ),
+              ),
+              Divider(color: RangaColors.border, height: 1),
+            ],
+            const SizedBox(height: RangaSpacing.screen + 8),
+            if (next != null)
+              _NextPayment(
+                installment: next,
+                today: today,
+                amount: money(next.remainingMinor),
+                onRecord: () => _record(next),
+                onPay: _payment(next),
+              )
+            else if (isActive) ...[
+              FilledButton(
+                onPressed: _record,
                 child: const Text('Record repayment'),
               ),
               if (_plan == null) ...[
                 const SizedBox(height: RangaSpacing.base),
                 OutlinedButton(
-                  onPressed: () => _open(
-                    InstallmentFormScreen(
-                      ledger: widget.ledger,
-                      loan: loan,
-                      now: widget.now,
-                    ),
-                  ),
+                  onPressed: _editSchedule,
                   child: const Text('Set up installments'),
                 ),
               ],
             ],
-            if (_plan != null && loan.status == LoanStatus.active) ...[
-              const SizedBox(height: RangaSpacing.screen + 8),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text('Installments', style: RangaText.sectionTitle),
-                  ),
-                  TextButton(
-                    onPressed: () => _open(
-                      InstallmentFormScreen(
-                        ledger: widget.ledger,
-                        loan: loan,
-                        now: widget.now,
-                      ),
-                    ),
-                    child: const Text('Edit'),
-                  ),
-                ],
+            if (_plan != null && isActive) ...[
+              sectionGap,
+              _Heading(
+                next == null ? 'Installments' : 'Later',
+                action: ('Edit schedule', _editSchedule),
               ),
-              if (_due.isEmpty)
+              if (later.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text('None left.', style: RangaText.bodySmall),
+                  child: Text(
+                    next == null ? 'None left.' : 'None after this one.',
+                    style: RangaText.bodySmall,
+                  ),
                 )
               else
-                for (final occurrence in _due) ...[
-                  Divider(color: RangaColors.border),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              occurrenceLabel(occurrence, today),
-                              style: RangaText.body.copyWith(
-                                color:
-                                    occurrence.status ==
-                                        OccurrenceStatus.overdue
-                                    ? RangaColors.warningText
-                                    : null,
-                              ),
-                            ),
-                            Text(
-                              money(occurrence.remainingMinor),
-                              style: RangaText.bodySmall,
-                            ),
-                          ],
-                        ),
-                        TextButton(
-                          onPressed: () => _open(
-                            RepaymentFormScreen(
-                              ledger: widget.ledger,
-                              loan: loan,
-                              installment: occurrence,
-                              now: widget.now,
-                            ),
-                          ),
-                          child: const Text('Pay'),
-                        ),
-                      ],
-                    ),
+                for (final occurrence in later) ...[
+                  Divider(color: RangaColors.border, height: 1),
+                  _LaterRow(
+                    installment: occurrence,
+                    today: today,
+                    amount: money(occurrence.remainingMinor),
+                    onPay: _payment(occurrence),
+                    onRecord: () => _record(occurrence),
                   ),
                 ],
             ],
             if (_repayments.isNotEmpty) ...[
-              const SizedBox(height: RangaSpacing.screen + 8),
-              Semantics(
-                header: true,
-                child: Text('Repayments', style: RangaText.sectionTitle),
-              ),
+              sectionGap,
+              _Heading('Repayments', trailing: '${money(paid)} paid'),
               for (final repayment in _repayments) ...[
-                Divider(color: RangaColors.border),
-                InkWell(
+                Divider(color: RangaColors.border, height: 1),
+                _RepaymentRow(
+                  repayment: repayment,
+                  today: today,
+                  money: money,
                   onTap: () => _split(repayment),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                dayLabel(
-                                  rwandaToday(repayment.occurredAt),
-                                  today: today,
-                                ),
-                                style: RangaText.body,
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                repayment.needsSplit
-                                    ? 'Split needed'
-                                    : 'Principal ${money(repayment.principalMinor!)} · '
-                                          'interest ${money(repayment.interestMinor!)}'
-                                          '${repayment.isEstimated ? ' · worked out' : ''}',
-                                style: RangaText.bodySmall.copyWith(
-                                  color: repayment.needsSplit
-                                      ? RangaColors.warningText
-                                      : null,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: RangaSpacing.base),
-                        Text(
-                          money(repayment.paidMinor),
-                          style: RangaText.body.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
+                ),
+              ],
+              if (_repayments.any((r) => r.isEstimated) &&
+                  loan.rate != null) ...[
+                Divider(color: RangaColors.border, height: 1),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'Principal and interest split estimated from the '
+                    '${loan.rate}% rate.',
+                    style: _small,
                   ),
                 ),
               ],
             ],
+            sectionGap,
+            Text(
+              'LOAN TERMS',
+              semanticsLabel: 'Loan terms',
+              style: RangaText.overline,
+            ),
+            const SizedBox(height: RangaSpacing.base),
+            for (final (label, value) in [
+              ('Lender', loan.lender),
+              if (original != null) ('Borrowed', money(original)),
+              if (loan.rate case final rate?) ('Rate', '$rate% a year'),
+              if (loan.installmentMinor case final installment?)
+                ('Monthly installment', money(installment)),
+              if (loan.maturityOn case final maturity?)
+                ('Matures', dayLabel(maturity)),
+              if (loan.note case final note?) ('Note', note),
+            ]) ...[
+              Divider(color: RangaColors.border, height: 1),
+              _Fact(label, value),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Figures' labels and the lines under them.
+TextStyle get _small => RangaText.bodySmall.copyWith(fontSize: 13);
+
+/// A section's title, with a link or a figure at its end.
+class _Heading extends StatelessWidget {
+  const _Heading(this.title, {this.action, this.trailing});
+
+  final String title;
+  final (String, VoidCallback)? action;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: RangaSpacing.base),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: RangaSpacing.base,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(title, style: RangaText.sectionTitle),
+          ),
+          if (action case (final label, final onTap))
+            TextButton(
+              onPressed: onTap,
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, RangaSpacing.tapTarget),
+              ),
+              child: Text(label),
+            ),
+          if (trailing case final text?) Text(text, style: RangaText.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+/// One figure under its label, beside another.
+class _Stat extends StatelessWidget {
+  const _Stat(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: _small),
+          const SizedBox(height: RangaSpacing.fine),
+          Text(
+            value,
+            style: RangaText.body.copyWith(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// How far off a due date is: `In 11 days`, `Today`, `3 days late`.
+String _dueIn(DateTime dueOn, DateTime today) {
+  final days = dueOn.difference(today).inDays;
+  return switch (days) {
+    0 => 'Today',
+    1 => 'Tomorrow',
+    -1 => '1 day late',
+    < 0 => '${-days} days late',
+    _ => 'In $days days',
+  };
+}
+
+/// The installment to deal with first, with the ways to pay it.
+class _NextPayment extends StatelessWidget {
+  const _NextPayment({
+    required this.installment,
+    required this.today,
+    required this.amount,
+    required this.onRecord,
+    this.onPay,
+  });
+
+  final Occurrence installment;
+  final DateTime today;
+  final String amount;
+  final VoidCallback onRecord;
+  final VoidCallback? onPay;
+
+  @override
+  Widget build(BuildContext context) {
+    final isLate = installment.dueOn.isBefore(today);
+    const buttonSize = Size(0, RangaSpacing.touchTarget);
+    return Container(
+      padding: const EdgeInsets.all(RangaSpacing.screen + 4),
+      decoration: BoxDecoration(
+        // Stands out white on the light ground; the dark theme's card is
+        // already lighter than its ground.
+        color: Theme.of(context).brightness == Brightness.dark
+            ? RangaColors.card
+            : Colors.white,
+        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+        border: Border.all(color: RangaColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'NEXT PAYMENT',
+            semanticsLabel: 'Next payment',
+            style: RangaText.overline,
+          ),
+          const SizedBox(height: RangaSpacing.fine),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: RangaSpacing.base,
+            children: [
+              Text(
+                dayLabel(installment.dueOn, today: today),
+                style: RangaText.sectionTitle.copyWith(fontSize: 22),
+              ),
+              Text(
+                amount,
+                style: RangaText.body.copyWith(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            _dueIn(installment.dueOn, today),
+            style: RangaText.bodySmall.copyWith(
+              color: isLate ? RangaColors.warningText : RangaColors.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: RangaSpacing.screen),
+          Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: FilledButton(
+                  onPressed: onRecord,
+                  style: FilledButton.styleFrom(minimumSize: buttonSize),
+                  child: const FittedBox(child: Text('Record repayment')),
+                ),
+              ),
+              if (onPay case final pay?) ...[
+                const SizedBox(width: RangaSpacing.base + 4),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: pay,
+                    style: OutlinedButton.styleFrom(minimumSize: buttonSize),
+                    child: const Text('Pay'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// An installment after the next one.
+class _LaterRow extends StatelessWidget {
+  const _LaterRow({
+    required this.installment,
+    required this.today,
+    required this.amount,
+    required this.onRecord,
+    this.onPay,
+  });
+
+  final Occurrence installment;
+  final DateTime today;
+  final String amount;
+  final VoidCallback onRecord;
+  final VoidCallback? onPay;
+
+  @override
+  Widget build(BuildContext context) {
+    final isLate = installment.dueOn.isBefore(today);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isLate
+                      ? 'Was due ${dayLabel(installment.dueOn, today: today)}'
+                      : dayLabel(installment.dueOn, today: today),
+                  style: RangaText.body.copyWith(
+                    color: isLate ? RangaColors.warningText : null,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(amount, style: RangaText.bodySmall),
+              ],
+            ),
+          ),
+          const SizedBox(width: RangaSpacing.base),
+          OutlinedButton(
+            onPressed: onPay ?? onRecord,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, RangaSpacing.tapTarget),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+            ),
+            child: Text(onPay == null ? 'Record' : 'Pay'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A repayment, with how much of it was principal. Tapping it corrects the
+/// split with the lender's figure.
+class _RepaymentRow extends StatelessWidget {
+  const _RepaymentRow({
+    required this.repayment,
+    required this.today,
+    required this.money,
+    required this.onTap,
+  });
+
+  final LoanRepayment repayment;
+  final DateTime today;
+  final String Function(int minor) money;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final principal = repayment.principalMinor;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: RangaSpacing.base,
+              children: [
+                Text(
+                  dayLabel(rwandaToday(repayment.occurredAt), today: today),
+                  style: RangaText.body,
+                ),
+                Text(
+                  money(repayment.paidMinor),
+                  style: RangaText.body.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+            const SizedBox(height: RangaSpacing.base),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(
+                value: principal == null || repayment.paidMinor == 0
+                    ? 0
+                    : (principal / repayment.paidMinor).clamp(0.0, 1.0),
+                minHeight: 4,
+                backgroundColor: RangaColors.raised,
+                color: RangaColors.primary,
+                semanticsLabel: 'Principal share',
+              ),
+            ),
+            const SizedBox(height: RangaSpacing.base),
+            Text(
+              principal == null
+                  ? 'Split needed'
+                  : 'Principal ${money(principal)} · '
+                        'Interest ${money(repayment.interestMinor!)}',
+              style: _small.copyWith(
+                color: principal == null ? RangaColors.warningText : null,
+              ),
+            ),
           ],
         ),
       ),
@@ -915,17 +1277,23 @@ class _Fact extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: RangaText.bodySmall),
+          Text(
+            label,
+            style: RangaText.body.copyWith(
+              color: RangaColors.secondaryText,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
           const SizedBox(width: RangaSpacing.base),
           Expanded(
             child: Text(
               value,
               textAlign: TextAlign.end,
-              style: RangaText.body.copyWith(fontWeight: FontWeight.w500),
+              style: RangaText.body.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
         ],

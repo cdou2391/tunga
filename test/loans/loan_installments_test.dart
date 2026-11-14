@@ -7,6 +7,7 @@ import 'package:ranga/loans/loans_screen.dart';
 import 'package:ranga/payments/payment_orchestrator.dart';
 import 'package:ranga/payments/payment_rail.dart';
 import 'package:ranga/payments/rails/ussd_rail.dart';
+import 'package:ranga/payments/send_money_screen.dart';
 import 'package:ranga/planned/due_dates.dart';
 import 'package:ranga/planned/planned_types.dart';
 import 'package:ranga/theme/ranga_theme.dart';
@@ -244,9 +245,14 @@ void main() {
         tester,
         LoanDetailScreen(ledger: ledger, loanId: id, now: () => now),
       );
-      expect(find.text('25 Nov · RWF 569,669'), findsOneWidget);
+      expect(find.text('NEXT PAYMENT'), findsOneWidget);
+      expect(find.text('25 Nov'), findsOneWidget);
+      expect(find.text('In 11 days'), findsOneWidget);
+      // Without a way to pay through Ranga, installments are recorded.
+      expect(find.text('Pay'), findsNothing);
+      expect(find.text('Record'), findsWidgets);
 
-      await tap(tester, find.text('Pay').first);
+      await tap(tester, find.text('Record repayment'));
       expect(find.text('Pay installment'), findsOneWidget);
       await tester.enterText(field('Balance after (optional)'), '28431807');
       await tap(tester, find.text('Save repayment'));
@@ -257,7 +263,51 @@ void main() {
         OccurrenceStatus.paid,
       );
       expect(ledger.loan(id).outstandingMinor, 28431807);
-      expect(find.text('25 Dec · RWF 569,669'), findsOneWidget);
+      expect(find.text('25 Nov'), findsNothing);
+      expect(find.text('25 Dec'), findsOneWidget);
+      expect(find.text('In 41 days'), findsOneWidget);
+    });
+
+    testWidgets('with a way to pay, Pay opens Send money for the installment', (
+      tester,
+    ) async {
+      final id = staffLoan();
+      await pump(
+        tester,
+        LoanDetailScreen(
+          ledger: ledger,
+          loanId: id,
+          payments: payments,
+          now: () => now,
+        ),
+      );
+
+      expect(find.text('Record'), findsNothing);
+      // The next one's, and one for each later installment shown.
+      expect(find.text('Pay'), findsNWidgets(3));
+      await tap(tester, find.text('Pay').first);
+      expect(find.byType(SendMoneyScreen), findsOneWidget);
+    });
+
+    testWidgets('one not paid on time is late', (tester) async {
+      final id = ledger.addLoan(
+        name: 'Staff loan',
+        lender: 'Test Bank',
+        currency: 'RWF',
+        outstandingMinor: 1000000,
+      );
+      ledger.setLoanInstallments(
+        loanId: id,
+        amountMinor: 100000,
+        firstDueOn: day(2026, 11, 10),
+      );
+      await pump(
+        tester,
+        LoanDetailScreen(ledger: ledger, loanId: id, now: () => now),
+      );
+
+      expect(find.text('10 Nov'), findsOneWidget);
+      expect(find.text('4 days late'), findsOneWidget);
     });
 
     testWidgets('an extra repayment can go all off the principal', (
