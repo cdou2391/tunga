@@ -1,0 +1,440 @@
+part of 'ledger.dart';
+
+const String _loanPrincipal = 'system:loan_principal';
+
+/// The built-in category a loan repayment is recorded under.
+const String loanRepaymentCategoryId = 'category:loan_repayment';
+
+/// Loans: what's left to repay, from each loan's own ledger account.
+///
+/// A repayment is an ordinary payment, categorised Loan repayment, so all of
+/// it counts as spending. Its principal part is then moved off the loan by a
+/// linked posting against "Loan principal repaid", which leaves the paying
+/// account and spending as they are and keeps net worth right. That posting
+/// touches no tracked account, so it doesn't show in Activities.
+extension LedgerLoans on Ledger {
+  /// Adds a loan. With [received], the money arrived in that account now: the
+  /// account goes up by what arrived, the loan by that plus any [feeMinor]
+  /// taken from it, and the fee is spending. Without, it's a loan the person
+  /// already had: [outstandingMinor] is what's left, set as its opening
+  /// balance. Neither is income.
+  String addLoan({
+    required String name,
+    required String lender,
+    required String currency,
+    required int outstandingMinor,
+    String? receivedIntoAccountId,
+    int feeMinor = 0,
+    int? originalMinor,
+    DateTime? startedOn,
+    String? rate,
+    DateTime? maturityOn,
+    int? installmentMinor,
+    String? repaidFromProvider,
+    String? note,
+    DateTime? occurredAt,
+  }) {
+    final cleanName = _requireName(name);
+    final cleanLender = _requireName(lender);
+    if (outstandingMinor <= 0 || feeMinor < 0) {
+      throw const LedgerException(
+        LedgerErrorCode.invalidAmount,
+        'An amount must be greater than zero.',
+      );
+    }
+    return _inTransaction(() {
+      final id = _newId();
+      final accountId = 'loan:$id';
+      final at = _timestamp();
+      _db.execute(
+        'INSERT INTO ledger_accounts (id, kind, name, currency, created_at) '
+        'VALUES (?, ?, ?, ?, ?)',
+        [accountId, LedgerAccountKind.liability.wire, cleanName, currency, at],
+      );
+      final borrowed = outstandingMinor + feeMinor;
+      _db.execute(
+        'INSERT INTO loans (id, name, lender, currency, ledger_account_id, '
+        'original_principal_minor, started_on, rate, maturity_on, '
+        'installment_minor, repaid_from_provider, status, note, created_at, '
+        'updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          id,
+          cleanName,
+          cleanLender,
+          currency,
+          accountId,
+          receivedIntoAccountId != null ? borrowed : originalMinor,
+          _day(startedOn),
+          _cleanText(rate),
+          _day(maturityOn),
+          installmentMinor,
+          repaidFromProvider,
+          LoanStatus.active.wire,
+          _cleanText(note),
+          at,
+          at,
+        ],
+      );
+      if (receivedIntoAccountId == null) {
+        _post(
+          type: TransactionType.openingBalance,
+          idempotencyKey: 'loan-opening:$id',
+          occurredAt: occurredAt,
+          description: 'Owed on $cleanName',
+          entries: [
+            _NewEntry(accountId, -outstandingMinor, currency),
+            _NewEntry(_openingBalances, outstandingMinor, currency),
+          ],
+        );
+      } else {
+        final account = this.account(receivedIntoAccountId);
+        if (account.currency != currency) {
+          throw const LedgerException(
+            LedgerErrorCode.currencyMismatch,
+            'The account must be in the loan\'s currency.',
+          );
+        }
+        _post(
+          type: TransactionType.transfer,
+          idempotencyKey: 'loan-received:$id',
+          occurredAt: occurredAt,
+          description: 'Loan from $cleanLender',
+          counterpartyName: cleanLender,
+          entries: [
+            _NewEntry(accountId, -borrowed, currency),
+            _NewEntry(receivedIntoAccountId, outstandingMinor, currency),
+            if (feeMinor > 0) _NewEntry(_fees, feeMinor, currency, isFee: true),
+          ],
+        );
+      }
+      return id;
+    });
+  }
+
+  /// Changes what a loan is called and its details. Its balance only changes
+  /// through repayments.
+  void updateLoan({
+    required String id,
+    required String name,
+    required String lender,
+    int? originalMinor,
+    DateTime? startedOn,
+    String? rate,
+    DateTime? maturityOn,
+    int? installmentMinor,
+    String? repaidFromProvider,
+    String? note,
+  }) {
+    final cleanName = _requireName(name);
+    final cleanLender = _requireName(lender);
+    _inTransaction(() {
+      final current = loan(id);
+      _db.execute(
+        'UPDATE loans SET name = ?, lender = ?, original_principal_minor = ?, '
+        'started_on = ?, rate = ?, maturity_on = ?, installment_minor = ?, '
+        'repaid_from_provider = ?, note = ?, updated_at = ? WHERE id = ?',
+        [
+          cleanName,
+          cleanLender,
+          originalMinor,
+          _day(startedOn),
+          _cleanText(rate),
+          _day(maturityOn),
+          installmentMinor,
+          repaidFromProvider,
+          _cleanText(note),
+          _timestamp(),
+          id,
+        ],
+      );
+      _db.execute('UPDATE ledger_accounts SET name = ? WHERE id = ?', [
+        cleanName,
+        current.ledgerAccountId,
+      ]);
+    });
+  }
+
+  void closeLoan(String id) => _setLoanStatus(id, LoanStatus.closed);
+
+  void reopenLoan(String id) => _setLoanStatus(id, LoanStatus.active);
+
+  void _setLoanStatus(String id, LoanStatus status) => _inTransaction(() {
+    loan(id);
+    _db.execute('UPDATE loans SET status = ?, updated_at = ? WHERE id = ?', [
+      status.wire,
+      _timestamp(),
+      id,
+    ]);
+  });
+
+  Loan loan(String id) {
+    final rows = _db.select('SELECT * FROM loans WHERE id = ?', [id]);
+    if (rows.isEmpty) {
+      throw const LedgerException(
+        LedgerErrorCode.accountNotFound,
+        'This loan no longer exists.',
+      );
+    }
+    return _loanFrom(rows.first);
+  }
+
+  /// Loans by name, active ones only unless [includeClosed].
+  List<Loan> loans({bool includeClosed = false}) => [
+    for (final row in _db.select(
+      'SELECT * FROM loans '
+      '${includeClosed ? '' : "WHERE status = 'ACTIVE' "}'
+      'ORDER BY name COLLATE NOCASE, id',
+    ))
+      _loanFrom(row),
+  ];
+
+  /// What's left to repay on active loans, per currency.
+  Map<String, int> loansOwed() {
+    final owed = <String, int>{};
+    for (final loan in loans()) {
+      owed[loan.currency] = (owed[loan.currency] ?? 0) + loan.outstandingMinor;
+    }
+    return owed;
+  }
+
+  /// Records a repayment from [accountId]: a payment to the lender,
+  /// categorised Loan repayment. With [balanceAfterMinor] (what the lender
+  /// says is left after it) or [principalMinor], the loan goes down by the
+  /// principal; without, it waits for the split.
+  String recordLoanRepayment({
+    required String loanId,
+    required String accountId,
+    required int amountMinor,
+    required String idempotencyKey,
+    int feeMinor = 0,
+    int? balanceAfterMinor,
+    int? principalMinor,
+    DateTime? occurredAt,
+    String? note,
+  }) => _inTransaction(() {
+    final current = loan(loanId);
+    final paid = recordManualPayment(
+      accountId: accountId,
+      amountMinor: amountMinor,
+      feeMinor: feeMinor,
+      idempotencyKey: idempotencyKey,
+      categoryId: loanRepaymentCategoryId,
+      counterpartyName: current.lender,
+      description: 'Loan repayment · ${current.name}',
+      occurredAt: occurredAt,
+      note: note,
+    );
+    linkLoanRepayment(
+      loanId: loanId,
+      transactionId: paid,
+      balanceAfterMinor: balanceAfterMinor,
+      principalMinor: principalMinor,
+    );
+    return paid;
+  });
+
+  /// Counts an existing payment, such as one from a text, as a repayment of
+  /// [loanId]: it's categorised Loan repayment, and with a split the loan goes
+  /// down by the principal. Nothing is paid twice.
+  void linkLoanRepayment({
+    required String loanId,
+    required String transactionId,
+    int? balanceAfterMinor,
+    int? principalMinor,
+  }) => _inTransaction(() {
+    loan(loanId);
+    final item = activityItem(transactionId);
+    if (item.type != TransactionType.payment &&
+        item.type != TransactionType.expense) {
+      throw const LedgerException(
+        LedgerErrorCode.cannotRecategorize,
+        'Only a payment can repay a loan.',
+      );
+    }
+    if (_db.select('SELECT 1 FROM loan_repayments WHERE transaction_id = ?', [
+      transactionId,
+    ]).isNotEmpty) {
+      throw const LedgerException(
+        LedgerErrorCode.alreadyLinked,
+        'This payment already repays a loan.',
+      );
+    }
+    if (item.categoryId != loanRepaymentCategoryId) {
+      changeCategory(
+        transactionId: transactionId,
+        categoryId: loanRepaymentCategoryId,
+      );
+    }
+    _db.execute(
+      'INSERT INTO loan_repayments (transaction_id, loan_id, created_at) '
+      'VALUES (?, ?, ?)',
+      [transactionId, loanId, _timestamp()],
+    );
+    if (balanceAfterMinor != null || principalMinor != null) {
+      splitLoanRepayment(
+        transactionId: transactionId,
+        balanceAfterMinor: balanceAfterMinor,
+        principalMinor: principalMinor,
+      );
+    }
+  });
+
+  /// Says how much of a repayment was principal: from what the lender says is
+  /// left after it, or directly. The loan goes down by that much; the rest of
+  /// the payment stays spending as interest and fees.
+  void splitLoanRepayment({
+    required String transactionId,
+    int? balanceAfterMinor,
+    int? principalMinor,
+  }) => _inTransaction(() {
+    final rows = _db.select(
+      'SELECT * FROM loan_repayments WHERE transaction_id = ?',
+      [transactionId],
+    );
+    if (rows.isEmpty) {
+      throw const LedgerException(
+        LedgerErrorCode.transactionNotFound,
+        'This payment doesn\'t repay a loan.',
+      );
+    }
+    final row = rows.first;
+    if (row['principal_minor'] != null) {
+      throw const LedgerException(
+        LedgerErrorCode.alreadyLinked,
+        'This repayment is already split.',
+      );
+    }
+    final current = loan(row['loan_id'] as String);
+    final paid = _repaymentPaid(transactionId, current.currency);
+    final principal =
+        principalMinor ?? current.outstandingMinor - (balanceAfterMinor ?? 0);
+    if (balanceAfterMinor != null && balanceAfterMinor < 0) {
+      throw const LedgerException(
+        LedgerErrorCode.invalidAmount,
+        'The balance after can\'t be below zero.',
+      );
+    }
+    if (principal <= 0 ||
+        principal > paid ||
+        principal > current.outstandingMinor) {
+      throw LedgerException(
+        LedgerErrorCode.invalidAmount,
+        'That makes the principal ${formatMoney(principal, current.currency)}, '
+        'which has to be above zero and no more than the payment or '
+        'what\'s left.',
+      );
+    }
+    final occurredAt = activityItem(transactionId).occurredAt;
+    final posted = _post(
+      type: TransactionType.adjustment,
+      idempotencyKey: 'loan-principal:$transactionId',
+      occurredAt: occurredAt,
+      description: 'Principal repaid · ${current.name}',
+      relatedTransactionId: transactionId,
+      entries: [
+        _NewEntry(current.ledgerAccountId, principal, current.currency),
+        _NewEntry(_loanPrincipal, -principal, current.currency),
+      ],
+    );
+    _db.execute(
+      'UPDATE loan_repayments SET principal_minor = ?, '
+      'balance_after_minor = ?, principal_transaction_id = ? '
+      'WHERE transaction_id = ?',
+      [
+        principal,
+        balanceAfterMinor ?? current.outstandingMinor - principal,
+        posted,
+        transactionId,
+      ],
+    );
+  });
+
+  /// [loanId]'s repayments, newest first. A reversed one is left out.
+  List<LoanRepayment> loanRepayments(String loanId) {
+    final current = loan(loanId);
+    return [
+      for (final row in _db.select(
+        '''
+        SELECT r.*, t.occurred_at FROM loan_repayments r
+        JOIN transactions t ON t.id = r.transaction_id
+        WHERE r.loan_id = ?
+          AND NOT EXISTS (SELECT 1 FROM transactions back
+                          WHERE back.reverses_transaction_id = t.id)
+        ORDER BY t.occurred_at DESC, t.id DESC
+        ''',
+        [loanId],
+      ))
+        LoanRepayment(
+          transactionId: row['transaction_id'] as String,
+          loanId: loanId,
+          occurredAt: DateTime.parse(row['occurred_at'] as String),
+          paidMinor: _repaymentPaid(
+            row['transaction_id'] as String,
+            current.currency,
+          ),
+          principalMinor: row['principal_minor'] as int?,
+          balanceAfterMinor: row['balance_after_minor'] as int?,
+        ),
+    ];
+  }
+
+  /// The loan [transactionId] repays, if it repays one.
+  String? loanRepaidBy(String transactionId) =>
+      _db.select(
+            'SELECT loan_id FROM loan_repayments WHERE transaction_id = ?',
+            [transactionId],
+          ).firstOrNull?['loan_id']
+          as String?;
+
+  /// What a repayment paid, without its fee.
+  int _repaymentPaid(String transactionId, String currency) =>
+      _db.select(
+            'SELECT COALESCE(SUM(amount_minor), 0) AS paid '
+            'FROM ledger_entries e '
+            'JOIN ledger_accounts a ON a.id = e.ledger_account_id '
+            "WHERE e.transaction_id = ? AND e.currency = ? AND a.kind = 'EXPENSE' "
+            "AND e.line = 'PRINCIPAL'",
+            [transactionId, currency],
+          ).first['paid']
+          as int;
+
+  Loan _loanFrom(Row row) {
+    final accountId = row['ledger_account_id'] as String;
+    final total =
+        _db.select(
+              'SELECT COALESCE(SUM(amount_minor), 0) AS total FROM ledger_entries '
+              'WHERE ledger_account_id = ?',
+              [accountId],
+            ).first['total']
+            as int;
+    DateTime? day(Object? value) =>
+        value is String ? DateTime.parse('${value}T00:00:00Z') : null;
+    return Loan(
+      id: row['id'] as String,
+      name: row['name'] as String,
+      lender: row['lender'] as String,
+      currency: row['currency'] as String,
+      ledgerAccountId: accountId,
+      status: LoanStatus.fromWire(row['status'] as String),
+      outstandingMinor: -total,
+      originalMinor: row['original_principal_minor'] as int?,
+      startedOn: day(row['started_on']),
+      rate: row['rate'] as String?,
+      maturityOn: day(row['maturity_on']),
+      installmentMinor: row['installment_minor'] as int?,
+      repaidFromProvider: row['repaid_from_provider'] as String?,
+      note: row['note'] as String?,
+    );
+  }
+
+  String? _day(DateTime? day) => day == null
+      ? null
+      : '${day.year.toString().padLeft(4, '0')}-'
+            '${day.month.toString().padLeft(2, '0')}-'
+            '${day.day.toString().padLeft(2, '0')}';
+
+  String? _cleanText(String? text) {
+    final clean = text?.trim();
+    return clean == null || clean.isEmpty ? null : clean;
+  }
+}

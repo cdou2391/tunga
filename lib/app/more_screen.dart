@@ -7,6 +7,7 @@ import '../categories/categories_screen.dart';
 import '../fx/reporting_currency.dart';
 import '../export/data_export_screen.dart';
 import '../ledger/ledger.dart';
+import '../loans/loans_screen.dart';
 import '../payments/payment_orchestrator.dart';
 import '../planned/planned_payments_screen.dart';
 import '../profile/profile_screen.dart';
@@ -62,6 +63,11 @@ class MoreScreen extends StatelessWidget {
         label: 'Planned payments',
         onTap: () =>
             open(PlannedPaymentsScreen(ledger: ledger, payments: payments)),
+      ),
+      _MoreRow(
+        icon: Icons.account_balance_outlined,
+        label: 'Loans',
+        onTap: () => open(LoansScreen(ledger: ledger)),
       ),
       _MoreRow(
         icon: Icons.person_outline,

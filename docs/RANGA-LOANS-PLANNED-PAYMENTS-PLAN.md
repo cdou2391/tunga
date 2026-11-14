@@ -13,7 +13,7 @@ Notifications. Insights stays out of scope.
 | 1 | Planned payments: data and due dates | Done |
 | 2 | Planned payments: screens, Pay, Record and Link | Done |
 | 3 | Planned payments: Home, Notifications and text suggestions | Done |
-| 4 | Loans: setup and posting | Not started |
+| 4 | Loans: setup and posting | Done (installment parts in Phase 5) |
 | 5 | Loans: installments and MoMo loan texts | Not started |
 | 6 | Phone reminders | Not started |
 | 7 | QA, docs and release | Not started |
@@ -151,31 +151,33 @@ with one transaction in Activities.
 
 ## Phase 4 — Loans: setup and posting
 
-- [ ] Loans and their hidden liability ledger account (`ledger.loans`).
-- [ ] Add an existing loan: outstanding principal as its opening balance against
+- [x] Loans and their hidden liability ledger account (schema v19; `ledger.addLoan`, `ledger.loans()`). A loan's own postings touch no tracked account, so they don't show in Activities.
+- [x] Add an existing loan: outstanding principal as its opening balance against
   equity. No income, no cash movement.
-- [ ] Add a loan received now: a transfer from the loan into the chosen account
+- [x] Add a loan received now: a transfer from the loan into the chosen account
   for the amount received. Fees taken from it are recorded as a fee, not
   subtracted from principal.
-- [ ] Repayment: one transaction, categorised Loan repayment (a new built-in
-  category). In the ledger, the principal part moves from the paying account to
-  the loan and the rest (interest, any fees) is a Loan repayment expense, so
-  every balance is exact.
-- [ ] Spending totals and the category breakdown count a repayment's full
+- [x] Repayment: an ordinary payment, categorised Loan repayment (a new built-in
+  category), so all of it is spending. Its principal part is then moved off the
+  loan by a linked posting against a "Loan principal repaid" equity account:
+  the paying account and spending stay as they are, the loan goes down by the
+  principal, and net worth goes down only by the interest. Any payment (typed,
+  from a text, or linked) can become a repayment this way without reposting.
+- [x] Spending totals and the category breakdown count a repayment's full
   amount under Loan repayment, principal included.
-- [ ] The principal part is entered as the balance after the payment (or as
+- [x] The principal part is entered as the balance after the payment (or as
   principal); without it, the whole payment waits as "split needed" and the
   loan isn't moved.
-- [ ] Extra or early repayment asks how to apply it.
-- [ ] Reversal restores the loan and unwinds the expenses through the existing
-  reversal.
-- [ ] Net worth counts outstanding loans as debt; Accounts doesn't list them.
-- [ ] More → Loans: Active and Closed, with lender, outstanding and next due.
-- [ ] Loan details: original, outstanding, principal repaid, total paid,
-  interest paid, rate, maturity date, schedule, repayments; Record repayment,
-  Pay installment, Edit, Close.
-- [ ] Tests: opening debt, disbursement, splits balance exactly, partial
-  repayments, reversals, closing at zero, spending totals.
+- [ ] Extra or early repayment asks how to apply it. (With installments, in Phase 5.)
+- [x] Reversal restores the loan and unwinds the expenses through the existing
+  reversal: reversing a repayment in full reverses its principal posting too.
+- [x] Net worth counts outstanding loans as debt; Accounts doesn't list them. A closed loan leaves net worth.
+- [x] More → Loans: Active and Closed, with lender, rate and outstanding. (Next due comes with installments, Phase 5.)
+- [x] Loan details: original, outstanding, principal repaid, total paid,
+  interest paid, rate, maturity date, repayments (tap one to split it); Record
+  repayment, Edit, Close. (Schedule and Pay installment come in Phase 5.)
+- [x] Tests: opening debt, disbursement, splits balance exactly, partial
+  repayments, reversals, closing, spending totals, 2× text.
 
 Done when: an existing loan is onboarded without income, and a repayment
 matches the lender. For example, a loan of RWF 28,859,157 at 7.5% with

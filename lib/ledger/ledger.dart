@@ -14,6 +14,8 @@ import '../planned/planned_book.dart';
 import 'ledger_types.dart';
 import 'reference.dart';
 
+part 'ledger_loans.dart';
+
 const String _openingBalances = 'system:opening_balances';
 const String _balanceAdjustments = 'system:balance_adjustments';
 const String _currencyExchange = 'system:currency_exchange';
@@ -330,6 +332,18 @@ class Ledger {
     if (transactionId != null) {
       conditions.add('t.id = ?');
       parameters.add(transactionId);
+    } else {
+      // A loan's own postings, such as its opening balance or principal
+      // repaid, touch no account the person tracks.
+      conditions.add('''
+        (EXISTS (SELECT 1 FROM ledger_entries te
+                 JOIN tracked_accounts tt
+                   ON tt.ledger_account_id = te.ledger_account_id
+                 WHERE te.transaction_id = t.id)
+         OR NOT EXISTS (SELECT 1 FROM ledger_entries le
+                        JOIN loans l ON l.ledger_account_id = le.ledger_account_id
+                        WHERE le.transaction_id = t.id))
+      ''');
     }
     if (correctsTransactionId != null) {
       conditions.add('t.reverses_transaction_id = ?');
@@ -784,9 +798,24 @@ class Ledger {
       GROUP BY a.currency
       ORDER BY a.currency
     ''');
-    return {
+    final totals = {
       for (final row in rows) row['currency'] as String: row['total'] as int,
     };
+    // Active loans are money owed, though they aren't accounts.
+    for (final row in _db.select('''
+      SELECT a.currency AS currency, COALESCE(SUM(e.amount_minor), 0) AS total
+      FROM loans l
+      JOIN ledger_accounts a ON a.id = l.ledger_account_id
+      LEFT JOIN ledger_entries e ON e.ledger_account_id = a.id
+      WHERE l.status = 'ACTIVE'
+      GROUP BY a.currency
+    ''')) {
+      final currency = row['currency'] as String;
+      totals[currency] = (totals[currency] ?? 0) + (row['total'] as int);
+    }
+    return Map.fromEntries(
+      totals.entries.toList()..sort((x, y) => x.key.compareTo(y.key)),
+    );
   }
 
   /// What the person holds per currency, leaving out money owed, archived
@@ -2294,6 +2323,18 @@ class Ledger {
         reverse(
           transactionId: feeCorrection,
           idempotencyKey: 'intent-fee-reversal:$intentId',
+          occurredAt: occurredAt,
+          note: note,
+        );
+      }
+    }
+    // Reversing a loan repayment in full puts its principal back on the loan.
+    if (clearsTheRest) {
+      final principal = _existing('loan-principal:$transactionId');
+      if (principal != null && _reversedSoFar(principal) == 0) {
+        reverse(
+          transactionId: principal,
+          idempotencyKey: 'loan-principal-reversal:$transactionId',
           occurredAt: occurredAt,
           note: note,
         );

@@ -26,6 +26,7 @@ const categoryIcons = <String, (String, IconData)>{
   'subscriptions': ('Subscriptions', Icons.subscriptions_outlined),
   'bills': ('Bills', Icons.request_quote_outlined),
   'software': ('Software', Icons.apps_outlined),
+  'loan': ('Loan', Icons.account_balance_outlined),
 };
 
 IconData categoryIcon(String? categoryId, {String? iconKey}) =>

@@ -113,6 +113,7 @@ enum LedgerErrorCode {
   accountNotArchived,
   cannotBeFavorite,
   invalidCreditLimit,
+  alreadyLinked,
 }
 
 class LedgerException implements Exception {
@@ -456,4 +457,89 @@ class AccountAlert {
   final int? balanceMinor;
   final DateTime? asOf;
   final DateTime firstSeen;
+}
+
+enum LoanStatus {
+  active('ACTIVE'),
+  closed('CLOSED');
+
+  const LoanStatus(this.wire);
+
+  final String wire;
+
+  static LoanStatus fromWire(String wire) =>
+      values.firstWhere((status) => status.wire == wire);
+}
+
+/// Money borrowed and being repaid. Its balance is what's left of the
+/// principal, from its own ledger account.
+class Loan {
+  const Loan({
+    required this.id,
+    required this.name,
+    required this.lender,
+    required this.currency,
+    required this.ledgerAccountId,
+    required this.status,
+    required this.outstandingMinor,
+    this.originalMinor,
+    this.startedOn,
+    this.rate,
+    this.maturityOn,
+    this.installmentMinor,
+    this.repaidFromProvider,
+    this.note,
+  });
+
+  final String id;
+  final String name;
+  final String lender;
+  final String currency;
+  final String ledgerAccountId;
+  final LoanStatus status;
+
+  /// What's left of the principal.
+  final int outstandingMinor;
+
+  /// What was borrowed, when known.
+  final int? originalMinor;
+  final DateTime? startedOn;
+
+  /// The yearly rate as the lender gives it, such as `7.5`, only to show.
+  final String? rate;
+  final DateTime? maturityOn;
+  final int? installmentMinor;
+
+  /// Who texts its repayments, such as MTN MoMo.
+  final String? repaidFromProvider;
+  final String? note;
+}
+
+/// A payment counted towards a loan.
+class LoanRepayment {
+  const LoanRepayment({
+    required this.transactionId,
+    required this.loanId,
+    required this.occurredAt,
+    required this.paidMinor,
+    this.principalMinor,
+    this.balanceAfterMinor,
+  });
+
+  final String transactionId;
+  final String loanId;
+  final DateTime occurredAt;
+
+  /// The whole payment, which counts as spending.
+  final int paidMinor;
+
+  /// How much of it lowered the loan; null until the person says.
+  final int? principalMinor;
+  final int? balanceAfterMinor;
+
+  bool get needsSplit => principalMinor == null;
+
+  /// The rest: interest and any fees.
+  int? get interestMinor =>
+      principalMinor == null ? null : paidMinor - principalMinor!;
 }

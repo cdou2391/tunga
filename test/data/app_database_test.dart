@@ -138,6 +138,7 @@ void main() {
         'balance_adjustments',
         'currency_exchange',
         'fees',
+        'loan_principal',
         'opening_balances',
         'uncategorized_expense',
         'uncategorized_income',
