@@ -110,7 +110,7 @@ void main() {
     expect(find.text('Internet'), findsOneWidget);
     expect(find.text('Due 13 Nov'), findsNothing);
     expect(find.text('Due today'), findsOneWidget);
-    expect(find.text('RWF 25,000'), findsOneWidget);
+    expect(find.text('RWF 25,000'), findsNWidgets(2));
     final plan = ledger.plans.plans().single;
     expect(plan.schedule.repeat, Repeat.monthly);
     expect(plan.schedule.startsOn, day(2026, 11, 13));
@@ -129,7 +129,8 @@ void main() {
     final plan = ledger.plans.plans().single;
     expect(plan.currency, 'USD');
     expect(plan.schedule.amountMinor, 1100);
-    expect(find.text('USD 11.00'), findsOneWidget);
+    // The row, and its month's total.
+    expect(find.text('USD 11.00'), findsNWidgets(2));
   });
 
   testWidgets(
@@ -152,7 +153,7 @@ void main() {
         ),
       );
 
-      await tap(tester, find.text('Due 20 Nov'));
+      await tap(tester, find.text('20 Nov'));
       // MoMo pays in francs, so this can't be paid from here.
       expect(find.text('Pay now'), findsNothing);
       await tap(tester, find.text('Record payment'));
@@ -172,9 +173,9 @@ void main() {
     rent();
     await pump(tester);
 
-    expect(find.text('Overdue · 1'), findsOneWidget);
-    expect(find.text('Due 30 Nov'), findsOneWidget);
-    await tap(tester, find.text('Overdue · 1'));
+    expect(find.bySemanticsLabel('Overdue, 1'), findsOneWidget);
+    expect(find.text('Due 30 Nov · in 17 days'), findsOneWidget);
+    await tap(tester, find.text('Overdue'));
     expect(find.text('Was due 31 Oct'), findsOneWidget);
   });
 
@@ -187,7 +188,7 @@ void main() {
       screen: PlanDetailScreen(ledger: ledger, planId: id, now: () => now),
     );
 
-    await tap(tester, find.text('Due 30 Nov'));
+    await tap(tester, find.text('30 Nov'));
     await tap(tester, find.text('Record payment'));
     // The amount, category and description are filled in.
     expect(find.text('150,000'), findsOneWidget);
@@ -227,7 +228,7 @@ void main() {
       screen: PlanDetailScreen(ledger: ledger, planId: id, now: () => now),
     );
 
-    await tap(tester, find.text('Due 30 Nov'));
+    await tap(tester, find.text('30 Nov'));
     await tap(tester, find.text('Link a transaction'));
     await tap(tester, find.text('Landlord'));
     expect(find.text('RWF 100,000 paid, RWF 150,000 due'), findsOneWidget);
@@ -236,7 +237,7 @@ void main() {
     final november = ledger.plans.occurrence(id, day(2026, 11, 30));
     expect(november.status, OccurrenceStatus.partlyPaid);
     expect(november.remainingMinor, 50000);
-    expect(find.text('RWF 50,000 left · due 30 Nov'), findsOneWidget);
+    expect(find.text('RWF 50,000'), findsOneWidget);
     // It had no category, so it takes the plan's.
     final linked = ledger.plans.settlementsOf(id, day(2026, 11, 30)).single;
     expect(
@@ -262,7 +263,7 @@ void main() {
       screen: PlanDetailScreen(ledger: ledger, planId: id, now: () => now),
     );
 
-    await tap(tester, find.text('Due 30 Nov'));
+    await tap(tester, find.text('30 Nov'));
     await tap(tester, find.text('Link a transaction'));
     await tap(tester, find.byType(ActivityTile).first);
 
@@ -304,11 +305,11 @@ void main() {
       screen: PlanDetailScreen(ledger: ledger, planId: id, now: () => now),
     );
 
-    await tap(tester, find.text('Due 30 Nov'));
+    await tap(tester, find.text('30 Nov'));
     await tap(tester, find.text('Skip this one'));
-    expect(find.text('Skipped · due 30 Nov'), findsOneWidget);
+    expect(find.text('Skipped'), findsOneWidget);
 
-    await tap(tester, find.text('Skipped · due 30 Nov'));
+    await tap(tester, find.text('Skipped'));
     await tap(tester, find.text('Reopen'));
     expect(
       ledger.plans.occurrence(id, day(2026, 11, 30)).status,
@@ -402,5 +403,67 @@ void main() {
       ledger.plans.occurrence(id, day(2026, 11, 30)).status,
       OccurrenceStatus.upcoming,
     );
+  });
+  testWidgets('upcoming ones add up by month', (tester) async {
+    rent();
+    ledger.plans.add(
+      title: 'Internet',
+      amountMinor: 25000,
+      firstDueOn: day(2026, 11, 20),
+      repeat: Repeat.monthly,
+      sourceAccountId: wallet,
+    );
+    ledger.plans.add(
+      title: 'School fees',
+      amountMinor: 600000,
+      firstDueOn: day(2027, 1, 10),
+      sourceAccountId: wallet,
+    );
+    await pump(tester);
+
+    // What's overdue isn't in this month's total.
+    expect(find.text('DUE IN NOVEMBER'), findsOneWidget);
+    expect(find.text('175,000'), findsOneWidget);
+    expect(find.text('2 payments · next on 20 Nov'), findsOneWidget);
+    expect(find.text('NOVEMBER'), findsOneWidget);
+    expect(find.text('RWF 175,000'), findsOneWidget);
+    expect(find.text('Due 20 Nov · in 7 days'), findsOneWidget);
+    expect(find.text('JANUARY 2027'), findsOneWidget);
+    expect(find.text('Due 10 Jan'), findsOneWidget);
+    expect(find.text('RWF 600,000'), findsNWidgets(2));
+  });
+
+  testWidgets('details show the next one, its reminder and what was paid', (
+    tester,
+  ) async {
+    final id = rent();
+    ledger.plans.setReminder(id, RemindBefore.oneDay);
+    final paid = ledger.recordManualPayment(
+      accountId: wallet,
+      amountMinor: 150000,
+      idempotencyKey: 'pay:1',
+      occurredAt: DateTime.utc(2026, 10, 30, 9),
+    );
+    ledger.plans.settle(
+      planId: id,
+      dueOn: day(2026, 10, 31),
+      transactionId: paid,
+      amountMinor: 150000,
+    );
+    await pump(
+      tester,
+      screen: PlanDetailScreen(ledger: ledger, planId: id, now: () => now),
+    );
+
+    expect(find.text('Every month'), findsOneWidget);
+    expect(find.text('Rent and housing · since 31 Oct 2026'), findsOneWidget);
+    expect(find.text('NEXT PAYMENT'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
+    expect(find.text('In 17 days'), findsOneWidget);
+    expect(find.text('Reminder on 29 Nov'), findsOneWidget);
+    expect(find.text('31 Dec'), findsOneWidget);
+    expect(find.text('RWF 150,000 paid'), findsOneWidget);
+    expect(find.text('Paid'), findsOneWidget);
+    expect(find.text('1 day before'), findsOneWidget);
   });
 }

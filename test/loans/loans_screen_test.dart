@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/loans/loans_screen.dart';
+import 'package:ranga/planned/due_dates.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 
 import '../support/test_database.dart';
@@ -167,5 +168,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
+  });
+  testWidgets('the list totals what is left and shows the next payment', (
+    tester,
+  ) async {
+    final staff = staffLoan();
+    ledger.setLoanInstallments(
+      loanId: staff,
+      amountMinor: 569669,
+      firstDueOn: calendarDay(2026, 11, 25),
+    );
+    ledger.addLoan(
+      name: 'Phone loan',
+      lender: 'Sample Lender',
+      currency: 'RWF',
+      outstandingMinor: 100000,
+      repaidFromProvider: 'MTN MoMo',
+    );
+    await pump(tester, LoansScreen(ledger: ledger, now: () => now));
+
+    expect(find.text('TOTAL LEFT TO REPAY'), findsOneWidget);
+    expect(find.text('28,959,157'), findsOneWidget);
+    expect(find.text('Across 2 loans'), findsOneWidget);
+    expect(find.text('Next payment 25 Nov · Staff loan'), findsOneWidget);
+    expect(find.text('0% repaid'), findsOneWidget);
+    expect(find.text('Next due 25 Nov'), findsOneWidget);
+    expect(find.byIcon(Icons.phone_android_outlined), findsOneWidget);
+
+    await tap(tester, find.text('Next payment 25 Nov · Staff loan'));
+    expect(find.text('LEFT TO REPAY'), findsOneWidget);
   });
 }

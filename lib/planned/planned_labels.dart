@@ -23,6 +23,27 @@ String dayLabel(DateTime day, {DateTime? today}) {
   return today != null && today.year == day.year ? short : '$short ${day.year}';
 }
 
+const List<String> _monthNames = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/// A month, such as `November`, with its year when it isn't [today]'s.
+String monthLabel(DateTime day, DateTime today) {
+  final name = _monthNames[day.month - 1];
+  return today.year == day.year ? name : '$name ${day.year}';
+}
+
 extension RepeatLabels on Repeat {
   String get label => switch (this) {
     Repeat.once => 'Once',
