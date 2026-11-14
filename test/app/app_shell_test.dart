@@ -14,6 +14,7 @@ import 'package:ranga/payments/payment_rail.dart';
 import 'package:ranga/planned/due_dates.dart';
 import 'package:ranga/theme/app_theme.dart';
 import 'package:ranga/theme/ranga_theme.dart';
+import 'package:ranga/transactions/activity_tile.dart';
 import 'package:ranga/transactions/add_transaction_screen.dart';
 
 import '../support/fake_app_lock.dart';
@@ -832,5 +833,19 @@ void main() {
     // Overdue first.
     expect(find.text('Rent'), findsOneWidget);
     expect(find.text('Netflix'), findsNothing);
+    // Lined up with the section's heading, like the rest of Home.
+    expect(
+      tester
+          .getTopLeft(
+            find
+                .descendant(
+                  of: find.byType(ActivityTile),
+                  matching: find.byType(Container),
+                )
+                .first,
+          )
+          .dx,
+      tester.getTopLeft(find.text('Coming up')).dx,
+    );
   });
 }

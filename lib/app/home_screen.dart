@@ -1227,6 +1227,8 @@ class _ComingUp extends StatelessWidget {
         ? '${occurrence.currency} $hiddenAmount'
         : formatMoney(occurrence.remainingMinor, occurrence.currency);
     return ActivityTile(
+      // Lines up with the other sections, as Recent transactions does.
+      padding: const EdgeInsets.symmetric(vertical: 12),
       icon: icon,
       title: plan.title,
       subtitle: occurrenceLabel(occurrence, today),
