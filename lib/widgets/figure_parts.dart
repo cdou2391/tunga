@@ -172,25 +172,37 @@ class FactRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final labelText = Text(
+      label,
+      style: RangaText.body.copyWith(
+        color: RangaColors.secondaryText,
+        fontWeight: FontWeight.w400,
+      ),
+    );
+    final valueStyle = RangaText.body.copyWith(fontWeight: FontWeight.w600);
+    // At large text, the value goes under its label so neither breaks a word.
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.5) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            labelText,
+            const SizedBox(height: RangaSpacing.fine),
+            Text(value, style: valueStyle),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: RangaText.body.copyWith(
-              color: RangaColors.secondaryText,
-              fontWeight: FontWeight.w400,
-            ),
-          ),
+          Flexible(child: labelText),
           const SizedBox(width: RangaSpacing.base),
           Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: RangaText.body.copyWith(fontWeight: FontWeight.w600),
-            ),
+            child: Text(value, textAlign: TextAlign.end, style: valueStyle),
           ),
         ],
       ),

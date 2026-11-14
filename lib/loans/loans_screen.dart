@@ -242,6 +242,11 @@ class _NextLoanPayment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLate = installment.dueOn.isBefore(today);
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    final amount = Text(
+      formatMoney(installment.remainingMinor, loan.currency),
+      style: RangaText.figure,
+    );
     return FigureCard(
       onTap: onTap,
       padding: const EdgeInsets.symmetric(
@@ -257,30 +262,32 @@ class _NextLoanPayment extends StatelessWidget {
           ),
           const SizedBox(width: RangaSpacing.screen),
           Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: isLate ? 'Was due ' : 'Next payment '),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
                   TextSpan(
-                    text: dayLabel(installment.dueOn, today: today),
-                    style: TextStyle(
-                      color: isLate
-                          ? RangaColors.warningText
-                          : RangaColors.text,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    children: [
+                      TextSpan(text: isLate ? 'Was due ' : 'Next payment '),
+                      TextSpan(
+                        text: dayLabel(installment.dueOn, today: today),
+                        style: TextStyle(
+                          color: isLate
+                              ? RangaColors.warningText
+                              : RangaColors.text,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      TextSpan(text: ' · ${loan.name}'),
+                    ],
                   ),
-                  TextSpan(text: ' · ${loan.name}'),
-                ],
-              ),
-              style: RangaText.bodySmall.copyWith(fontSize: 14),
+                  style: RangaText.bodySmall.copyWith(fontSize: 14),
+                ),
+                if (stacked) ...[const SizedBox(height: 4), amount],
+              ],
             ),
           ),
-          const SizedBox(width: RangaSpacing.base),
-          Text(
-            formatMoney(installment.remainingMinor, loan.currency),
-            style: RangaText.figure,
-          ),
+          if (!stacked) ...[const SizedBox(width: RangaSpacing.base), amount],
         ],
       ),
     );
@@ -996,26 +1003,39 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
             if (repaid != null || interest > 0) ...[
               const SizedBox(height: RangaSpacing.screen),
               Divider(color: RangaColors.border, height: 1),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (repaid != null)
-                      Expanded(child: _Stat('Principal repaid', money(repaid))),
-                    if (repaid != null && interest > 0)
-                      VerticalDivider(
-                        color: RangaColors.border,
-                        width: RangaSpacing.screen * 2,
-                        indent: 14,
-                        endIndent: 14,
-                      ),
-                    if (interest > 0)
-                      Expanded(
-                        child: _Stat('Interest and fees paid', money(interest)),
-                      ),
-                  ],
+              // At large text, one above the other so the figures stay whole.
+              if (MediaQuery.textScalerOf(context).scale(1) > 1.5) ...[
+                if (repaid != null) _Stat('Principal repaid', money(repaid)),
+                if (repaid != null && interest > 0)
+                  Divider(color: RangaColors.border, height: 1),
+                if (interest > 0)
+                  _Stat('Interest and fees paid', money(interest)),
+              ] else
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (repaid != null)
+                        Expanded(
+                          child: _Stat('Principal repaid', money(repaid)),
+                        ),
+                      if (repaid != null && interest > 0)
+                        VerticalDivider(
+                          color: RangaColors.border,
+                          width: RangaSpacing.screen * 2,
+                          indent: 14,
+                          endIndent: 14,
+                        ),
+                      if (interest > 0)
+                        Expanded(
+                          child: _Stat(
+                            'Interest and fees paid',
+                            money(interest),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
               Divider(color: RangaColors.border, height: 1),
             ],
             const SizedBox(height: RangaSpacing.screen + 8),
@@ -1518,34 +1538,43 @@ class _RepaymentFormScreenState extends State<RepaymentFormScreen> {
     final amount = parseAmount(_amount.text, currency)!;
     final extra = widget.installment == null && _applyTo == _ApplyTo.extra;
     try {
-      final paid = widget.ledger.recordLoanRepayment(
-        loanId: widget.loan.id,
-        accountId: _accountId!,
-        amountMinor: amount,
-        balanceAfterMinor: extra || after.isEmpty
-            ? null
-            : parseAmount(after, currency),
-        principalMinor: extra ? amount : null,
-        idempotencyKey: _idempotencyKey,
-        occurredAt: occurredAtOn(_date, widget.now()),
-      );
-      final settles =
-          widget.installment ??
-          (_applyTo == _ApplyTo.nextInstallment ? _next : null);
-      if (settles != null) {
-        widget.ledger.plans.settleWith(
-          planId: settles.planId,
-          dueOn: settles.dueOn,
-          transactionId: paid,
+      // The repayment and the installment it settles are saved together.
+      widget.ledger.atomically(() {
+        final paid = widget.ledger.recordLoanRepayment(
+          loanId: widget.loan.id,
+          accountId: _accountId!,
           amountMinor: amount,
+          balanceAfterMinor: extra || after.isEmpty
+              ? null
+              : parseAmount(after, currency),
+          principalMinor: extra ? amount : null,
+          idempotencyKey: _idempotencyKey,
+          occurredAt: occurredAtOn(_date, widget.now()),
         );
-      }
+        final settles =
+            widget.installment ??
+            (_applyTo == _ApplyTo.nextInstallment ? _next : null);
+        if (settles != null) {
+          widget.ledger.plans.settleWith(
+            planId: settles.planId,
+            dueOn: settles.dueOn,
+            transactionId: paid,
+            amountMinor: amount,
+          );
+        }
+      });
       Navigator.of(context).pop(true);
     } on LedgerException catch (error) {
-      setState(() => _saving = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.message)));
+      _failed(error.message);
+    } on PlannedException catch (error) {
+      _failed(error.message);
     }
+  }
+
+  void _failed(String message) {
+    setState(() => _saving = false);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

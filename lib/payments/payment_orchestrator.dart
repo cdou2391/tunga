@@ -799,15 +799,20 @@ class PaymentOrchestrator {
     final transactionId = _transactionIdOf(intent.id);
     if (planId == null || dueOn == null || transactionId == null) return;
     try {
-      _ledger.plans.settleWith(
-        planId: planId,
-        dueOn: dueOn,
-        transactionId: transactionId,
-        amountMinor: intent.amountMinor,
-      );
-      _ledger.repayLoanOfPlan(planId, transactionId);
+      // Settled and counted on its loan together, or neither.
+      _ledger.atomically(() {
+        _ledger.plans.settleWith(
+          planId: planId,
+          dueOn: dueOn,
+          transactionId: transactionId,
+          amountMinor: intent.amountMinor,
+        );
+        _ledger.repayLoanOfPlan(planId, transactionId);
+      });
     } on PlannedException {
       // Done already, or no longer due: the payment stands on its own.
+    } on LedgerException {
+      // Already counted on a loan some other way: the same.
     }
   }
 

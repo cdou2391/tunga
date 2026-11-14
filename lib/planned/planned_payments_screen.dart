@@ -507,13 +507,19 @@ class PlanChip extends StatelessWidget {
                   if (count > 0) ...[
                     const SizedBox(width: RangaSpacing.base),
                     Container(
-                      constraints: const BoxConstraints(minWidth: 22),
-                      height: 22,
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      // Grows with the text, so a large count isn't cut.
+                      constraints: const BoxConstraints(
+                        minWidth: 22,
+                        minHeight: 22,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1,
+                      ),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: RangaColors.warningSurface,
-                        borderRadius: BorderRadius.circular(11),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         '$count',

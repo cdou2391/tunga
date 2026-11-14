@@ -16,7 +16,7 @@ Notifications. Insights stays out of scope.
 | 4 | Loans: setup and posting | Done |
 | 5 | Loans: installments and MoMo loan texts | Done (entering a lender's whole schedule ahead is left) |
 | 6 | Phone reminders | In progress |
-| 7 | QA, docs and release | Not started |
+| 7 | QA, docs and release | In progress |
 
 Statuses: Not started, In progress, Done, Blocked. Tick tasks as they land; note
 the commit or release beside the ones that need it.
@@ -239,17 +239,30 @@ interest).
   confirm stays in-app.
 - [ ] Privacy policy and data safety updated before release (notifications are
   shown on the phone only; nothing leaves it).
-- [ ] Full release, not a patch (new permissions and receivers).
+- [x] Full release, not a patch (new permissions and receivers). Released in
+  0.29.0.
 - [ ] Checked on the Pixel.
 
 ## Phase 7 — QA, docs and release
 
-- [ ] Migration to v18 on a copy of a real-shaped database; balances identical
-  before and after; backup and restore.
-- [ ] A failed save leaves neither half a repayment nor half a settlement.
+- [x] Migration to v18 on a copy of a real-shaped database; balances identical
+  before and after; backup and restore. A year of made-up everyday use at v17
+  (five accounts, two currencies, over 500 transactions) upgrades to the
+  latest with every account's total, transaction and entry unchanged; a loan
+  then works on it, and a backup restored under another key matches
+  (`test/data/upgrade_test.dart`).
+- [x] A failed save leaves neither half a repayment nor half a settlement. A
+  repayment and the installment it settles are now one save, from the loan's
+  repayment form, from Pay on a plan, and when a payment from a plan posts. A
+  part that fails inside a larger save is undone on its own (savepoints), so a
+  posted payment still stands without half a settlement
+  (`test/ledger/failed_save_test.dart`).
 - [ ] Hundreds of occurrences and loans stay quick.
-- [ ] 320–412dp widths, 2× text, light and dark.
-- [ ] README and About updated.
+- [x] 320–412dp widths, 2× text, light and dark: Loans, loan details, Planned
+  payments and plan details, with real fonts. At 320dp and 2× text, the next
+  payment card's amount, the loan's principal and interest, and detail rows now
+  stack, and the Overdue count grows with the text.
+- [x] README and About updated.
 
 ## Open items
 
@@ -261,6 +274,9 @@ interest).
   loan (schema v23: `loan_payouts`, `loan_payouts_dismissed`). Interest counts
   from the day it arrived. Each payout is its own loan. Not a loan leaves it as
   money received. Reversing it takes the loan back off.
+- Released since Phase 6: MoMo loan payouts (0.30.0), Home's Coming up row
+  lined up (0.30.1), loan details redesigned (0.31.0), and Loans, Planned
+  payments and plan details redesigned (0.32.0).
 - With several MoMo loans active, a repayment text that names no lender can't
   tell which it repays, so it stays spending until linked by hand.
 - Amortization schedules and variable rates: later, once a method and rounding

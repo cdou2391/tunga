@@ -1536,7 +1536,8 @@ class Ledger {
     }
   }
 
-  /// Runs [action] in one database transaction, joining any already running.
+  /// Runs [action] in one database transaction, or as one part of any already
+  /// running: either all of it is saved or none of it is.
   T atomically<T>(T Function() action) => _inTransaction(action);
 
   /// Moves where [accountId]'s history starts back to [from], with
@@ -2594,7 +2595,23 @@ class Ledger {
   });
 
   T _inTransaction<T>(T Function() action) {
-    if (!_db.autocommit) return action();
+    // Inside a larger save, a savepoint undoes just this part if it fails, so
+    // a caller that carries on never keeps half of it.
+    if (!_db.autocommit) {
+      _db.execute('SAVEPOINT part');
+      try {
+        final result = action();
+        _db.execute('RELEASE part');
+        return result;
+      } catch (_) {
+        // Some failures end the whole transaction, savepoint and all.
+        if (!_db.autocommit) {
+          _db.execute('ROLLBACK TO part');
+          _db.execute('RELEASE part');
+        }
+        rethrow;
+      }
+    }
     _db.execute('BEGIN IMMEDIATE');
     try {
       final result = action();

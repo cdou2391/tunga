@@ -7,6 +7,7 @@ Ranga is a separate codebase. Menya/Montra is a working example to learn from, s
 - [Product requirements](docs/RANGA-PRD.md)
 - [MVP implementation plan](docs/RANGA-MVP-IMPLEMENTATION-PLAN.md)
 - [SMS reading plan and tracker](docs/RANGA-SMS-PLAN.md)
+- [Loans and planned payments plan and tracker](docs/RANGA-LOANS-PLANNED-PAYMENTS-PLAN.md)
 
 ## Development
 
@@ -84,6 +85,9 @@ flutter test integration_test -d <device-id>
 | `lib/payments/` | Payments, reading providers' texts, the history import and account finding |
 | `lib/beneficiaries/` | Saved recipients, and linking transactions to them |
 | `lib/notifications/` | Notifications: MoMo notices, new accounts and transactions to confirm |
+| `lib/planned/` | Planned payments: due dates, settling, suggestions from texts and reminders |
+| `lib/loans/` | Loans, their installments and repayments |
+| `lib/backup/` | Encrypted backups and restore |
 | `lib/onboarding/` | First-time setup |
 | `lib/profile/` | Profile, Read Messages and About |
 | `integration_test/` | Tests that need a real device |
@@ -126,6 +130,29 @@ stays on the phone; no text or anything taken from one is sent anywhere.
 
 Real texts are never copied into the project; tests use made-up texts in the
 providers' formats. The [SMS plan](docs/RANGA-SMS-PLAN.md) tracks what's left.
+
+## Planned payments and loans
+
+**More → Planned payments** holds bills and other payments due once, weekly,
+monthly or yearly. Each due date can be paid (Pay starts the payment), recorded,
+linked to an existing transaction, skipped, or settled for a different amount.
+A plan never changes a balance; only the transaction that settles it does. Texts
+that look like a planned payment are offered in **Notifications → To confirm**,
+never linked by themselves. Home shows what's coming up.
+
+**More → Loans** tracks what's owed. A repayment counts as spending in full,
+under Loan repayment, and the loan goes down by the principal only: from the
+lender's balance after, or worked out from the rate. Installments are planned
+payments of the loan. MoMo loan repayment texts are offered as repayments, and
+MoMo loan payouts as new loans. Outstanding loans count in net worth as debt.
+
+**Reminders.** Per plan, "Remind me" sets a phone notification at 9:00 Rwanda
+time on the day, or 1 or 3 days before. It shows no amount unless asked to.
+Reminders are set on the phone by Android's alarms; nothing is sent anywhere.
+
+A repayment and the installment it settles are saved together or not at all.
+The plan and tracker are in
+[docs/RANGA-LOANS-PLANNED-PAYMENTS-PLAN.md](docs/RANGA-LOANS-PLANNED-PAYMENTS-PLAN.md).
 
 ## CSV export
 

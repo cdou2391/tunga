@@ -10,6 +10,7 @@ import '../fx/exchange_rate.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../planned/planned_types.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/form_helpers.dart';
 import '../widgets/ranga_dropdown_field.dart';
@@ -188,46 +189,55 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final occurredAt = occurredAtOn(_date, widget.now());
     final description = _description.text.trim();
     try {
-      final String recorded;
-      switch (_kind) {
-        case _Kind.income:
-          recorded = widget.ledger.recordIncome(
-            accountId: _accountId,
-            amountMinor: amount,
-            idempotencyKey: _idempotencyKey,
-            categoryId: _categoryId,
-            occurredAt: occurredAt,
-            description: description.isEmpty ? null : description,
-          );
-        case _Kind.payment:
-          final fee = _fee.text.trim();
-          final original = _foreignAmount;
-          recorded = widget.ledger.recordManualPayment(
-            accountId: _accountId,
-            amountMinor: amount,
-            originalAmount: original,
-            feeMinor: fee.isEmpty ? 0 : parseAmount(fee, currency)!,
-            idempotencyKey: _idempotencyKey,
-            categoryId: _categoryId,
-            beneficiaryId: _beneficiary?.id,
-            counterpartyName: _recipient.text.trim(),
-            counterpartyIdentifier: _beneficiary?.identifier,
-            occurredAt: occurredAt,
-            description: description.isEmpty ? null : description,
-          );
-      }
-      final original = _kind == _Kind.payment ? _foreignAmount : null;
-      widget.onRecorded?.call(
-        recorded,
-        original?.minor ?? amount,
-        original?.currency ?? currency,
-      );
+      // Whatever [AddTransactionScreen.onRecorded] saves goes with it.
+      widget.ledger.atomically(() {
+        final String recorded;
+        switch (_kind) {
+          case _Kind.income:
+            recorded = widget.ledger.recordIncome(
+              accountId: _accountId,
+              amountMinor: amount,
+              idempotencyKey: _idempotencyKey,
+              categoryId: _categoryId,
+              occurredAt: occurredAt,
+              description: description.isEmpty ? null : description,
+            );
+          case _Kind.payment:
+            final fee = _fee.text.trim();
+            final original = _foreignAmount;
+            recorded = widget.ledger.recordManualPayment(
+              accountId: _accountId,
+              amountMinor: amount,
+              originalAmount: original,
+              feeMinor: fee.isEmpty ? 0 : parseAmount(fee, currency)!,
+              idempotencyKey: _idempotencyKey,
+              categoryId: _categoryId,
+              beneficiaryId: _beneficiary?.id,
+              counterpartyName: _recipient.text.trim(),
+              counterpartyIdentifier: _beneficiary?.identifier,
+              occurredAt: occurredAt,
+              description: description.isEmpty ? null : description,
+            );
+        }
+        final original = _kind == _Kind.payment ? _foreignAmount : null;
+        widget.onRecorded?.call(
+          recorded,
+          original?.minor ?? amount,
+          original?.currency ?? currency,
+        );
+      });
       Navigator.of(context).pop(true);
     } on LedgerException catch (error) {
-      setState(() => _saving = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.message)));
+      _failed(error.message);
+    } on PlannedException catch (error) {
+      _failed(error.message);
     }
+  }
+
+  void _failed(String message) {
+    setState(() => _saving = false);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

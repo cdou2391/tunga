@@ -511,7 +511,23 @@ class BeneficiaryBook {
   String _timestamp() => _now().toUtc().toIso8601String();
 
   T _inTransaction<T>(T Function() action) {
-    if (!_db.autocommit) return action();
+    // Inside a larger save, a savepoint undoes just this part if it fails, so
+    // a caller that carries on never keeps half of it.
+    if (!_db.autocommit) {
+      _db.execute('SAVEPOINT part');
+      try {
+        final result = action();
+        _db.execute('RELEASE part');
+        return result;
+      } catch (_) {
+        // Some failures end the whole transaction, savepoint and all.
+        if (!_db.autocommit) {
+          _db.execute('ROLLBACK TO part');
+          _db.execute('RELEASE part');
+        }
+        rethrow;
+      }
+    }
     _db.execute('BEGIN IMMEDIATE');
     try {
       final result = action();
