@@ -311,4 +311,115 @@ void main() {
       expect(find.text('From contacts'), findsNothing);
     });
   });
+  group('Add a number to a beneficiary', () {
+    Future<void> pumpAdd(WidgetTester tester, String id) => pump(
+      tester,
+      BeneficiaryDestinationScreen(
+        ledger: ledger,
+        beneficiary: ledger.beneficiaries.byId(id),
+        contacts: contacts,
+      ),
+    );
+
+    testWidgets("a contact's other number is added", (tester) async {
+      final id = annette();
+      contacts.next = const PickedContact(
+        name: 'Annette',
+        number: '+250 731 234 567',
+      );
+      await pumpAdd(tester, id);
+
+      await tap(tester, find.text('From contacts'));
+      expect(find.text('Airtel Money'), findsOneWidget);
+      expect(
+        find.widgetWithText(TextFormField, '+250 731 234 567'),
+        findsOneWidget,
+      );
+      await tap(tester, find.widgetWithText(FilledButton, 'Save'));
+
+      final numbers = ledger.beneficiaries
+          .byId(id)
+          .destinations
+          .map((destination) => destination.identifier);
+      expect(numbers, ['250788123456', '250731234567']);
+    });
+
+    testWidgets("the number they already have isn't filled in", (tester) async {
+      final id = annette();
+      contacts.next = const PickedContact(
+        name: 'Annette',
+        number: '0788 123 456',
+      );
+      await pumpAdd(tester, id);
+
+      await tap(tester, find.text('From contacts'));
+
+      expect(
+        find.text('Annette Mukamana already has this number.'),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(TextFormField, '+250 788 123 456'),
+        findsNothing,
+      );
+    });
+
+    testWidgets("someone else's number isn't filled in", (tester) async {
+      annette();
+      final bosco = ledger.beneficiaries.add(
+        name: 'Bosco',
+        partyType: PartyType.person,
+        kind: DestinationKind.phone,
+        provider: 'MTN MoMo',
+        identifier: '0789000111',
+      );
+      contacts.next = const PickedContact(
+        name: 'Annette',
+        number: '0788123456',
+      );
+      await pumpAdd(tester, bosco);
+
+      await tap(tester, find.text('From contacts'));
+
+      expect(
+        find.text('This number is already saved for Annette Mukamana.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('typing the number they already have says so on save', (
+      tester,
+    ) async {
+      final id = annette();
+      await pumpAdd(tester, id);
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Phone number'),
+        '0788123456',
+      );
+      await tap(tester, find.widgetWithText(FilledButton, 'Save'));
+
+      expect(
+        find.text('Annette Mukamana already has this phone number.'),
+        findsOneWidget,
+      );
+      expect(ledger.beneficiaries.byId(id).destinations, hasLength(1));
+    });
+
+    testWidgets('changing a number has no contacts', (tester) async {
+      final id = annette();
+      final beneficiary = ledger.beneficiaries.byId(id);
+      await pump(
+        tester,
+        BeneficiaryDestinationScreen(
+          ledger: ledger,
+          beneficiary: beneficiary,
+          destination: beneficiary.destinations.single,
+          contacts: contacts,
+        ),
+      );
+
+      expect(find.text('From contacts'), findsNothing);
+    });
+  });
 }

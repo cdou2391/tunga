@@ -242,7 +242,7 @@ class BeneficiaryBook {
   }) {
     final destination = _requireDestination(kind, identifier);
     _inTransaction(() {
-      _requireFree(kind, provider, destination);
+      _requireFree(kind, provider, destination, ownerId: beneficiaryId);
       final at = _timestamp();
       _insertDestination(beneficiaryId, kind, provider, destination, at);
       _audit(beneficiaryId, 'destination', null, '$provider:$destination', at);
@@ -270,6 +270,7 @@ class BeneficiaryBook {
         provider,
         destination,
         exceptDestinationId: destinationId,
+        ownerId: beneficiaryId,
       );
       final at = _timestamp();
       _db.execute(
@@ -438,10 +439,11 @@ class BeneficiaryBook {
     String identifier, {
     String? exceptId,
     String? exceptDestinationId,
+    String? ownerId,
   }) {
     final rows = _db.select(
       '''
-      SELECT b.display_name FROM beneficiary_destinations d
+      SELECT b.id, b.display_name FROM beneficiary_destinations d
       JOIN beneficiaries b ON b.id = d.beneficiary_id
       WHERE d.archived_at IS NULL AND d.kind = ? AND d.identifier = ?
         AND d.beneficiary_id IS NOT ?
@@ -458,10 +460,13 @@ class BeneficiaryBook {
       ],
     );
     if (rows.isNotEmpty) {
+      final name = rows.first['display_name'];
+      final what = kind.label.toLowerCase();
       throw BeneficiaryException(
         BeneficiaryErrorCode.duplicateDestination,
-        'This ${kind.label.toLowerCase()} is already saved for '
-        '${rows.first['display_name']}.',
+        rows.first['id'] == ownerId
+            ? '$name already has this $what.'
+            : 'This $what is already saved for $name.',
       );
     }
   }

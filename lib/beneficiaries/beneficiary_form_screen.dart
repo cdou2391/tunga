@@ -427,10 +427,14 @@ class BeneficiaryDestinationScreen extends StatefulWidget {
     required this.ledger,
     required this.beneficiary,
     this.destination,
+    this.contacts = const AndroidContactPicker(),
   });
 
   final Ledger ledger;
   final Beneficiary beneficiary;
+
+  /// Where a number can be picked from.
+  final ContactPicker contacts;
 
   /// The one being changed, or null when adding one.
   final BeneficiaryDestination? destination;
@@ -460,9 +464,43 @@ class _BeneficiaryDestinationScreenState
     super.dispose();
   }
 
-  void _showError(BeneficiaryException error) =>
+  void _showError(BeneficiaryException error) => _tell(error.message);
+
+  void _tell(String message) =>
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.message)));
+          .showSnackBar(SnackBar(content: Text(message)));
+
+  /// Fills in a number from the phone's contacts, as long as it isn't one
+  /// already saved, for this beneficiary or anyone else.
+  Future<void> _pickContact() async {
+    final PickedContact? picked;
+    try {
+      picked = await widget.contacts.pick();
+    } on PlatformException {
+      if (mounted) _tell("Couldn't open contacts.");
+      return;
+    }
+    if (picked == null || !mounted) return;
+    final phone = normalizeRwandaPhone(picked.number);
+    if (phone == null) {
+      _tell('Choose a Rwandan mobile number.');
+      return;
+    }
+    final owner = widget.ledger.beneficiaries.withPhone(phone);
+    if (owner != null) {
+      _tell(
+        owner.id == widget.beneficiary.id
+            ? '${owner.displayName} already has this number.'
+            : 'This number is already saved for ${owner.displayName}.',
+      );
+      return;
+    }
+    setState(() {
+      _kind = DestinationKind.phone;
+      _provider = providerForPhone(phone) ?? supportedPaymentProvider;
+      _identifier.text = formatDestination(phone);
+    });
+  }
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
@@ -564,6 +602,17 @@ class _BeneficiaryDestinationScreenState
             child: ListView(
               padding: const EdgeInsets.all(RangaSpacing.screen),
               children: [
+                if (!isEditing) ...[
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: _pickContact,
+                      icon: const Icon(Icons.contacts_outlined),
+                      label: const Text('From contacts'),
+                    ),
+                  ),
+                  const SizedBox(height: RangaSpacing.base),
+                ],
                 ..._destinationFields(),
                 const SizedBox(height: RangaSpacing.screen * 1.5),
                 FilledButton(onPressed: _save, child: const Text('Save')),
