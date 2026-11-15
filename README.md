@@ -84,6 +84,7 @@ flutter test integration_test -d <device-id>
 | `lib/app/` | App startup |
 | `lib/payments/` | Payments, reading providers' texts, the history import and account finding |
 | `lib/beneficiaries/` | Saved recipients, and linking transactions to them |
+| `lib/contacts/` | Picking one number from the phone's contacts |
 | `lib/notifications/` | Notifications: MoMo notices, new accounts and transactions to confirm |
 | `lib/planned/` | Planned payments: due dates, settling, suggestions from texts and reminders |
 | `lib/loans/` | Loans, their installments and repayments |
@@ -124,6 +125,11 @@ stays on the phone; no text or anything taken from one is sent anywhere.
   new texts are linked as they arrive: by phone number, bank account or merchant
   code, or, for money received (MTN masks the sender's number), by the name MTN
   gives.
+- **Contacts.** Send money and Add beneficiary can fill in a number from the
+  phone's contacts. Android's own picker hands back only the contact chosen, so
+  Ranga has no contacts permission and keeps nothing from it. A number already
+  saved picks that beneficiary; anyone else can be saved after the payment goes
+  through.
 - **Cards.** `BKCardalert` purchases are recorded on a tracked card by its last
   4 digits. Paid in another currency, the card's amount is how far its
   available balance fell, or else the latest published rate.

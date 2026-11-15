@@ -62,6 +62,7 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
           builder: (_) => PaymentStatusScreen(
             payments: widget.payments,
             intentId: intent.id,
+            ledger: widget.ledger,
           ),
         ),
       );

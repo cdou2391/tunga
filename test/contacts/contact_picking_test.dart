@@ -1,0 +1,314 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/beneficiaries/beneficiary_form_screen.dart';
+import 'package:ranga/beneficiaries/beneficiary_types.dart';
+import 'package:ranga/contacts/contact_picker.dart';
+import 'package:ranga/ledger/ledger.dart';
+import 'package:ranga/ledger/ledger_types.dart';
+import 'package:ranga/payments/payment_orchestrator.dart';
+import 'package:ranga/payments/payment_rail.dart';
+import 'package:ranga/payments/rails/ussd_rail.dart';
+import 'package:ranga/payments/send_money_screen.dart';
+import 'package:ranga/theme/ranga_theme.dart';
+
+import '../support/test_database.dart';
+
+class _FakeDialer implements UssdDialer {
+  @override
+  Future<bool> open(String code) async => true;
+}
+
+class _FakeContacts implements ContactPicker {
+  PickedContact? next;
+  bool fails = false;
+  int opened = 0;
+
+  @override
+  Future<PickedContact?> pick() async {
+    opened++;
+    if (fails) throw PlatformException(code: 'unavailable');
+    return next;
+  }
+}
+
+void main() {
+  late TestDatabase database;
+  late Ledger ledger;
+  late PaymentOrchestrator payments;
+  late _FakeContacts contacts;
+
+  setUp(() {
+    database = TestDatabase();
+    ledger = Ledger(database.db);
+    ledger.createAccount(
+      name: 'MoMo',
+      type: TrackedAccountType.mobileWallet,
+      institution: 'MTN MoMo',
+      fundingProvider: 'MTN MoMo',
+      openingBalanceMinor: 100000,
+    );
+    payments = PaymentOrchestrator(
+      database.db,
+      ledger,
+      RailRegistry([UssdRail(_FakeDialer())]),
+    );
+    contacts = _FakeContacts();
+  });
+
+  tearDown(() => database.dispose());
+
+  Future<void> pump(WidgetTester tester, Widget screen) async {
+    tester.view.physicalSize = const Size(360, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(theme: buildRangaTheme(), home: screen),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pumpSend(WidgetTester tester) => pump(
+    tester,
+    SendMoneyScreen(ledger: ledger, payments: payments, contacts: contacts),
+  );
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> press(WidgetTester tester, String digits) async {
+    for (final digit in digits.split('')) {
+      await tester.tap(find.byKey(ValueKey('keypad-$digit')));
+      await tester.pump();
+    }
+  }
+
+  Future<void> send(WidgetTester tester, String amount) async {
+    await press(tester, amount);
+    await tap(tester, find.byKey(const ValueKey('keypad-next')));
+    await tap(tester, find.text('Confirm & continue'));
+    await tap(tester, find.text('Yes, it went through'));
+  }
+
+  String annette() => ledger.beneficiaries.add(
+    name: 'Annette Mukamana',
+    partyType: PartyType.person,
+    kind: DestinationKind.phone,
+    provider: 'MTN MoMo',
+    identifier: '0788123456',
+  );
+
+  group('Send money', () {
+    testWidgets('a picked contact fills in the number, under their name', (
+      tester,
+    ) async {
+      contacts.next = const PickedContact(
+        name: 'Jean Uwase',
+        number: '+250 788 123 456',
+      );
+      await pumpSend(tester);
+
+      await tap(tester, find.byTooltip('Contacts'));
+
+      expect(find.text('Jean Uwase'), findsOneWidget);
+      expect(find.text('0788 123 456'), findsOneWidget);
+      // It moves on to the amount, as a typed number does.
+      await press(tester, '1000');
+      expect(find.text('1,000'), findsOneWidget);
+    });
+
+    testWidgets('a contact already saved picks that beneficiary', (
+      tester,
+    ) async {
+      annette();
+      contacts.next = const PickedContact(
+        name: 'Annette',
+        number: '0788 123 456',
+      );
+      await pumpSend(tester);
+
+      await tap(tester, find.byTooltip('Contacts'));
+
+      expect(find.text('Annette Mukamana'), findsOneWidget);
+      expect(find.text('Change'), findsOneWidget);
+    });
+
+    testWidgets('a number that isn\'t Rwandan says so', (tester) async {
+      contacts.next = const PickedContact(
+        name: 'Abroad',
+        number: '+1 555 0100',
+      );
+      await pumpSend(tester);
+
+      await tap(tester, find.byTooltip('Contacts'));
+
+      expect(
+        find.text('Enter a Rwandan mobile number, such as 0788 123 456.'),
+        findsOneWidget,
+      );
+      expect(find.text('Abroad'), findsNothing);
+    });
+
+    testWidgets('cancelling changes nothing', (tester) async {
+      await pumpSend(tester);
+
+      await tap(tester, find.byTooltip('Contacts'));
+
+      expect(contacts.opened, 1);
+      expect(find.text('07X XXX XXXX'), findsOneWidget);
+    });
+
+    testWidgets('contacts that won\'t open say so', (tester) async {
+      contacts.fails = true;
+      await pumpSend(tester);
+
+      await tap(tester, find.byTooltip('Contacts'));
+
+      expect(find.text("Couldn't open contacts."), findsOneWidget);
+    });
+
+    testWidgets('changing the number drops the name', (tester) async {
+      contacts.next = const PickedContact(
+        name: 'Jean Uwase',
+        number: '0788123456',
+      );
+      await pumpSend(tester);
+      await tap(tester, find.byTooltip('Contacts'));
+
+      await tap(tester, find.byKey(const ValueKey('recipient-body')));
+      await tap(tester, find.byKey(const ValueKey('keypad-delete')));
+
+      expect(find.text('Jean Uwase'), findsNothing);
+      expect(find.text('0788 123 45'), findsOneWidget);
+    });
+
+    testWidgets('a merchant code has no contacts', (tester) async {
+      await pumpSend(tester);
+
+      await tap(tester, find.byKey(const ValueKey('payment-type-Pay')));
+
+      expect(find.byTooltip('Contacts'), findsNothing);
+    });
+  });
+
+  group('after paying', () {
+    testWidgets('someone new can be saved, with what they were paid', (
+      tester,
+    ) async {
+      contacts.next = const PickedContact(
+        name: 'Jean Uwase',
+        number: '0788123456',
+      );
+      await pumpSend(tester);
+      await tap(tester, find.byTooltip('Contacts'));
+      await send(tester, '1000');
+
+      expect(find.text('Jean Uwase'), findsOneWidget);
+      await tap(tester, find.text('Save as beneficiary'));
+
+      expect(find.widgetWithText(TextFormField, 'Jean Uwase'), findsOneWidget);
+      expect(
+        find.widgetWithText(TextFormField, '+250 788 123 456'),
+        findsOneWidget,
+      );
+      await tap(tester, find.widgetWithText(FilledButton, 'Add beneficiary'));
+
+      final saved = ledger.beneficiaries.withPhone('250788123456')!;
+      expect(saved.displayName, 'Jean Uwase');
+      expect(saved.provider, 'MTN MoMo');
+      expect(find.text('1 transaction linked'), findsOneWidget);
+      expect(
+        database.db
+            .select(
+              'SELECT beneficiary_id FROM transactions WHERE beneficiary_id IS NOT NULL',
+            )
+            .single['beneficiary_id'],
+        saved.id,
+      );
+      // Saved, so it isn't offered again.
+      expect(find.text('Save as beneficiary'), findsNothing);
+    });
+
+    testWidgets('a typed number can be saved too', (tester) async {
+      await pumpSend(tester);
+      await press(tester, '0788123456');
+      await send(tester, '1000');
+
+      await tap(tester, find.text('Save as beneficiary'));
+
+      expect(
+        find.widgetWithText(TextFormField, '+250 788 123 456'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('someone already saved isn\'t offered', (tester) async {
+      annette();
+      await pumpSend(tester);
+      await press(tester, '0788123456');
+      await send(tester, '1000');
+
+      expect(find.text('Done'), findsOneWidget);
+      expect(find.text('Save as beneficiary'), findsNothing);
+    });
+  });
+
+  group('Add beneficiary', () {
+    Future<void> pumpForm(WidgetTester tester) =>
+        pump(tester, BeneficiaryFormScreen(ledger: ledger, contacts: contacts));
+
+    testWidgets('a contact fills in the name, provider and number', (
+      tester,
+    ) async {
+      contacts.next = const PickedContact(
+        name: 'Eric Habimana',
+        number: '0731 234 567',
+      );
+      await pumpForm(tester);
+
+      await tap(tester, find.text('From contacts'));
+
+      expect(
+        find.widgetWithText(TextFormField, 'Eric Habimana'),
+        findsOneWidget,
+      );
+      expect(find.text('Airtel Money'), findsOneWidget);
+      expect(
+        find.widgetWithText(TextFormField, '+250 731 234 567'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a number that isn\'t Rwandan fills in nothing', (
+      tester,
+    ) async {
+      contacts.next = const PickedContact(
+        name: 'Abroad',
+        number: '+1 555 0100',
+      );
+      await pumpForm(tester);
+
+      await tap(tester, find.text('From contacts'));
+
+      expect(find.text('Choose a Rwandan mobile number.'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Abroad'), findsNothing);
+    });
+
+    testWidgets('editing has no contacts', (tester) async {
+      await pump(
+        tester,
+        BeneficiaryFormScreen(
+          ledger: ledger,
+          beneficiary: ledger.beneficiaries.byId(annette()),
+          contacts: contacts,
+        ),
+      );
+
+      expect(find.text('From contacts'), findsNothing);
+    });
+  });
+}

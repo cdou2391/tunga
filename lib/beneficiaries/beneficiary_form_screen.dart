@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../accounts/account_labels.dart';
+import '../contacts/contact_picker.dart';
 import '../ledger/ledger.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/form_helpers.dart';
@@ -14,12 +16,23 @@ class BeneficiaryFormScreen extends StatefulWidget {
     super.key,
     required this.ledger,
     this.beneficiary,
+    this.startName,
+    this.startPhone,
+    this.contacts = const AndroidContactPicker(),
   });
 
   final Ledger ledger;
 
   /// The beneficiary being edited, or null when adding one.
   final Beneficiary? beneficiary;
+
+  /// What a new one starts with, such as someone just paid. The phone is in
+  /// its stored form.
+  final String? startName;
+  final String? startPhone;
+
+  /// Where a name and number can be picked from.
+  final ContactPicker contacts;
 
   @override
   State<BeneficiaryFormScreen> createState() => _BeneficiaryFormScreenState();
@@ -30,7 +43,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
   final _formKey = GlobalKey<FormState>();
   final _typeMenu = MenuController();
   late final _name = TextEditingController(
-    text: widget.beneficiary?.displayName,
+    text: widget.beneficiary?.displayName ?? widget.startName,
   );
   late final _nickname = TextEditingController(
     text: widget.beneficiary?.nickname,
@@ -46,13 +59,47 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
       (widget.beneficiary?.destinations.length ?? 0) < 2;
 
   @override
-  DestinationKind? get _startKind => widget.beneficiary?.kind;
+  DestinationKind? get _startKind =>
+      widget.beneficiary?.kind ??
+      (widget.startPhone == null ? null : DestinationKind.phone);
 
   @override
-  String? get _startProvider => widget.beneficiary?.provider;
+  String? get _startProvider =>
+      widget.beneficiary?.provider ??
+      (widget.startPhone == null ? null : providerForPhone(widget.startPhone!));
 
   @override
-  String? get _startText => widget.beneficiary?.displayDestination;
+  String? get _startText =>
+      widget.beneficiary?.displayDestination ??
+      (widget.startPhone == null
+          ? null
+          : formatDestination(widget.startPhone!));
+
+  /// Fills in the name and number from one of the phone's contacts.
+  Future<void> _pickContact() async {
+    final messenger = ScaffoldMessenger.of(context);
+    void tell(String message) =>
+        messenger.showSnackBar(SnackBar(content: Text(message)));
+    final PickedContact? picked;
+    try {
+      picked = await widget.contacts.pick();
+    } on PlatformException {
+      tell("Couldn't open contacts.");
+      return;
+    }
+    if (picked == null || !mounted) return;
+    final phone = normalizeRwandaPhone(picked.number);
+    if (phone == null) {
+      tell('Choose a Rwandan mobile number.');
+      return;
+    }
+    setState(() {
+      if (picked!.name case final name?) _name.text = name;
+      _kind = DestinationKind.phone;
+      _provider = providerForPhone(phone) ?? supportedPaymentProvider;
+      _identifier.text = formatDestination(phone);
+    });
+  }
 
   @override
   void dispose() {
@@ -191,6 +238,17 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
             child: ListView(
               padding: const EdgeInsets.all(RangaSpacing.screen),
               children: [
+                if (!_isEditing) ...[
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: _pickContact,
+                      icon: const Icon(Icons.contacts_outlined),
+                      label: const Text('From contacts'),
+                    ),
+                  ),
+                  const SizedBox(height: RangaSpacing.base),
+                ],
                 TextFormField(
                   controller: _name,
                   textCapitalization: TextCapitalization.words,

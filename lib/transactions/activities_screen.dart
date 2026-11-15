@@ -397,6 +397,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
               PaymentStatusScreen(
                 payments: widget.payments!,
                 intentId: payment.id,
+                ledger: widget.ledger,
               ),
             ),
           ),
@@ -423,6 +424,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
               PaymentStatusScreen(
                 payments: widget.payments!,
                 intentId: payment.id,
+                ledger: widget.ledger,
               ),
             ),
           ),

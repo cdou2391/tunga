@@ -5,6 +5,7 @@ import '../accounts/account_labels.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../categories/category_keys.dart';
+import '../contacts/contact_picker.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
@@ -47,6 +48,7 @@ class SendMoneyScreen extends StatefulWidget {
     this.startBeneficiary,
     this.startsAirtime = false,
     this.profileStore = const SecureProfileStore(),
+    this.contacts = const AndroidContactPicker(),
     this.startCount = 0,
     this.sourceAccountId,
     this.planned,
@@ -78,6 +80,9 @@ class SendMoneyScreen extends StatefulWidget {
 
   /// Where the person's own number comes from, to show for their airtime.
   final ProfileStore profileStore;
+
+  /// Where a number can be picked from instead of typed.
+  final ContactPicker contacts;
   final int startCount;
 
   @override
@@ -104,6 +109,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   String _amount = '';
   _Target _target = _Target.number;
   Beneficiary? _beneficiary;
+
+  /// The contact a number was picked from, while that number is still typed.
+  ({String name, String number})? _contact;
   String? _sourceId;
   String? _categoryId;
   String? _recipientError;
@@ -389,6 +397,53 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     return phone == null ? null : '0${phone.substring(3)}';
   }
 
+  /// The name of the contact the typed number came from, if it did.
+  String? get _contactName =>
+      _beneficiary == null && _contact?.number == _number
+      ? _contact!.name
+      : null;
+
+  /// Fills in a number from the phone's contacts, or whoever it's saved for.
+  Future<void> _pickContact() async {
+    final PickedContact? picked;
+    try {
+      picked = await widget.contacts.pick();
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Couldn't open contacts.")),
+        );
+      }
+      return;
+    }
+    if (picked == null || !mounted) return;
+    final phone = normalizeRwandaPhone(picked.number);
+    final saved = phone == null || _isAirtime
+        ? null
+        : widget.ledger.beneficiaries.withPhone(phone);
+    setState(() {
+      if (phone == null) {
+        _recipientError = _destinationHint;
+        return;
+      }
+      _recipientError = null;
+      _target = _Target.amount;
+      if (saved != null) {
+        _beneficiary = saved;
+        _number = '';
+        _matchBeneficiary(saved);
+        return;
+      }
+      _beneficiary = null;
+      _number = '0${phone.substring(3)}';
+      final name = picked!.name;
+      _contact = name == null ? null : (name: name, number: _number);
+      if (!_isAirtime) {
+        _channel = SendChannel.of(DestinationKind.phone, phone) ?? _channel;
+      }
+    });
+  }
+
   Future<void> _chooseBeneficiary() async {
     final chosen = await Navigator.of(context).push<Beneficiary>(
       MaterialPageRoute(
@@ -495,7 +550,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       destinationIdentifier: destination,
       amountMinor: amount,
       beneficiaryId: beneficiary?.id,
-      recipientName: _isAirtime ? 'Airtime' : beneficiary?.displayName,
+      recipientName: _isAirtime
+          ? 'Airtime'
+          : beneficiary?.displayName ?? _contactName,
       destinationProvider: beneficiary?.provider,
       categoryId: _categoryId,
       plannedPlanId: _planned?.planId,
@@ -541,6 +598,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     _number = '';
     _amount = '';
     _beneficiary = null;
+    _contact = null;
     _recipientError = null;
     _amountError = null;
     _target = _Target.number;
@@ -553,8 +611,11 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   Future<void> _openStatus(PaymentIntent intent) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) =>
-            PaymentStatusScreen(payments: widget.payments, intentId: intent.id),
+        builder: (_) => PaymentStatusScreen(
+          payments: widget.payments,
+          intentId: intent.id,
+          ledger: widget.ledger,
+        ),
       ),
     );
     if (mounted) setState(_load);
@@ -714,6 +775,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                             onTapBody: _typeNumber,
                             onLongPressBody: _offerPaste,
                             onChoose: _chooseBeneficiary,
+                            contactName: _contactName,
+                            onContacts: _isMerchant ? null : _pickContact,
                           ),
                         ),
                       ],
@@ -1136,6 +1199,8 @@ class _RecipientRow extends StatelessWidget {
     required this.onTapBody,
     required this.onLongPressBody,
     required this.onChoose,
+    this.contactName,
+    this.onContacts,
     this.isReadOnly = false,
   });
 
@@ -1146,6 +1211,12 @@ class _RecipientRow extends StatelessWidget {
   final VoidCallback onTapBody;
   final ValueChanged<BuildContext> onLongPressBody;
   final VoidCallback onChoose;
+
+  /// Who the typed number belongs to in the phone's contacts.
+  final String? contactName;
+
+  /// Picks a number from the phone's contacts; null when that doesn't apply.
+  final VoidCallback? onContacts;
 
   /// Whether this only shows the person's own number.
   final bool isReadOnly;
@@ -1226,6 +1297,9 @@ class _RecipientRow extends StatelessWidget {
                                 '${saved.displayDestination}',
                                 style: RangaText.caption,
                               ),
+                            ] else if (contactName != null) ...[
+                              Text(contactName!, style: valueStyle),
+                              Text(_typed, style: RangaText.caption),
                             ] else
                               Text(
                                 number.isEmpty
@@ -1253,14 +1327,21 @@ class _RecipientRow extends StatelessWidget {
         ),
         if (isReadOnly)
           const SizedBox.shrink()
-        else if (saved == null)
+        else if (saved == null) ...[
+          if (onContacts != null)
+            IconButton(
+              onPressed: onContacts,
+              tooltip: 'Contacts',
+              color: RangaColors.secondaryText,
+              icon: const Icon(Icons.contacts_outlined),
+            ),
           IconButton(
             onPressed: onChoose,
             tooltip: 'Saved beneficiaries',
             color: RangaColors.secondaryText,
             icon: const Icon(Icons.people_outline),
-          )
-        else
+          ),
+        ] else
           TextButton.icon(
             onPressed: onChoose,
             iconAlignment: IconAlignment.end,

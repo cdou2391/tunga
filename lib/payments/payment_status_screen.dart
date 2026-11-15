@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../beneficiaries/beneficiary_form_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/currency.dart';
+import '../ledger/ledger.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/detail_rows.dart';
 import '../widgets/provider_logo.dart';
@@ -19,12 +21,16 @@ class PaymentStatusScreen extends StatefulWidget {
     super.key,
     required this.payments,
     required this.intentId,
+    this.ledger,
     this.messages = const AndroidProviderMessages(),
     this.messageWait = const Duration(minutes: 5),
   });
 
   final PaymentOrchestrator payments;
   final String intentId;
+
+  /// Where someone paid by number can be saved as a beneficiary.
+  final Ledger? ledger;
   final ProviderMessages messages;
 
   /// How long to wait for the provider's message before asking the person
@@ -388,6 +394,29 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
     );
   }
 
+  /// Whether this went to a number that isn't saved for anyone yet.
+  bool _canSave(PaymentIntent intent) {
+    final ledger = widget.ledger;
+    return ledger != null &&
+        intent.destinationKind == DestinationKind.phone &&
+        intent.beneficiaryId == null &&
+        ledger.beneficiaries.withPhone(intent.destinationIdentifier) == null;
+  }
+
+  Future<void> _save(PaymentIntent intent) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => BeneficiaryFormScreen(
+          ledger: widget.ledger!,
+          startName: intent.recipientName,
+          startPhone: intent.destinationIdentifier,
+        ),
+      ),
+    );
+    // Once saved, there's nothing to offer.
+    if (mounted) setState(() {});
+  }
+
   List<Widget> _actions(PaymentIntent intent) {
     const gap = SizedBox(height: RangaSpacing.base);
     Widget done() => OutlinedButton(
@@ -432,10 +461,21 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
         ];
       case PaymentStatus.cancelled:
         return [didGo(), gap, done()];
-      case PaymentStatus.initiationRequested:
       case PaymentStatus.userReportedCompleted:
       case PaymentStatus.confirmedByMessage:
       case PaymentStatus.completed:
+        return [
+          if (_canSave(intent)) ...[
+            OutlinedButton.icon(
+              onPressed: () => _save(intent),
+              icon: const Icon(Icons.person_add_alt_outlined),
+              label: const Text('Save as beneficiary'),
+            ),
+            gap,
+          ],
+          done(),
+        ];
+      case PaymentStatus.initiationRequested:
       case PaymentStatus.expired:
       case PaymentStatus.reversed:
         return [done()];

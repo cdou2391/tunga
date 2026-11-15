@@ -75,6 +75,20 @@ class BeneficiaryBook {
         .toList();
   }
 
+  /// The active beneficiary [phone] is saved for, to be paid there. The phone
+  /// is in its stored form, such as `250788123456`.
+  Beneficiary? withPhone(String phone) {
+    for (final beneficiary in active(search: phone)) {
+      for (final destination in beneficiary.destinations) {
+        if (destination.kind == DestinationKind.phone &&
+            destination.identifier == phone) {
+          return beneficiary.withDestination(destination);
+        }
+      }
+    }
+    return null;
+  }
+
   /// Links transactions not yet linked that were with [id], going by the
   /// numbers and names providers' texts gave, and says how many.
   int linkTransactions(String id) =>
