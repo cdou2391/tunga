@@ -1,0 +1,195 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/beneficiaries/beneficiary_types.dart';
+import 'package:ranga/ledger/ledger.dart';
+import 'package:ranga/ledger/ledger_types.dart';
+import 'package:ranga/payments/merchant_qr.dart';
+import 'package:ranga/payments/payment_orchestrator.dart';
+import 'package:ranga/payments/payment_rail.dart';
+import 'package:ranga/payments/rails/ussd_rail.dart';
+import 'package:ranga/payments/send_money_screen.dart';
+import 'package:ranga/theme/ranga_theme.dart';
+
+import '../support/test_database.dart';
+
+class _Dialer implements UssdDialer {
+  @override
+  Future<bool> open(String code) async => true;
+}
+
+class _FakeScanner implements QrScanner {
+  String? next;
+  ScanProblem? problem;
+  int opened = 0;
+
+  @override
+  Future<String?> scan() async {
+    opened++;
+    if (problem case final problem?) throw ScanException(problem);
+    return next;
+  }
+}
+
+void main() {
+  group('reading a MoMo Pay code', () {
+    test('takes the merchant code', () {
+      expect(merchantCodeFromQr('000123@momopay'), '000123');
+      expect(merchantCodeFromQr(' 000123@MoMoPay\n'), '000123');
+    });
+
+    test('refuses anything else', () {
+      for (final other in [
+        '',
+        '000123',
+        '@momopay',
+        'abc@momopay',
+        '000123@momopay.example',
+        'https://example.com/000123@momopay',
+        '0788123456@othertag',
+      ]) {
+        expect(merchantCodeFromQr(other), isNull, reason: other);
+      }
+    });
+  });
+
+  group('Scan on Pay', () {
+    late TestDatabase database;
+    late Ledger ledger;
+    late PaymentOrchestrator payments;
+    late _FakeScanner scanner;
+
+    setUp(() {
+      database = TestDatabase();
+      ledger = Ledger(database.db);
+      ledger.createAccount(
+        name: 'MoMo',
+        type: TrackedAccountType.mobileWallet,
+        institution: 'MTN MoMo',
+        fundingProvider: 'MTN MoMo',
+        openingBalanceMinor: 100000,
+      );
+      payments = PaymentOrchestrator(
+        database.db,
+        ledger,
+        RailRegistry([UssdRail(_Dialer())]),
+      );
+      scanner = _FakeScanner();
+    });
+
+    tearDown(() => database.dispose());
+
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> openPay(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildRangaTheme(),
+          home: SendMoneyScreen(
+            ledger: ledger,
+            payments: payments,
+            scanner: scanner,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, find.byKey(const ValueKey('payment-type-Pay')));
+    }
+
+    testWidgets('a scanned code fills in the merchant, then the amount', (
+      tester,
+    ) async {
+      scanner.next = '000123@momopay';
+      await openPay(tester);
+
+      await tap(tester, find.byTooltip('Scan QR code'));
+
+      expect(scanner.opened, 1);
+      expect(find.text('000123'), findsOneWidget);
+      for (final digit in ['5', '0', '0']) {
+        await tester.tap(find.byKey(ValueKey('keypad-$digit')));
+        await tester.pump();
+      }
+      expect(find.text('500'), findsOneWidget);
+    });
+
+    testWidgets('a merchant already saved is chosen', (tester) async {
+      ledger.beneficiaries.add(
+        name: 'Corner Shop',
+        partyType: PartyType.business,
+        kind: DestinationKind.merchantCode,
+        provider: 'MTN MoMo',
+        identifier: '000123',
+      );
+      scanner.next = '000123@momopay';
+      await openPay(tester);
+
+      await tap(tester, find.byTooltip('Scan QR code'));
+
+      expect(find.text('Corner Shop'), findsOneWidget);
+      expect(find.text('Change'), findsOneWidget);
+    });
+
+    testWidgets('another kind of code says so', (tester) async {
+      scanner.next = 'https://example.com';
+      await openPay(tester);
+
+      await tap(tester, find.byTooltip('Scan QR code'));
+
+      expect(find.text('Not a MoMo Pay code.'), findsOneWidget);
+    });
+
+    testWidgets('backing out changes nothing', (tester) async {
+      await openPay(tester);
+
+      await tap(tester, find.byTooltip('Scan QR code'));
+
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.byTooltip('Scan QR code'), findsOneWidget);
+    });
+
+    for (final (problem, message) in [
+      (ScanProblem.cameraDenied, 'Allow the camera to scan.'),
+      (
+        ScanProblem.cameraBlocked,
+        "Allow the camera for Ranga in your phone's settings.",
+      ),
+      (ScanProblem.unavailable, "Couldn't open the scanner."),
+    ]) {
+      testWidgets('${problem.name} says so', (tester) async {
+        scanner.problem = problem;
+        await openPay(tester);
+
+        await tap(tester, find.byTooltip('Scan QR code'));
+
+        expect(find.text(message), findsOneWidget);
+      });
+    }
+
+    testWidgets('is offered only for merchants', (tester) async {
+      tester.view.physicalSize = const Size(360, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildRangaTheme(),
+          home: SendMoneyScreen(
+            ledger: ledger,
+            payments: payments,
+            scanner: scanner,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Scan QR code'), findsNothing);
+    });
+  });
+}

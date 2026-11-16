@@ -17,6 +17,7 @@ import '../widgets/provider_logo.dart';
 import 'payment_keypad.dart';
 import 'payment_orchestrator.dart';
 import 'payment_rail.dart';
+import 'merchant_qr.dart';
 import 'payment_review_screen.dart';
 import 'payment_status.dart';
 import 'payment_status_screen.dart';
@@ -50,6 +51,7 @@ class SendMoneyScreen extends StatefulWidget {
     this.startsAirtime = false,
     this.profileStore = const SecureProfileStore(),
     this.contacts = const AndroidContactPicker(),
+    this.scanner = const AndroidQrScanner(),
     this.startCount = 0,
     this.sourceAccountId,
     this.planned,
@@ -84,6 +86,9 @@ class SendMoneyScreen extends StatefulWidget {
 
   /// Where a number can be picked from instead of typed.
   final ContactPicker contacts;
+
+  /// Scans a merchant's QR code instead of typing its code.
+  final QrScanner scanner;
   final int startCount;
 
   @override
@@ -225,28 +230,30 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       ? _nearby
       : const [];
 
-  /// Fills in a nearby merchant's code, or the beneficiary it's saved for.
-  void _chooseNearby(NearbyMerchant merchant) => setState(() {
+  void _chooseNearby(NearbyMerchant merchant) => _chooseMerchant(merchant.code);
+
+  /// Fills in a merchant code, or the beneficiary it's saved for.
+  void _chooseMerchant(String code) => setState(() {
     _recipientError = null;
     _target = _Target.amount;
     final saved = widget.ledger.beneficiaries
-        .active(search: merchant.code)
+        .active(search: code)
         .where(
           (beneficiary) => beneficiary.destinations.any(
             (destination) =>
                 destination.kind == DestinationKind.merchantCode &&
-                destination.identifier == merchant.code,
+                destination.identifier == code,
           ),
         )
         .firstOrNull;
     if (saved == null) {
-      _number = merchant.code;
+      _number = code;
       return;
     }
     final destination = saved.destinations.firstWhere(
       (destination) =>
           destination.kind == DestinationKind.merchantCode &&
-          destination.identifier == merchant.code,
+          destination.identifier == code,
     );
     _beneficiary = saved.withDestination(destination);
     _number = '';
@@ -512,6 +519,34 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         _channel = SendChannel.of(DestinationKind.phone, phone) ?? _channel;
       }
     });
+  }
+
+  /// Fills in the code from a merchant's MoMo Pay QR code.
+  Future<void> _scan() async {
+    void tell(String message) => ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+    final String? scanned;
+    try {
+      scanned = await widget.scanner.scan();
+    } on ScanException catch (error) {
+      if (mounted) {
+        tell(switch (error.problem) {
+          ScanProblem.cameraDenied => 'Allow the camera to scan.',
+          ScanProblem.cameraBlocked =>
+            "Allow the camera for Ranga in your phone's settings.",
+          ScanProblem.unavailable => "Couldn't open the scanner.",
+        });
+      }
+      return;
+    }
+    if (scanned == null || !mounted) return;
+    final code = merchantCodeFromQr(scanned);
+    if (code == null) {
+      tell('Not a MoMo Pay code.');
+      return;
+    }
+    _chooseMerchant(code);
   }
 
   Future<void> _chooseBeneficiary() async {
@@ -847,6 +882,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                             onChoose: _chooseBeneficiary,
                             contactName: _contactName,
                             onContacts: _isMerchant ? null : _pickContact,
+                            onScan: _isMerchant ? _scan : null,
                           ),
                         ),
                       ],
@@ -1278,6 +1314,7 @@ class _RecipientRow extends StatelessWidget {
     required this.onChoose,
     this.contactName,
     this.onContacts,
+    this.onScan,
     this.isReadOnly = false,
   });
 
@@ -1294,6 +1331,9 @@ class _RecipientRow extends StatelessWidget {
 
   /// Picks a number from the phone's contacts; null when that doesn't apply.
   final VoidCallback? onContacts;
+
+  /// Scans a merchant's QR code; null when that doesn't apply.
+  final VoidCallback? onScan;
 
   /// Whether this only shows the person's own number.
   final bool isReadOnly;
@@ -1411,6 +1451,13 @@ class _RecipientRow extends StatelessWidget {
               tooltip: 'Contacts',
               color: RangaColors.secondaryText,
               icon: const Icon(Icons.contacts_outlined),
+            ),
+          if (onScan != null)
+            IconButton(
+              onPressed: onScan,
+              tooltip: 'Scan QR code',
+              color: RangaColors.secondaryText,
+              icon: const Icon(Icons.qr_code_scanner),
             ),
           IconButton(
             onPressed: onChoose,

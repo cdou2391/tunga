@@ -132,6 +132,10 @@ stays on the phone; no text or anything taken from one is sent anywhere.
   Ranga has no contacts permission and keeps nothing from it. A number already
   saved picks that beneficiary; anyone else can be saved after the payment goes
   through.
+- **QR codes.** **Pay → Merchant → Scan** reads a MoMo Pay QR code
+  (`<code>@momopay`) on the phone with ZXing and fills in the merchant code, or
+  the beneficiary it's saved for. Camera permission is asked on the first scan;
+  nothing is sent anywhere and the picture isn't kept.
 - **Merchant places.** Optional, offered before the first merchant payment and
   in **Profile → Remember places**. With it on, Ranga reads the location once as
   a merchant payment is dialled and keeps it only if the payment goes through.

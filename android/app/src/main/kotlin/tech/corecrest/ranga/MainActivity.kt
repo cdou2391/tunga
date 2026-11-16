@@ -23,6 +23,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var backupFiles: BackupFiles? = null
     private var contactPicker: ContactPicker? = null
     private var placeReader: PlaceReader? = null
+    private var qrScanner: QrScanner? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -30,6 +31,7 @@ class MainActivity : FlutterFragmentActivity() {
         backupFiles = BackupFiles(this, flutterEngine.dartExecutor.binaryMessenger)
         contactPicker = ContactPicker(this, flutterEngine.dartExecutor.binaryMessenger)
         placeReader = PlaceReader(this, flutterEngine.dartExecutor.binaryMessenger)
+        qrScanner = QrScanner(this, flutterEngine.dartExecutor.binaryMessenger)
         // Remember the initial choices before access can be granted elsewhere.
         // A settings failure is closed to capture and remains visible in Profile.
         MessageSenderPreferences.enabled(this)
@@ -281,6 +283,8 @@ class MainActivity : FlutterFragmentActivity() {
         contactPicker = null
         placeReader?.close()
         placeReader = null
+        qrScanner?.close()
+        qrScanner = null
         ProviderMessageListener.onMessage = null
         ProviderMessageListener.onNotice = null
         waitingForSms = null
@@ -324,6 +328,7 @@ class MainActivity : FlutterFragmentActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (placeReader?.onPermissionResult(requestCode) == true) return
+        if (qrScanner?.onPermissionResult(requestCode) == true) return
         if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
             val result = waitingForNotifications ?: return
             waitingForNotifications = null
