@@ -166,6 +166,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     appTheme: widget.appTheme,
                     profileStore: widget.profileStore,
                     reportingCurrency: _reporting,
+                    places: widget.ledger.places,
+                    placeReader: widget.payments.placeReader,
                   ),
                 ),
               ),

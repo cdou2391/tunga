@@ -8,6 +8,7 @@ Ranga is a separate codebase. Menya/Montra is a working example to learn from, s
 - [MVP implementation plan](docs/RANGA-MVP-IMPLEMENTATION-PLAN.md)
 - [SMS reading plan and tracker](docs/RANGA-SMS-PLAN.md)
 - [Loans and planned payments plan and tracker](docs/RANGA-LOANS-PLANNED-PAYMENTS-PLAN.md)
+- [Merchant places plan and tracker](docs/RANGA-MERCHANT-PLACES-PLAN.md)
 
 ## Development
 
@@ -85,6 +86,7 @@ flutter test integration_test -d <device-id>
 | `lib/payments/` | Payments, reading providers' texts, the history import and account finding |
 | `lib/beneficiaries/` | Saved recipients, and linking transactions to them |
 | `lib/contacts/` | Picking one number from the phone's contacts |
+| `lib/places/` | Merchant places: reading the location while paying, and nearby merchants |
 | `lib/notifications/` | Notifications: MoMo notices, new accounts and transactions to confirm |
 | `lib/planned/` | Planned payments: due dates, settling, suggestions from texts and reminders |
 | `lib/loans/` | Loans, their installments and repayments |
@@ -130,6 +132,13 @@ stays on the phone; no text or anything taken from one is sent anywhere.
   Ranga has no contacts permission and keeps nothing from it. A number already
   saved picks that beneficiary; anyone else can be saved after the payment goes
   through.
+- **Merchant places.** Optional, offered before the first merchant payment and
+  in **Profile → Remember places**. With it on, Ranga reads the location once as
+  a merchant payment is dialled and keeps it only if the payment goes through.
+  **Pay → Merchant** then suggests up to 3 merchants paid nearby; a tap fills in
+  the code. Foreground location only, never in the background; places stay in
+  the encrypted database and its backups. See the
+  [merchant places plan](docs/RANGA-MERCHANT-PLACES-PLAN.md).
 - **Cards.** `BKCardalert` purchases are recorded on a tracked card by its last
   4 digits. Paid in another currency, the card's amount is how far its
   available balance fell, or else the latest published rate.

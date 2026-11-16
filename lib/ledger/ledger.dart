@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../backup/backup.dart' as backup;
 import '../beneficiaries/beneficiary_book.dart';
 import '../notifications/service_notice_book.dart';
+import '../places/merchant_places.dart';
 import '../planned/due_dates.dart';
 import '../planned/planned_book.dart';
 import '../planned/planned_types.dart';
@@ -91,6 +92,14 @@ class Ledger {
   /// Planned payments. They never post anything; they're settled only by
   /// linking transactions posted on their own.
   late final PlannedBook plans = PlannedBook(_db, now: _now, newId: _newId);
+
+  /// Where merchants were paid, for suggesting them on Pay. They never change
+  /// a balance.
+  late final MerchantPlaces places = MerchantPlaces(
+    _db,
+    now: _now,
+    newId: _newId,
+  );
 
   // ---------------------------------------------------------------- Accounts
 

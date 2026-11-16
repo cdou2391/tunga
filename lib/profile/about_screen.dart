@@ -57,7 +57,8 @@ class AboutScreen extends StatelessWidget {
       'Your financial records, and everything Ranga reads from your texts, stay '
           'encrypted on your phone. Turn on fingerprint access in Profile to protect '
           'access to Ranga. Reminders are set on your phone; nothing is sent anywhere. '
-          'Picking a contact uses only that name and number.',
+          'Picking a contact uses only that name and number. Merchant places, if '
+          'you turn them on, are read only while you pay and stay on your phone.',
     ),
     (
       'Need a hand?',

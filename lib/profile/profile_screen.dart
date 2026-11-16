@@ -5,6 +5,8 @@ import '../beneficiaries/beneficiary_types.dart';
 import '../fx/reporting_currency.dart';
 import '../ledger/currency.dart';
 import '../payments/provider_messages.dart';
+import '../places/merchant_places.dart';
+import '../places/place_reader.dart';
 import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
 import '../theme/ranga_theme.dart';
@@ -20,6 +22,8 @@ class ProfileScreen extends StatefulWidget {
     this.messages = const AndroidProviderMessages(),
     this.profileStore = const SecureProfileStore(),
     this.reportingCurrency,
+    this.places,
+    this.placeReader,
   });
 
   final AppLock appLock;
@@ -29,6 +33,10 @@ class ProfileScreen extends StatefulWidget {
 
   /// The currency totals are shown in, when it can be changed here.
   final ReportingCurrency? reportingCurrency;
+
+  /// Merchant places and how they're read, when they can be changed here.
+  final MerchantPlaces? places;
+  final PlaceReader? placeReader;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -316,9 +324,145 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
+              if ((widget.places, widget.placeReader) case (
+                final places?,
+                final reader?,
+              )) ...[
+                const SizedBox(height: RangaSpacing.screen + 4),
+                const _SectionLabel('MERCHANT PLACES'),
+                _PlacesSettings(places: places, reader: reader),
+              ],
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Whether Ranga remembers where merchants were paid, and forgetting them.
+class _PlacesSettings extends StatefulWidget {
+  const _PlacesSettings({required this.places, required this.reader});
+
+  final MerchantPlaces places;
+  final PlaceReader reader;
+
+  @override
+  State<_PlacesSettings> createState() => _PlacesSettingsState();
+}
+
+class _PlacesSettingsState extends State<_PlacesSettings> {
+  PlaceAccess? _access;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAccess();
+  }
+
+  Future<void> _loadAccess() async {
+    PlaceAccess? access;
+    try {
+      access = await widget.reader.access();
+    } on Exception {
+      // Shown as on or off only.
+    }
+    if (mounted) setState(() => _access = access);
+  }
+
+  void _tell(String message) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+
+  Future<void> _change(bool on) async {
+    if (!on) {
+      setState(() => widget.places.setOn(false));
+      return;
+    }
+    setState(() => _busy = true);
+    PlaceAccess access;
+    try {
+      access = await widget.reader.ask();
+    } on Exception {
+      access = PlaceAccess.denied;
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _access = access;
+      if (access == PlaceAccess.precise) widget.places.setOn(true);
+    });
+    switch (access) {
+      case PlaceAccess.precise:
+      case PlaceAccess.denied:
+        break;
+      case PlaceAccess.approximate:
+        _tell('Allow precise location to remember places.');
+      case PlaceAccess.blocked:
+        _tell("Allow location for Ranga in your phone's settings.");
+    }
+  }
+
+  Future<void> _forget() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Forget all places?'),
+        content: const Text(
+          'Pay stops suggesting merchants until new places are saved.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Forget'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) setState(widget.places.forget);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final places = widget.places;
+    final count = places.count;
+    final secondary = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: RangaColors.secondaryText);
+    final isOn = places.isOn;
+    final String detail;
+    if (isOn && _access != null && _access != PlaceAccess.precise) {
+      detail = 'Needs precise location';
+    } else if (count > 0) {
+      detail = count == 1 ? '1 place saved' : '$count places saved';
+    } else {
+      detail = 'Suggest merchants on Pay';
+    }
+    return _Group(
+      child: Column(
+        children: [
+          SwitchListTile(
+            minTileHeight: 56,
+            secondary: _IconTile(Icons.place_outlined),
+            title: const Text('Remember places'),
+            subtitle: Text(detail, style: secondary),
+            value: isOn,
+            onChanged: _busy ? null : _change,
+          ),
+          if (count > 0) ...[
+            Divider(color: RangaColors.border),
+            ListTile(
+              minTileHeight: 56,
+              leading: _IconTile(Icons.location_off_outlined),
+              title: const Text('Forget places'),
+              onTap: _forget,
+            ),
+          ],
+        ],
       ),
     );
   }

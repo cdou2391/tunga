@@ -9,6 +9,7 @@ import '../contacts/contact_picker.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../places/merchant_places.dart';
 import '../profile/user_profile.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/person_avatar.dart';
@@ -124,6 +125,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   /// As it's normally typed, or null if there's no profile.
   String? _ownNumber;
   List<TrackedAccount> _sources = const [];
+
+  /// Merchants paid near here, found when Pay opens on Merchant.
+  List<NearbyMerchant> _nearby = const [];
+  DateTime? _lookedNearbyAt;
   List<PaymentIntent> _waiting = const [];
 
   @override
@@ -138,6 +143,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       _target = _Target.amount;
       _matchBeneficiary(_beneficiary!);
     }
+    _findNearby();
     _planned = widget.planned;
     if (_planned case final planned?) {
       _amount = _plainAmount(planned.amountMinor, _source.currency);
@@ -184,8 +190,68 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     if (mounted && number != _ownNumber) setState(() => _ownNumber = number);
   }
 
-  void _chooseAirtime(bool isAirtime) =>
-      setState(() => _switchToAirtime(isAirtime));
+  void _chooseAirtime(bool isAirtime) {
+    setState(() => _switchToAirtime(isAirtime));
+    _findNearby();
+  }
+
+  /// Merchants paid near where the phone is, when places are on. One reading
+  /// does for two minutes.
+  Future<void> _findNearby() async {
+    final reader = widget.payments.placeReader;
+    final places = widget.ledger.places;
+    final looked = _lookedNearbyAt;
+    if (!_isMerchant ||
+        reader == null ||
+        !places.isOn ||
+        looked != null &&
+            DateTime.now().difference(looked) < const Duration(minutes: 2)) {
+      return;
+    }
+    _lookedNearbyAt = DateTime.now();
+    List<NearbyMerchant> nearby;
+    try {
+      final here = await reader.read();
+      nearby = here == null ? const [] : places.near(here);
+    } catch (_) {
+      nearby = const [];
+    }
+    if (mounted) setState(() => _nearby = nearby);
+  }
+
+  /// Shown only until a merchant is chosen or a code typed.
+  List<NearbyMerchant> get _nearbyShown =>
+      _isMerchant && _beneficiary == null && _number.isEmpty
+      ? _nearby
+      : const [];
+
+  /// Fills in a nearby merchant's code, or the beneficiary it's saved for.
+  void _chooseNearby(NearbyMerchant merchant) => setState(() {
+    _recipientError = null;
+    _target = _Target.amount;
+    final saved = widget.ledger.beneficiaries
+        .active(search: merchant.code)
+        .where(
+          (beneficiary) => beneficiary.destinations.any(
+            (destination) =>
+                destination.kind == DestinationKind.merchantCode &&
+                destination.identifier == merchant.code,
+          ),
+        )
+        .firstOrNull;
+    if (saved == null) {
+      _number = merchant.code;
+      return;
+    }
+    final destination = saved.destinations.firstWhere(
+      (destination) =>
+          destination.kind == DestinationKind.merchantCode &&
+          destination.identifier == merchant.code,
+    );
+    _beneficiary = saved.withDestination(destination);
+    _number = '';
+    _matchBeneficiary(_beneficiary!);
+  });
 
   void _switchToAirtime(bool isAirtime) {
     if (isAirtime == _isAirtime) return;
@@ -217,7 +283,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       : 'Enter a Rwandan mobile number, such as 0788 123 456.';
 
   /// What was typed was for the other kind, so it doesn't carry over.
-  void _choosePaying(bool isPaying) => setState(() => _switchTo(isPaying));
+  void _choosePaying(bool isPaying) {
+    setState(() => _switchTo(isPaying));
+    _findNearby();
+  }
 
   void _switchTo(bool isPaying) {
     if (isPaying == _isPaying) return;
@@ -240,6 +309,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       if (beneficiary == null) {
         _switchTo(widget.isPaying);
         _switchToAirtime(widget.startsAirtime);
+        _findNearby();
       } else {
         _beneficiary = beneficiary;
         _number = '';
@@ -782,6 +852,13 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                       ],
                     ),
                   ),
+                  if (_nearbyShown.isNotEmpty)
+                    blockable(
+                      _NearbyMerchants(
+                        merchants: _nearbyShown,
+                        onChoose: _chooseNearby,
+                      ),
+                    ),
                   if (!canPay)
                     Padding(
                       padding: const EdgeInsets.only(top: RangaSpacing.fine),
@@ -1420,6 +1497,37 @@ String _typedAmount(String typed, String currency) {
     'RWF',
   );
   return parts.length == 1 ? whole : '$whole.${parts[1]}';
+}
+
+/// Merchants paid near here, to fill in with a tap.
+class _NearbyMerchants extends StatelessWidget {
+  const _NearbyMerchants({required this.merchants, required this.onChoose});
+
+  final List<NearbyMerchant> merchants;
+  final ValueChanged<NearbyMerchant> onChoose;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: RangaSpacing.base),
+    child: Wrap(
+      spacing: RangaSpacing.base,
+      runSpacing: RangaSpacing.fine,
+      children: [
+        for (final merchant in merchants)
+          ActionChip(
+            key: ValueKey('nearby-${merchant.code}'),
+            avatar: Icon(
+              Icons.place_outlined,
+              size: 18,
+              color: RangaColors.primary,
+            ),
+            label: Text(merchant.name ?? merchant.code),
+            tooltip: 'Paid here before',
+            onPressed: () => onChoose(merchant),
+          ),
+      ],
+    ),
+  );
 }
 
 class _SuggestedAmounts extends StatelessWidget {

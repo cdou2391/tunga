@@ -7,6 +7,7 @@ import '../categories/category_icons.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../places/place_reader.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/person_avatar.dart';
 import '../widgets/detail_rows.dart';
@@ -49,6 +50,8 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
   Future<void> _confirm() async {
     if (_sending) return;
     setState(() => _sending = true);
+    await _offerPlaces();
+    if (!mounted) return;
     final navigator = Navigator.of(context);
     try {
       final intent = widget.payments.create(
@@ -71,6 +74,54 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
       setState(() => _sending = false);
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  /// Before paying a merchant, offers to remember where, until it's answered.
+  /// Whatever the answer, the payment goes ahead.
+  Future<void> _offerPlaces() async {
+    final reader = widget.payments.placeReader;
+    final places = widget.ledger.places;
+    if (reader == null ||
+        widget.request.destinationKind != DestinationKind.merchantCode ||
+        !places.shouldOffer) {
+      return;
+    }
+    final turnOn = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remember where you pay merchants?'),
+        content: const Text(
+          'Pay can then suggest the merchant you\'re at. Places stay on your '
+          'phone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Not now'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Turn on'),
+          ),
+        ],
+      ),
+    );
+    if (turnOn != true) {
+      places.declineOffer();
+      return;
+    }
+    PlaceAccess access;
+    try {
+      access = await reader.ask();
+    } on Exception {
+      access = PlaceAccess.denied;
+    }
+    if (access == PlaceAccess.precise) {
+      places.setOn(true);
+    } else {
+      // Asked and answered: Profile can turn it on later.
+      places.closeOffer();
     }
   }
 

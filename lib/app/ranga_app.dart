@@ -12,6 +12,7 @@ import '../ledger/ledger.dart';
 import '../notifications/phone_notices.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../payments/payment_orchestrator.dart';
+import '../places/place_reader.dart';
 import '../payments/payment_rail.dart';
 import '../payments/provider_messages.dart';
 import '../payments/rails/ussd_rail.dart';
@@ -168,6 +169,7 @@ class _RangaAppState extends State<RangaApp> {
             ledger,
             const RailRegistry([UssdRail(AndroidUssdDialer())]),
             onNewAccount: const AndroidPhoneNotices().accountFound,
+            placeReader: const AndroidPlaceReader(),
           );
           if (!_history.isAvailable && widget.messages is SmsInbox) {
             _history.attach(

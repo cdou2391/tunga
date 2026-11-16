@@ -6,6 +6,8 @@ import '../beneficiaries/beneficiary_matching.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../places/merchant_places.dart';
+import '../places/place_reader.dart';
 import '../planned/due_dates.dart';
 import '../planned/planned_types.dart';
 import 'account_finder.dart';
@@ -50,6 +52,7 @@ class PaymentOrchestrator {
     DateTime Function()? now,
     String Function()? newId,
     this.onNewAccount,
+    this.placeReader,
   }) : _now = now ?? DateTime.now,
        _newId = newId ?? const Uuid().v7 {
     _ledger.onPaymentReversed = _reversedInLedger;
@@ -63,6 +66,13 @@ class PaymentOrchestrator {
 
   /// Told the first time a text is about an account Ranga doesn't track.
   final void Function(FoundAccount found)? onNewAccount;
+
+  /// Reads where a merchant payment is dialled, when places are on.
+  final PlaceReader? placeReader;
+
+  /// The reading for the last merchant payment sent, while it's taken.
+  @visibleForTesting
+  Future<void>? lastPlaceReading;
 
   /// How long after an attempt a provider's message can match it.
   final Duration messageWindow;
@@ -247,6 +257,13 @@ class PaymentOrchestrator {
     });
     if (prepared == null) return get(id);
 
+    // Where the person is as they pay, read alongside dialling, never before.
+    if (prepared.intent.destinationKind == DestinationKind.merchantCode &&
+        placeReader != null &&
+        _ledger.places.isOn) {
+      lastPlaceReading = _readPlace(id, placeReader!);
+    }
+
     SendResult result;
     try {
       result = await prepared.rail.send(
@@ -282,6 +299,21 @@ class PaymentOrchestrator {
       );
       return get(id);
     });
+  }
+
+  /// Holds where the payment was dialled, and keeps it at once if it's already
+  /// posted. A reading that fails or is too rough is left out.
+  Future<void> _readPlace(String id, PlaceReader reader) async {
+    try {
+      final place = await reader.read();
+      if (place == null || !MerchantPlaces.isUsable(place)) return;
+      _ledger.atomically(() {
+        _ledger.places.hold(id, place);
+        if (get(id).status.isPosted) _ledger.places.keep(id);
+      });
+    } catch (_) {
+      // No place for this payment; it changes nothing else.
+    }
   }
 
   /// Whether the last attempt certainly didn't move any money.
@@ -788,6 +820,7 @@ class PaymentOrchestrator {
       occurredAt: occurredAt ?? _lastAttempt(intent.id)?.startedAt,
       note: intent.note,
     );
+    _ledger.places.keep(intent.id);
     _settlePlanned(intent);
   }
 
@@ -858,6 +891,7 @@ class PaymentOrchestrator {
       transactionId: _transactionIdOf(intent.id)!,
       idempotencyKey: 'intent-reversal:${intent.id}',
     );
+    _ledger.places.unkeep(intent.id);
   }
 
   void _move(

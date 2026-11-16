@@ -113,6 +113,8 @@ class _MoreScreenState extends State<MoreScreen> {
             appTheme: widget.appTheme,
             profileStore: widget.profileStore,
             reportingCurrency: widget.reportingCurrency,
+            places: ledger.places,
+            placeReader: payments.placeReader,
           ),
         ),
       ),

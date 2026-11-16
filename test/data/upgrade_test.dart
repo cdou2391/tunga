@@ -248,6 +248,12 @@ void main() {
     );
     expect(ledger.loan(loan).outstandingMinor, 900000);
     expect(ledger.integrityProblems(), isEmpty);
+    ledger.places.setOn(true);
+    upgraded.execute(
+      "INSERT INTO merchant_places (id, merchant_code, latitude, longitude, "
+      "accuracy_m, recorded_at) VALUES ('p1', '000123', -1.95, 30.06, 20, "
+      "'2026-11-14T00:00:00.000Z')",
+    );
     final upToDate = totals(upgraded);
     final transactionsNow = count(upgraded, 'transactions');
 
@@ -273,5 +279,7 @@ void main() {
     expect(again.integrityProblems(), isEmpty);
     expect(again.loan(loan).outstandingMinor, 900000);
     expect(again.plans.plans(), hasLength(1));
+    expect(again.places.isOn, isTrue);
+    expect(again.places.count, 1);
   });
 }
