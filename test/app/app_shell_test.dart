@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/app/app_shell.dart';
 import 'package:ranga/app/ranga_nav_bar.dart';
 import 'package:ranga/app/home_screen.dart';
+import 'package:ranga/app/more_screen.dart';
 import 'package:ranga/beneficiaries/beneficiary_types.dart';
 import 'package:ranga/export/data_export_screen.dart';
 import 'package:ranga/ledger/ledger.dart';
@@ -768,6 +769,46 @@ void main() {
     await openTab(tester, 'Activity');
 
     expect(find.text('rent'), findsOneWidget);
+  });
+
+  group('tapping a tab in the bar', () {
+    ScrollPosition moreList(WidgetTester tester) => tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(MoreScreen),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position;
+
+    Future<void> scrollMore(WidgetTester tester) async {
+      await tester.drag(find.byType(MoreScreen), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(moreList(tester).pixels, greaterThan(0));
+    }
+
+    testWidgets('again takes the open tab back to the top', (tester) async {
+      await pump(tester, height: 480);
+      await openTab(tester, 'More');
+      await scrollMore(tester);
+
+      await openTab(tester, 'More');
+
+      expect(moreList(tester).pixels, 0);
+    });
+
+    testWidgets('opens another tab at its top', (tester) async {
+      await pump(tester, height: 480);
+      await openTab(tester, 'More');
+      await scrollMore(tester);
+      await openTab(tester, 'Home');
+
+      await openTab(tester, 'More');
+
+      expect(moreList(tester).pixels, 0);
+    });
   });
 
   testWidgets('a tab shows what changed while it was closed', (tester) async {

@@ -19,7 +19,8 @@ import 'ranga_nav_bar.dart';
 
 /// The app's main tabs, with the bottom navigation bar.
 ///
-/// Each tab keeps its place when another is open. The app opens on Home. Insights
+/// Each tab keeps its place when another is open, but tapping a tab in the bar
+/// shows it from the top. The app opens on Home. Insights
 /// is a placeholder until it's built.
 class AppShell extends StatefulWidget {
   const AppShell({
@@ -63,6 +64,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   static const int _activitiesIndex = 3;
 
   int _index = _homeIndex;
+
+  /// Each tab's main list, so the bar can take it back to the top.
+  final List<ScrollController> _scrollers = List.generate(
+    5,
+    (_) => ScrollController(),
+  );
 
   /// Goes up on every tab change, so a tab shows what other tabs changed.
   int _refreshCount = 0;
@@ -111,6 +118,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _reporting.removeListener(_refreshTabs);
     widget.ratesUpdated?.removeListener(_refreshTabs);
     WidgetsBinding.instance.removeObserver(this);
+    for (final scroller in _scrollers) {
+      scroller.dispose();
+    }
     super.dispose();
   }
 
@@ -122,6 +132,23 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _index = index;
       _refreshCount++;
     });
+  }
+
+  /// A tap in the bar: the tab, from the top.
+  void _tapTab(int index) {
+    final scroller = _scrollers[index];
+    if (scroller.hasClients) {
+      if (index == _index) {
+        scroller.animateTo(
+          0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+        );
+      } else {
+        scroller.jumpTo(0);
+      }
+    }
+    _select(index);
   }
 
   void _openPay({
@@ -152,59 +179,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         body: IndexedStack(
           index: _index,
           children: [
-            HomeScreen(
-              ledger: widget.ledger,
-              payments: widget.payments,
-              onSendMoney: _openPay,
-              onSendTo: (beneficiary) => _openPay(beneficiary: beneficiary),
-              onPay: () => _openPay(isPaying: true),
-              onAirtime: () => _openPay(isAirtime: true),
-              onProfile: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(
-                  builder: (_) => ProfileScreen(
-                    appLock: widget.appLock,
-                    appTheme: widget.appTheme,
-                    profileStore: widget.profileStore,
-                    reportingCurrency: _reporting,
-                    places: widget.ledger.places,
-                    placeReader: widget.payments.placeReader,
-                  ),
-                ),
+            for (final (index, tab) in _tabs(context).indexed)
+              // Each tab's main list takes its controller.
+              PrimaryScrollController(
+                controller: _scrollers[index],
+                child: tab,
               ),
-              onViewActivities: () => _select(_activitiesIndex),
-              privacyStore: widget.privacyStore,
-              refreshCount: _refreshCount,
-              reportingCurrency: _reporting.code,
-            ),
-            const PlaceholderScreen(
-              title: 'Insights',
-              icon: Icons.bar_chart,
-              heading: 'Insights are coming',
-            ),
-            SendMoneyScreen(
-              ledger: widget.ledger,
-              payments: widget.payments,
-              refreshCount: _refreshCount,
-              isPaying: _payIsPaying,
-              startBeneficiary: _payBeneficiary,
-              startsAirtime: _payIsAirtime,
-              profileStore: widget.profileStore,
-              startCount: _payStartCount,
-            ),
-            ActivitiesScreen(
-              showsCalendar: true,
-              ledger: widget.ledger,
-              payments: widget.payments,
-              refreshCount: _refreshCount,
-            ),
-            MoreScreen(
-              ledger: widget.ledger,
-              payments: widget.payments,
-              appLock: widget.appLock,
-              appTheme: widget.appTheme,
-              profileStore: widget.profileStore,
-              reportingCurrency: _reporting,
-            ),
           ],
         ),
         bottomNavigationBar: Column(
@@ -212,7 +192,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           children: [
             RangaNavBar(
               selectedIndex: _index,
-              onDestinationSelected: _select,
+              onDestinationSelected: _tapTab,
               items: const [
                 RangaNavItem('Home', Icons.home_outlined),
                 RangaNavItem('Insights', Icons.bar_chart_outlined),
@@ -226,4 +206,60 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       ),
     );
   }
+
+  List<Widget> _tabs(BuildContext context) => [
+    HomeScreen(
+      ledger: widget.ledger,
+      payments: widget.payments,
+      onSendMoney: _openPay,
+      onSendTo: (beneficiary) => _openPay(beneficiary: beneficiary),
+      onPay: () => _openPay(isPaying: true),
+      onAirtime: () => _openPay(isAirtime: true),
+      onProfile: () => Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => ProfileScreen(
+            appLock: widget.appLock,
+            appTheme: widget.appTheme,
+            profileStore: widget.profileStore,
+            reportingCurrency: _reporting,
+            places: widget.ledger.places,
+            placeReader: widget.payments.placeReader,
+          ),
+        ),
+      ),
+      onViewActivities: () => _select(_activitiesIndex),
+      privacyStore: widget.privacyStore,
+      refreshCount: _refreshCount,
+      reportingCurrency: _reporting.code,
+    ),
+    const PlaceholderScreen(
+      title: 'Insights',
+      icon: Icons.bar_chart,
+      heading: 'Insights are coming',
+    ),
+    SendMoneyScreen(
+      ledger: widget.ledger,
+      payments: widget.payments,
+      refreshCount: _refreshCount,
+      isPaying: _payIsPaying,
+      startBeneficiary: _payBeneficiary,
+      startsAirtime: _payIsAirtime,
+      profileStore: widget.profileStore,
+      startCount: _payStartCount,
+    ),
+    ActivitiesScreen(
+      showsCalendar: true,
+      ledger: widget.ledger,
+      payments: widget.payments,
+      refreshCount: _refreshCount,
+    ),
+    MoreScreen(
+      ledger: widget.ledger,
+      payments: widget.payments,
+      appLock: widget.appLock,
+      appTheme: widget.appTheme,
+      profileStore: widget.profileStore,
+      reportingCurrency: _reporting,
+    ),
+  ];
 }
