@@ -33,7 +33,8 @@ String formatMonth(DateTime month) =>
 
 /// Every day of one month in a grid, Sunday to Saturday, with arrows to move
 /// between months. Days after [today] can't be chosen, because nothing has
-/// happened on them yet.
+/// happened on them yet, unless [canChooseFuture]. A day in [marks] has a dot
+/// under it in that colour.
 class MonthCalendar extends StatelessWidget {
   const MonthCalendar({
     super.key,
@@ -43,6 +44,8 @@ class MonthCalendar extends StatelessWidget {
     required this.onPrevious,
     required this.onNext,
     required this.onDayTap,
+    this.marks = const {},
+    this.canChooseFuture = false,
   });
 
   /// The first day of the month.
@@ -54,6 +57,10 @@ class MonthCalendar extends StatelessWidget {
   /// Null when this is the current month.
   final VoidCallback? onNext;
   final ValueChanged<DateTime> onDayTap;
+
+  /// Days with a dot, by calendar day whatever their time zone.
+  final Map<DateTime, Color> marks;
+  final bool canChooseFuture;
 
   /// The month's days in weeks, with null for the days around them.
   List<List<DateTime?>> _weeks() {
@@ -74,6 +81,10 @@ class MonthCalendar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dots = {
+      for (final MapEntry(key: day, value: colour) in marks.entries)
+        _key(day): colour,
+    };
     // No card and no tiles: the days sit on the ground.
     return Column(
       children: [
@@ -135,6 +146,8 @@ class MonthCalendar extends StatelessWidget {
                           today: today,
                           selectedDay: selectedDay,
                           onTap: onDayTap,
+                          mark: dots[_key(day)],
+                          canChooseFuture: canChooseFuture,
                         ),
                 ),
             ],
@@ -144,24 +157,30 @@ class MonthCalendar extends StatelessWidget {
   }
 }
 
+int _key(DateTime day) => day.year * 10000 + day.month * 100 + day.day;
+
 class _Day extends StatelessWidget {
   const _Day({
     required this.day,
     required this.today,
     required this.selectedDay,
     required this.onTap,
+    this.mark,
+    this.canChooseFuture = false,
   });
 
   final DateTime day;
   final DateTime today;
   final DateTime? selectedDay;
   final ValueChanged<DateTime> onTap;
+  final Color? mark;
+  final bool canChooseFuture;
 
   @override
   Widget build(BuildContext context) {
-    final isSelected = day == selectedDay;
-    final isToday = day == today;
-    final isFuture = day.isAfter(today);
+    final isSelected = selectedDay != null && _key(day) == _key(selectedDay!);
+    final isToday = _key(day) == _key(today);
+    final isFuture = !canChooseFuture && _key(day) > _key(today);
     final numberColor = isFuture
         ? RangaColors.tertiaryText
         : isToday && !isSelected
@@ -173,38 +192,59 @@ class _Day extends StatelessWidget {
       selected: isSelected,
       label:
           '${_dayNames[day.weekday % 7]} ${day.day} '
-          '${_monthNames[day.month - 1]}',
+          '${_monthNames[day.month - 1]}'
+          '${mark == null ? '' : ', planned payment'}',
       excludeSemantics: true,
       child: InkWell(
         onTap: isFuture ? null : () => onTap(day),
         customBorder: const CircleBorder(),
         child: SizedBox(
           height: RangaSpacing.tapTarget,
-          child: Center(
-            // The chosen day is a ring on a raised circle.
-            child: Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: isSelected
-                  ? BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: RangaColors.raised,
-                      border: Border.all(color: RangaColors.primary),
-                    )
-                  : null,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  '${day.day}',
-                  maxLines: 1,
-                  style: RangaText.body.copyWith(
-                    color: numberColor,
-                    fontWeight: isFuture ? FontWeight.w400 : FontWeight.w600,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Center(
+                // The chosen day is a ring on a raised circle.
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: isSelected
+                      ? BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: RangaColors.raised,
+                          border: Border.all(color: RangaColors.primary),
+                        )
+                      : null,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${day.day}',
+                      maxLines: 1,
+                      style: RangaText.body.copyWith(
+                        color: numberColor,
+                        fontWeight: isFuture
+                            ? FontWeight.w400
+                            : FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
+              if (mark case final colour?)
+                Positioned(
+                  bottom: 6,
+                  child: Container(
+                    key: const ValueKey('day-mark'),
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: colour,
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),

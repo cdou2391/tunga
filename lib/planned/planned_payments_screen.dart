@@ -15,6 +15,7 @@ import '../transactions/activity_labels.dart';
 import '../transactions/activity_summary.dart';
 import '../transactions/activity_tile.dart';
 import '../transactions/add_transaction_screen.dart';
+import '../transactions/month_calendar.dart';
 import '../widgets/figure_parts.dart';
 import '../widgets/form_helpers.dart';
 import 'due_dates.dart';
@@ -24,8 +25,8 @@ import 'planned_types.dart';
 
 enum _Show { upcoming, overdue, done, archived }
 
-/// Planned payments: what's coming up, what's overdue, what's done, and plans
-/// put away.
+/// Planned payments: a month's calendar with a dot on each day something is
+/// due, then what's coming up, what's overdue, what's done, and plans put away.
 class PlannedPaymentsScreen extends StatefulWidget {
   const PlannedPaymentsScreen({
     super.key,
@@ -53,6 +54,17 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
   List<PlannedPayment> _archived = const [];
   Map<String, PlannedPayment> _plans = const {};
 
+  /// The calendar's month, its first day.
+  late DateTime _month = calendarDay(
+    widget.ledger.plans.today.year,
+    widget.ledger.plans.today.month,
+    1,
+  );
+  List<Occurrence> _inMonth = const [];
+
+  /// The day tapped on the calendar, whose payments show instead of the rest.
+  DateTime? _day;
+
   @override
   void initState() {
     super.initState();
@@ -77,6 +89,10 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
             _plans[occurrence.planId]?.status == PlanStatus.active)
           occurrence,
     ];
+    _inMonth = plans.occurrences(
+      from: _month,
+      to: calendarDay(_month.year, _month.month + 1, 0),
+    );
     _archived = [
       for (final plan in _plans.values)
         if (plan.status == PlanStatus.archived) plan,
@@ -87,6 +103,38 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
 
   void _reload() {
     if (mounted) setState(_load);
+  }
+
+  void _moveMonth(int by) => setState(() {
+    _month = calendarDay(_month.year, _month.month + by, 1);
+    _day = null;
+    _load();
+  });
+
+  void _tapDay(DateTime day) => setState(() {
+    final tapped = calendarDay(day.year, day.month, day.day);
+    _day = tapped == _day ? null : tapped;
+  });
+
+  /// A dot for each day something is due: warning when overdue, quiet when
+  /// all of it is done.
+  Map<DateTime, Color> get _marks {
+    final marks = <DateTime, Color>{};
+    for (final occurrence in _inMonth) {
+      final day = occurrence.dueOn;
+      final colour = switch (occurrence.status) {
+        OccurrenceStatus.overdue => RangaColors.warningText,
+        final status when status.isOpen => RangaColors.primary,
+        _ => RangaColors.tertiaryText,
+      };
+      final before = marks[day];
+      if (before == null ||
+          before == RangaColors.tertiaryText ||
+          colour == RangaColors.warningText) {
+        marks[day] = colour;
+      }
+    }
+    return marks;
   }
 
   Future<void> _add() async {
@@ -152,103 +200,169 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                   RangaSpacing.screen,
                 ),
                 children: [
-                  _MonthSummary(due: _thisMonth, today: today),
-                  const SizedBox(height: RangaSpacing.screen + 8),
-                  Wrap(
-                    spacing: RangaSpacing.base,
-                    runSpacing: RangaSpacing.base,
-                    children: [
-                      for (final (show, label, count) in [
-                        (_Show.upcoming, 'Upcoming', 0),
-                        if (_overdue.isNotEmpty)
-                          (_Show.overdue, 'Overdue', _overdue.length),
-                        (_Show.done, 'Done', 0),
-                        if (_archived.isNotEmpty)
-                          (_Show.archived, 'Archived', 0),
-                      ])
-                        PlanChip(
-                          label: label,
-                          count: count,
-                          isSelected: show == _show,
-                          onTap: () => setState(() => _show = show),
-                        ),
-                    ],
+                  MonthCalendar(
+                    month: DateTime(_month.year, _month.month),
+                    today: DateTime(today.year, today.month, today.day),
+                    selectedDay: switch (_day) {
+                      final day? => DateTime(day.year, day.month, day.day),
+                      null => null,
+                    },
+                    onPrevious: () => _moveMonth(-1),
+                    onNext: () => _moveMonth(1),
+                    onDayTap: _tapDay,
+                    marks: _marks,
+                    canChooseFuture: true,
                   ),
-                  const SizedBox(height: RangaSpacing.screen + 12),
-                  if (_show == _Show.archived)
-                    for (final plan in _archived) ...[
-                      Divider(color: RangaColors.border, height: 1),
-                      _PlanRow(
-                        plan: plan,
-                        subtitle: [
-                          TextSpan(
-                            text: 'Archived · ${plan.schedule.repeat.label}',
+                  const SizedBox(height: RangaSpacing.screen),
+                  if (_day case final day?)
+                    ..._dayList(day, today)
+                  else ...[
+                    _MonthSummary(due: _thisMonth, today: today),
+                    const SizedBox(height: RangaSpacing.screen + 8),
+                    Wrap(
+                      spacing: RangaSpacing.base,
+                      runSpacing: RangaSpacing.base,
+                      children: [
+                        for (final (show, label, count) in [
+                          (_Show.upcoming, 'Upcoming', 0),
+                          if (_overdue.isNotEmpty)
+                            (_Show.overdue, 'Overdue', _overdue.length),
+                          (_Show.done, 'Done', 0),
+                          if (_archived.isNotEmpty)
+                            (_Show.archived, 'Archived', 0),
+                        ])
+                          PlanChip(
+                            label: label,
+                            count: count,
+                            isSelected: show == _show,
+                            onTap: () => setState(() => _show = show),
                           ),
-                        ],
-                        amountMinor: plan.schedule.amountMinor,
-                        ledger: widget.ledger,
-                        onTap: () => _open(plan.id),
-                      ),
-                    ]
-                  else if (occurrences.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: RangaSpacing.screen,
-                      ),
-                      child: Text(switch (_show) {
-                        _Show.upcoming => 'Nothing coming up.',
-                        _Show.done => 'Nothing done yet.',
-                        _ => '',
-                      }, style: RangaText.bodySmall),
-                    )
-                  else if (_show == _Show.upcoming)
-                    for (final (index, month) in _byMonth(
-                      occurrences,
-                    ).indexed) ...[
-                      if (index > 0)
-                        const SizedBox(height: RangaSpacing.screen * 2),
-                      OverlineHeading(
-                        monthLabel(month.first.dueOn, today),
-                        trailing: _totalLabel(month),
-                      ),
-                      for (final occurrence in month)
-                        if (_plans[occurrence.planId] case final plan?) ...[
-                          Divider(color: RangaColors.border, height: 1),
-                          _PlanRow(
-                            plan: plan,
-                            subtitle: _comingLabel(occurrence, today),
-                            amountMinor: occurrence.remainingMinor,
-                            ledger: widget.ledger,
-                            onTap: () => _open(plan.id),
-                          ),
-                        ],
-                    ]
-                  else
-                    for (final occurrence in occurrences)
-                      if (_plans[occurrence.planId] case final plan?) ...[
+                      ],
+                    ),
+                    const SizedBox(height: RangaSpacing.screen + 12),
+                    if (_show == _Show.archived)
+                      for (final plan in _archived) ...[
                         Divider(color: RangaColors.border, height: 1),
                         _PlanRow(
                           plan: plan,
                           subtitle: [
                             TextSpan(
-                              text: occurrenceLabel(occurrence, today),
-                              style:
-                                  occurrence.status == OccurrenceStatus.overdue
-                                  ? TextStyle(color: RangaColors.warningText)
-                                  : null,
+                              text: 'Archived · ${plan.schedule.repeat.label}',
                             ),
                           ],
-                          amountMinor: occurrence.status.isOpen
-                              ? occurrence.remainingMinor
-                              : occurrence.expectedMinor,
+                          amountMinor: plan.schedule.amountMinor,
                           ledger: widget.ledger,
                           onTap: () => _open(plan.id),
                         ),
-                      ],
+                      ]
+                    else if (occurrences.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: RangaSpacing.screen,
+                        ),
+                        child: Text(switch (_show) {
+                          _Show.upcoming => 'Nothing coming up.',
+                          _Show.done => 'Nothing done yet.',
+                          _ => '',
+                        }, style: RangaText.bodySmall),
+                      )
+                    else if (_show == _Show.upcoming)
+                      for (final (index, month) in _byMonth(
+                        occurrences,
+                      ).indexed) ...[
+                        if (index > 0)
+                          const SizedBox(height: RangaSpacing.screen * 2),
+                        OverlineHeading(
+                          monthLabel(month.first.dueOn, today),
+                          trailing: _totalLabel(month),
+                        ),
+                        for (final occurrence in month)
+                          if (_plans[occurrence.planId] case final plan?) ...[
+                            Divider(color: RangaColors.border, height: 1),
+                            _PlanRow(
+                              plan: plan,
+                              subtitle: _comingLabel(occurrence, today),
+                              amountMinor: occurrence.remainingMinor,
+                              ledger: widget.ledger,
+                              onTap: () => _open(plan.id),
+                            ),
+                          ],
+                      ]
+                    else
+                      for (final occurrence in occurrences)
+                        if (_plans[occurrence.planId] case final plan?) ...[
+                          Divider(color: RangaColors.border, height: 1),
+                          _PlanRow(
+                            plan: plan,
+                            subtitle: [
+                              TextSpan(
+                                text: occurrenceLabel(occurrence, today),
+                                style:
+                                    occurrence.status ==
+                                        OccurrenceStatus.overdue
+                                    ? TextStyle(color: RangaColors.warningText)
+                                    : null,
+                              ),
+                            ],
+                            amountMinor: occurrence.status.isOpen
+                                ? occurrence.remainingMinor
+                                : occurrence.expectedMinor,
+                            ledger: widget.ledger,
+                            onTap: () => _open(plan.id),
+                          ),
+                        ],
+                  ],
                 ],
               ),
       ),
     );
+  }
+
+  /// What's due on [day], whatever became of it.
+  List<Widget> _dayList(DateTime day, DateTime today) {
+    final due = [
+      for (final occurrence in _inMonth)
+        if (occurrence.dueOn == day) occurrence,
+    ];
+    return [
+      OverlineHeading(
+        'Due ${dayLabel(day, today: today)}',
+        trailing: due.isEmpty ? null : _totalLabel(due),
+      ),
+      if (due.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: RangaSpacing.base),
+          child: Text('Nothing due.', style: RangaText.bodySmall),
+        ),
+      for (final occurrence in due)
+        if (_plans[occurrence.planId] case final plan?) ...[
+          Divider(color: RangaColors.border, height: 1),
+          _PlanRow(
+            plan: plan,
+            subtitle: [
+              TextSpan(
+                text: occurrenceLabel(occurrence, today),
+                style: occurrence.status == OccurrenceStatus.overdue
+                    ? TextStyle(color: RangaColors.warningText)
+                    : null,
+              ),
+            ],
+            amountMinor: occurrence.status.isOpen
+                ? occurrence.remainingMinor
+                : occurrence.expectedMinor,
+            ledger: widget.ledger,
+            onTap: () => _open(plan.id),
+          ),
+        ],
+      const SizedBox(height: RangaSpacing.base),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          onPressed: () => setState(() => _day = null),
+          child: const Text('Show all'),
+        ),
+      ),
+    ];
   }
 }
 

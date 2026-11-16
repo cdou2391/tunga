@@ -62,7 +62,7 @@ void main() {
   );
 
   Future<void> pump(WidgetTester tester, {Widget? screen}) async {
-    tester.view.physicalSize = const Size(400, 900);
+    tester.view.physicalSize = const Size(400, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -404,6 +404,87 @@ void main() {
       OccurrenceStatus.upcoming,
     );
   });
+  group('the calendar', () {
+    void internet() => ledger.plans.add(
+      title: 'Internet',
+      amountMinor: 25000,
+      firstDueOn: day(2026, 11, 20),
+      repeat: Repeat.monthly,
+      sourceAccountId: wallet,
+    );
+
+    Color markOn(WidgetTester tester, int date) {
+      final cell = find.ancestor(
+        of: find.text('$date'),
+        matching: find.byType(Stack),
+      );
+      final dot = tester.widget<Container>(
+        find.descendant(
+          of: cell.first,
+          matching: find.byKey(const ValueKey('day-mark')),
+        ),
+      );
+      return (dot.decoration! as BoxDecoration).color!;
+    }
+
+    testWidgets('opens on this month, with a dot on each day due', (
+      tester,
+    ) async {
+      rent();
+      internet();
+      await pump(tester);
+
+      expect(find.text('November 2026'), findsOneWidget);
+      expect(find.byKey(const ValueKey('day-mark')), findsNWidgets(2));
+      expect(markOn(tester, 20), RangaColors.primary);
+      expect(markOn(tester, 30), RangaColors.primary);
+      expect(
+        find.bySemanticsLabel('Fri 20 November, planned payment'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('arrows move between months, overdue in warning', (
+      tester,
+    ) async {
+      rent();
+      internet();
+      await pump(tester);
+
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.pumpAndSettle();
+      expect(find.text('December 2026'), findsOneWidget);
+      expect(find.byKey(const ValueKey('day-mark')), findsNWidgets(2));
+
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pumpAndSettle();
+      expect(find.text('October 2026'), findsOneWidget);
+      expect(find.byKey(const ValueKey('day-mark')), findsOneWidget);
+      expect(markOn(tester, 31), RangaColors.warningText);
+    });
+
+    testWidgets('a day shows what is due on it', (tester) async {
+      rent();
+      internet();
+      await pump(tester);
+
+      await tester.tap(find.text('20'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('DUE 20 NOV'), findsOneWidget);
+      expect(find.text('Internet'), findsOneWidget);
+      expect(find.text('Rent'), findsNothing);
+      expect(find.text('Upcoming'), findsNothing);
+
+      await tester.tap(find.text('Show all'));
+      await tester.pumpAndSettle();
+      expect(find.text('Rent'), findsWidgets);
+      expect(find.text('Upcoming'), findsOneWidget);
+    });
+  });
+
   testWidgets('upcoming ones add up by month', (tester) async {
     rent();
     ledger.plans.add(
