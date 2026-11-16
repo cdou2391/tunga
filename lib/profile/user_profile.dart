@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 /// Who's using the app.
 class UserProfile {
@@ -43,4 +44,64 @@ class SecureProfileStore implements ProfileStore {
     key: _key,
     value: jsonEncode({'name': profile.name, 'phone': profile.phone}),
   );
+}
+
+/// Keeps the profile in the database, so it goes into backups and comes back
+/// with a restore. A profile saved before this is read from [earlier] and
+/// moved over the first time it's asked for.
+class DatabaseProfileStore implements ProfileStore {
+  DatabaseProfileStore(this._db, {this.earlier});
+
+  static const String _nameKey = 'profile.name';
+  static const String _phoneKey = 'profile.phone';
+
+  final Database _db;
+
+  /// Where the profile was kept before, if anywhere.
+  final ProfileStore? earlier;
+
+  @override
+  Future<UserProfile?> read() async {
+    final rows = {
+      for (final row in _db.select(
+        'SELECT key, value FROM app_settings WHERE key IN (?, ?)',
+        [_nameKey, _phoneKey],
+      ))
+        row['key'] as String: row['value'] as String,
+    };
+    final name = rows[_nameKey];
+    final phone = rows[_phoneKey];
+    if (name != null && phone != null) {
+      return UserProfile(name: name, phone: phone);
+    }
+    final UserProfile? before;
+    try {
+      before = await earlier?.read();
+    } on Object {
+      return null;
+    }
+    if (before != null) await save(before);
+    return before;
+  }
+
+  @override
+  Future<void> save(UserProfile profile) async {
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      for (final (key, value) in [
+        (_nameKey, profile.name),
+        (_phoneKey, profile.phone),
+      ]) {
+        _db.execute(
+          'INSERT INTO app_settings (key, value) VALUES (?, ?) '
+          'ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+          [key, value],
+        );
+      }
+      _db.execute('COMMIT');
+    } on Object {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
 }

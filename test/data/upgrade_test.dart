@@ -8,6 +8,7 @@ import 'package:ranga/data/database/migrations.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/planned/due_dates.dart';
+import 'package:ranga/profile/user_profile.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 
@@ -105,181 +106,194 @@ void main() {
   int count(Database db, String table) =>
       db.select('SELECT count(*) AS n FROM $table').first['n'] as int;
 
-  test('a year of use upgrades and restores with every balance the same', () {
-    final old = openAppDatabase(
-      path: path,
-      keyHex: testKey,
-      migrations: appMigrations.take(17).toList(),
-    );
-    expect(old.userVersion, 17);
+  test(
+    'a year of use upgrades and restores with every balance the same',
+    () async {
+      final old = openAppDatabase(
+        path: path,
+        keyHex: testKey,
+        migrations: appMigrations.take(17).toList(),
+      );
+      expect(old.userVersion, 17);
 
-    final momo = account(old, 'MoMo', TrackedAccountType.mobileWallet);
-    final bank = account(old, 'BK', TrackedAccountType.bank);
-    final cash = account(old, 'Cash', TrackedAccountType.cash);
-    final card = account(old, 'Card', TrackedAccountType.creditCard);
-    final dollars = account(
-      old,
-      'Dollars',
-      TrackedAccountType.savings,
-      currency: 'USD',
-    );
-    const opening = 'system:opening_balances';
-    const spent = 'system:uncategorized_expense';
-    const earned = 'system:uncategorized_income';
-    const fees = 'system:fees';
+      final momo = account(old, 'MoMo', TrackedAccountType.mobileWallet);
+      final bank = account(old, 'BK', TrackedAccountType.bank);
+      final cash = account(old, 'Cash', TrackedAccountType.cash);
+      final card = account(old, 'Card', TrackedAccountType.creditCard);
+      final dollars = account(
+        old,
+        'Dollars',
+        TrackedAccountType.savings,
+        currency: 'USD',
+      );
+      const opening = 'system:opening_balances';
+      const spent = 'system:uncategorized_expense';
+      const earned = 'system:uncategorized_income';
+      const fees = 'system:fees';
 
-    old.execute('BEGIN');
-    final start = DateTime.utc(2025, 11, 1, 8);
-    post(
-      old,
-      type: 'OPENING_BALANCE',
-      lines: [(opening, -2000000), (bank, 2000000)],
-      at: start,
-    );
-    post(
-      old,
-      type: 'OPENING_BALANCE',
-      lines: [(opening, -150000), (momo, 150000)],
-      at: start,
-    );
-    post(
-      old,
-      type: 'OPENING_BALANCE',
-      lines: [(opening, 40000), (card, -40000)],
-      at: start,
-    );
-    post(
-      old,
-      type: 'OPENING_BALANCE',
-      lines: [(opening, -50000), (dollars, 50000)],
-      at: start,
-      currency: 'USD',
-    );
-    for (var day = 0; day < 365; day++) {
-      final at = start.add(Duration(days: day, hours: day % 10));
-      if (day % 30 == 0) {
-        post(
-          old,
-          type: 'INCOME',
-          lines: [(earned, -850000), (bank, 850000)],
-          at: at,
-        );
-        post(
-          old,
-          type: 'TRANSFER',
-          lines: [(bank, -200000), (momo, 200000)],
-          at: at,
-        );
-      }
-      // Most days, something from MoMo with its fee.
-      final amount = 1500 + (day * 37) % 9000;
+      old.execute('BEGIN');
+      final start = DateTime.utc(2025, 11, 1, 8);
       post(
         old,
-        type: 'PAYMENT',
-        lines: [(momo, -amount - 100), (spent, amount), (fees, 100)],
-        at: at,
+        type: 'OPENING_BALANCE',
+        lines: [(opening, -2000000), (bank, 2000000)],
+        at: start,
       );
-      if (day % 3 == 0) {
-        post(old, type: 'EXPENSE', lines: [(cash, -500), (spent, 500)], at: at);
-      }
-      if (day % 7 == 0) {
+      post(
+        old,
+        type: 'OPENING_BALANCE',
+        lines: [(opening, -150000), (momo, 150000)],
+        at: start,
+      );
+      post(
+        old,
+        type: 'OPENING_BALANCE',
+        lines: [(opening, 40000), (card, -40000)],
+        at: start,
+      );
+      post(
+        old,
+        type: 'OPENING_BALANCE',
+        lines: [(opening, -50000), (dollars, 50000)],
+        at: start,
+        currency: 'USD',
+      );
+      for (var day = 0; day < 365; day++) {
+        final at = start.add(Duration(days: day, hours: day % 10));
+        if (day % 30 == 0) {
+          post(
+            old,
+            type: 'INCOME',
+            lines: [(earned, -850000), (bank, 850000)],
+            at: at,
+          );
+          post(
+            old,
+            type: 'TRANSFER',
+            lines: [(bank, -200000), (momo, 200000)],
+            at: at,
+          );
+        }
+        // Most days, something from MoMo with its fee.
+        final amount = 1500 + (day * 37) % 9000;
         post(
           old,
           type: 'PAYMENT',
-          lines: [(card, -12000), (spent, 12000)],
+          lines: [(momo, -amount - 100), (spent, amount), (fees, 100)],
           at: at,
         );
+        if (day % 3 == 0) {
+          post(
+            old,
+            type: 'EXPENSE',
+            lines: [(cash, -500), (spent, 500)],
+            at: at,
+          );
+        }
+        if (day % 7 == 0) {
+          post(
+            old,
+            type: 'PAYMENT',
+            lines: [(card, -12000), (spent, 12000)],
+            at: at,
+          );
+        }
+        if (day % 45 == 0) {
+          post(
+            old,
+            type: 'TRANSFER',
+            lines: [(bank, -60000), (cash, 60000)],
+            at: at,
+          );
+        }
       }
-      if (day % 45 == 0) {
-        post(
-          old,
-          type: 'TRANSFER',
-          lines: [(bank, -60000), (cash, 60000)],
-          at: at,
-        );
-      }
-    }
-    old.execute('COMMIT');
-    final before = totals(old);
-    final transactions = count(old, 'transactions');
-    final entries = count(old, 'ledger_entries');
-    old.close();
-    expect(transactions, greaterThan(500));
+      old.execute('COMMIT');
+      final before = totals(old);
+      final transactions = count(old, 'transactions');
+      final entries = count(old, 'ledger_entries');
+      old.close();
+      expect(transactions, greaterThan(500));
 
-    // Upgraded, as the next app start would.
-    final upgraded = openAppDatabase(path: path, keyHex: testKey);
-    expect(upgraded.userVersion, appMigrations.length);
-    expect(totals(upgraded), before);
-    expect(count(upgraded, 'transactions'), transactions);
-    expect(count(upgraded, 'ledger_entries'), entries);
-    expect(
-      File(migrationBackupPath(path, appMigrations.length)).existsSync(),
-      isTrue,
-    );
+      // Upgraded, as the next app start would.
+      final upgraded = openAppDatabase(path: path, keyHex: testKey);
+      expect(upgraded.userVersion, appMigrations.length);
+      expect(totals(upgraded), before);
+      expect(count(upgraded, 'transactions'), transactions);
+      expect(count(upgraded, 'ledger_entries'), entries);
+      expect(
+        File(migrationBackupPath(path, appMigrations.length)).existsSync(),
+        isTrue,
+      );
 
-    final ledger = Ledger(upgraded, now: () => DateTime.utc(2026, 11, 14));
-    expect(ledger.integrityProblems(), isEmpty);
-    expect(ledger.balanceOf(momo), before[momo]);
-    expect(ledger.balanceOf(bank), before[bank]);
-    expect(ledger.balanceOf(cash), before[cash]);
-    // A card shows what's owed.
-    expect(ledger.balanceOf(card), -before[card]!);
-    expect(ledger.balanceOf(dollars), 50000);
+      final ledger = Ledger(upgraded, now: () => DateTime.utc(2026, 11, 14));
+      expect(ledger.integrityProblems(), isEmpty);
+      expect(ledger.balanceOf(momo), before[momo]);
+      expect(ledger.balanceOf(bank), before[bank]);
+      expect(ledger.balanceOf(cash), before[cash]);
+      // A card shows what's owed.
+      expect(ledger.balanceOf(card), -before[card]!);
+      expect(ledger.balanceOf(dollars), 50000);
 
-    // What came with the upgrade works on the old data.
-    final loan = ledger.addLoan(
-      name: 'Staff loan',
-      lender: 'Test Bank',
-      currency: 'RWF',
-      outstandingMinor: 1000000,
-      installmentMinor: 100000,
-    );
-    ledger.setLoanInstallments(
-      loanId: loan,
-      amountMinor: 100000,
-      firstDueOn: calendarDay(2026, 11, 25),
-    );
-    ledger.recordLoanRepayment(
-      loanId: loan,
-      accountId: bank,
-      amountMinor: 100000,
-      principalMinor: 100000,
-      idempotencyKey: 'repay:1',
-    );
-    expect(ledger.loan(loan).outstandingMinor, 900000);
-    expect(ledger.integrityProblems(), isEmpty);
-    ledger.places.setOn(true);
-    upgraded.execute(
-      "INSERT INTO merchant_places (id, merchant_code, latitude, longitude, "
-      "accuracy_m, recorded_at) VALUES ('p1', '000123', -1.95, 30.06, 20, "
-      "'2026-11-14T00:00:00.000Z')",
-    );
-    final upToDate = totals(upgraded);
-    final transactionsNow = count(upgraded, 'transactions');
+      // What came with the upgrade works on the old data.
+      final loan = ledger.addLoan(
+        name: 'Staff loan',
+        lender: 'Test Bank',
+        currency: 'RWF',
+        outstandingMinor: 1000000,
+        installmentMinor: 100000,
+      );
+      ledger.setLoanInstallments(
+        loanId: loan,
+        amountMinor: 100000,
+        firstDueOn: calendarDay(2026, 11, 25),
+      );
+      ledger.recordLoanRepayment(
+        loanId: loan,
+        accountId: bank,
+        amountMinor: 100000,
+        principalMinor: 100000,
+        idempotencyKey: 'repay:1',
+      );
+      expect(ledger.loan(loan).outstandingMinor, 900000);
+      expect(ledger.integrityProblems(), isEmpty);
+      ledger.places.setOn(true);
+      upgraded.execute(
+        "INSERT INTO merchant_places (id, merchant_code, latitude, longitude, "
+        "accuracy_m, recorded_at) VALUES ('p1', '000123', -1.95, 30.06, 20, "
+        "'2026-11-14T00:00:00.000Z')",
+      );
+      await DatabaseProfileStore(upgraded)
+          .save(const UserProfile(name: 'Test Person', phone: '250788000111'));
+      final upToDate = totals(upgraded);
+      final transactionsNow = count(upgraded, 'transactions');
 
-    // Backed up, then restored on a phone with another key.
-    final backup = p.join(directory.path, 'backup.ranga');
-    writeBackup(upgraded, backup, _password);
-    upgraded.close();
+      // Backed up, then restored on a phone with another key.
+      final backup = p.join(directory.path, 'backup.ranga');
+      writeBackup(upgraded, backup, _password);
+      upgraded.close();
 
-    final livePath = p.join(directory.path, 'other.db');
-    stageRestore(
-      backupPath: backup,
-      password: _password,
-      stagedPath: stagedRestorePath(livePath),
-      keyHex: _otherKey,
-    );
-    applyStagedRestore(livePath);
-    final restored = openAppDatabase(path: livePath, keyHex: _otherKey);
-    addTearDown(restored.close);
+      final livePath = p.join(directory.path, 'other.db');
+      stageRestore(
+        backupPath: backup,
+        password: _password,
+        stagedPath: stagedRestorePath(livePath),
+        keyHex: _otherKey,
+      );
+      applyStagedRestore(livePath);
+      final restored = openAppDatabase(path: livePath, keyHex: _otherKey);
+      addTearDown(restored.close);
 
-    expect(totals(restored), upToDate);
-    expect(count(restored, 'transactions'), transactionsNow);
-    final again = Ledger(restored, now: () => DateTime.utc(2026, 11, 14));
-    expect(again.integrityProblems(), isEmpty);
-    expect(again.loan(loan).outstandingMinor, 900000);
-    expect(again.plans.plans(), hasLength(1));
-    expect(again.places.isOn, isTrue);
-    expect(again.places.count, 1);
-  });
+      expect(totals(restored), upToDate);
+      expect(count(restored, 'transactions'), transactionsNow);
+      final again = Ledger(restored, now: () => DateTime.utc(2026, 11, 14));
+      expect(again.integrityProblems(), isEmpty);
+      expect(again.loan(loan).outstandingMinor, 900000);
+      expect(again.plans.plans(), hasLength(1));
+      expect(again.places.isOn, isTrue);
+      expect(again.places.count, 1);
+      final profile = await DatabaseProfileStore(restored).read();
+      expect(profile?.name, 'Test Person');
+      expect(profile?.phone, '250788000111');
+    },
+  );
 }

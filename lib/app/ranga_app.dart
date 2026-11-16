@@ -63,7 +63,8 @@ class RangaApp extends StatefulWidget {
   /// Providers' messages. Tests can provide their own.
   final ProviderMessages messages;
 
-  /// Keeps the person's name and number. Tests can provide their own.
+  /// Where the person's name and number were kept before they moved into the
+  /// database. Tests can provide their own.
   final ProfileStore profileStore;
 
   /// The currency totals are shown in, already loaded.
@@ -86,6 +87,7 @@ class _RangaAppState extends State<RangaApp> {
   late final AppTheme _appTheme = widget.appTheme ?? AppTheme();
   Ledger? _ledger;
   PaymentOrchestrator? _payments;
+  ProfileStore? _profiles;
   MessageWatcher? _watcher;
   RateRefresher? _rates;
   late final AppUpdates _updates = widget.updates ?? AppUpdates.platform();
@@ -171,6 +173,10 @@ class _RangaAppState extends State<RangaApp> {
             onNewAccount: const AndroidPhoneNotices().accountFound,
             placeReader: const AndroidPlaceReader(),
           );
+          final profiles = _profiles ??= DatabaseProfileStore(
+            snapshot.data!,
+            earlier: widget.profileStore,
+          );
           if (!_history.isAvailable && widget.messages is SmsInbox) {
             _history.attach(
               inbox: widget.messages as SmsInbox,
@@ -200,7 +206,7 @@ class _RangaAppState extends State<RangaApp> {
               payments: payments,
               appLock: _appLock,
               appTheme: _appTheme,
-              profileStore: widget.profileStore,
+              profileStore: profiles,
               reportingCurrency: _reporting,
               ratesUpdated: _rates?.updated,
             ),
