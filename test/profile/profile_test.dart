@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/fx/reporting_currency.dart';
-import 'package:ranga/profile/about_screen.dart';
 import 'package:ranga/profile/profile_screen.dart';
 import 'package:ranga/profile/message_settings_screen.dart';
 import 'package:ranga/profile/user_profile.dart';
 import 'package:ranga/theme/app_theme.dart';
 import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/updates/app_updates_screen.dart';
 import 'package:ranga/updates/app_update_scope.dart';
 import 'package:ranga/updates/app_updates.dart';
 
@@ -20,11 +18,9 @@ import '../support/fake_message_source.dart';
 
 void main() {
   late FakeProfileStore store;
-  late Future<String> Function() readVersion;
 
   setUp(() {
     store = FakeProfileStore();
-    readVersion = () async => '1.2.3';
   });
 
   Future<void> pump(
@@ -53,7 +49,6 @@ void main() {
             appTheme: AppTheme(store: FakeAppThemeStore()),
             messages: FakeMessageSource(),
             profileStore: store,
-            readVersion: readVersion,
             reportingCurrency: reporting,
           ),
         ),
@@ -79,38 +74,6 @@ void main() {
     expect(find.text('Test Person'), findsOneWidget);
     expect(find.text('+250 788 123 456'), findsOneWidget);
     expect(find.text('TP'), findsOneWidget);
-  });
-
-  testWidgets('keeps the version in About, with no app footer', (tester) async {
-    await pump(tester);
-
-    expect(find.text('ranga'), findsNothing);
-    expect(find.widgetWithText(ListTile, 'Version 1.2.3'), findsOneWidget);
-    await tester.ensureVisible(find.text('About Ranga'));
-    await tester.tap(find.text('About Ranga'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AboutScreen), findsOneWidget);
-    expect(find.text('Version 1.2.3'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.byType(AboutScreen), findsNothing);
-    expect(find.text('Profile'), findsOneWidget);
-  });
-
-  testWidgets('a problem finding the version keeps About available', (
-    tester,
-  ) async {
-    readVersion = () async => throw Exception('no version');
-    await pump(tester);
-
-    expect(find.text('About Ranga'), findsOneWidget);
-    expect(find.text('ranga'), findsNothing);
-    expect(find.textContaining('Version'), findsNothing);
-    await tester.ensureVisible(find.text('About Ranga'));
-    await tester.tap(find.text('About Ranga'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AboutScreen), findsOneWidget);
-    expect(find.textContaining('Version'), findsNothing);
   });
 
   testWidgets('has the settings', (tester) async {
@@ -140,17 +103,6 @@ void main() {
     expect(find.text('M-Money'), findsOneWidget);
     expect(find.text('BKeBANK'), findsOneWidget);
     expect(find.text('MoMo'), findsOneWidget);
-  });
-
-  testWidgets('Profile opens the update checker', (tester) async {
-    await pump(tester);
-    await tester.ensureVisible(find.text('Check for updates'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Check for updates'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AppUpdatesScreen), findsOneWidget);
-    expect(find.text('Updates unavailable'), findsOneWidget);
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('with no profile yet, it invites you to add one', (tester) async {
@@ -252,29 +204,14 @@ void main() {
       await pump(tester, textScale: scale, reporting: ReportingCurrency());
       expect(tester.takeException(), isNull);
       await tester.scrollUntilVisible(
-        find.text('About Ranga'),
+        find.text('Totals in'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('ranga'), findsNothing);
-      expect(find.widgetWithText(ListTile, 'Version 1.2.3'), findsOneWidget);
-      await tester.tap(find.text('About Ranga'));
-      await tester.pumpAndSettle();
-      expect(find.byType(AboutScreen), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Open-source licences'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(tester.takeException(), isNull);
-      await tester.ensureVisible(find.text('Open-source licences'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Open-source licences'));
-      await tester.pumpAndSettle();
-      expect(find.byType(LicensePage), findsOneWidget);
-      expect(tester.takeException(), isNull);
+      expect(find.text('About Ranga'), findsNothing);
+      expect(find.text('Check for updates'), findsNothing);
     });
   }
 }

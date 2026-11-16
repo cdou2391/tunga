@@ -37,7 +37,6 @@ void main() {
                 appLock: unlockedAppLock(),
                 appTheme: appTheme,
                 profileStore: FakeProfileStore(),
-                readVersion: () async => '0.24.9',
               ),
             ),
           ),

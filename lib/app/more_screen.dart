@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../accounts/accounts_screen.dart';
 import '../backup/backup_screen.dart';
@@ -10,15 +11,18 @@ import '../ledger/ledger.dart';
 import '../loans/loans_screen.dart';
 import '../payments/payment_orchestrator.dart';
 import '../planned/planned_payments_screen.dart';
+import '../profile/about_screen.dart';
 import '../profile/profile_screen.dart';
 import '../profile/user_profile.dart';
 import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
 import '../theme/ranga_theme.dart';
+import '../updates/app_restart.dart';
 import '../updates/app_update_scope.dart';
+import '../updates/app_updates_screen.dart';
 
 /// The directory of secondary features, as flat rows under hairlines.
-class MoreScreen extends StatelessWidget {
+class MoreScreen extends StatefulWidget {
   const MoreScreen({
     super.key,
     required this.ledger,
@@ -27,7 +31,11 @@ class MoreScreen extends StatelessWidget {
     required this.appTheme,
     this.profileStore = const SecureProfileStore(),
     this.reportingCurrency,
+    this.readVersion = _installedVersion,
   });
+
+  static Future<String> _installedVersion() async =>
+      (await PackageInfo.fromPlatform()).version;
 
   final Ledger ledger;
   final PaymentOrchestrator payments;
@@ -36,8 +44,35 @@ class MoreScreen extends StatelessWidget {
   final ProfileStore profileStore;
   final ReportingCurrency? reportingCurrency;
 
+  /// How the installed version is found. Tests can provide their own.
+  final Future<String> Function() readVersion;
+
+  @override
+  State<MoreScreen> createState() => _MoreScreenState();
+}
+
+class _MoreScreenState extends State<MoreScreen> {
+  String? _version;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadVersion();
+  }
+
+  Future<void> _loadVersion() async {
+    try {
+      final version = await widget.readVersion();
+      if (mounted) setState(() => _version = version);
+    } on Exception {
+      // About stays available even when the version can't be read.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final ledger = widget.ledger;
+    final payments = widget.payments;
     void open(Widget screen) =>
         Navigator.of(context)
             .push<void>(MaterialPageRoute(builder: (_) => screen));
@@ -74,10 +109,10 @@ class MoreScreen extends StatelessWidget {
         label: 'Profile',
         onTap: () => open(
           ProfileScreen(
-            appLock: appLock,
-            appTheme: appTheme,
-            profileStore: profileStore,
-            reportingCurrency: reportingCurrency,
+            appLock: widget.appLock,
+            appTheme: widget.appTheme,
+            profileStore: widget.profileStore,
+            reportingCurrency: widget.reportingCurrency,
           ),
         ),
       ),
@@ -97,6 +132,25 @@ class MoreScreen extends StatelessWidget {
                 : BackupScreen(ledger: ledger, restarter: restarter),
           );
         },
+      ),
+      _MoreRow(
+        icon: Icons.system_update_alt,
+        label: 'Check for updates',
+        onTap: () {
+          final scope = AppUpdateScope.maybeOf(context);
+          open(
+            AppUpdatesScreen(
+              updates: scope?.updates,
+              restarter: scope?.restarter ?? const AndroidAppRestarter(),
+            ),
+          );
+        },
+      ),
+      _MoreRow(
+        icon: Icons.info_outline,
+        label: 'About Ranga',
+        detail: _version == null ? null : 'Version $_version',
+        onTap: () => open(AboutScreen(version: _version)),
       ),
     ];
     return Scaffold(
@@ -131,17 +185,21 @@ class _MoreRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.detail,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
 
+  /// A line under the name, such as the version.
+  final String? detail;
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: label,
+      label: detail == null ? label : '$label, $detail',
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -161,9 +219,23 @@ class _MoreRow extends StatelessWidget {
               ),
               const SizedBox(width: 14),
               Expanded(
-                child: Text(
-                  label,
-                  style: RangaText.body.copyWith(fontWeight: FontWeight.w600),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: RangaText.body.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (detail != null)
+                      Text(
+                        detail!,
+                        style: RangaText.bodySmall.copyWith(
+                          color: RangaColors.secondaryText,
+                        ),
+                      ),
+                  ],
                 ),
               ),
               Icon(Icons.chevron_right, color: RangaColors.tertiaryText),

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 import '../accounts/accounts_screen.dart' show RangaBackButton;
 import '../beneficiaries/beneficiary_types.dart';
@@ -9,10 +8,6 @@ import '../payments/provider_messages.dart';
 import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
 import '../theme/ranga_theme.dart';
-import '../updates/app_updates_screen.dart';
-import '../updates/app_update_scope.dart';
-import '../updates/app_restart.dart';
-import 'about_screen.dart';
 import 'message_settings_screen.dart';
 import 'user_profile.dart';
 
@@ -24,12 +19,8 @@ class ProfileScreen extends StatefulWidget {
     required this.appTheme,
     this.messages = const AndroidProviderMessages(),
     this.profileStore = const SecureProfileStore(),
-    this.readVersion = _installedVersion,
     this.reportingCurrency,
   });
-
-  static Future<String> _installedVersion() async =>
-      (await PackageInfo.fromPlatform()).version;
 
   final AppLock appLock;
   final AppTheme appTheme;
@@ -39,9 +30,6 @@ class ProfileScreen extends StatefulWidget {
   /// The currency totals are shown in, when it can be changed here.
   final ReportingCurrency? reportingCurrency;
 
-  /// How the installed version is found. Tests can provide their own.
-  final Future<String> Function() readVersion;
-
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
@@ -49,22 +37,11 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _isChanging = false;
   UserProfile? _profile;
-  String? _version;
 
   @override
   void initState() {
     super.initState();
     _loadProfile();
-    _loadVersion();
-  }
-
-  Future<void> _loadVersion() async {
-    try {
-      final version = await widget.readVersion();
-      if (mounted) setState(() => _version = version);
-    } on Exception {
-      // About stays available even when the version can't be read.
-    }
   }
 
   Future<void> _loadProfile() async {
@@ -174,10 +151,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
     if (mounted) setState(() => _isChanging = false);
   }
-
-  void _showAbout() => Navigator.of(context).push<void>(
-    MaterialPageRoute(builder: (_) => AboutScreen(version: _version)),
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -338,59 +311,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                           ],
                         ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: RangaSpacing.screen + 4),
-              const _SectionLabel('ABOUT'),
-              _Group(
-                child: Column(
-                  children: [
-                    ListTile(
-                      minTileHeight: 56,
-                      leading: _IconTile(Icons.info_outline),
-                      title: const Text('About Ranga'),
-                      subtitle: _version == null
-                          ? null
-                          : Text(
-                              'Version $_version',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: RangaColors.secondaryText),
-                            ),
-                      trailing: Icon(
-                        Icons.chevron_right,
-                        color: RangaColors.tertiaryText,
-                      ),
-                      onTap: _showAbout,
-                    ),
-                    Divider(color: RangaColors.border),
-                    ListTile(
-                      minTileHeight: 56,
-                      leading: _IconTile(Icons.system_update_alt),
-                      title: const Text('Check for updates'),
-                      subtitle: Text(
-                        'Get the latest improvements',
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: RangaColors.secondaryText),
-                      ),
-                      trailing: Icon(
-                        Icons.chevron_right,
-                        color: RangaColors.tertiaryText,
-                      ),
-                      onTap: () => Navigator.of(context).push<void>(
-                        MaterialPageRoute(
-                          builder: (_) {
-                            final scope = AppUpdateScope.maybeOf(context);
-                            return AppUpdatesScreen(
-                              updates: scope?.updates,
-                              restarter:
-                                  scope?.restarter ??
-                                  const AndroidAppRestarter(),
-                            );
-                          },
-                        ),
                       ),
                     ),
                   ],

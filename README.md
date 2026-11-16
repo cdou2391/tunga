@@ -24,14 +24,14 @@ adds stable icon keys and preserves existing categories and their icons.
 choice applies immediately across the app, is saved independently of dark mode,
 and is restored on launch. Financial status colours retain their meaning.
 
-**Profile → Check for updates** checks the installed release's stable Shorebird
+**More → Check for updates** checks the installed release's stable Shorebird
 track and downloads an available patch. The same update controller checks once
 after the first frame of each fresh app opening, without waiting before showing
 Home or opening the database. There are no resume-triggered or periodic network
 checks. A download already running in the engine is observed through local
 metadata for up to a minute. Native launch-time updates remain enabled for
 rollback recovery. Home shows a dismissible notice when an update is ready;
-Profile shows the installed patch and supports manual checks. **Restart to apply**
+The update checker shows the installed patch and supports manual checks. **Restart to apply**
 asks for confirmation, then uses a private Android helper process to restart the
 main process without clearing app data. This native restart support needs a new
 APK baseline. The checker does not check for newer full APK releases.
@@ -90,7 +90,7 @@ flutter test integration_test -d <device-id>
 | `lib/loans/` | Loans, their installments and repayments |
 | `lib/backup/` | Encrypted backups and restore |
 | `lib/onboarding/` | First-time setup |
-| `lib/profile/` | Profile, Read Messages and About |
+| `lib/profile/` | Profile, Read Messages, and About (opened from More) |
 | `integration_test/` | Tests that need a real device |
 
 The design behind these is in the [data model](docs/RANGA-DATA-MODEL.md).
