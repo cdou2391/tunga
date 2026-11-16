@@ -136,7 +136,8 @@ stays on the phone; no text or anything taken from one is sent anywhere.
   in **Profile → Remember places**. With it on, Ranga reads the location once as
   a merchant payment is dialled and keeps it only if the payment goes through.
   **Pay → Merchant** then suggests up to 3 merchants paid nearby; a tap fills in
-  the code. Foreground location only, never in the background; places stay in
+  the code. **Profile → Saved places** lists each merchant and where it was
+  paid, with coordinates to copy. Foreground location only, never in the background; places stay in
   the encrypted database and its backups. See the
   [merchant places plan](docs/RANGA-MERCHANT-PLACES-PLAN.md).
 - **Cards.** `BKCardalert` purchases are recorded on a tracked card by its last

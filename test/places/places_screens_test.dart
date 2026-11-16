@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/beneficiaries/beneficiary_types.dart';
 import 'package:ranga/ledger/ledger.dart';
@@ -300,6 +301,64 @@ void main() {
       expect(find.text('Forget places'), findsNothing);
       // Still on: new places are saved from the next payment.
       expect(ledger.places.isOn, isTrue);
+    });
+
+    testWidgets('saved places list each merchant and where it was paid', (
+      tester,
+    ) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      paidHere('000123');
+      await pumpProfile(tester);
+
+      await tap(tester, find.text('Saved places'));
+      expect(find.text('Merchant places'), findsOneWidget);
+      expect(find.text('000123'), findsOneWidget);
+
+      await tap(tester, find.text('000123'));
+      expect(find.text('-1.95000, 30.06000'), findsOneWidget);
+      expect(find.textContaining('±15 m'), findsOneWidget);
+      await tap(tester, find.byTooltip('Copy'));
+      expect(copied, '-1.95000, 30.06000');
+      expect(find.text('Copied.'), findsOneWidget);
+    });
+
+    testWidgets('a merchant can be forgotten from the list', (tester) async {
+      paidHere('000123');
+      paidHere('000456');
+      await pumpProfile(tester);
+      await tap(tester, find.text('Saved places'));
+
+      await tap(tester, find.text('000123'));
+      await tap(tester, find.text('Forget this merchant'));
+      expect(find.text('Forget 000123?'), findsOneWidget);
+      await tap(tester, find.text('Forget'));
+
+      expect(find.byKey(const ValueKey('merchant-000123')), findsNothing);
+      expect(find.byKey(const ValueKey('merchant-000456')), findsOneWidget);
+
+      await tap(tester, find.text('000456'));
+      await tap(tester, find.text('Forget this merchant'));
+      await tap(tester, find.text('Forget'));
+      expect(find.text('No places yet.'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Saved places'), findsNothing);
     });
   });
 }

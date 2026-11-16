@@ -26,6 +26,33 @@ class NearbyMerchant {
   final int payments;
 }
 
+/// One place a merchant was paid.
+class MerchantPlace {
+  const MerchantPlace({
+    required this.latitude,
+    required this.longitude,
+    required this.accuracyM,
+    required this.recordedAt,
+  });
+
+  final double latitude;
+  final double longitude;
+  final double accuracyM;
+  final DateTime recordedAt;
+}
+
+/// A merchant with the places it was paid, newest first.
+class PlacedMerchant {
+  const PlacedMerchant({required this.code, required this.places, this.name});
+
+  final String code;
+
+  /// The saved beneficiary's name, when the code is saved.
+  final String? name;
+
+  final List<MerchantPlace> places;
+}
+
 /// Where the person paid merchants, kept on the phone, and whether Ranga
 /// records it. Readings are taken only while paying a merchant or opening Pay.
 class MerchantPlaces {
@@ -186,6 +213,51 @@ class MerchantPlaces {
       'UPDATE payment_intents SET place_latitude = NULL, '
       'place_longitude = NULL, place_accuracy_m = NULL '
       'WHERE place_latitude IS NOT NULL',
+    );
+  }
+
+  /// Every merchant with places, the most recently paid first.
+  List<PlacedMerchant> merchants() {
+    final rows = _db.select('''
+      SELECT p.merchant_code, p.latitude, p.longitude, p.accuracy_m,
+             p.recorded_at,
+             (SELECT b.display_name FROM beneficiary_destinations d
+              JOIN beneficiaries b ON b.id = d.beneficiary_id
+              WHERE d.kind = 'MERCHANT_CODE' AND d.identifier = p.merchant_code
+                AND d.archived_at IS NULL AND b.archived_at IS NULL
+              LIMIT 1) AS name
+      FROM merchant_places p
+      ORDER BY p.recorded_at DESC, p.id DESC
+      ''');
+    final byCode = <String, List<MerchantPlace>>{};
+    final names = <String, String?>{};
+    for (final row in rows) {
+      final code = row['merchant_code'] as String;
+      names[code] = row['name'] as String?;
+      (byCode[code] ??= []).add(
+        MerchantPlace(
+          latitude: row['latitude'] as double,
+          longitude: row['longitude'] as double,
+          accuracyM: row['accuracy_m'] as double,
+          recordedAt: DateTime.parse(row['recorded_at'] as String),
+        ),
+      );
+    }
+    return [
+      for (final MapEntry(key: code, value: places) in byCode.entries)
+        PlacedMerchant(code: code, name: names[code], places: places),
+    ];
+  }
+
+  /// Deletes one merchant's places, and the readings its payments still hold.
+  void forgetMerchant(String code) {
+    _db.execute('DELETE FROM merchant_places WHERE merchant_code = ?', [code]);
+    _db.execute(
+      'UPDATE payment_intents SET place_latitude = NULL, '
+      'place_longitude = NULL, place_accuracy_m = NULL '
+      "WHERE destination_kind = 'MERCHANT_CODE' "
+      'AND destination_identifier = ? AND place_latitude IS NOT NULL',
+      [code],
     );
   }
 

@@ -6,6 +6,7 @@ import '../fx/reporting_currency.dart';
 import '../ledger/currency.dart';
 import '../payments/provider_messages.dart';
 import '../places/merchant_places.dart';
+import '../places/merchant_places_screen.dart';
 import '../places/place_reader.dart';
 import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
@@ -427,6 +428,15 @@ class _PlacesSettingsState extends State<_PlacesSettings> {
     if (confirmed == true && mounted) setState(widget.places.forget);
   }
 
+  Future<void> _view() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MerchantPlacesScreen(places: widget.places),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final places = widget.places;
@@ -454,6 +464,17 @@ class _PlacesSettingsState extends State<_PlacesSettings> {
             onChanged: _busy ? null : _change,
           ),
           if (count > 0) ...[
+            Divider(color: RangaColors.border),
+            ListTile(
+              minTileHeight: 56,
+              leading: _IconTile(Icons.storefront_outlined),
+              title: const Text('Saved places'),
+              trailing: Icon(
+                Icons.chevron_right,
+                color: RangaColors.tertiaryText,
+              ),
+              onTap: _view,
+            ),
             Divider(color: RangaColors.border),
             ListTile(
               minTileHeight: 56,

@@ -275,6 +275,50 @@ void main() {
     });
   });
 
+  group('the list', () {
+    setUp(() => places().setOn(true));
+
+    test('each merchant with its places, the latest paid first', () async {
+      reader.place = _at(northM: 1, accuracyM: 12);
+      payments.reportCompleted((await pay('111')).id);
+      reader.place = _at(northM: 2);
+      payments.reportCompleted((await pay('222')).id);
+      reader.place = _at(northM: 3, accuracyM: 30);
+      payments.reportCompleted((await pay('111')).id);
+
+      final merchants = places().merchants();
+
+      expect(merchants.map((merchant) => merchant.code), ['111', '222']);
+      expect(merchants.first.places, hasLength(2));
+      expect(merchants.first.places.first.accuracyM, 30);
+      expect(merchants.first.places.last.accuracyM, 12);
+    });
+
+    test('a saved merchant has its name', () async {
+      ledger.beneficiaries.add(
+        name: 'Corner Shop',
+        partyType: PartyType.business,
+        kind: DestinationKind.merchantCode,
+        provider: 'MTN MoMo',
+        identifier: '111',
+      );
+      payments.reportCompleted((await pay('111')).id);
+
+      expect(places().merchants().single.name, 'Corner Shop');
+    });
+
+    test('one merchant can be forgotten, and others stay', () async {
+      payments.reportCompleted((await pay('111')).id);
+      payments.reportCompleted((await pay('222')).id);
+      final waiting = await pay('111');
+
+      places().forgetMerchant('111');
+      payments.reportCompleted(waiting.id);
+
+      expect(places().merchants().single.code, '222');
+    });
+  });
+
   group('the offer', () {
     test('is made on the first merchant payment', () {
       expect(places().shouldOffer, isTrue);
