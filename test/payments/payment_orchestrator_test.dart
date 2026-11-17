@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/insights/money_figures.dart';
 import 'package:ranga/beneficiaries/beneficiary_types.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/payments/payment_orchestrator.dart';
 import 'package:ranga/payments/payment_rail.dart';
 import 'package:ranga/payments/payment_status.dart';
-import 'package:ranga/transactions/activity_summary.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../support/test_database.dart';
@@ -1016,9 +1016,12 @@ void main() {
               TransactionEvidence.confirmedByMessage,
             );
           }
-          final flow = summarizeActivity(ledger.activities())['RWF']!;
-          expect(flow.inMinor, 0);
-          expect(flow.outMinor, 5000 + actual);
+          final flow = MoneyFigures.of(
+            ledger.activities(),
+            ledger.moneyLinks(),
+          );
+          expect((flow.received['RWF'] ?? 0), 0);
+          expect((flow.spent['RWF'] ?? 0), 5000 + actual);
           expect(
             ledger
                 .activities(withFeeOnly: true)
@@ -1069,9 +1072,12 @@ void main() {
             }
 
             expect(ledger.balanceOf(wallet), 101000);
-            final flow = summarizeActivity(ledger.activities())['RWF']!;
-            expect(flow.inMinor, 1000);
-            expect(flow.outMinor, 0);
+            final flow = MoneyFigures.of(
+              ledger.activities(),
+              ledger.moneyLinks(),
+            );
+            expect((flow.received['RWF'] ?? 0), 1000);
+            expect((flow.spent['RWF'] ?? 0), 0);
             expect(ledger.correctionOptions(transactionId).canReverse, isFalse);
             expect(ledger.activities(withFeeOnly: true), isEmpty);
             expect(ledger.integrityProblems(), isEmpty);

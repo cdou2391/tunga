@@ -256,6 +256,32 @@ class PlannedBook {
       _settlementFrom(row),
   ];
 
+  /// Settlements of occurrences due from [from] to [to], both included, with
+  /// when each transaction happened and whether it was reversed since.
+  List<DatedSettlement> settlementsBetween(DateTime from, DateTime to) => [
+    for (final row in _db.select(
+      '''
+      SELECT s.*, t.occurred_at,
+             EXISTS (SELECT 1 FROM transactions r
+                     WHERE r.reverses_transaction_id = t.id) AS reversed
+      FROM planned_settlements s
+      JOIN transactions t ON t.id = s.transaction_id
+      WHERE s.due_on BETWEEN ? AND ?
+      ORDER BY s.due_on, s.plan_id, t.occurred_at, s.transaction_id
+      ''',
+      [dayKey(dayOf(from)), dayKey(dayOf(to))],
+    ))
+      DatedSettlement(
+        planId: row['plan_id'] as String,
+        dueOn: parseDay(row['due_on'] as String),
+        transactionId: row['transaction_id'] as String,
+        amountMinor: row['amount_minor'] as int,
+        currency: row['currency'] as String,
+        occurredAt: DateTime.parse(row['occurred_at'] as String),
+        isReversed: row['reversed'] == 1,
+      ),
+  ];
+
   /// The occurrences [transactionId] was counted towards.
   List<Settlement> settlementsBy(String transactionId) => [
     for (final row in _db.select(

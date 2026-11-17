@@ -319,6 +319,7 @@ class Ledger {
     String? correctsTransactionId,
     String? accountId,
     String? beneficiaryId,
+    String? categoryId,
     Set<TransactionType>? types,
     bool withFeeOnly = false,
     DateTime? from,
@@ -370,6 +371,16 @@ class Ledger {
     if (beneficiaryId != null) {
       conditions.add('t.beneficiary_id = ?');
       parameters.add(beneficiaryId);
+    }
+    if (categoryId != null) {
+      // Its own amount, not a fee, in that category: corrections included.
+      conditions.add('''
+        EXISTS (SELECT 1 FROM ledger_entries ke
+                JOIN categories kc ON kc.ledger_account_id = ke.ledger_account_id
+                WHERE ke.transaction_id = t.id AND ke.line = 'PRINCIPAL'
+                  AND kc.id = ?)
+      ''');
+      parameters.add(categoryId);
     }
     if (types != null) {
       final marks = List.filled(types.length, '?').join(', ');
@@ -465,6 +476,52 @@ class Ledger {
     final lines = _linesFor([for (final row in rows) row['id'] as String]);
     return [for (final row in rows) _activityItem(row, lines)];
   }
+
+  /// When the earliest posted transaction happened, or null if there's none.
+  DateTime? firstTransactionAt() {
+    final at =
+        _db
+                .select('SELECT MIN(occurred_at) AS at FROM transactions')
+                .single['at']
+            as String?;
+    return at == null ? null : DateTime.parse(at);
+  }
+
+  /// What month figures need to know beyond a transaction itself: which
+  /// transfers move loan money, which payments repay a loan, which income is
+  /// a loan payout, and what each correction corrects.
+  MoneyLinks moneyLinks() => MoneyLinks(
+    loanTransfers: {
+      for (final row in _db.select('''
+        SELECT DISTINCT e.transaction_id FROM ledger_entries e
+        JOIN loans l ON l.ledger_account_id = e.ledger_account_id
+        JOIN transactions t ON t.id = e.transaction_id
+        WHERE t.type = 'TRANSFER'
+      '''))
+        row['transaction_id'] as String,
+    },
+    loanRepayments: {
+      for (final row in _db.select(
+        'SELECT transaction_id FROM loan_repayments',
+      ))
+        row['transaction_id'] as String,
+    },
+    loanPayouts: {
+      for (final row in _db.select('SELECT transaction_id FROM loan_payouts'))
+        row['transaction_id'] as String,
+    },
+    corrected: {
+      for (final row in _db.select('''
+        SELECT t.id, o.id AS original_id, o.type AS original_type
+        FROM transactions t
+        JOIN transactions o ON o.id = t.reverses_transaction_id
+      '''))
+        row['id'] as String: (
+          id: row['original_id'] as String,
+          type: TransactionType.fromWire(row['original_type'] as String),
+        ),
+    },
+  );
 
   /// One posted transaction, as the screens show it.
   ActivityItem activityItem(String transactionId) {

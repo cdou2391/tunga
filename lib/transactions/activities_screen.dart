@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../accounts/account_labels.dart';
 import '../accounts/account_period.dart';
 import '../beneficiaries/beneficiary_types.dart';
+import '../insights/money_figures.dart';
+import '../insights/month_bounds.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
@@ -64,6 +66,9 @@ class ActivitiesScreen extends StatefulWidget {
     this.payments,
     this.accountId,
     this.beneficiaryId,
+    this.categoryId,
+    this.initialMonth,
+    this.initialTypeFilter,
     this.showsCalendar = false,
     this.title = 'Activity',
     this.refreshCount = 0,
@@ -80,6 +85,15 @@ class ActivitiesScreen extends StatefulWidget {
 
   /// The beneficiary to show only payments to.
   final String? beneficiaryId;
+
+  /// The category to show only transactions in.
+  final String? categoryId;
+
+  /// The month the calendar starts on, instead of this one.
+  final DateTime? initialMonth;
+
+  /// The filter chip chosen to start with, such as 'Fees'.
+  final String? initialTypeFilter;
 
   /// Whether to show one month or day at a time, with a calendar to choose it.
   final bool showsCalendar;
@@ -103,15 +117,15 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   bool _isSearching = false;
   List<TrackedAccount> _accounts = const [];
   late String _accountFilter = widget.accountId ?? _all;
-  String _typeFilter = _all;
+  late String _typeFilter = widget.initialTypeFilter ?? _all;
   _StatusFilter _status = _StatusFilter.all;
   AccountPeriod _period = AccountPeriod.allTime;
-  late DateTime _month = DateTime(widget.now().year, widget.now().month);
+  late DateTime _month = monthBounds(widget.initialMonth ?? widget.now()).from;
   DateTime? _selectedDay;
   List<ActivityItem> _items = const [];
   List<PaymentIntent> _waiting = const [];
   List<PaymentIntent> _didNotGo = const [];
-  Map<String, MoneyFlow> _summary = const {};
+  MoneyFigures _summary = MoneyFigures.of(const [], const MoneyLinks());
   bool _hasMore = false;
 
   @override
@@ -155,7 +169,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     if (!_usesCalendar) return _period.until(widget.now());
     final day = _selectedDay;
     return day == null
-        ? DateTime(_month.year, _month.month + 1)
+        ? monthBounds(_month).until
         : DateTime(day.year, day.month, day.day + 1);
   }
 
@@ -175,6 +189,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     return widget.ledger.activities(
       accountId: _accountId,
       beneficiaryId: widget.beneficiaryId,
+      categoryId: widget.categoryId,
       types: _showsFees ? null : _typeFilters[_typeFilter],
       withFeeOnly: _showsFees,
       from: _from,
@@ -234,16 +249,19 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
         )
         .where(_paymentMatches)
         .toList();
-    _summary = summarizeActivity(
+    // Counted the same way as Insights.
+    _summary = MoneyFigures.of(
       widget.ledger.activities(
         accountId: _accountId,
         beneficiaryId: widget.beneficiaryId,
+        categoryId: widget.categoryId,
         // The whole month shown, even when one of its days is chosen.
         from: _usesCalendar ? _month : _summaryPeriod.from(now),
         until: _usesCalendar
-            ? DateTime(_month.year, _month.month + 1)
+            ? monthBounds(_month).until
             : _summaryPeriod.until(now),
       ),
+      widget.ledger.moneyLinks(),
       accountId: _accountId,
     );
   }
@@ -664,16 +682,38 @@ class _SummaryCard extends StatelessWidget {
   });
 
   final String periodLabel;
-  final Map<String, MoneyFlow> summary;
+  final MoneyFigures summary;
   final String fallbackCurrency;
 
-  String _totals(int Function(MoneyFlow flow) amount) {
-    if (summary.isEmpty) return formatMoney(0, fallbackCurrency);
+  /// The currencies Spent and Received are in, or the fallback.
+  List<String> get _currencies {
+    final codes = {...summary.spent.keys, ...summary.received.keys}.toList()
+      ..sort();
+    return codes.isEmpty ? [fallbackCurrency] : codes;
+  }
+
+  String _totals(Map<String, int> amounts) {
     // Different currencies can't be added together, so each gets its own line.
     return [
-      for (final entry in summary.entries)
-        formatMoney(amount(entry.value), entry.key),
+      for (final code in _currencies) formatMoney(amounts[code] ?? 0, code),
     ].join('\n');
+  }
+
+  /// Loan payments and money borrowed, which aren't Spent or Received.
+  String? get _loans {
+    String? part(String label, Map<String, int> amounts) {
+      final shown = [
+        for (final MapEntry(key: code, value: minor) in amounts.entries)
+          if (minor != 0) formatMoney(minor, code),
+      ];
+      return shown.isEmpty ? null : '$label ${shown.join(' + ')}';
+    }
+
+    final parts = [
+      ?part('Loan payments', summary.loanPayments),
+      ?part('Borrowed', summary.borrowed),
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
   }
 
   /// Such as `this month`, or `in October 2026`.
@@ -685,12 +725,12 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final out = _Total(
       label: 'Spent $_period',
-      value: _totals((flow) => flow.outMinor),
+      value: _totals(summary.spent),
       color: RangaColors.text,
     );
     final incoming = _Total(
       label: 'Received $_period',
-      value: _totals((flow) => flow.inMinor),
+      value: _totals(summary.received),
       color: RangaColors.positive,
     );
     // Side by side can't hold a whole amount at large text, so stack them.
@@ -720,6 +760,13 @@ class _SummaryCard extends StatelessWidget {
                 ],
               ),
             ),
+          if (_loans case final loans?) ...[
+            const SizedBox(height: RangaSpacing.base),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(loans, style: RangaText.caption),
+            ),
+          ],
         ],
       ),
     );

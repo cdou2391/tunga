@@ -1,0 +1,325 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/insights/insights_screen.dart';
+import 'package:ranga/ledger/ledger.dart';
+import 'package:ranga/ledger/ledger_types.dart';
+import 'package:ranga/planned/due_dates.dart';
+import 'package:ranga/planned/planned_payments_screen.dart';
+import 'package:ranga/theme/ranga_theme.dart';
+import 'package:ranga/transactions/activities_screen.dart';
+
+import '../app/app_shell_test.dart' show FakePrivacyStore;
+import '../support/test_database.dart';
+
+void main() {
+  late TestDatabase database;
+  late Ledger ledger;
+  late FakePrivacyStore privacy;
+  // Midday on 14 Nov 2026, by the phone's clock.
+  final now = DateTime(2026, 11, 14, 12);
+  var key = 0;
+
+  setUp(() {
+    database = TestDatabase();
+    ledger = Ledger(database.db, now: () => now.toUtc());
+    privacy = FakePrivacyStore();
+  });
+
+  tearDown(() => database.dispose());
+
+  String account(String name, TrackedAccountType type, DateTime opened) =>
+      ledger.createAccount(
+        name: name,
+        type: type,
+        institution: type == TrackedAccountType.cash ? null : 'My bank',
+        openingBalanceMinor: 500000,
+        openedAt: opened,
+      );
+
+  void spend(
+    String wallet,
+    int amount,
+    String category,
+    DateTime at, {
+    int fee = 0,
+  }) => ledger.recordManualPayment(
+    accountId: wallet,
+    amountMinor: amount,
+    feeMinor: fee,
+    categoryId: 'category:$category',
+    counterpartyName: 'Payee',
+    idempotencyKey: 'pay:${key++}',
+    occurredAt: at,
+  );
+
+  /// Made-up money: October, then November with six categories, a transfer
+  /// fee, a loan repayment and a plan still due.
+  void fixture({DateTime? opened}) {
+    final start = opened ?? DateTime(2026, 9, 1);
+    final wallet = account('MoMo', TrackedAccountType.mobileWallet, start);
+    final bank = account('Bank', TrackedAccountType.bank, start);
+    ledger.recordIncome(
+      accountId: bank,
+      amountMinor: 850000,
+      idempotencyKey: 'salary:oct',
+      occurredAt: DateTime(2026, 10, 2),
+    );
+    spend(wallet, 30000, 'food', DateTime(2026, 10, 3), fee: 250);
+    spend(wallet, 5000, 'transport', DateTime(2026, 10, 20));
+    ledger.recordIncome(
+      accountId: bank,
+      amountMinor: 850000,
+      idempotencyKey: 'salary:nov',
+      occurredAt: DateTime(2026, 11, 2),
+    );
+    spend(wallet, 12500, 'food', DateTime(2026, 11, 3));
+    spend(wallet, 2000, 'transport', DateTime(2026, 11, 5));
+    spend(wallet, 24000, 'shopping', DateTime(2026, 11, 6));
+    spend(wallet, 9000, 'health', DateTime(2026, 11, 8));
+    spend(wallet, 15000, 'family', DateTime(2026, 11, 10));
+    spend(wallet, 30000, 'entertainment', DateTime(2026, 11, 12));
+    ledger.recordTransfer(
+      fromAccountId: bank,
+      toAccountId: wallet,
+      amountMinor: 100000,
+      feeMinor: 1500,
+      idempotencyKey: 'move',
+      occurredAt: DateTime(2026, 11, 6),
+    );
+    final loan = ledger.addLoan(
+      name: 'Car loan',
+      lender: 'My bank',
+      currency: 'RWF',
+      outstandingMinor: 3000000,
+    );
+    ledger.recordLoanRepayment(
+      loanId: loan,
+      accountId: bank,
+      amountMinor: 150000,
+      idempotencyKey: 'repay',
+      occurredAt: DateTime(2026, 11, 8),
+    );
+    ledger.plans.add(
+      title: 'Internet',
+      amountMinor: 25000,
+      firstDueOn: calendarDay(2026, 11, 20),
+    );
+  }
+
+  Future<void> pump(
+    WidgetTester tester, {
+    Size size = const Size(400, 3000),
+    double scale = 1,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildRangaTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: InsightsScreen(
+          ledger: ledger,
+          privacyStore: privacy,
+          now: () => now,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the month in figures, counted the same way as Activity', (
+    tester,
+  ) async {
+    fixture();
+    await pump(tester);
+
+    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.text('RWF 850,000'), findsOneWidget);
+    // Six categories and the transfer's fee; not the loan repayment.
+    expect(find.text('RWF 94,000'), findsOneWidget);
+    expect(find.text('+RWF 606,000'), findsOneWidget);
+    expect(find.text('Loan payments RWF 150,000'), findsOneWidget);
+    // Against 30,250 by 14 October.
+    expect(find.text('RWF 63,750 more than by 14 Oct'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildRangaTheme(),
+        home: ActivitiesScreen(
+          ledger: ledger,
+          showsCalendar: true,
+          now: () => now,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('RWF 94,000'), findsOneWidget);
+    expect(find.text('RWF 850,000'), findsWidgets);
+    expect(find.text('Loan payments RWF 150,000'), findsOneWidget);
+  });
+
+  testWidgets('months go back to the first transaction and up to this one', (
+    tester,
+  ) async {
+    fixture();
+    await pump(tester);
+
+    IconButton arrow(String tooltip) => tester.widget<IconButton>(
+      find
+          .widgetWithIcon(
+            IconButton,
+            tooltip == 'Next month' ? Icons.chevron_right : Icons.chevron_left,
+          )
+          .first,
+    );
+    expect(arrow('Next month').onPressed, isNull);
+
+    await tap(tester, find.byTooltip('Previous month'));
+    expect(find.text('October 2026'), findsWidgets);
+    expect(find.text('RWF 35,250'), findsOneWidget);
+    // A past month makes no comparison of its own.
+    expect(find.textContaining('than by'), findsNothing);
+
+    await tap(tester, find.byTooltip('Previous month'));
+    expect(find.text('September 2026'), findsWidgets);
+    expect(arrow('Previous month').onPressed, isNull);
+  });
+
+  testWidgets('a category opens Activity for that month and category', (
+    tester,
+  ) async {
+    fixture();
+    await pump(tester);
+
+    await tap(tester, find.text('Food and groceries'));
+
+    expect(find.byType(ActivitiesScreen), findsOneWidget);
+    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.text('RWF 12,500'), findsOneWidget);
+    expect(find.textContaining('Entertainment'), findsNothing);
+  });
+
+  testWidgets('the five biggest categories, then all of them', (tester) async {
+    fixture();
+    await pump(tester);
+
+    expect(find.text('Entertainment'), findsOneWidget);
+    expect(find.text('RWF 30,000 · 32%'), findsOneWidget);
+    expect(find.text('Other fees'), findsNothing);
+    expect(find.text('Transport'), findsNothing);
+
+    await tap(tester, find.text('See all'));
+    expect(find.text('Other fees'), findsOneWidget);
+    expect(find.text('Transport'), findsOneWidget);
+    expect(find.text('Car loan'), findsNothing);
+  });
+
+  testWidgets('still due, against recorded balances, opens Planned payments', (
+    tester,
+  ) async {
+    fixture();
+    await pump(tester);
+
+    expect(find.text('1 payment due this month'), findsOneWidget);
+    expect(find.text('Next due 20 Nov'), findsOneWidget);
+    expect(find.text('Covered by recorded balances'), findsOneWidget);
+
+    await tap(tester, find.text('Still due'));
+    expect(find.byType(PlannedPaymentsScreen), findsOneWidget);
+  });
+
+  testWidgets('fees, and a way to see them in Activity', (tester) async {
+    fixture();
+    await pump(tester);
+
+    expect(find.text('RWF 1,500'), findsOneWidget);
+    expect(
+      find.text('1 transaction charged · average RWF 1,500'),
+      findsOneWidget,
+    );
+
+    await tap(tester, find.text('Fees').last);
+    expect(find.byType(ActivitiesScreen), findsOneWidget);
+    expect(find.text('Fees'), findsWidgets);
+  });
+
+  testWidgets('hiding amounts hides every one, spoken ones too', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    fixture();
+    await pump(tester);
+
+    await tap(tester, find.byTooltip('Hide amounts'));
+
+    final amount = RegExp(r'\d{1,3},\d{3}');
+    expect(find.textContaining(amount), findsNothing);
+    expect(find.bySemanticsLabel(amount), findsNothing);
+    expect(find.textContaining('%'), findsNothing);
+    expect(privacy.hidden, isTrue);
+    semantics.dispose();
+  });
+
+  testWidgets('the pace chart has a spoken summary', (tester) async {
+    final semantics = tester.ensureSemantics();
+    fixture();
+    await pump(tester);
+
+    expect(
+      find.bySemanticsLabel(
+        RegExp(
+          r'^Spending through the month\. RWF 94,000 by day 14\. '
+          r'October: RWF 30,250 by day 14\.$',
+        ),
+      ),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('with history only from this month, nothing is compared', (
+    tester,
+  ) async {
+    fixture(opened: DateTime(2026, 10, 15));
+    await pump(tester);
+
+    expect(find.textContaining('than by'), findsNothing);
+    expect(find.text('October'), findsNothing);
+  });
+
+  testWidgets('with nothing recorded, it says so', (tester) async {
+    await pump(tester);
+
+    expect(find.text('Nothing recorded yet.'), findsOneWidget);
+    expect(find.textContaining('RWF'), findsNothing);
+  });
+
+  for (final dark in [false, true]) {
+    testWidgets('fits a small phone at large text, dark=$dark', (tester) async {
+      RangaColors.use(dark ? darkPalette : lightPalette);
+      addTearDown(() => RangaColors.use(lightPalette));
+      fixture();
+      await pump(tester, size: const Size(320, 640), scale: 2);
+
+      final list = find.byType(Scrollable).first;
+      for (var step = 0; step < 30; step++) {
+        await tester.drag(list, const Offset(0, -300));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+      }
+      expect(find.text('Fees'), findsWidgets);
+    });
+  }
+}

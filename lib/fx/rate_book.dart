@@ -88,29 +88,38 @@ class RateBook {
   /// The newest rate from [base] to [quote]: published that way, the other way
   /// round, or worked out through a currency both were published against at
   /// the same time. Null if there's no way to get one.
-  CachedRate? latest(String base, String quote) {
+  CachedRate? latest(String base, String quote) => _newest(base, quote, null);
+
+  /// The newest rate from [base] to [quote] that applied at or before [at],
+  /// worked out the same ways as [latest]. Null if none had applied by then:
+  /// a later rate is never used for an earlier day.
+  CachedRate? asOf(String base, String quote, DateTime at) =>
+      _newest(base, quote, at.toUtc().toIso8601String());
+
+  CachedRate? _newest(String base, String quote, String? until) {
     if (base == quote) {
       throw ArgumentError('A rate is between two different currencies.');
     }
     final candidates = <CachedRate>[
-      ?_direct(base, quote),
-      ?_direct(quote, base)?.inverted,
-      ?_cross(base, quote),
+      ?_direct(base, quote, until),
+      ?_direct(quote, base, until)?.inverted,
+      ?_cross(base, quote, until),
     ];
     if (candidates.isEmpty) return null;
     candidates.sort((a, b) => b.effectiveAt.compareTo(a.effectiveAt));
     return candidates.first;
   }
 
-  CachedRate? _direct(String base, String quote) {
+  CachedRate? _direct(String base, String quote, String? until) {
     final rows = _db.select(
       '''
       SELECT rate, provider, effective_at FROM exchange_rates
       WHERE base_currency = ? AND quote_currency = ?
+        AND (? IS NULL OR effective_at <= ?)
       ORDER BY effective_at DESC
       LIMIT 1
       ''',
-      [base, quote],
+      [base, quote, until, until],
     );
     if (rows.isEmpty) return null;
     final row = rows.single;
@@ -123,7 +132,7 @@ class RateBook {
 
   /// [base] to [quote] through a shared currency, from rates that one provider
   /// published together.
-  CachedRate? _cross(String base, String quote) {
+  CachedRate? _cross(String base, String quote, String? until) {
     final rows = _db.select(
       '''
       SELECT a.base_currency AS via, a.rate AS to_base, b.rate AS to_quote,
@@ -134,10 +143,11 @@ class RateBook {
        AND b.provider = a.provider
        AND b.effective_at = a.effective_at
       WHERE a.quote_currency = ? AND b.quote_currency = ?
+        AND (? IS NULL OR a.effective_at <= ?)
       ORDER BY a.effective_at DESC
       LIMIT 1
       ''',
-      [base, quote],
+      [base, quote, until, until],
     );
     if (rows.isEmpty) return null;
     final row = rows.single;

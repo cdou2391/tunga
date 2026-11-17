@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../fx/reporting_currency.dart';
+import '../insights/insights_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
@@ -14,14 +15,12 @@ import '../theme/app_theme.dart';
 import '../transactions/activities_screen.dart';
 import 'home_screen.dart';
 import 'more_screen.dart';
-import 'placeholder_screen.dart';
 import 'ranga_nav_bar.dart';
 
 /// The app's main tabs, with the bottom navigation bar.
 ///
 /// Each tab keeps its place when another is open, but tapping a tab in the bar
-/// shows it from the top. The app opens on Home. Insights
-/// is a placeholder until it's built.
+/// shows it from the top. The app opens on Home.
 class AppShell extends StatefulWidget {
   const AppShell({
     super.key,
@@ -232,10 +231,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       refreshCount: _refreshCount,
       reportingCurrency: _reporting.code,
     ),
-    const PlaceholderScreen(
-      title: 'Insights',
-      icon: Icons.bar_chart,
-      heading: 'Insights are coming',
+    InsightsScreen(
+      ledger: widget.ledger,
+      payments: widget.payments,
+      privacyStore: widget.privacyStore,
+      reportingCurrency: _reporting.code,
+      refreshCount: _refreshCount,
     ),
     SendMoneyScreen(
       ledger: widget.ledger,

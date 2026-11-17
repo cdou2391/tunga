@@ -125,6 +125,8 @@ class _HomeScreenState extends State<HomeScreen> {
         oldWidget.reportingCurrency != widget.reportingCurrency) {
       _load();
     }
+    // Insights can hide or show balances too.
+    if (oldWidget.refreshCount != widget.refreshCount) _loadPrivacy();
   }
 
   void _load() {

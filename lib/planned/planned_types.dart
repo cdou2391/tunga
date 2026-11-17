@@ -165,6 +165,32 @@ class Settlement {
   final String currency;
 }
 
+/// A settlement with when its transaction happened, for looking back at a
+/// month: whether an occurrence was paid by then, or later.
+class DatedSettlement {
+  const DatedSettlement({
+    required this.planId,
+    required this.dueOn,
+    required this.transactionId,
+    required this.amountMinor,
+    required this.currency,
+    required this.occurredAt,
+    required this.isReversed,
+  });
+
+  final String planId;
+  final DateTime dueOn;
+  final String transactionId;
+  final int amountMinor;
+  final String currency;
+
+  /// When the transaction that paid it happened.
+  final DateTime occurredAt;
+
+  /// The transaction was reversed since, so it no longer pays anything.
+  final bool isReversed;
+}
+
 enum PlannedErrorCode {
   invalidTitle,
   invalidAmount,

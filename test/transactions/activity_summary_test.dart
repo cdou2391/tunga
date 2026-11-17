@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/insights/money_figures.dart';
 import 'package:ranga/beneficiaries/beneficiary_types.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
@@ -58,10 +59,10 @@ void main() {
         idempotencyKey: 'out',
       );
 
-      final flow = summarizeActivity(ledger.activities())['RWF']!;
+      final flow = MoneyFigures.of(ledger.activities(), ledger.moneyLinks());
 
-      expect(flow.inMinor, 8000);
-      expect(flow.outMinor, 3100);
+      expect((flow.received['RWF'] ?? 0), 8000);
+      expect((flow.spent['RWF'] ?? 0), 3100);
     });
 
     test('a transfer counts for one account, not across all of them', () {
@@ -72,19 +73,22 @@ void main() {
         idempotencyKey: 'transfer',
       );
 
-      expect(summarizeActivity(ledger.activities()), isEmpty);
+      final links = ledger.moneyLinks();
+      expect(MoneyFigures.of(ledger.activities(), links).isEmpty, isTrue);
       expect(
-        summarizeActivity(
+        MoneyFigures.of(
           ledger.activities(),
+          links,
           accountId: wallet,
-        )['RWF']!.inMinor,
+        ).received['RWF'],
         2000,
       );
       expect(
-        summarizeActivity(
+        MoneyFigures.of(
           ledger.activities(),
+          links,
           accountId: bank,
-        )['RWF']!.outMinor,
+        ).spent['RWF'],
         2000,
       );
     });
@@ -98,10 +102,10 @@ void main() {
       );
       ledger.reverse(transactionId: id, idempotencyKey: 'reverse');
 
-      final flow = summarizeActivity(ledger.activities())['RWF']!;
+      final flow = MoneyFigures.of(ledger.activities(), ledger.moneyLinks());
 
-      expect(flow.outMinor, 0);
-      expect(flow.inMinor, 0);
+      expect((flow.spent['RWF'] ?? 0), 0);
+      expect((flow.received['RWF'] ?? 0), 0);
     });
 
     test('currencies stay apart', () {
@@ -123,10 +127,10 @@ void main() {
         idempotencyKey: 'rwf',
       );
 
-      final summary = summarizeActivity(ledger.activities());
+      final summary = MoneyFigures.of(ledger.activities(), ledger.moneyLinks());
 
-      expect(summary['USD']!.inMinor, 500);
-      expect(summary['RWF']!.inMinor, 700);
+      expect(summary.received['USD'], 500);
+      expect(summary.received['RWF'], 700);
     });
   });
 

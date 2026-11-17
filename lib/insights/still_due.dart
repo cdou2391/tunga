@@ -1,0 +1,232 @@
+import '../fx/consolidated_total.dart';
+import '../ledger/currency.dart';
+import '../ledger/ledger.dart';
+import '../ledger/ledger_types.dart';
+import '../planned/due_dates.dart';
+import '../planned/planned_types.dart';
+import 'month_bounds.dart';
+
+/// The accounts whose recorded balances can pay what's due: wallets, bank
+/// accounts, cash and prepaid cards that count in net worth.
+const Set<TrackedAccountType> spendableTypes = {
+  TrackedAccountType.mobileWallet,
+  TrackedAccountType.bank,
+  TrackedAccountType.cash,
+  TrackedAccountType.prepaidCard,
+};
+
+/// How a past month's occurrence turned out, as far as the records show.
+enum DueOutcome {
+  paidByMonthEnd('Paid'),
+  paidLater('Paid later'),
+  partlyPaid('Partly paid'),
+  skipped('Skipped'),
+  cancelled('Cancelled'),
+  unpaid('Unpaid');
+
+  const DueOutcome(this.label);
+
+  final String label;
+}
+
+/// One occurrence of a past month, and how it turned out.
+class PastDue {
+  const PastDue({
+    required this.occurrence,
+    required this.title,
+    required this.outcome,
+    this.paidOn,
+  });
+
+  final Occurrence occurrence;
+  final String title;
+  final DueOutcome outcome;
+
+  /// For [DueOutcome.paidLater], when the last payment towards it happened.
+  final DateTime? paidOn;
+
+  /// What's still to pay on it.
+  int get remainingMinor => switch (outcome) {
+    DueOutcome.partlyPaid || DueOutcome.unpaid => occurrence.remainingMinor,
+    _ => 0,
+  };
+}
+
+/// What's still due in the current month, against recorded balances.
+class CurrentDue {
+  const CurrentDue({
+    required this.dueThisMonth,
+    required this.overdue,
+    required this.next,
+    required this.owed,
+    required this.recorded,
+  });
+
+  /// Open occurrences due from the 1st to the month's end.
+  final List<Occurrence> dueThisMonth;
+
+  /// Open occurrences due before the month.
+  final List<Occurrence> overdue;
+
+  /// The next occurrence still waiting for money, due today or later.
+  final Occurrence? next;
+
+  /// What's left on [dueThisMonth] and [overdue], in the reporting currency
+  /// at today's rates.
+  final ConsolidatedTotal owed;
+
+  /// Recorded balances of [spendableTypes] accounts, in the same currency.
+  /// Recorded in Ranga, not checked with the bank or provider.
+  final ConsolidatedTotal recorded;
+
+  /// Whether both totals are whole, so they can be compared.
+  bool get canCompare => owed.isComplete && recorded.isComplete;
+
+  /// How much more is owed than recorded balances hold, or zero.
+  int get shortMinor {
+    final short = owed.total.minor - recorded.total.minor;
+    return short > 0 ? short : 0;
+  }
+
+  bool get isEmpty => dueThisMonth.isEmpty && overdue.isEmpty;
+}
+
+/// Still due for one month: the current month against recorded balances, or a
+/// past month by how each occurrence turned out. Never a later month.
+class StillDue {
+  const StillDue({
+    this.current,
+    this.past = const [],
+    this.hasArchivedPlans = false,
+  });
+
+  final CurrentDue? current;
+  final List<PastDue> past;
+
+  /// Archived plans show only occurrences something happened to.
+  final bool hasArchivedPlans;
+
+  bool get isEmpty => (current?.isEmpty ?? true) && past.isEmpty;
+}
+
+/// What's due in [month], by the phone's calendar. For the month [now] is
+/// in, what's left against recorded balances; for an earlier month, what
+/// happened to each occurrence.
+StillDue stillDue(
+  Ledger ledger,
+  DateTime month,
+  DateTime now,
+  String currency,
+) {
+  final plans = ledger.plans;
+  final bounds = monthBounds(month);
+  final first = calendarDay(month.year, month.month, 1);
+  final last = calendarDay(month.year, month.month, bounds.days);
+  final hasArchived = plans
+      .plans(includeArchived: true)
+      .any((plan) => plan.status == PlanStatus.archived);
+  if (bounds.from == monthBounds(now).from) {
+    final open = plans.openUpTo(last);
+    final dueThisMonth = [
+      for (final occurrence in open)
+        if (!occurrence.dueOn.isBefore(first)) occurrence,
+    ];
+    final overdue = [
+      for (final occurrence in open)
+        if (occurrence.dueOn.isBefore(first)) occurrence,
+    ];
+    final owed = <String, int>{};
+    for (final occurrence in open) {
+      owed[occurrence.currency] =
+          (owed[occurrence.currency] ?? 0) + occurrence.remainingMinor;
+    }
+    final balances = <String, int>{};
+    for (final account in ledger.accounts()) {
+      if (!spendableTypes.contains(account.type) || !account.countsInNetWorth) {
+        continue;
+      }
+      balances[account.currency] =
+          (balances[account.currency] ?? 0) + account.balanceMinor;
+    }
+    return StillDue(
+      current: CurrentDue(
+        dueThisMonth: dueThisMonth,
+        overdue: overdue,
+        next: plans.upcoming().firstOrNull,
+        owed: consolidate(owed, currency, ledger.rates),
+        recorded: consolidate(balances, currency, ledger.rates),
+      ),
+      hasArchivedPlans: hasArchived,
+    );
+  }
+  if (bounds.from.isAfter(now)) return const StillDue();
+
+  final titles = {
+    for (final plan in plans.plans(includeArchived: true)) plan.id: plan.title,
+  };
+  final settlements = <(String, DateTime), List<DatedSettlement>>{};
+  for (final settlement in plans.settlementsBetween(first, last)) {
+    if (settlement.isReversed) continue;
+    (settlements[(settlement.planId, settlement.dueOn)] ??= []).add(settlement);
+  }
+  return StillDue(
+    past: [
+      for (final occurrence in plans.occurrences(
+        from: first,
+        to: last,
+        includeArchived: true,
+      ))
+        _pastDue(
+          occurrence,
+          titles[occurrence.planId] ?? '',
+          settlements[(occurrence.planId, occurrence.dueOn)] ?? const [],
+          bounds.until,
+        ),
+    ],
+    hasArchivedPlans: hasArchived,
+  );
+}
+
+PastDue _pastDue(
+  Occurrence occurrence,
+  String title,
+  List<DatedSettlement> paid,
+  DateTime monthEnd,
+) {
+  PastDue outcome(DueOutcome outcome, [DateTime? paidOn]) => PastDue(
+    occurrence: occurrence,
+    title: title,
+    outcome: outcome,
+    paidOn: paidOn,
+  );
+  switch (occurrence.choice) {
+    case OccurrenceChoice.skipped:
+      return outcome(DueOutcome.skipped);
+    case OccurrenceChoice.cancelled:
+      return outcome(DueOutcome.cancelled);
+    case OccurrenceChoice.settledDifferent || null:
+      break;
+  }
+  final total = paid.fold(0, (sum, settlement) => sum + settlement.amountMinor);
+  final isDone =
+      occurrence.choice == OccurrenceChoice.settledDifferent ||
+      (paid.isNotEmpty && total >= occurrence.expectedMinor);
+  if (isDone) {
+    final lastPaid = paid
+        .map((settlement) => settlement.occurredAt)
+        .reduce((a, b) => a.isAfter(b) ? a : b);
+    return lastPaid.isBefore(monthEnd)
+        ? outcome(DueOutcome.paidByMonthEnd)
+        : outcome(DueOutcome.paidLater, lastPaid);
+  }
+  return outcome(total > 0 ? DueOutcome.partlyPaid : DueOutcome.unpaid);
+}
+
+/// [amounts] per currency, such as `RWF 25,000 + USD 40`.
+String formatAmounts(Map<String, int> amounts) {
+  final shown = [
+    for (final MapEntry(key: code, value: minor) in amounts.entries)
+      if (minor != 0) formatMoney(minor, code),
+  ];
+  return shown.join(' + ');
+}

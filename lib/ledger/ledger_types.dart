@@ -321,6 +321,29 @@ class ActivityItem {
       .fold(0, (total, line) => total + line.amountMinor);
 }
 
+/// What month figures need to know beyond each transaction. See
+/// `Ledger.moneyLinks`.
+class MoneyLinks {
+  const MoneyLinks({
+    this.loanTransfers = const {},
+    this.loanRepayments = const {},
+    this.loanPayouts = const {},
+    this.corrected = const {},
+  });
+
+  /// Transfers that move money between a loan and an account.
+  final Set<String> loanTransfers;
+
+  /// Payments counted as repaying a loan.
+  final Set<String> loanRepayments;
+
+  /// Income counted as money a loan paid out.
+  final Set<String> loanPayouts;
+
+  /// For each refund or reversal, the transaction it corrects.
+  final Map<String, ({String id, TransactionType type})> corrected;
+}
+
 /// What corrections a posted transaction still allows.
 class CorrectionOptions {
   const CorrectionOptions({

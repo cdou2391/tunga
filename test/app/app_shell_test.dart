@@ -6,6 +6,7 @@ import 'package:ranga/app/home_screen.dart';
 import 'package:ranga/app/more_screen.dart';
 import 'package:ranga/beneficiaries/beneficiary_types.dart';
 import 'package:ranga/export/data_export_screen.dart';
+import 'package:ranga/insights/insights_screen.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/notifications/service_notice_book.dart';
@@ -536,6 +537,27 @@ void main() {
     expect(store.hidden, isFalse);
   });
 
+  testWidgets('hiding amounts on Insights hides them on Home, and back', (
+    tester,
+  ) async {
+    addWallet('MoMo');
+    final store = FakePrivacyStore();
+    await pump(tester, privacyStore: store);
+    await openTab(tester, 'Insights');
+
+    await tester.tap(find.byTooltip('Hide amounts'));
+    await tester.pumpAndSettle();
+    expect(store.hidden, isTrue);
+
+    await openTab(tester, 'Home');
+    expect(find.textContaining('1,000'), findsNothing);
+    await tester.tap(find.byTooltip('Show balances'));
+    await tester.pumpAndSettle();
+
+    await openTab(tester, 'Insights');
+    expect(find.byTooltip('Hide amounts'), findsOneWidget);
+  });
+
   testWidgets('balances stay hidden when the app opens again', (tester) async {
     addWallet('MoMo');
     await pump(tester, privacyStore: FakePrivacyStore()..hidden = true);
@@ -699,16 +721,15 @@ void main() {
     expect(find.byType(RangaNavBar), findsNothing);
   });
 
-  testWidgets('Insights is a placeholder with no made-up numbers', (
-    tester,
-  ) async {
+  testWidgets('Insights shows this month from the ledger', (tester) async {
     addWallet('MoMo');
     await pump(tester);
 
     await openTab(tester, 'Insights');
 
-    expect(find.text('Insights are coming'), findsOneWidget);
-    expect(find.textContaining('RWF'), findsNothing);
+    expect(find.byType(InsightsScreen), findsOneWidget);
+    expect(find.text('This month'), findsOneWidget);
+    expect(find.text('Received'), findsOneWidget);
   });
 
   testWidgets('More opens Profile, with the fingerprint switch', (
@@ -836,7 +857,7 @@ void main() {
 
     final bar = tester.widget<RangaNavBar>(find.byType(RangaNavBar));
     expect(bar.selectedIndex, 0);
-    expect(find.text('Insights are coming'), findsNothing);
+    expect(find.text('NET WORTH'), findsOneWidget);
   });
 
   testWidgets('every tab fits a compact phone at large text', (tester) async {
