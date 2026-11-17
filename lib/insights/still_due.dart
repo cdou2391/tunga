@@ -52,7 +52,8 @@ class PastDue {
   };
 }
 
-/// What's still due in the current month, against recorded balances.
+/// What's still due in the current month, against recorded balances, and
+/// the income expected in it.
 class CurrentDue {
   const CurrentDue({
     required this.dueThisMonth,
@@ -60,7 +61,30 @@ class CurrentDue {
     required this.next,
     required this.owed,
     required this.recorded,
+    this.expected = const [],
+    this.expectedTotal,
+    this.coveredOnce,
+    this.shortWithIncomeMinor = 0,
   });
+
+  /// Open income occurrences expected from the 1st to the month's end.
+  final List<Occurrence> expected;
+
+  /// What's still to come on [expected], in the reporting currency, or null
+  /// with nothing expected.
+  final ConsolidatedTotal? expectedTotal;
+
+  /// When recorded balances alone fall short but income expected in time
+  /// covers what's due: the last of that income needed.
+  final Occurrence? coveredOnce;
+
+  /// How far what's due goes past recorded balances and expected income,
+  /// counting each income only from the day it's expected.
+  final int shortWithIncomeMinor;
+
+  /// Whether expected income can be weighed against what's due.
+  bool get canCompareWithIncome =>
+      canCompare && expected.isNotEmpty && (expectedTotal?.isComplete ?? false);
 
   /// Open occurrences due from the 1st to the month's end.
   final List<Occurrence> dueThisMonth;
@@ -97,16 +121,23 @@ class StillDue {
   const StillDue({
     this.current,
     this.past = const [],
+    this.pastIncome = const [],
     this.hasArchivedPlans = false,
   });
 
   final CurrentDue? current;
+
+  /// A past month's payments, and how each turned out.
   final List<PastDue> past;
+
+  /// A past month's expected income, and how each turned out.
+  final List<PastDue> pastIncome;
 
   /// Archived plans show only occurrences something happened to.
   final bool hasArchivedPlans;
 
-  bool get isEmpty => (current?.isEmpty ?? true) && past.isEmpty;
+  bool get isEmpty =>
+      (current?.isEmpty ?? true) && past.isEmpty && pastIncome.isEmpty;
 }
 
 /// What's due in [month], by the phone's calendar. For the month [now] is
@@ -149,13 +180,38 @@ StillDue stillDue(
       balances[account.currency] =
           (balances[account.currency] ?? 0) + account.balanceMinor;
     }
+    final expected = [
+      for (final occurrence in plans.openUpTo(last))
+        if (occurrence.isIncome && !occurrence.dueOn.isBefore(first))
+          occurrence,
+    ];
+    final coming = <String, int>{};
+    for (final occurrence in expected) {
+      coming[occurrence.currency] =
+          (coming[occurrence.currency] ?? 0) + occurrence.remainingMinor;
+    }
+    final recorded = consolidate(balances, currency, ledger.rates);
+    final cover = _cover(
+      recorded,
+      open,
+      expected,
+      rwandaToday(now),
+      currency,
+      ledger,
+    );
     return StillDue(
       current: CurrentDue(
         dueThisMonth: dueThisMonth,
         overdue: overdue,
         next: plans.upcoming().where((o) => !o.isIncome).firstOrNull,
         owed: consolidate(owed, currency, ledger.rates),
-        recorded: consolidate(balances, currency, ledger.rates),
+        recorded: recorded,
+        expected: expected,
+        expectedTotal: expected.isEmpty
+            ? null
+            : consolidate(coming, currency, ledger.rates),
+        coveredOnce: cover?.once,
+        shortWithIncomeMinor: cover?.short ?? 0,
       ),
       hasArchivedPlans: hasArchived,
     );
@@ -170,23 +226,93 @@ StillDue stillDue(
     if (settlement.isReversed) continue;
     (settlements[(settlement.planId, settlement.dueOn)] ??= []).add(settlement);
   }
+  final all = [
+    for (final occurrence in plans.occurrences(
+      from: first,
+      to: last,
+      includeArchived: true,
+    ))
+      _pastDue(
+        occurrence,
+        titles[occurrence.planId] ?? '',
+        settlements[(occurrence.planId, occurrence.dueOn)] ?? const [],
+        bounds.until,
+      ),
+  ];
   return StillDue(
     past: [
-      for (final occurrence in plans.occurrences(
-        from: first,
-        to: last,
-        includeArchived: true,
-      ))
-        if (!occurrence.isIncome)
-          _pastDue(
-            occurrence,
-            titles[occurrence.planId] ?? '',
-            settlements[(occurrence.planId, occurrence.dueOn)] ?? const [],
-            bounds.until,
-          ),
+      for (final item in all)
+        if (!item.occurrence.isIncome) item,
+    ],
+    pastIncome: [
+      for (final item in all)
+        if (item.occurrence.isIncome) item,
     ],
     hasArchivedPlans: hasArchived,
   );
+}
+
+/// Whether recorded balances and expected income cover what's due, taking
+/// the month's dates in order: what's overdue first, then each day's income,
+/// then that day's payments. Income counts only from the day it's expected;
+/// any expected earlier and still open counts as arriving [today]. Null when
+/// there's no income to weigh, or an amount can't be converted.
+({Occurrence? once, int short})? _cover(
+  ConsolidatedTotal recorded,
+  List<Occurrence> due,
+  List<Occurrence> expected,
+  DateTime today,
+  String currency,
+  Ledger ledger,
+) {
+  if (expected.isEmpty || !recorded.isComplete) return null;
+  int? inCurrency(Occurrence occurrence) {
+    final total = consolidate(
+      {occurrence.currency: occurrence.remainingMinor},
+      currency,
+      ledger.rates,
+    );
+    return total.isComplete ? total.total.minor : null;
+  }
+
+  DateTime from(DateTime day) => day.isBefore(today) ? today : day;
+  final payments = <(DateTime, int)>[];
+  for (final occurrence in due) {
+    final minor = inCurrency(occurrence);
+    if (minor == null) return null;
+    payments.add((from(occurrence.dueOn), minor));
+  }
+  final incomes = <(DateTime, int, Occurrence)>[];
+  for (final occurrence in expected) {
+    final minor = inCurrency(occurrence);
+    if (minor == null) return null;
+    incomes.add((from(occurrence.dueOn), minor, occurrence));
+  }
+  incomes.sort((x, y) => x.$1.compareTo(y.$1));
+  payments.sort((x, y) => x.$1.compareTo(y.$1));
+
+  // How far below zero the running total goes, counting only the first
+  // [count] incomes, each from its day.
+  int deficit(int count) {
+    var running = recorded.total.minor;
+    var lowest = running;
+    var next = 0;
+    for (final (day, minor) in payments) {
+      while (next < count && !incomes[next].$1.isAfter(day)) {
+        running += incomes[next].$2;
+        next++;
+      }
+      running -= minor;
+      if (running < lowest) lowest = running;
+    }
+    return lowest < 0 ? -lowest : 0;
+  }
+
+  if (deficit(0) == 0) return (once: null, short: 0);
+  for (var count = 1; count <= incomes.length; count++) {
+    if (deficit(count) == 0) return (once: incomes[count - 1].$3, short: 0);
+  }
+  return (once: null, short: deficit(incomes.length));
 }
 
 PastDue _pastDue(

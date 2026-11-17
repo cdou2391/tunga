@@ -5,6 +5,7 @@ import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/planned/due_dates.dart';
 import 'package:ranga/planned/planned_payments_screen.dart';
+import 'package:ranga/planned/planned_types.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 import 'package:ranga/transactions/activities_screen.dart';
 
@@ -268,7 +269,14 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     fixture();
+    ledger.plans.add(
+      title: 'Salary',
+      amountMinor: 500000,
+      firstDueOn: calendarDay(2026, 11, 25),
+      direction: PlanDirection.income,
+    );
     await pump(tester);
+    expect(find.textContaining('still expected'), findsOneWidget);
 
     await tap(tester, find.byTooltip('Hide amounts'));
 
@@ -305,6 +313,77 @@ void main() {
 
     expect(find.textContaining('than this time'), findsNothing);
     expect(find.text('October'), findsNothing);
+  });
+
+  group('expected income', () {
+    String income(String title, int amount, DateTime due) => ledger.plans.add(
+      title: title,
+      amountMinor: amount,
+      firstDueOn: due,
+      direction: PlanDirection.income,
+    );
+
+    testWidgets('still expected, apart from the month\'s figures', (
+      tester,
+    ) async {
+      fixture();
+      income('Salary', 500000, calendarDay(2026, 11, 25));
+      await pump(tester);
+
+      expect(
+        find.text('RWF 500,000 still expected · RWF 25,000 still due'),
+        findsOneWidget,
+      );
+      // The figures count only money that moved.
+      expect(find.text('606,000'), findsOneWidget);
+      expect(find.text('Covered by recorded balances'), findsOneWidget);
+    });
+
+    testWidgets('covered once it arrives, or short even with it', (
+      tester,
+    ) async {
+      account('MoMo', TrackedAccountType.mobileWallet, DateTime(2026, 9, 1));
+      income('Salary', 300000, calendarDay(2026, 11, 25));
+      final rent = ledger.plans.add(
+        title: 'Rent',
+        amountMinor: 700000,
+        firstDueOn: calendarDay(2026, 11, 28),
+      );
+      await pump(tester);
+      expect(find.text('Covered once Salary arrives · 25 Nov'), findsOneWidget);
+
+      ledger.plans.changeSchedule(
+        id: rent,
+        from: calendarDay(2026, 11, 20),
+        repeat: Repeat.once,
+        amountMinor: 700000,
+      );
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester);
+      expect(
+        find.text('RWF 200,000 short, even with expected income'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a past month says what came as expected', (tester) async {
+      fixture();
+      final salary = income('Salary', 850000, calendarDay(2026, 10, 2));
+      ledger.plans.settle(
+        planId: salary,
+        dueOn: calendarDay(2026, 10, 2),
+        transactionId: ledger.transactionIdForKey('salary:oct')!,
+        amountMinor: 850000,
+      );
+      income('Gift', 40000, calendarDay(2026, 10, 10));
+      await pump(tester);
+      await tap(tester, find.byTooltip('Previous month'));
+
+      expect(find.text('EXPECTED IN OCTOBER 2026'), findsOneWidget);
+      expect(find.text('1 received · 1 not received'), findsOneWidget);
+      expect(find.text('Expected 2 Oct · Received'), findsOneWidget);
+      expect(find.text('RWF 40,000 to come'), findsOneWidget);
+    });
   });
 
   testWidgets('with nothing recorded, it says so', (tester) async {

@@ -187,6 +187,42 @@ These limits don't justify a schema change: archiving a plan and backdating a sc
 - The current month with only overdue items.
 - A month with no plans: the section is hidden.
 
+## Expected income
+
+Planned income (0.39.0) is a plan whose direction is income: money expected into an account, such as a salary, a gift or money someone pays back. It's settled only by money received. Insights uses it only where it looks ahead or back at plans. The month figures don't change: Net, Received, Spent, the share bar and Where it went count only money that moved, the same way Activity does. Expected income is a planned amount, not a forecast, and it's never added into them.
+
+**Current month.**
+
+- **Still due card.** What's still due stays payments only. Expected income is a second step after recorded balances:
+  - Balances alone cover what's due: "Covered by recorded balances", as before.
+  - Balances plus income expected in time cover it: "Covered once Salary arrives · 25 Nov", naming the last expected income needed.
+  - Neither does: "RWF 25,000 short, even with expected income", in amber.
+  - Without income expected this month, the badge is as before.
+- **Timing.** Income counts only towards payments due on or after the day it's expected. The card walks through the month's dates in order: overdue payments first, then each day's expected income, then that day's payments. It's covered if the running total never goes below zero. Income expected earlier in the month and still not received counts as arriving today.
+- **Which income.** Open income occurrences due from the 1st to the month's end, with what's left on each. Late income from earlier months isn't counted.
+- **Net hero.** Under the subtitle, one line: "RWF 500,000 still expected", plus "· RWF 150,000 still due" when something is due. It only shows when income is expected.
+- **Currencies.** Converted at the latest rates, as owed and recorded are. A missing rate means no comparison, as before.
+
+**Past month.**
+
+- The card lists income expected that month under its own heading, "Expected in November", after the payments:
+  - **Received by the month's end**, **Received later** (with its date), **Partly received**, **Skipped**, **Cancelled**, or **Not received**.
+- The same settlement lookup as payments, by each transaction's `occurred_at`.
+
+**Hide amounts.** Every new amount is hidden and spoken as hidden, like the rest.
+
+**Model changes.** None. `CurrentDue` gains the expected occurrences and the coverage; `StillDue` gains the past month's income outcomes.
+
+**Tests.**
+- Covered by balances alone.
+- Covered only once income arrives, naming that income.
+- Income expected after the payment's due date doesn't cover it.
+- Short even with expected income.
+- Late income from this month counts as arriving today.
+- Net hero line with and without anything due.
+- A past month: income received on time, late, partly and not at all.
+- Hidden amounts.
+
 ## Loan installments and planned payments (issue 3)
 
 **What links them today.** A stable link already exists. A loan's installments are its planned payment: kind `LOAN_INSTALLMENT`, with `planned_payments.loan_id` set, one per loan. They're one obligation, not two, so they're never counted twice.

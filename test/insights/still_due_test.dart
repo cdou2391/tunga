@@ -3,6 +3,7 @@ import 'package:ranga/insights/still_due.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/planned/due_dates.dart';
+import 'package:ranga/planned/planned_types.dart';
 
 import '../support/test_database.dart';
 
@@ -304,6 +305,116 @@ void main() {
       plan('Rent', 1000, calendarDay(2026, 12, 5));
 
       expect(stillDue(ledger, DateTime(2026, 12), now, 'RWF').isEmpty, isTrue);
+    });
+  });
+
+  // The wallet holds RWF 200,000 throughout. Made-up figures.
+  group('expected income', () {
+    String income(String title, int amount, DateTime due) => ledger.plans.add(
+      title: title,
+      amountMinor: amount,
+      firstDueOn: due,
+      direction: PlanDirection.income,
+    );
+
+    CurrentDue current() => stillDue(ledger, november, now, 'RWF').current!;
+
+    test('is never what is due', () {
+      plan('Rent', 150000, calendarDay(2026, 11, 20));
+      income('Salary', 500000, calendarDay(2026, 11, 25));
+
+      final due = current();
+      expect(due.dueThisMonth, hasLength(1));
+      expect(due.owed.total.minor, 150000);
+      expect(due.expected.single.expectedMinor, 500000);
+      expect(due.expectedTotal!.total.minor, 500000);
+    });
+
+    test('balances alone cover it, so no income is needed', () {
+      plan('Rent', 150000, calendarDay(2026, 11, 20));
+      income('Salary', 500000, calendarDay(2026, 11, 25));
+
+      final due = current();
+      expect(due.shortMinor, 0);
+      expect(due.coveredOnce, isNull);
+    });
+
+    test('covered once income arrives before the payment', () {
+      final salary = income('Salary', 500000, calendarDay(2026, 11, 25));
+      plan('Rent', 300000, calendarDay(2026, 11, 28));
+
+      final due = current();
+      expect(due.shortMinor, 100000);
+      expect(due.canCompareWithIncome, isTrue);
+      expect(due.coveredOnce?.planId, salary);
+      expect(due.shortWithIncomeMinor, 0);
+    });
+
+    test('income expected after the payment does not cover it', () {
+      income('Salary', 500000, calendarDay(2026, 11, 25));
+      plan('Rent', 300000, calendarDay(2026, 11, 20));
+
+      final due = current();
+      expect(due.coveredOnce, isNull);
+      expect(due.shortWithIncomeMinor, 100000);
+    });
+
+    test('names the last income needed', () {
+      income('Gift', 50000, calendarDay(2026, 11, 16));
+      final salary = income('Salary', 500000, calendarDay(2026, 11, 25));
+      plan('Rent', 400000, calendarDay(2026, 11, 28));
+
+      expect(current().coveredOnce?.planId, salary);
+    });
+
+    test('late income from this month counts as arriving today', () {
+      final salary = income('Salary', 500000, calendarDay(2026, 11, 10));
+      plan('Rent', 300000, calendarDay(2026, 11, 12));
+
+      expect(current().coveredOnce?.planId, salary);
+    });
+
+    test('a past month: received, received later, partly, not', () {
+      String receive(int amount, DateTime at) => ledger.recordIncome(
+        accountId: wallet,
+        amountMinor: amount,
+        idempotencyKey: 'in:${key++}',
+        occurredAt: at,
+      );
+      final salary = income('Salary', 500000, calendarDay(2026, 10, 25));
+      final bonus = income('Bonus', 80000, calendarDay(2026, 10, 28));
+      final payback = income('Payback', 60000, calendarDay(2026, 10, 15));
+      income('Gift', 40000, calendarDay(2026, 10, 10));
+      settle(
+        salary,
+        calendarDay(2026, 10, 25),
+        receive(500000, DateTime.utc(2026, 10, 24, 9)),
+        500000,
+      );
+      settle(
+        bonus,
+        calendarDay(2026, 10, 28),
+        receive(80000, DateTime.utc(2026, 11, 3, 9)),
+        80000,
+      );
+      settle(
+        payback,
+        calendarDay(2026, 10, 15),
+        receive(20000, DateTime.utc(2026, 10, 20, 9)),
+        20000,
+      );
+
+      final due = stillDue(ledger, october, now, 'RWF');
+      expect(due.past, isEmpty);
+      final outcomes = {
+        for (final item in due.pastIncome) item.title: item.outcome,
+      };
+      expect(outcomes, {
+        'Gift': DueOutcome.unpaid,
+        'Payback': DueOutcome.partlyPaid,
+        'Salary': DueOutcome.paidByMonthEnd,
+        'Bonus': DueOutcome.paidLater,
+      });
     });
   });
 }

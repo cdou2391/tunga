@@ -418,6 +418,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
         ),
         const SizedBox(height: RangaSpacing.fine),
         _Line(subtitle),
+        if (_stillToCome(data) case final toCome?) ...[
+          const SizedBox(height: 2),
+          _Line(toCome),
+        ],
         if (base > 0) ...[
           const SizedBox(height: RangaSpacing.screen + 4),
           _ShareBar(
@@ -431,6 +435,27 @@ class _InsightsScreenState extends State<InsightsScreen> {
         for (final row in rows) row,
       ],
     );
+  }
+
+  /// This month, what's still expected in and still due, when income is
+  /// expected: planned amounts, never added into the figures above.
+  String? _stillToCome(InsightsData data) {
+    final current = data.stillDue.current;
+    final expectedTotal = current?.expectedTotal;
+    if (current == null || expectedTotal == null) return null;
+    final expected = expectedTotal.isComplete
+        ? _money(expectedTotal.total)
+        : _amounts(_remainingByCurrency(current.expected));
+    final open = [...current.overdue, ...current.dueThisMonth];
+    final due = open.isEmpty
+        ? null
+        : current.owed.isComplete
+        ? _money(current.owed.total)
+        : _amounts(_remainingByCurrency(open));
+    return [
+      '$expected still expected',
+      if (due != null) '$due still due',
+    ].join(' · ');
   }
 
   // ---------------------------------------------------------------- Pace
@@ -578,6 +603,23 @@ class _InsightsScreenState extends State<InsightsScreen> {
             icon: Icons.check,
             tone: _Tone.good,
           )
+        else if (current.canCompareWithIncome && current.coveredOnce != null)
+          _Badge(
+            text:
+                'Covered once '
+                '${widget.ledger.plans.plan(current.coveredOnce!.planId).title} '
+                'arrives · ${dayLabel(current.coveredOnce!.dueOn, today: today)}',
+            icon: Icons.schedule,
+            tone: _Tone.good,
+          )
+        else if (current.canCompareWithIncome)
+          _Badge(
+            text:
+                '${_amount(current.shortWithIncomeMinor, current.owed.total.currency)} '
+                'short, even with expected income',
+            icon: Icons.error_outline,
+            tone: _Tone.warning,
+          )
         else
           _Badge(
             text:
@@ -594,25 +636,54 @@ class _InsightsScreenState extends State<InsightsScreen> {
         expected[currency] =
             (expected[currency] ?? 0) + item.occurrence.expectedMinor;
       }
+      final income = <String, int>{};
+      for (final item in due.pastIncome) {
+        final currency = item.occurrence.currency;
+        income[currency] =
+            (income[currency] ?? 0) + item.occurrence.expectedMinor;
+      }
       content = [
-        _Overline('Due in ${formatMonth(data.month)}'),
-        const SizedBox(height: RangaSpacing.base),
-        _Amount(_amounts(expected)),
-        const SizedBox(height: RangaSpacing.fine),
-        _Line(_outcomes(due.past)),
-        const SizedBox(height: RangaSpacing.base),
-        for (final item in due.past)
-          _PastRow(
-            title: item.title,
-            detail: _pastDetail(item, today),
-            amount: item.remainingMinor > 0
-                ? '${_amount(item.remainingMinor, item.occurrence.currency)} left'
-                : _amount(
-                    item.occurrence.expectedMinor,
-                    item.occurrence.currency,
-                  ),
-            isWarning: item.remainingMinor > 0,
-          ),
+        if (due.past.isNotEmpty) ...[
+          _Overline('Due in ${formatMonth(data.month)}'),
+          const SizedBox(height: RangaSpacing.base),
+          _Amount(_amounts(expected)),
+          const SizedBox(height: RangaSpacing.fine),
+          _Line(_outcomes(due.past)),
+          const SizedBox(height: RangaSpacing.base),
+          for (final item in due.past)
+            _PastRow(
+              title: item.title,
+              detail: _pastDetail(item, today),
+              amount: item.remainingMinor > 0
+                  ? '${_amount(item.remainingMinor, item.occurrence.currency)} left'
+                  : _amount(
+                      item.occurrence.expectedMinor,
+                      item.occurrence.currency,
+                    ),
+              isWarning: item.remainingMinor > 0,
+            ),
+        ],
+        if (due.pastIncome.isNotEmpty) ...[
+          if (due.past.isNotEmpty) const SizedBox(height: RangaSpacing.screen),
+          _Overline('Expected in ${formatMonth(data.month)}'),
+          const SizedBox(height: RangaSpacing.base),
+          _Amount(_amounts(income)),
+          const SizedBox(height: RangaSpacing.fine),
+          _Line(_outcomes(due.pastIncome)),
+          const SizedBox(height: RangaSpacing.base),
+          for (final item in due.pastIncome)
+            _PastRow(
+              title: item.title,
+              detail: _pastDetail(item, today),
+              amount: item.remainingMinor > 0
+                  ? '${_amount(item.remainingMinor, item.occurrence.currency)} to come'
+                  : _amount(
+                      item.occurrence.expectedMinor,
+                      item.occurrence.currency,
+                    ),
+              isWarning: item.remainingMinor > 0,
+            ),
+        ],
         if (due.hasArchivedPlans)
           const _Line(
             'Archived plans show only what was paid, skipped or cancelled',
@@ -669,19 +740,34 @@ class _InsightsScreenState extends State<InsightsScreen> {
     for (final item in past) {
       counts[item.outcome] = (counts[item.outcome] ?? 0) + 1;
     }
+    final isIncome = past.firstOrNull?.occurrence.isIncome ?? false;
     return [
       for (final outcome in DueOutcome.values)
         if (counts[outcome] case final count?)
-          '$count ${outcome.label.toLowerCase()}',
+          '$count ${_outcomeLabel(outcome, isIncome).toLowerCase()}',
     ].join(' · ');
   }
 
+  /// How it turned out, in words for money out or money in.
+  String _outcomeLabel(DueOutcome outcome, bool isIncome) => !isIncome
+      ? outcome.label
+      : switch (outcome) {
+          DueOutcome.paidByMonthEnd => 'Received',
+          DueOutcome.paidLater => 'Received later',
+          DueOutcome.partlyPaid => 'Partly received',
+          DueOutcome.unpaid => 'Not received',
+          _ => outcome.label,
+        };
+
   String _pastDetail(PastDue item, DateTime today) {
-    final due = 'Due ${dayLabel(item.occurrence.dueOn, today: today)}';
+    final isIncome = item.occurrence.isIncome;
+    final day = dayLabel(item.occurrence.dueOn, today: today);
+    final due = isIncome ? 'Expected $day' : 'Due $day';
     final paidOn = item.paidOn?.toLocal();
     final outcome = paidOn != null
-        ? 'Paid ${dayLabel(DateTime.utc(paidOn.year, paidOn.month, paidOn.day), today: today)}'
-        : item.outcome.label;
+        ? '${isIncome ? 'Received' : 'Paid'} '
+              '${dayLabel(DateTime.utc(paidOn.year, paidOn.month, paidOn.day), today: today)}'
+        : _outcomeLabel(item.outcome, isIncome);
     return '$due · $outcome';
   }
 
