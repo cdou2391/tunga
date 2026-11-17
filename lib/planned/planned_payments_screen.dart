@@ -15,18 +15,18 @@ import '../transactions/activity_labels.dart';
 import '../transactions/activity_summary.dart';
 import '../transactions/activity_tile.dart';
 import '../transactions/add_transaction_screen.dart';
-import '../transactions/month_calendar.dart';
 import '../widgets/figure_parts.dart';
 import '../widgets/form_helpers.dart';
 import 'due_dates.dart';
 import 'plan_form_screen.dart';
+import 'planned_calendar.dart';
 import 'planned_labels.dart';
 import 'planned_types.dart';
 
 enum _Show { upcoming, overdue, done, archived }
 
-/// Planned payments: a month's calendar with a dot on each day something is
-/// due, then what's coming up, what's overdue, what's done, and plans put away.
+/// Planned payments: overdue ones called out, a week's or a month's calendar
+/// with a dot on each day something is due, then what's coming up, what's overdue, what's done, and plans put away.
 class PlannedPaymentsScreen extends StatefulWidget {
   const PlannedPaymentsScreen({
     super.key,
@@ -54,13 +54,12 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
   List<PlannedPayment> _archived = const [];
   Map<String, PlannedPayment> _plans = const {};
 
-  /// The calendar's month, its first day.
-  late DateTime _month = calendarDay(
-    widget.ledger.plans.today.year,
-    widget.ledger.plans.today.month,
-    1,
-  );
-  List<Occurrence> _inMonth = const [];
+  /// A day in the calendar's week, or month when [_isMonth].
+  late DateTime _anchor = widget.ledger.plans.today;
+  bool _isMonth = false;
+
+  /// What falls due in the days the calendar shows.
+  List<Occurrence> _inView = const [];
 
   /// The day tapped on the calendar, whose payments show instead of the rest.
   DateTime? _day;
@@ -89,10 +88,8 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
             _plans[occurrence.planId]?.status == PlanStatus.active)
           occurrence,
     ];
-    _inMonth = plans.occurrences(
-      from: _month,
-      to: calendarDay(_month.year, _month.month + 1, 0),
-    );
+    final (from, to) = calendarRange(_anchor, month: _isMonth);
+    _inView = plans.occurrences(from: from, to: to);
     _archived = [
       for (final plan in _plans.values)
         if (plan.status == PlanStatus.archived) plan,
@@ -105,10 +102,36 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
     if (mounted) setState(_load);
   }
 
-  void _moveMonth(int by) => setState(() {
-    _month = calendarDay(_month.year, _month.month + by, 1);
+  void _move(int by) => setState(() {
+    _anchor = _isMonth
+        ? calendarDay(_anchor.year, _anchor.month + by, 1)
+        : calendarDay(_anchor.year, _anchor.month, _anchor.day + 7 * by);
     _day = null;
     _load();
+  });
+
+  /// Between a week and the whole month. Back to a week, it's the chosen
+  /// day's, else today's when today is in the month, else the month's first.
+  void _toggle() => setState(() {
+    final today = widget.ledger.plans.today;
+    if (_isMonth) {
+      _anchor =
+          _day ??
+          (today.year == _anchor.year && today.month == _anchor.month
+              ? today
+              : calendarDay(_anchor.year, _anchor.month, 1));
+    }
+    _isMonth = !_isMonth;
+    if (_day case final day?
+        when !_isMonth && weekStart(day) != weekStart(_anchor)) {
+      _day = null;
+    }
+    _load();
+  });
+
+  void _reviewOverdue() => setState(() {
+    _day = null;
+    _show = _Show.overdue;
   });
 
   void _tapDay(DateTime day) => setState(() {
@@ -120,7 +143,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
   /// all of it is done.
   Map<DateTime, Color> get _marks {
     final marks = <DateTime, Color>{};
-    for (final occurrence in _inMonth) {
+    for (final occurrence in _inView) {
       final day = occurrence.dueOn;
       final colour = switch (occurrence.status) {
         OccurrenceStatus.overdue => RangaColors.warningText,
@@ -200,19 +223,26 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                   RangaSpacing.screen,
                 ),
                 children: [
-                  MonthCalendar(
-                    month: DateTime(_month.year, _month.month),
-                    today: DateTime(today.year, today.month, today.day),
-                    selectedDay: switch (_day) {
-                      final day? => DateTime(day.year, day.month, day.day),
-                      null => null,
-                    },
-                    onPrevious: () => _moveMonth(-1),
-                    onNext: () => _moveMonth(1),
-                    onDayTap: _tapDay,
+                  if (_overdue.isNotEmpty) ...[
+                    _OverdueBanner(
+                      overdue: _overdue,
+                      today: today,
+                      onReview: _reviewOverdue,
+                    ),
+                    const SizedBox(height: RangaSpacing.screen),
+                  ],
+                  PlannedCalendar(
+                    anchor: _anchor,
+                    isMonth: _isMonth,
+                    today: today,
+                    selectedDay: _day,
                     marks: _marks,
-                    canChooseFuture: true,
+                    onMove: _move,
+                    onToggle: _toggle,
+                    onDayTap: _tapDay,
                   ),
+                  const SizedBox(height: RangaSpacing.base),
+                  Divider(color: RangaColors.border, height: 1),
                   const SizedBox(height: RangaSpacing.screen),
                   if (_day case final day?)
                     ..._dayList(day, today)
@@ -267,21 +297,28 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                         }, style: RangaText.bodySmall),
                       )
                     else if (_show == _Show.upcoming)
-                      for (final (index, month) in _byMonth(
+                      for (final (index, group) in _byDay(
                         occurrences,
                       ).indexed) ...[
                         if (index > 0)
-                          const SizedBox(height: RangaSpacing.screen * 2),
-                        OverlineHeading(
-                          monthLabel(month.first.dueOn, today),
-                          trailing: _totalLabel(month),
+                          const SizedBox(height: RangaSpacing.screen + 8),
+                        _DayHeading(
+                          day: group.first.dueOn,
+                          today: today,
+                          total: _totalLabel(group),
                         ),
-                        for (final occurrence in month)
+                        for (final (position, occurrence) in group.indexed)
                           if (_plans[occurrence.planId] case final plan?) ...[
-                            Divider(color: RangaColors.border, height: 1),
+                            if (position > 0)
+                              Divider(color: RangaColors.border, height: 1),
                             _PlanRow(
                               plan: plan,
-                              subtitle: _comingLabel(occurrence, today),
+                              subtitle: _planLabel(
+                                widget.ledger,
+                                plan,
+                                occurrence,
+                                today,
+                              ),
                               amountMinor: occurrence.remainingMinor,
                               ledger: widget.ledger,
                               onTap: () => _open(plan.id),
@@ -321,32 +358,38 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
   /// What's due on [day], whatever became of it.
   List<Widget> _dayList(DateTime day, DateTime today) {
     final due = [
-      for (final occurrence in _inMonth)
+      for (final occurrence in _inView)
         if (occurrence.dueOn == day) occurrence,
     ];
     return [
-      OverlineHeading(
-        'Due ${dayLabel(day, today: today)}',
-        trailing: due.isEmpty ? null : _totalLabel(due),
+      _DayHeading(
+        day: day,
+        today: today,
+        total: due.isEmpty ? null : _totalLabel(due),
       ),
       if (due.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: RangaSpacing.base),
           child: Text('Nothing due.', style: RangaText.bodySmall),
         ),
-      for (final occurrence in due)
+      for (final (position, occurrence) in due.indexed)
         if (_plans[occurrence.planId] case final plan?) ...[
-          Divider(color: RangaColors.border, height: 1),
+          if (position > 0) Divider(color: RangaColors.border, height: 1),
           _PlanRow(
             plan: plan,
-            subtitle: [
-              TextSpan(
-                text: occurrenceLabel(occurrence, today),
-                style: occurrence.status == OccurrenceStatus.overdue
-                    ? TextStyle(color: RangaColors.warningText)
-                    : null,
-              ),
-            ],
+            // The heading has the date; say only what became of it.
+            subtitle:
+                occurrence.status.isOpen &&
+                    occurrence.status != OccurrenceStatus.overdue
+                ? _planLabel(widget.ledger, plan, occurrence, today)
+                : [
+                    TextSpan(
+                      text: occurrenceLabel(occurrence, today),
+                      style: occurrence.status == OccurrenceStatus.overdue
+                          ? TextStyle(color: RangaColors.warningText)
+                          : null,
+                    ),
+                  ],
             amountMinor: occurrence.status.isOpen
                 ? occurrence.remainingMinor
                 : occurrence.expectedMinor,
@@ -366,20 +409,17 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
   }
 }
 
-/// [occurrences] in runs of the same month, in order.
-List<List<Occurrence>> _byMonth(List<Occurrence> occurrences) {
-  final months = <List<Occurrence>>[];
+/// [occurrences] in runs of the same day, in order.
+List<List<Occurrence>> _byDay(List<Occurrence> occurrences) {
+  final days = <List<Occurrence>>[];
   for (final occurrence in occurrences) {
-    final last = months.lastOrNull?.last.dueOn;
-    if (last != null &&
-        last.year == occurrence.dueOn.year &&
-        last.month == occurrence.dueOn.month) {
-      months.last.add(occurrence);
+    if (days.lastOrNull?.last.dueOn == occurrence.dueOn) {
+      days.last.add(occurrence);
     } else {
-      months.add([occurrence]);
+      days.add([occurrence]);
     }
   }
-  return months;
+  return days;
 }
 
 /// What [occurrences] come to, each currency apart: `RWF 735,000`.
@@ -395,40 +435,189 @@ String _totalLabel(List<Occurrence> occurrences) {
   ].join(' · ');
 }
 
-/// An upcoming occurrence's due date, and how soon when it's within a month:
-/// `Due 18 Nov · in 4 days`.
-List<InlineSpan> _comingLabel(Occurrence occurrence, DateTime today) {
+/// Under an upcoming plan, its category, or how often without one; and
+/// what's left when part is paid.
+List<InlineSpan> _planLabel(
+  Ledger ledger,
+  PlannedPayment plan,
+  Occurrence occurrence,
+  DateTime today,
+) {
   if (occurrence.status == OccurrenceStatus.partlyPaid) {
     return [TextSpan(text: occurrenceLabel(occurrence, today))];
   }
-  final days = occurrence.dueOn.difference(today).inDays;
-  final soonStyle = TextStyle(
-    color: RangaColors.primary,
-    fontWeight: FontWeight.w500,
-  );
-  if (days <= 1) {
-    return [
-      TextSpan(
-        text: days == 0 ? 'Due today' : 'Due tomorrow',
-        style: soonStyle,
+  final id = plan.categoryId;
+  final category = id == null
+      ? null
+      : ledger
+            .categories(LedgerAccountKind.expense, includeArchived: true)
+            .where((category) => category.id == id)
+            .firstOrNull;
+  return [TextSpan(text: category?.name ?? plan.schedule.repeat.label)];
+}
+
+/// A day's heading: `Fri 20 Nov · in 7 days`, and what's due on it.
+class _DayHeading extends StatelessWidget {
+  const _DayHeading({required this.day, required this.today, this.total});
+
+  final DateTime day;
+  final DateTime today;
+  final String? total;
+
+  static const _weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  @override
+  Widget build(BuildContext context) {
+    final days = day.difference(today).inDays;
+    final soon = switch (days) {
+      < 0 => null,
+      0 => 'today',
+      1 => 'tomorrow',
+      <= 31 => 'in $days days',
+      _ => null,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: RangaSpacing.fine),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: RangaSpacing.base,
+            children: [
+              Semantics(
+                header: true,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text:
+                            '${_weekdays[day.weekday % 7]} '
+                            '${dayLabel(day, today: today)}',
+                      ),
+                      if (soon != null)
+                        TextSpan(
+                          text: ' · $soon',
+                          style: TextStyle(
+                            color: RangaColors.primary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                    ],
+                  ),
+                  style: RangaText.body.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (total case final text?)
+                Text(
+                  text,
+                  style: RangaText.bodySmall.copyWith(
+                    color: RangaColors.secondaryText,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: RangaSpacing.base),
+          Divider(color: RangaColors.border, height: 1),
+        ],
       ),
-    ];
+    );
   }
-  final soon = days <= 31 ? 'in $days days' : null;
-  return [
-    // The month's heading already says the year.
-    TextSpan(
-      text: 'Due ${dayLabel(occurrence.dueOn, today: occurrence.dueOn)}',
-    ),
-    if (soon != null)
-      TextSpan(
-        text: ' · $soon',
-        style: TextStyle(
-          color: RangaColors.primary,
-          fontWeight: FontWeight.w500,
+}
+
+/// How many are overdue and since when, with a way to see them.
+class _OverdueBanner extends StatelessWidget {
+  const _OverdueBanner({
+    required this.overdue,
+    required this.today,
+    required this.onReview,
+  });
+
+  final List<Occurrence> overdue;
+  final DateTime today;
+  final VoidCallback onReview;
+
+  @override
+  Widget build(BuildContext context) {
+    final oldest = overdue
+        .map((occurrence) => occurrence.dueOn)
+        .reduce((a, b) => a.isBefore(b) ? a : b);
+    final count = overdue.length;
+    final colour = RangaColors.warningText;
+    // At large text only the arrow says it opens.
+    final roomy = MediaQuery.textScalerOf(context).scale(1) <= 1.5;
+    return Material(
+      color: RangaColors.warningSurface,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onReview,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: colour.withValues(alpha: 0.12),
+                ),
+                child: Text(
+                  '!',
+                  style: RangaText.body.copyWith(
+                    color: colour,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      count == 1
+                          ? '1 payment overdue'
+                          : '$count payments overdue',
+                      style: RangaText.body.copyWith(
+                        color: colour,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${count == 1 ? 'Due' : 'Oldest due'} '
+                      '${dayLabel(oldest, today: today)}',
+                      style: RangaText.bodySmall.copyWith(
+                        fontSize: 13,
+                        color: colour,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: RangaSpacing.base),
+              if (roomy)
+                Text(
+                  'Review',
+                  style: RangaText.body.copyWith(
+                    color: colour,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              Icon(Icons.chevron_right, size: 20, color: colour),
+            ],
+          ),
         ),
       ),
-  ];
+    );
+  }
 }
 
 /// What's still due this month, from today.
@@ -458,8 +647,9 @@ class _MonthSummary extends StatelessWidget {
       caption: due.isEmpty
           ? 'Nothing else due'
           : [
-              due.length == 1 ? '1 payment' : '${due.length} payments',
-              'next on ${dayLabel(due.first.dueOn, today: today)}',
+              due.length == 1
+                  ? '1 payment still to go'
+                  : '${due.length} payments still to go',
               if (others.isNotEmpty) 'plus ${others.join(', ')}',
             ].join(' · '),
     );

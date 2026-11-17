@@ -109,7 +109,8 @@ void main() {
 
     expect(find.text('Internet'), findsOneWidget);
     expect(find.text('Due 13 Nov'), findsNothing);
-    expect(find.text('Due today'), findsOneWidget);
+    expect(find.text('Fri 13 Nov · today', findRichText: true), findsOneWidget);
+    expect(find.text('Monthly'), findsOneWidget);
     expect(find.text('RWF 25,000'), findsNWidgets(2));
     final plan = ledger.plans.plans().single;
     expect(plan.schedule.repeat, Repeat.monthly);
@@ -174,8 +175,22 @@ void main() {
     await pump(tester);
 
     expect(find.bySemanticsLabel('Overdue, 1'), findsOneWidget);
-    expect(find.text('Due 30 Nov · in 17 days'), findsOneWidget);
+    expect(
+      find.text('Mon 30 Nov · in 17 days', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('Rent and housing'), findsOneWidget);
     await tap(tester, find.text('Overdue'));
+    expect(find.text('Was due 31 Oct'), findsOneWidget);
+  });
+
+  testWidgets('a banner says what is overdue and shows it', (tester) async {
+    rent();
+    await pump(tester);
+
+    expect(find.text('1 payment overdue'), findsOneWidget);
+    expect(find.text('Due 31 Oct'), findsOneWidget);
+    await tap(tester, find.text('Review'));
     expect(find.text('Was due 31 Oct'), findsOneWidget);
   });
 
@@ -416,7 +431,7 @@ void main() {
     Color markOn(WidgetTester tester, int date) {
       final cell = find.ancestor(
         of: find.text('$date'),
-        matching: find.byType(Stack),
+        matching: find.byType(InkWell),
       );
       final dot = tester.widget<Container>(
         find.descendant(
@@ -427,42 +442,60 @@ void main() {
       return (dot.decoration! as BoxDecoration).color!;
     }
 
-    testWidgets('opens on this month, with a dot on each day due', (
+    Future<void> press(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('opens on this week, and moves a week at a time', (
       tester,
     ) async {
       rent();
       internet();
       await pump(tester);
 
-      expect(find.text('November 2026'), findsOneWidget);
-      expect(find.byKey(const ValueKey('day-mark')), findsNWidgets(2));
+      expect(find.text('8 – 14 Nov'), findsOneWidget);
+      expect(find.byKey(const ValueKey('day-mark')), findsNothing);
+
+      await press(tester, find.byTooltip('Next week'));
+      expect(find.text('15 – 21 Nov'), findsOneWidget);
       expect(markOn(tester, 20), RangaColors.primary);
-      expect(markOn(tester, 30), RangaColors.primary);
       expect(
         find.bySemanticsLabel('Fri 20 November, planned payment'),
         findsOneWidget,
       );
+
+      await press(tester, find.byTooltip('Next week'));
+      await press(tester, find.byTooltip('Next week'));
+      expect(find.text('29 Nov – 5 Dec'), findsOneWidget);
     });
 
-    testWidgets('arrows move between months, overdue in warning', (
+    testWidgets('opens out to the month, with a dot on each day due', (
       tester,
     ) async {
       rent();
       internet();
       await pump(tester);
 
-      await tester.tap(find.byTooltip('Next month'));
-      await tester.pumpAndSettle();
+      await press(tester, find.text('Month'));
+      expect(find.text('November 2026'), findsOneWidget);
+      expect(find.byKey(const ValueKey('day-mark')), findsNWidgets(2));
+      expect(markOn(tester, 20), RangaColors.primary);
+      expect(markOn(tester, 30), RangaColors.primary);
+
+      await press(tester, find.byTooltip('Next month'));
       expect(find.text('December 2026'), findsOneWidget);
       expect(find.byKey(const ValueKey('day-mark')), findsNWidgets(2));
 
-      await tester.tap(find.byTooltip('Previous month'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Previous month'));
-      await tester.pumpAndSettle();
+      await press(tester, find.byTooltip('Previous month'));
+      await press(tester, find.byTooltip('Previous month'));
       expect(find.text('October 2026'), findsOneWidget);
       expect(find.byKey(const ValueKey('day-mark')), findsOneWidget);
       expect(markOn(tester, 31), RangaColors.warningText);
+
+      // Back to a week: the month's first, as today isn't in it.
+      await press(tester, find.text('Week'));
+      expect(find.text('27 Sep – 3 Oct'), findsOneWidget);
     });
 
     testWidgets('a day shows what is due on it', (tester) async {
@@ -470,22 +503,29 @@ void main() {
       internet();
       await pump(tester);
 
-      await tester.tap(find.text('20'));
-      await tester.pumpAndSettle();
+      await press(tester, find.text('Month'));
+      await press(tester, find.text('20'));
 
-      expect(find.text('DUE 20 NOV'), findsOneWidget);
+      expect(
+        find.text('Fri 20 Nov · in 7 days', findRichText: true),
+        findsOneWidget,
+      );
       expect(find.text('Internet'), findsOneWidget);
       expect(find.text('Rent'), findsNothing);
       expect(find.text('Upcoming'), findsNothing);
 
-      await tester.tap(find.text('Show all'));
-      await tester.pumpAndSettle();
+      // Back to a week, it's the chosen day's.
+      await press(tester, find.text('Week'));
+      expect(find.text('15 – 21 Nov'), findsOneWidget);
+      expect(find.text('Internet'), findsOneWidget);
+
+      await tap(tester, find.text('Show all'));
       expect(find.text('Rent'), findsWidgets);
       expect(find.text('Upcoming'), findsOneWidget);
     });
   });
 
-  testWidgets('upcoming ones add up by month', (tester) async {
+  testWidgets('upcoming ones are grouped by day', (tester) async {
     rent();
     ledger.plans.add(
       title: 'Internet',
@@ -505,12 +545,15 @@ void main() {
     // What's overdue isn't in this month's total.
     expect(find.text('DUE IN NOVEMBER'), findsOneWidget);
     expect(find.text('175,000'), findsOneWidget);
-    expect(find.text('2 payments · next on 20 Nov'), findsOneWidget);
-    expect(find.text('NOVEMBER'), findsOneWidget);
-    expect(find.text('RWF 175,000'), findsOneWidget);
-    expect(find.text('Due 20 Nov · in 7 days'), findsOneWidget);
-    expect(find.text('JANUARY 2027'), findsOneWidget);
-    expect(find.text('Due 10 Jan'), findsOneWidget);
+    expect(find.text('2 payments still to go'), findsOneWidget);
+    expect(
+      find.text('Fri 20 Nov · in 7 days', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('Monthly'), findsWidgets);
+    expect(find.text('RWF 25,000'), findsWidgets);
+    expect(find.text('Sun 10 Jan 2027', findRichText: true), findsOneWidget);
+    expect(find.text('Once'), findsOneWidget);
     expect(find.text('RWF 600,000'), findsNWidgets(2));
   });
 
