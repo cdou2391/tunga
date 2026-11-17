@@ -90,7 +90,7 @@ class RangaNavBar extends StatelessWidget {
   }
 }
 
-class _Item extends StatelessWidget {
+class _Item extends StatefulWidget {
   const _Item({
     required this.item,
     required this.isSelected,
@@ -101,7 +101,59 @@ class _Item extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
+  @override
+  State<_Item> createState() => _ItemState();
+}
+
+class _ItemState extends State<_Item> with SingleTickerProviderStateMixin {
   static const double _mainHeight = 48;
+
+  /// A tap squashes the icon, springs it past full size, and settles it.
+  late final AnimationController _bounce = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+  late final Animation<double> _scale = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween<double>(
+        begin: 1,
+        end: 0.8,
+      ).chain(CurveTween(curve: Curves.easeOut)),
+      weight: 25,
+    ),
+    TweenSequenceItem(
+      tween: Tween<double>(
+        begin: 0.8,
+        end: 1.15,
+      ).chain(CurveTween(curve: Curves.easeOut)),
+      weight: 35,
+    ),
+    TweenSequenceItem(
+      tween: Tween<double>(
+        begin: 1.15,
+        end: 1,
+      ).chain(CurveTween(curve: Curves.easeInOut)),
+      weight: 40,
+    ),
+  ]).animate(_bounce);
+
+  RangaNavItem get item => widget.item;
+  bool get isSelected => widget.isSelected;
+
+  void onTap() {
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      _bounce.forward(from: 0);
+    }
+    widget.onTap();
+  }
+
+  @override
+  void dispose() {
+    _bounce.dispose();
+    super.dispose();
+  }
+
+  Widget _bouncing(Widget icon) => ScaleTransition(scale: _scale, child: icon);
 
   @override
   Widget build(BuildContext context) {
@@ -138,7 +190,7 @@ class _Item extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(item.icon, size: 20, color: foreground),
+                        _bouncing(Icon(item.icon, size: 20, color: foreground)),
                         const SizedBox(width: RangaSpacing.base),
                         Text(
                           item.label,
@@ -174,7 +226,7 @@ class _Item extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(item.icon, size: 22, color: color),
+                    _bouncing(Icon(item.icon, size: 22, color: color)),
                     const SizedBox(height: 2),
                     Text(
                       item.label,
