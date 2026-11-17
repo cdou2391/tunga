@@ -67,6 +67,19 @@ String scheduleLabel(PlanSchedule schedule) {
 /// Where an occurrence stands, in a few words.
 String occurrenceLabel(Occurrence occurrence, DateTime today) {
   final due = dayLabel(occurrence.dueOn, today: today);
+  if (occurrence.isIncome) {
+    return switch (occurrence.status) {
+      OccurrenceStatus.upcoming => 'Expected $due',
+      OccurrenceStatus.due => 'Expected today',
+      OccurrenceStatus.overdue => 'Was expected $due',
+      OccurrenceStatus.partlyPaid =>
+        '${formatMoney(occurrence.remainingMinor, occurrence.currency)} to come · '
+            'expected $due',
+      OccurrenceStatus.paid => 'Received · expected $due',
+      OccurrenceStatus.skipped => 'Skipped · expected $due',
+      OccurrenceStatus.cancelled => 'Cancelled · expected $due',
+    };
+  }
   return switch (occurrence.status) {
     OccurrenceStatus.upcoming => 'Due $due',
     OccurrenceStatus.due => 'Due today',

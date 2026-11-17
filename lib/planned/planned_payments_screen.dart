@@ -223,9 +223,12 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                   RangaSpacing.screen,
                 ),
                 children: [
-                  if (_overdue.isNotEmpty) ...[
+                  if (_overdue.any((o) => !o.isIncome)) ...[
                     _OverdueBanner(
-                      overdue: _overdue,
+                      overdue: [
+                        for (final occurrence in _overdue)
+                          if (!occurrence.isIncome) occurrence,
+                      ],
                       today: today,
                       onReview: _reviewOverdue,
                     ),
@@ -422,18 +425,27 @@ List<List<Occurrence>> _byDay(List<Occurrence> occurrences) {
   return days;
 }
 
-/// What [occurrences] come to, each currency apart: `RWF 735,000`.
+/// What [occurrences] come to, each currency apart, with income on its own:
+/// `RWF 735,000 · +RWF 500,000`.
 String _totalLabel(List<Occurrence> occurrences) {
-  final totals = <String, int>{};
+  final out = <String, int>{};
+  final income = <String, int>{};
   for (final occurrence in occurrences) {
+    final totals = occurrence.isIncome ? income : out;
     totals[occurrence.currency] =
         (totals[occurrence.currency] ?? 0) + occurrence.remainingMinor;
   }
   return [
-    for (final MapEntry(key: currency, value: minor) in totals.entries)
+    for (final MapEntry(key: currency, value: minor) in out.entries)
       formatMoney(minor, currency),
+    for (final MapEntry(key: currency, value: minor) in income.entries)
+      '+${formatMoney(minor, currency)}',
   ].join(' · ');
 }
+
+/// The categories a plan's category is one of: income for income.
+LedgerAccountKind _categoryKind(PlannedPayment plan) =>
+    plan.isIncome ? LedgerAccountKind.income : LedgerAccountKind.expense;
 
 /// Under an upcoming plan, its category, or how often without one; and
 /// what's left when part is paid.
@@ -450,7 +462,7 @@ List<InlineSpan> _planLabel(
   final category = id == null
       ? null
       : ledger
-            .categories(LedgerAccountKind.expense, includeArchived: true)
+            .categories(_categoryKind(plan), includeArchived: true)
             .where((category) => category.id == id)
             .firstOrNull;
   return [TextSpan(text: category?.name ?? plan.schedule.repeat.label)];
@@ -620,15 +632,30 @@ class _OverdueBanner extends StatelessWidget {
   }
 }
 
-/// What's still due this month, from today.
+/// What's still due this month, from today, and what's still expected in.
 class _MonthSummary extends StatelessWidget {
-  const _MonthSummary({required this.due, required this.today});
+  const _MonthSummary({required List<Occurrence> due, required this.today})
+    : all = due;
 
-  final List<Occurrence> due;
+  final List<Occurrence> all;
   final DateTime today;
 
   @override
   Widget build(BuildContext context) {
+    final due = [
+      for (final occurrence in all)
+        if (!occurrence.isIncome) occurrence,
+    ];
+    final coming = <String, int>{};
+    for (final occurrence in all) {
+      if (!occurrence.isIncome) continue;
+      coming[occurrence.currency] =
+          (coming[occurrence.currency] ?? 0) + occurrence.remainingMinor;
+    }
+    final expected = [
+      for (final MapEntry(key: currency, value: minor) in coming.entries)
+        formatMoney(minor, currency),
+    ];
     final totals = <String, int>{};
     for (final occurrence in due) {
       totals[occurrence.currency] =
@@ -640,7 +667,7 @@ class _MonthSummary extends StatelessWidget {
         if (currency != main) formatMoney(minor, currency),
     ];
     final month = monthLabel(today, today);
-    return HeroFigure(
+    final figure = HeroFigure(
       overline: 'Due in $month',
       minor: main == null ? 0 : totals[main]!,
       currency: main ?? 'RWF',
@@ -652,6 +679,19 @@ class _MonthSummary extends StatelessWidget {
                   : '${due.length} payments still to go',
               if (others.isNotEmpty) 'plus ${others.join(', ')}',
             ].join(' · '),
+    );
+    if (expected.isEmpty) return figure;
+    // Income has a line of its own, so it's never read as owed.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        figure,
+        const SizedBox(height: RangaSpacing.fine),
+        Text(
+          '+${expected.join(' · +')} expected in',
+          style: RangaText.bodySmall.copyWith(color: RangaColors.primary),
+        ),
+      ],
     );
   }
 }
@@ -709,8 +749,12 @@ class _PlanRow extends StatelessWidget {
     // At large text the amount goes under the name, so the name keeps room.
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     final amount = Text(
-      formatMoney(amountMinor, plan.currency),
-      style: RangaText.figure,
+      plan.isIncome
+          ? '+${formatMoney(amountMinor, plan.currency)}'
+          : formatMoney(amountMinor, plan.currency),
+      style: plan.isIncome
+          ? RangaText.figure.copyWith(color: RangaColors.primary)
+          : RangaText.figure,
     );
     return InkWell(
       onTap: onTap,
@@ -747,7 +791,7 @@ IconData planIcon(Ledger ledger, PlannedPayment plan) {
   final id = plan.categoryId;
   if (id == null) return Icons.event_repeat;
   final category = ledger
-      .categories(LedgerAccountKind.expense, includeArchived: true)
+      .categories(_categoryKind(plan), includeArchived: true)
       .where((category) => category.id == id)
       .firstOrNull;
   return categoryIcon(id, iconKey: category?.iconKey);
@@ -972,7 +1016,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
     final category = plan.categoryId == null
         ? null
         : widget.ledger
-              .categories(LedgerAccountKind.expense, includeArchived: true)
+              .categories(_categoryKind(plan), includeArchived: true)
               .where((c) => c.id == plan.categoryId)
               .firstOrNull;
     final account = plan.sourceAccountId == null
@@ -1106,7 +1150,9 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
               sectionGap,
               SectionHeading(
                 'History',
-                trailing: _paidMinor > 0 ? '${money(_paidMinor)} paid' : null,
+                trailing: _paidMinor > 0
+                    ? '${money(_paidMinor)} ${plan.isIncome ? 'received' : 'paid'}'
+                    : null,
               ),
               for (final occurrence in _past) ...[
                 Divider(color: RangaColors.border, height: 1),
@@ -1127,7 +1173,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
             const SizedBox(height: RangaSpacing.base),
             for (final (label, value) in [
               if (beneficiary != null) ('Pay to', beneficiary.displayName),
-              if (account != null) ('Pay from', account.name),
+              if (account != null)
+                (plan.isIncome ? 'Into' : 'Pay from', account.name),
               ('Remind me', plan.remindBefore?.label ?? 'Off'),
               if (!isOnce) ('Started', dayLabel(startedOn)),
               if (schedule.endsOn case final ends?) ('Ends', dayLabel(ends)),
@@ -1227,8 +1274,10 @@ class _NextOccurrence extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'NEXT PAYMENT',
-                      semanticsLabel: 'Next payment',
+                      occurrence.isIncome ? 'EXPECTED NEXT' : 'NEXT PAYMENT',
+                      semanticsLabel: occurrence.isIncome
+                          ? 'Expected next'
+                          : 'Next payment',
                       style: RangaText.overline,
                     ),
                     const SizedBox(height: RangaSpacing.fine),
@@ -1240,7 +1289,8 @@ class _NextOccurrence extends StatelessWidget {
                     Text(
                       [
                         dueIn(occurrence.dueOn, today),
-                        if (left != fullMinor) '${money(left)} left',
+                        if (left != fullMinor)
+                          '${money(left)} ${occurrence.isIncome ? 'to come' : 'left'}',
                       ].join(' · '),
                       style: RangaText.bodySmall.copyWith(
                         color: isLate
@@ -1304,7 +1354,7 @@ class _ComingRow extends StatelessWidget {
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     final day = dayLabel(occurrence.dueOn, today: today);
     final label = Text(
-      isLate ? 'Was due $day' : day,
+      isLate ? '${occurrence.isIncome ? 'Was expected' : 'Was due'} $day' : day,
       style: RangaText.body.copyWith(
         fontWeight: FontWeight.w400,
         color: isLate ? RangaColors.warningText : null,
@@ -1397,6 +1447,7 @@ class _HistoryRow extends StatelessWidget {
                     switch (occurrence.status) {
                       OccurrenceStatus.skipped => 'Skipped',
                       OccurrenceStatus.cancelled => 'Cancelled',
+                      _ when occurrence.isIncome => 'Received',
                       _ => 'Paid',
                     },
                     style: RangaText.bodySmall.copyWith(
@@ -1550,12 +1601,12 @@ class OccurrenceSheet extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: RangaSpacing.base),
-            if (canPay)
+            if (canPay && !plan.isIncome)
               _Action(Icons.send_outlined, 'Pay now', () => _pay(context)),
             if (open) ...[
               _Action(
                 Icons.edit_note_outlined,
-                'Record payment',
+                plan.isIncome ? 'Record income' : 'Record payment',
                 () => _record(context),
               ),
               _Action(Icons.link, 'Link a transaction', () => _link(context)),
@@ -1739,7 +1790,8 @@ class LinkTransactionScreen extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(RangaSpacing.screen),
                   child: Text(
-                    'No payments near ${dayLabel(occurrence.dueOn)}.',
+                    '${plan.isIncome ? 'Nothing received' : 'No payments'} '
+                    'near ${dayLabel(occurrence.dueOn)}.',
                     style: RangaText.bodySmall,
                     textAlign: TextAlign.center,
                   ),
@@ -1824,6 +1876,7 @@ Widget recordScreenFor(
           categoryId: plan.categoryId,
           beneficiary: beneficiary,
           description: plan.title,
+          isIncome: plan.isIncome,
         ),
         onRecorded: (transactionId, amountMinor, currency) {
           // Recorded in another currency, it can still be linked by hand.

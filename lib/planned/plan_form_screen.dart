@@ -16,8 +16,8 @@ import 'phone_reminders.dart';
 import 'planned_labels.dart';
 import 'planned_types.dart';
 
-/// Adds a planned payment, or changes one. Who it's for, its category and the
-/// account to pay from are optional.
+/// Adds a planned payment or planned income, or changes one. Who it's for,
+/// its category and the account are optional.
 class PlanFormScreen extends StatefulWidget {
   const PlanFormScreen({
     super.key,
@@ -75,6 +75,12 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
   DateTime? _wasDueOn;
 
   bool get _isEditing => widget.plan != null;
+
+  /// Out or in. Chosen only for a new plan.
+  late PlanDirection _direction =
+      widget.plan?.direction ?? PlanDirection.payment;
+
+  bool get _isIncome => _direction == PlanDirection.income;
 
   /// What the plan is in. A new one starts in RWF, or the chosen account's
   /// currency until one is picked.
@@ -167,7 +173,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
     setState(() => _saving = true);
     final plans = widget.ledger.plans;
     final amount = parseAmount(_amount.text, _currency)!;
-    final category = _categoryId == uncategorizedCategoryId(false)
+    final category = _categoryId == uncategorizedCategoryId(_isIncome)
         ? null
         : _categoryId;
     final account = _accountId == _anyAccount ? null : _accountId;
@@ -183,10 +189,11 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
           firstDueOn: _dueOn,
           repeat: _repeat,
           endsOn: endsOn,
-          beneficiaryId: _beneficiary?.id,
+          beneficiaryId: _isIncome ? null : _beneficiary?.id,
           categoryId: category,
           sourceAccountId: account,
           note: _note.text,
+          direction: _direction,
         );
       } else {
         id = plan.id;
@@ -228,28 +235,50 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
   @override
   Widget build(BuildContext context) {
     const gap = SizedBox(height: RangaSpacing.screen);
-    final categories = widget.ledger.categories(LedgerAccountKind.expense);
+    final categories = widget.ledger.categories(
+      _isIncome ? LedgerAccountKind.income : LedgerAccountKind.expense,
+    );
+    final noun = _isIncome ? 'planned income' : 'planned payment';
+    final dueWord = _isIncome ? 'expected' : 'due';
     final later = _today.add(const Duration(days: 365 * 10));
     return MenuBackGuard(
       menus: [_categoryMenu, _accountMenu, _currencyMenu, _remindMenu],
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(
-            _isEditing ? 'Edit planned payment' : 'New planned payment',
-          ),
-        ),
+        appBar: AppBar(title: Text(_isEditing ? 'Edit $noun' : 'New $noun')),
         body: SafeArea(
           child: Form(
             key: _formKey,
             child: ListView(
               padding: const EdgeInsets.all(RangaSpacing.screen),
               children: [
+                if (!_isEditing) ...[
+                  SegmentedButton<PlanDirection>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: PlanDirection.payment,
+                        label: Text('Payment'),
+                      ),
+                      ButtonSegment(
+                        value: PlanDirection.income,
+                        label: Text('Income'),
+                      ),
+                    ],
+                    selected: {_direction},
+                    onSelectionChanged: (selection) => setState(() {
+                      _direction = selection.single;
+                      // Categories are of the other kind now.
+                      _categoryId = null;
+                    }),
+                  ),
+                  gap,
+                ],
                 TextFormField(
                   controller: _title,
                   textCapitalization: TextCapitalization.sentences,
                   decoration: const InputDecoration(labelText: 'Name'),
                   validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Enter a name, such as Rent.'
+                      ? 'Enter a name, such as ${_isIncome ? 'Salary' : 'Rent'}.'
                       : null,
                 ),
                 gap,
@@ -291,10 +320,10 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
                 gap,
                 DateField(
                   label: _repeat == Repeat.once
-                      ? 'Due on'
+                      ? '${_isIncome ? 'Expected' : 'Due'} on'
                       : _isEditing
-                      ? 'Next due on'
-                      : 'First due on',
+                      ? 'Next $dueWord on'
+                      : 'First $dueWord on',
                   value: _dueOn,
                   now: widget.now(),
                   firstDate: DateTime(2000),
@@ -314,7 +343,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
                   ),
                   if (_endsOn case final endsOn?)
                     DateField(
-                      label: 'Last due on',
+                      label: 'Last $dueWord on',
                       value: endsOn,
                       now: widget.now(),
                       firstDate: _dueOn,
@@ -329,7 +358,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
                   menuController: _categoryMenu,
                   value: categories.any((c) => c.id == _categoryId)
                       ? _categoryId
-                      : uncategorizedCategoryId(false),
+                      : uncategorizedCategoryId(_isIncome),
                   entries: {
                     for (final category in categories)
                       category.id: category.name,
@@ -343,41 +372,47 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
                   },
                   onSelected: (value) => setState(() => _categoryId = value),
                 ),
-                gap,
-                InkWell(
-                  borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
-                  onTap: _chooseBeneficiary,
-                  child: InputDecorator(
-                    decoration: InputDecoration(
-                      labelText: 'Pay to (optional)',
-                      helperText: _beneficiary?.destinationLabel,
-                      suffixIcon: _beneficiary == null
-                          ? const Icon(Icons.people_outline)
-                          : IconButton(
-                              tooltip: 'Clear',
-                              icon: const Icon(Icons.close),
-                              onPressed: () =>
-                                  setState(() => _beneficiary = null),
-                            ),
+                if (!_isIncome) ...[
+                  gap,
+                  InkWell(
+                    borderRadius: BorderRadius.circular(
+                      RangaSpacing.cardRadius,
                     ),
-                    child: Text(
-                      _beneficiary?.displayName ?? 'Choose a beneficiary',
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: _beneficiary == null
-                            ? RangaColors.secondaryText
-                            : null,
+                    onTap: _chooseBeneficiary,
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: 'Pay to (optional)',
+                        helperText: _beneficiary?.destinationLabel,
+                        suffixIcon: _beneficiary == null
+                            ? const Icon(Icons.people_outline)
+                            : IconButton(
+                                tooltip: 'Clear',
+                                icon: const Icon(Icons.close),
+                                onPressed: () =>
+                                    setState(() => _beneficiary = null),
+                              ),
+                      ),
+                      child: Text(
+                        _beneficiary?.displayName ?? 'Choose a beneficiary',
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: _beneficiary == null
+                              ? RangaColors.secondaryText
+                              : null,
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
                 gap,
                 if (!_isEditing || _accounts.isNotEmpty)
                   RangaDropdownField<String>(
-                    label: 'Pay from (optional)',
+                    label: _isIncome
+                        ? 'Into (optional)'
+                        : 'Pay from (optional)',
                     menuController: _accountMenu,
                     value: _accountId,
                     entries: {
-                      _anyAccount: 'Choose when paying',
+                      _anyAccount: _isIncome ? 'Not set' : 'Choose when paying',
                       for (final account in _accounts) account.id: account.name,
                     },
                     icons: {
@@ -425,9 +460,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
                 const SizedBox(height: RangaSpacing.screen * 1.5),
                 FilledButton(
                   onPressed: _saving ? null : _save,
-                  child: Text(
-                    _isEditing ? 'Save changes' : 'Add planned payment',
-                  ),
+                  child: Text(_isEditing ? 'Save changes' : 'Add $noun'),
                 ),
               ],
             ),

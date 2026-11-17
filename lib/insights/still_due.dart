@@ -126,7 +126,8 @@ StillDue stillDue(
       .plans(includeArchived: true)
       .any((plan) => plan.status == PlanStatus.archived);
   if (bounds.from == monthBounds(now).from) {
-    final open = plans.openUpTo(last);
+    // Only what has to go out: expected income isn't due.
+    final open = plans.paymentsOpenUpTo(last);
     final dueThisMonth = [
       for (final occurrence in open)
         if (!occurrence.dueOn.isBefore(first)) occurrence,
@@ -152,7 +153,7 @@ StillDue stillDue(
       current: CurrentDue(
         dueThisMonth: dueThisMonth,
         overdue: overdue,
-        next: plans.upcoming().firstOrNull,
+        next: plans.upcoming().where((o) => !o.isIncome).firstOrNull,
         owed: consolidate(owed, currency, ledger.rates),
         recorded: consolidate(balances, currency, ledger.rates),
       ),
@@ -176,12 +177,13 @@ StillDue stillDue(
         to: last,
         includeArchived: true,
       ))
-        _pastDue(
-          occurrence,
-          titles[occurrence.planId] ?? '',
-          settlements[(occurrence.planId, occurrence.dueOn)] ?? const [],
-          bounds.until,
-        ),
+        if (!occurrence.isIncome)
+          _pastDue(
+            occurrence,
+            titles[occurrence.planId] ?? '',
+            settlements[(occurrence.planId, occurrence.dueOn)] ?? const [],
+            bounds.until,
+          ),
     ],
     hasArchivedPlans: hasArchived,
   );

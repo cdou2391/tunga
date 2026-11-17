@@ -88,7 +88,7 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
       _plans = {
         for (final plan in plans.plans(includeArchived: true)) plan.id: plan,
       };
-      _due = plans.openUpTo(rwandaToday(widget.now()));
+      _due = plans.paymentsOpenUpTo(rwandaToday(widget.now()));
       _suggestions = plans.suggestions();
       _payouts = ledger.loanPayouts();
     }
@@ -397,9 +397,11 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                         Divider(color: RangaColors.border),
                         _SuggestionRow(
                           item: ledger!.activityItem(suggestion.transactionId),
-                          question:
-                              'Settles ${plan.title}, due '
-                              '${dayLabel(suggestion.dueOn, today: rwandaToday(now))}?',
+                          question: plan.isIncome
+                              ? 'Is this ${plan.title}, expected '
+                                    '${dayLabel(suggestion.dueOn, today: rwandaToday(now))}?'
+                              : 'Settles ${plan.title}, due '
+                                    '${dayLabel(suggestion.dueOn, today: rwandaToday(now))}?',
                           now: now,
                           onOpen: () => _open(
                             ledger.activityItem(suggestion.transactionId),

@@ -67,7 +67,11 @@ class RecordStart {
     this.categoryId,
     this.beneficiary,
     this.description,
+    this.isIncome = false,
   });
+
+  /// Starts as income rather than a payment.
+  final bool isIncome;
 
   final int? amountMinor;
 
@@ -100,7 +104,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   late final List<TrackedAccount> _accounts = widget.ledger.accounts();
   late String _accountId = widget.accountId ?? _defaultAccountId();
   late DateTime _date = widget.now();
-  _Kind _kind = _Kind.payment;
+  late _Kind _kind = widget.start?.isIncome == true
+      ? _Kind.income
+      : _Kind.payment;
   String? _categoryId;
   Beneficiary? _beneficiary;
   bool _saving = false;

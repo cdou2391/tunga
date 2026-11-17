@@ -14,6 +14,21 @@ enum PlanKind {
       values.firstWhere((kind) => kind.wire == wire);
 }
 
+/// Whether a plan is money going out or coming in.
+enum PlanDirection {
+  payment('OUT'),
+
+  /// Money expected into an account, such as a salary or a gift.
+  income('IN');
+
+  const PlanDirection(this.wire);
+
+  final String wire;
+
+  static PlanDirection fromWire(String wire) =>
+      values.firstWhere((direction) => direction.wire == wire);
+}
+
 enum PlanStatus {
   active('ACTIVE'),
   paused('PAUSED'),
@@ -76,7 +91,8 @@ class PlanSchedule {
   final DateTime? endsOn;
 }
 
-/// A commitment such as rent, school fees or a subscription.
+/// A commitment such as rent, school fees or a subscription, or money
+/// expected in, such as a salary.
 class PlannedPayment {
   const PlannedPayment({
     required this.id,
@@ -93,10 +109,14 @@ class PlannedPayment {
     this.loanId,
     this.remindBefore,
     this.remindShowsAmount = false,
+    this.direction = PlanDirection.payment,
   });
 
   final String id;
   final PlanKind kind;
+
+  /// Out or in. For income, [sourceAccountId] is the account it comes into.
+  final PlanDirection direction;
   final String title;
   final String currency;
   final PlanStatus status;
@@ -119,6 +139,8 @@ class PlannedPayment {
   final bool remindShowsAmount;
 
   PlanSchedule get schedule => schedules.last;
+
+  bool get isIncome => direction == PlanDirection.income;
 }
 
 /// One due date of a plan.
@@ -131,9 +153,13 @@ class Occurrence {
     required this.currency,
     required this.status,
     this.choice,
+    this.isIncome = false,
   });
 
   final String planId;
+
+  /// Money expected in rather than paid out.
+  final bool isIncome;
   final DateTime dueOn;
   final int expectedMinor;
 

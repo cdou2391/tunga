@@ -37,6 +37,7 @@ class PlannedBook {
     String? note,
     PlanKind? kind,
     String? loanId,
+    PlanDirection direction = PlanDirection.payment,
   }) {
     final cleanTitle = _requireTitle(title);
     final first = dayOf(firstDueOn);
@@ -47,8 +48,8 @@ class PlannedBook {
       _db.execute(
         'INSERT INTO planned_payments (id, kind, title, currency, '
         'beneficiary_id, category_id, source_account_id, status, note, '
-        'created_at, updated_at, loan_id) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'created_at, updated_at, loan_id, direction) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           id,
           (kind ?? _kindFor(repeat)).wire,
@@ -62,6 +63,7 @@ class PlannedBook {
           at,
           at,
           loanId,
+          direction.wire,
         ],
       );
       _insertSchedule(id, first, repeat, amountMinor, endsOn, at);
@@ -389,6 +391,13 @@ class PlannedBook {
     ]..sort((x, y) => x.dueOn.compareTo(y.dueOn));
   }
 
+  /// Payments still waiting for money that are due by [day], leaving out
+  /// income: what has to go out.
+  List<Occurrence> paymentsOpenUpTo(DateTime day) => [
+    for (final occurrence in openUpTo(day))
+      if (!occurrence.isIncome) occurrence,
+  ];
+
   /// Occurrences still waiting for money that were due before today.
   List<Occurrence> overdue() =>
       openUpTo(today.subtract(const Duration(days: 1)));
@@ -423,7 +432,7 @@ class PlannedBook {
               WHERE s.transaction_id = t.id AND s.plan_id = ?
                 AND s.due_on = ?) AS here
       FROM transactions t
-      WHERE t.type IN ('PAYMENT', 'EXPENSE')
+      WHERE t.type IN ${_typesFor(plan)}
         AND t.reverses_transaction_id IS NULL
         AND NOT EXISTS (SELECT 1 FROM transactions r
                         WHERE r.reverses_transaction_id = t.id)
@@ -501,7 +510,7 @@ class PlannedBook {
                 WHERE c.transaction_id = t.id AND c.original_currency = ?), 0) AS amount
         FROM transactions t
         WHERE t.origin = 'IMPORTED'
-          AND t.type IN ('PAYMENT', 'EXPENSE')
+          AND t.type IN ${_typesFor(plan)}
           AND t.reverses_transaction_id IS NULL
           AND NOT EXISTS (SELECT 1 FROM transactions r
                           WHERE r.reverses_transaction_id = t.id)
@@ -585,9 +594,11 @@ class PlannedBook {
     [suggestion.transactionId, suggestion.planId, dayKey(suggestion.dueOn)],
   );
 
-  /// The open occurrence to show first: the oldest overdue, or else the next
-  /// one due.
-  Occurrence? next() => overdue().firstOrNull ?? upcoming().firstOrNull;
+  /// The open payment to show first: the oldest overdue, or else the next one
+  /// due. Income isn't paid, so it's never this.
+  Occurrence? next() =>
+      overdue().where((o) => !o.isIncome).firstOrNull ??
+      upcoming().where((o) => !o.isIncome).firstOrNull;
 
   /// Stops counting [transactionId] towards the occurrence.
   void unsettle({
@@ -826,8 +837,14 @@ class PlannedBook {
       currency: plan.currency,
       status: status,
       choice: choice,
+      isIncome: plan.isIncome,
     );
   }
+
+  /// The kinds of transaction that can settle [plan]: money out for a
+  /// payment, money in for income.
+  String _typesFor(PlannedPayment plan) =>
+      plan.isIncome ? "('INCOME')" : "('PAYMENT', 'EXPENSE')";
 
   List<_Pause> _pauses(String planId) => [
     for (final row in _db.select(
@@ -886,6 +903,7 @@ class PlannedBook {
       loanId: row['loan_id'] as String?,
       remindBefore: RemindBefore.fromDays(row['remind_days'] as int?),
       remindShowsAmount: row['remind_amount'] == 1,
+      direction: PlanDirection.fromWire(row['direction'] as String),
       schedules: [
         for (final schedule in _db.select(
           'SELECT * FROM planned_schedules WHERE plan_id = ? ORDER BY starts_on',

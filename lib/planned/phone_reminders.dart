@@ -63,10 +63,11 @@ List<PhoneReminder> phoneRemindersFor(PlannedBook plans, {int days = 400}) {
     for (final occurrence in open) {
       final due = occurrence.dueOn;
       // Said as it will be when the reminder shows.
+      final word = plan.isIncome ? 'Expected' : 'Due';
       final when = switch (before) {
-        RemindBefore.onTheDay => 'Due today',
-        RemindBefore.oneDay => 'Due tomorrow',
-        RemindBefore.threeDays => 'Due in 3 days',
+        RemindBefore.onTheDay => '$word today',
+        RemindBefore.oneDay => '$word tomorrow',
+        RemindBefore.threeDays => '$word in 3 days',
       };
       reminders.add(
         PhoneReminder(
