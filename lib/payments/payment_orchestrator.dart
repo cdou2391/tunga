@@ -755,12 +755,17 @@ class PaymentOrchestrator {
 
   /// A message about airtime is only ever about airtime. A message about a bank
   /// payment has no account number, so it has to name the same bank and share a
-  /// word with the name the person saved.
+  /// word with the name the person saved. A merchant whose MoMo Pay is paid
+  /// into a bank gets that same message, with no code and the merchant's own
+  /// name, so for a merchant the amount and time decide.
   bool _matchesKind(Row row, RailMessage facts) {
     final isAirtime = row['destination_kind'] == DestinationKind.airtime.wire;
     if (isAirtime != facts.isAirtime) return false;
     final bank = facts.destinationBank;
     if (bank == null) return true;
+    if (row['destination_kind'] == DestinationKind.merchantCode.wire) {
+      return true;
+    }
     if (row['destination_kind'] != DestinationKind.bankAccount.wire) {
       return false;
     }

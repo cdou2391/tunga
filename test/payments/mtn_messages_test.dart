@@ -581,6 +581,37 @@ void main() {
 
         expect(payments.canSettleByMessage(intent.id), isTrue);
       });
+
+      // A merchant paid into a bank: MTN names the business and the bank, with
+      // no code.
+      test('a message worded as paid into a bank confirms it', () async {
+        final intent = await payMerchant(amount: 12345);
+        final before = ledger.balanceOf(wallet);
+
+        expect(
+          payments.receiveMessage(
+            bankMessage(
+              amount: '12345',
+              name: 'TEST FUEL/TEST STATION 1',
+              fee: '0',
+            ),
+          ),
+          MessageResult.applied,
+        );
+        expect(
+          payments.get(intent.id).status,
+          PaymentStatus.confirmedByMessage,
+        );
+        expect(ledger.balanceOf(wallet), before - 12345);
+      });
+
+      test('worded as paid into a bank, another amount doesn\'t', () async {
+        final intent = await payMerchant(amount: 12345);
+
+        payments.receiveMessage(bankMessage(amount: '12000', fee: '0'));
+
+        expect(payments.get(intent.id).status.isPosted, isFalse);
+      });
     });
 
     group('buying airtime', () {
