@@ -728,8 +728,8 @@ void main() {
     await openTab(tester, 'Insights');
 
     expect(find.byType(InsightsScreen), findsOneWidget);
-    expect(find.text('This month'), findsOneWidget);
-    expect(find.text('Received'), findsOneWidget);
+    expect(find.text('NET THIS MONTH'), findsOneWidget);
+    expect(find.text('Spending pace'), findsNothing);
   });
 
   testWidgets('More opens Profile, with the fingerprint switch', (

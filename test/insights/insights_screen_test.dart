@@ -145,14 +145,20 @@ void main() {
     fixture();
     await pump(tester);
 
-    expect(find.text('November 2026'), findsOneWidget);
-    expect(find.text('RWF 850,000'), findsOneWidget);
+    expect(find.text('Nov 2026'), findsOneWidget);
+    expect(find.text('NET THIS MONTH'), findsOneWidget);
+    expect(find.text('606,000'), findsOneWidget);
+    expect(find.text('Of the RWF 850,000 that came in'), findsOneWidget);
     // Six categories and the transfer's fee; not the loan repayment.
-    expect(find.text('RWF 94,000'), findsOneWidget);
-    expect(find.text('+RWF 606,000'), findsOneWidget);
-    expect(find.text('Loan payments RWF 150,000'), findsOneWidget);
+    expect(find.text('RWF 94,000 · 11%', findRichText: true), findsOneWidget);
+    expect(find.text('Loan payments'), findsOneWidget);
+    expect(find.text('RWF 150,000 · 18%', findRichText: true), findsOneWidget);
+    expect(find.text('RWF 606,000 · 71%', findRichText: true), findsOneWidget);
     // Against 30,250 by 14 October.
-    expect(find.text('RWF 63,750 more than by 14 Oct'), findsOneWidget);
+    expect(
+      find.text('RWF 63,750 more than this time in October'),
+      findsOneWidget,
+    );
 
     await tester.pumpWidget(
       MaterialApp(
@@ -187,13 +193,15 @@ void main() {
     expect(arrow('Next month').onPressed, isNull);
 
     await tap(tester, find.byTooltip('Previous month'));
-    expect(find.text('October 2026'), findsWidgets);
-    expect(find.text('RWF 35,250'), findsOneWidget);
+    expect(find.text('Oct 2026'), findsOneWidget);
+    expect(find.text('NET IN OCTOBER 2026'), findsOneWidget);
+    expect(find.text('814,750'), findsOneWidget);
+    expect(find.text('RWF 35,250 · 4%', findRichText: true), findsOneWidget);
     // A past month makes no comparison of its own.
-    expect(find.textContaining('than by'), findsNothing);
+    expect(find.textContaining('than this time'), findsNothing);
 
     await tap(tester, find.byTooltip('Previous month'));
-    expect(find.text('September 2026'), findsWidgets);
+    expect(find.text('Sep 2026'), findsOneWidget);
     expect(arrow('Previous month').onPressed, isNull);
   });
 
@@ -216,7 +224,7 @@ void main() {
     await pump(tester);
 
     expect(find.text('Entertainment'), findsOneWidget);
-    expect(find.text('RWF 30,000 · 32%'), findsOneWidget);
+    expect(find.text('RWF 30,000 · 32%', findRichText: true), findsOneWidget);
     expect(find.text('Other fees'), findsNothing);
     expect(find.text('Transport'), findsNothing);
 
@@ -232,11 +240,14 @@ void main() {
     fixture();
     await pump(tester);
 
-    expect(find.text('1 payment due this month'), findsOneWidget);
-    expect(find.text('Next due 20 Nov'), findsOneWidget);
+    expect(find.text('STILL DUE THIS MONTH'), findsOneWidget);
+    expect(
+      find.text('1 payment · next on 20 Nov', findRichText: true),
+      findsOneWidget,
+    );
     expect(find.text('Covered by recorded balances'), findsOneWidget);
 
-    await tap(tester, find.text('Still due'));
+    await tap(tester, find.text('STILL DUE THIS MONTH'));
     expect(find.byType(PlannedPaymentsScreen), findsOneWidget);
   });
 
@@ -245,10 +256,7 @@ void main() {
     await pump(tester);
 
     expect(find.text('RWF 1,500'), findsOneWidget);
-    expect(
-      find.text('1 transaction charged · average RWF 1,500'),
-      findsOneWidget,
-    );
+    expect(find.text('1 charged · average RWF 1,500'), findsOneWidget);
 
     await tap(tester, find.text('Fees').last);
     expect(find.byType(ActivitiesScreen), findsOneWidget);
@@ -295,7 +303,7 @@ void main() {
     fixture(opened: DateTime(2026, 10, 15));
     await pump(tester);
 
-    expect(find.textContaining('than by'), findsNothing);
+    expect(find.textContaining('than this time'), findsNothing);
     expect(find.text('October'), findsNothing);
   });
 

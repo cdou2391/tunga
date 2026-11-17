@@ -14,9 +14,13 @@ class PaceChart extends StatelessWidget {
     required this.current,
     required this.previous,
     required this.days,
+    required this.currentLabel,
     required this.previousLabel,
+    required this.startLabel,
+    required this.endLabel,
     required this.semanticsLabel,
-    this.markLast = false,
+    this.showsToday = false,
+    this.note,
   });
 
   /// Running totals, one per day from the 1st, up to today or the month end.
@@ -27,18 +31,28 @@ class PaceChart extends StatelessWidget {
 
   /// Days in the month shown.
   final int days;
+  final String currentLabel;
   final String previousLabel;
+
+  /// Under the axis, such as `1 Nov` and `30 Nov`.
+  final String startLabel;
+  final String endLabel;
 
   /// What a screen reader says instead of the chart.
   final String semanticsLabel;
 
-  /// Puts a dot on the last day drawn: today, in the current month.
-  final bool markLast;
+  /// Marks the last day drawn as today, with a dot and a dotted line.
+  final bool showsToday;
+
+  /// A word on the line, such as the category of the biggest day: the day,
+  /// counted from 0, and the word.
+  final (int, String)? note;
 
   @override
   Widget build(BuildContext context) {
-    final axis = RangaText.caption.copyWith(color: RangaColors.tertiaryText);
+    final axis = RangaText.caption.copyWith(color: RangaColors.secondaryText);
     final span = math.max(days, previous?.length ?? 0);
+    final todayAt = span <= 1 ? 0.0 : (current.length - 1) / (span - 1);
     return Semantics(
       container: true,
       label: semanticsLabel,
@@ -47,39 +61,62 @@ class PaceChart extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            height: 128,
+            height: 200,
             child: RepaintBoundary(
               child: CustomPaint(
                 painter: _PacePainter(
                   current: current,
                   previous: previous,
                   span: span,
-                  markLast: markLast,
+                  showsToday: showsToday,
+                  note: note,
+                  noteStyle: axis,
                   line: RangaColors.primary,
-                  compare: RangaColors.tertiaryText,
+                  compare: RangaColors.secondaryText,
                   ground: RangaColors.border,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: RangaSpacing.fine),
-          Row(
-            children: [
-              Text('1', style: axis),
-              const Spacer(),
-              Text('$span', style: axis),
-            ],
-          ),
           const SizedBox(height: RangaSpacing.base),
+          // "Today" sits under its line unless it would crowd an end.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final showsTodayLabel =
+                  showsToday && todayAt > 0.2 && todayAt < 0.8;
+              return SizedBox(
+                height: MediaQuery.textScalerOf(context).scale(18),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(startLabel, style: axis),
+                    ),
+                    if (showsTodayLabel)
+                      Align(
+                        alignment: Alignment(todayAt * 2 - 1, 0),
+                        child: Text('Today', style: axis),
+                      ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(endLabel, style: axis),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: RangaSpacing.base + 4),
           Wrap(
-            spacing: RangaSpacing.screen,
+            spacing: RangaSpacing.screen + 4,
             runSpacing: RangaSpacing.fine,
             children: [
-              _Key(label: 'This month', color: RangaColors.primary),
+              _Key(label: currentLabel, color: RangaColors.primary),
               if (previous != null)
                 _Key(
                   label: previousLabel,
-                  color: RangaColors.tertiaryText,
+                  color: RangaColors.secondaryText,
                   isDashed: true,
                 ),
             ],
@@ -105,14 +142,21 @@ class _Key extends StatelessWidget {
         // Dashed or solid, as on the chart, so colour isn't all that tells
         // the lines apart.
         SizedBox(
-          width: 18,
+          width: 20,
           height: 8,
           child: CustomPaint(
             painter: _SwatchPainter(color: color, isDashed: isDashed),
           ),
         ),
-        const SizedBox(width: 6),
-        Flexible(child: Text(label, style: RangaText.caption)),
+        const SizedBox(width: RangaSpacing.base),
+        Flexible(
+          child: Text(
+            label,
+            style: RangaText.bodySmall.copyWith(
+              color: RangaColors.secondaryText,
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -154,7 +198,9 @@ class _PacePainter extends CustomPainter {
     required this.current,
     required this.previous,
     required this.span,
-    required this.markLast,
+    required this.showsToday,
+    required this.note,
+    required this.noteStyle,
     required this.line,
     required this.compare,
     required this.ground,
@@ -163,7 +209,9 @@ class _PacePainter extends CustomPainter {
   final List<int> current;
   final List<int>? previous;
   final int span;
-  final bool markLast;
+  final bool showsToday;
+  final (int, String)? note;
+  final TextStyle noteStyle;
   final Color line;
   final Color compare;
   final Color ground;
@@ -173,9 +221,12 @@ class _PacePainter extends CustomPainter {
     final values = [...current, ...?previous];
     final top = math.max(values.fold(0, math.max), 1);
     final bottom = math.min(values.fold(0, math.min), 0);
+    // A little room above the highest point, for the dot.
+    const headroom = 8.0;
+    final height = size.height - headroom;
     Offset at(int index, int value) => Offset(
       span <= 1 ? 0 : size.width * index / (span - 1),
-      size.height - size.height * (value - bottom) / (top - bottom),
+      headroom + height - height * (value - bottom) / (top - bottom),
     );
     final zero = at(0, 0).dy;
     canvas.drawLine(
@@ -185,6 +236,24 @@ class _PacePainter extends CustomPainter {
         ..color = ground
         ..strokeWidth = 1,
     );
+    void dashed(Path path, Paint paint, double dash, double gap) {
+      for (final metric in path.computeMetrics()) {
+        for (
+          var distance = 0.0;
+          distance < metric.length;
+          distance += dash + gap
+        ) {
+          canvas.drawPath(
+            metric.extractPath(
+              distance,
+              math.min(distance + dash, metric.length),
+            ),
+            paint,
+          );
+        }
+      }
+    }
+
     Path pathOf(List<int> points) {
       final path = Path()..moveTo(at(0, points[0]).dx, at(0, points[0]).dy);
       for (var index = 1; index < points.length; index++) {
@@ -194,20 +263,30 @@ class _PacePainter extends CustomPainter {
       return path;
     }
 
+    if (showsToday && current.isNotEmpty) {
+      final x = at(current.length - 1, 0).dx;
+      dashed(
+        Path()
+          ..moveTo(x, 0)
+          ..lineTo(x, zero),
+        Paint()
+          ..color = ground
+          ..strokeWidth = 1,
+        3,
+        3,
+      );
+    }
     if (previous case final before? when before.isNotEmpty) {
-      final paint = Paint()
-        ..color = compare
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round;
-      for (final metric in pathOf(before).computeMetrics()) {
-        for (var distance = 0.0; distance < metric.length; distance += 9) {
-          canvas.drawPath(
-            metric.extractPath(distance, math.min(distance + 5, metric.length)),
-            paint,
-          );
-        }
-      }
+      dashed(
+        pathOf(before),
+        Paint()
+          ..color = compare
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeCap = StrokeCap.round,
+        5,
+        4,
+      );
     }
     if (current.isEmpty) return;
     canvas.drawPath(
@@ -219,10 +298,28 @@ class _PacePainter extends CustomPainter {
         ..strokeJoin = ui.StrokeJoin.round
         ..strokeCap = StrokeCap.round,
     );
-    if (markLast) {
+    if (note case (final index, final word)
+        when index > 0 && index < current.length) {
+      final text = TextPainter(
+        text: TextSpan(text: word, style: noteStyle),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+        ellipsis: '…',
+      )..layout(maxWidth: size.width / 3);
+      // Left of the jump, half way up it.
+      final from = at(index - 1, current[index - 1]);
+      final to = at(index, current[index]);
+      final x = (from.dx - text.width - 6).clamp(0.0, size.width - text.width);
+      final y = ((from.dy + to.dy) / 2 - text.height / 2).clamp(
+        0.0,
+        size.height - text.height,
+      );
+      text.paint(canvas, Offset(x, y));
+    }
+    if (showsToday) {
       canvas.drawCircle(
         at(current.length - 1, current.last),
-        4,
+        5,
         Paint()..color = line,
       );
     }
@@ -231,7 +328,9 @@ class _PacePainter extends CustomPainter {
   @override
   bool shouldRepaint(_PacePainter old) =>
       old.span != span ||
-      old.markLast != markLast ||
+      old.showsToday != showsToday ||
+      old.note != note ||
+      old.noteStyle != noteStyle ||
       old.line != line ||
       old.compare != compare ||
       old.ground != ground ||

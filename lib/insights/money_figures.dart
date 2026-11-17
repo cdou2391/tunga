@@ -309,6 +309,7 @@ class MoneyReport {
     required this.net,
     required this.categories,
     required this.spentByDay,
+    required this.topCategoryByDay,
     required this.feeTransactionCount,
   });
 
@@ -326,6 +327,7 @@ class MoneyReport {
     final byCategory = <String, int>{};
     final names = <String, String>{};
     final byDay = <int, int>{};
+    final byDayCategory = <int, Map<String, int>>{};
     for (final part in figures.parts) {
       final value = _inCurrency(part, currency, rates);
       if (value == null) {
@@ -341,6 +343,8 @@ class MoneyReport {
         names[key] = part.categoryName!;
         final day = part.occurredAt.toLocal().day;
         byDay[day] = (byDay[day] ?? 0) + value;
+        final onDay = byDayCategory[day] ??= {};
+        onDay[key] = (onDay[key] ?? 0) + value;
       }
     }
     ReportedMoney reported(MoneyFigure figure) => ReportedMoney(
@@ -386,6 +390,13 @@ class MoneyReport {
             }))
           : null,
       spentByDay: spentAvailable ? byDay : null,
+      topCategoryByDay: {
+        for (final MapEntry(key: day, value: onDay) in byDayCategory.entries)
+          day:
+              names[onDay.entries
+                  .reduce((a, b) => b.value > a.value ? b : a)
+                  .key]!,
+      },
       feeTransactionCount: figures.feeTransactionCount,
     );
   }
@@ -404,6 +415,9 @@ class MoneyReport {
   /// Spent on each day of the month, by the phone's calendar. Null when Spent
   /// is unavailable.
   final Map<int, int>? spentByDay;
+
+  /// For each day with spending, the category most of it went to.
+  final Map<int, String> topCategoryByDay;
   final int feeTransactionCount;
 
   /// Spent from the 1st to the end of [day]. Null when Spent is unavailable.
