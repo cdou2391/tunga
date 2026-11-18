@@ -249,6 +249,28 @@ class MerchantPlaces {
     ];
   }
 
+  /// Where any of the merchants with [codes] was last paid, if anywhere.
+  MerchantPlace? latestFor(Iterable<String> codes) {
+    final list = codes.toList();
+    if (list.isEmpty) return null;
+    final row = _db
+        .select(
+          'SELECT latitude, longitude, accuracy_m, recorded_at '
+          'FROM merchant_places '
+          'WHERE merchant_code IN (${List.filled(list.length, '?').join(', ')}) '
+          'ORDER BY recorded_at DESC, id DESC LIMIT 1',
+          list,
+        )
+        .firstOrNull;
+    if (row == null) return null;
+    return MerchantPlace(
+      latitude: row['latitude'] as double,
+      longitude: row['longitude'] as double,
+      accuracyM: row['accuracy_m'] as double,
+      recordedAt: DateTime.parse(row['recorded_at'] as String),
+    );
+  }
+
   /// Deletes one merchant's places, and the readings its payments still hold.
   void forgetMerchant(String code) {
     _db.execute('DELETE FROM merchant_places WHERE merchant_code = ?', [code]);

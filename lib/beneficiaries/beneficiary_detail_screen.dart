@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../accounts/account_labels.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/send_money_screen.dart';
+import '../places/merchant_places.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/person_avatar.dart';
 import '../transactions/activities_screen.dart';
@@ -42,6 +44,9 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
   late Beneficiary _beneficiary;
   List<ActivityItem> _activity = const [];
 
+  /// Where this merchant was last paid, from merchant places, if anywhere.
+  MerchantPlace? _place;
+
   @override
   void initState() {
     super.initState();
@@ -55,6 +60,24 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
       beneficiaryId: widget.beneficiaryId,
       limit: _recentCount + 1,
     );
+    _place = widget.ledger.places.latestFor([
+      for (final destination in _beneficiary.allDestinations)
+        if (destination.kind == DestinationKind.merchantCode)
+          destination.identifier,
+    ]);
+  }
+
+  /// The place's coordinates, to about a metre.
+  String _coordinates(MerchantPlace place) =>
+      '${place.latitude.toStringAsFixed(5)}, '
+      '${place.longitude.toStringAsFixed(5)}';
+
+  Future<void> _copyPlace(MerchantPlace place) async {
+    await Clipboard.setData(ClipboardData(text: _coordinates(place)));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Location copied')));
   }
 
   Future<void> _push(Widget screen) async {
@@ -193,6 +216,19 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                       label: 'Saved on',
                       value: formatDate(beneficiary.createdAt),
                     ),
+                    if (_place case final place?)
+                      Semantics(
+                        button: true,
+                        hint: 'Copies the coordinates',
+                        child: InkWell(
+                          onTap: () => _copyPlace(place),
+                          child: DetailRow(
+                            icon: Icons.place_outlined,
+                            label: 'Location',
+                            value: _coordinates(place),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

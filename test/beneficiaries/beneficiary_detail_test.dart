@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/beneficiaries/beneficiary_detail_screen.dart';
 import 'package:ranga/beneficiaries/beneficiary_types.dart';
@@ -222,5 +223,60 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Send money'), findsOneWidget);
+  });
+
+  group('a merchant\'s location', () {
+    String addShop() => ledger.beneficiaries.add(
+      name: 'Test Shop',
+      partyType: PartyType.business,
+      kind: DestinationKind.merchantCode,
+      provider: 'MTN MoMo',
+      identifier: '123456',
+    );
+
+    // Made-up readings, as merchant places keeps them.
+    void placeAt(String code, double latitude, double longitude, String at) =>
+        database.db.execute(
+          'INSERT INTO merchant_places (id, merchant_code, latitude, '
+          'longitude, accuracy_m, recorded_at) VALUES (?, ?, ?, ?, 12, ?)',
+          ['place:$at', code, latitude, longitude, at],
+        );
+
+    testWidgets('shows where it was last paid, and copies it', (tester) async {
+      final id = addShop();
+      placeAt('123456', -1.9, 30.1, '2026-11-01T09:00:00.000Z');
+      placeAt('123456', -1.950123, 30.058456, '2026-11-03T09:00:00.000Z');
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await pump(tester, id);
+
+      expect(find.text('Location'), findsOneWidget);
+      expect(find.text('-1.95012, 30.05846'), findsOneWidget);
+
+      await tester.tap(find.text('Location'));
+      await tester.pumpAndSettle();
+      expect(copied, '-1.95012, 30.05846');
+      expect(find.text('Location copied'), findsOneWidget);
+    });
+
+    testWidgets('without a place, there is no location', (tester) async {
+      await pump(tester, addShop());
+
+      expect(find.text('Location'), findsNothing);
+    });
   });
 }
