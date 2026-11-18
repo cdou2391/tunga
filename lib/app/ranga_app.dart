@@ -35,7 +35,7 @@ class RangaApp extends StatefulWidget {
     this.openDatabase = openDeviceDatabase,
     this.appLock,
     this.onboardingStore = const SecureOnboardingStore(),
-    this.splashMinimum = const Duration(milliseconds: 1200),
+    this.splashMinimum = const Duration(milliseconds: 1600),
     this.appTheme,
     this.messages = const AndroidProviderMessages(),
     this.profileStore = const SecureProfileStore(),

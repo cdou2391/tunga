@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/ranga_theme.dart';
 import '../widgets/ranga_wordmark.dart';
@@ -13,7 +15,7 @@ class SplashGate extends StatefulWidget {
     super.key,
     required this.ready,
     required this.child,
-    this.minimum = const Duration(milliseconds: 1200),
+    this.minimum = const Duration(milliseconds: 1600),
   });
 
   final Future<void> ready;
@@ -74,9 +76,119 @@ class _SplashGateState extends State<SplashGate> {
   }
 }
 
-/// The wordmark in the middle, with dots along the bottom while the app starts.
+/// The splash animation in the light theme, played once. In the dark theme,
+/// or with animations turned off, the wordmark stays still on the app's own
+/// background instead, so nothing flashes bright.
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!RangaColors.isDark && !MediaQuery.disableAnimationsOf(context)) {
+      return const _AnimatedSplash();
+    }
+    return const _StillSplash();
+  }
+}
+
+/// The animation's own cream, which the native splash's background is close
+/// enough to that one follows the other without a jump.
+const Color _splashCream = Color(0xFFFBF7ED);
+
+const String _splashAsset = 'assets/splash/ranga_splash.webp';
+
+/// Plays the splash animation once at its own frame timing, then holds the
+/// last frame, the wordmark, with dots under it until the app is ready.
+class _AnimatedSplash extends StatefulWidget {
+  const _AnimatedSplash();
+
+  @override
+  State<_AnimatedSplash> createState() => _AnimatedSplashState();
+}
+
+class _AnimatedSplashState extends State<_AnimatedSplash> {
+  ui.Codec? _codec;
+  ui.Image? _frame;
+  Timer? _next;
+  bool _isDone = false;
+  bool _hasFailed = false;
+  bool _isDisposed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_start());
+  }
+
+  Future<void> _start() async {
+    try {
+      final data = await rootBundle.load(_splashAsset);
+      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+      if (_isDisposed) {
+        codec.dispose();
+        return;
+      }
+      _codec = codec;
+      await _show(0);
+    } on Object {
+      if (!_isDisposed) setState(() => _hasFailed = true);
+    }
+  }
+
+  Future<void> _show(int index) async {
+    final codec = _codec;
+    if (codec == null || _isDisposed) return;
+    final frame = await codec.getNextFrame();
+    if (_isDisposed) {
+      frame.image.dispose();
+      return;
+    }
+    final last = index >= codec.frameCount - 1;
+    setState(() {
+      _frame?.dispose();
+      _frame = frame.image;
+      _isDone = last;
+    });
+    if (last) return;
+    _next = Timer(frame.duration, () => unawaited(_show(index + 1)));
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    _next?.cancel();
+    _frame?.dispose();
+    _codec?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_hasFailed) return const _StillSplash();
+    final frame = _frame;
+    return ColoredBox(
+      color: _splashCream,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (frame != null)
+            ExcludeSemantics(
+              child: RawImage(image: frame, fit: BoxFit.contain),
+            ),
+          if (_isDone)
+            const Align(
+              alignment: Alignment(0, 0.72),
+              child: ExcludeSemantics(child: _LoadingDots()),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The wordmark in the middle, with dots along the bottom while the app starts.
+class _StillSplash extends StatelessWidget {
+  const _StillSplash();
 
   @override
   Widget build(BuildContext context) {

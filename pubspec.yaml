@@ -70,6 +70,7 @@ flutter:
 
   assets:
     - assets/logos/
+    - assets/splash/
     - assets/brand/ranga-wordmark.svg
     - assets/brand/ranga-wordmark-light.svg
     - shorebird.yaml

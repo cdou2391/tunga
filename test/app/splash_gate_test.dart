@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/app/splash_gate.dart';
+import 'package:ranga/theme/ranga_theme.dart';
+import 'package:ranga/widgets/ranga_wordmark.dart';
 
 void main() {
   Future<void> pump(
@@ -76,5 +78,60 @@ void main() {
     await tester.pumpWidget(const SizedBox());
 
     expect(find.byType(SplashScreen), findsNothing);
+  });
+
+  group('the splash screen', () {
+    Future<void> show(WidgetTester tester, {bool reduceMotion = false}) =>
+        tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(disableAnimations: reduceMotion),
+              child: const SplashScreen(),
+            ),
+          ),
+        );
+
+    final dots = find.byWidgetPredicate(
+      (widget) =>
+          widget is Container &&
+          (widget.decoration as BoxDecoration?)?.shape == BoxShape.circle,
+    );
+
+    testWidgets('plays the animation once, then holds the wordmark', (
+      tester,
+    ) async {
+      await show(tester);
+      // Decoding happens outside the test's clock; each frame's wait in it.
+      for (var step = 0; step < 80; step++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+
+      expect(find.byType(RawImage), findsOneWidget);
+      expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
+      expect(find.byType(RangaWordmark), findsNothing);
+      // At its end, the dots wait with it.
+      expect(dots, findsNWidgets(3));
+    });
+
+    testWidgets('in the dark theme, the wordmark stays still', (tester) async {
+      RangaColors.use(darkPalette);
+      addTearDown(() => RangaColors.use(lightPalette));
+      await show(tester);
+
+      expect(find.byType(RawImage), findsNothing);
+      expect(find.byType(RangaWordmark), findsOneWidget);
+    });
+
+    testWidgets('with animations off, the wordmark stays still', (
+      tester,
+    ) async {
+      await show(tester, reduceMotion: true);
+
+      expect(find.byType(RawImage), findsNothing);
+      expect(find.byType(RangaWordmark), findsOneWidget);
+    });
   });
 }

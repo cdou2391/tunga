@@ -58,6 +58,8 @@ void main() {
         appTheme: appTheme,
       ),
     );
+    // Past the splash screen, which covers the app until it's gone.
+    await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
