@@ -573,7 +573,7 @@ class _SpendingPicture extends StatelessWidget {
 
   static const _spent = [
     ('Rent and housing', 80000),
-    ('Food and groceries', 52500),
+    ('Groceries', 52500),
     ('Transport', 31000),
     ('Family support', 24600),
     ('Other', 15450),

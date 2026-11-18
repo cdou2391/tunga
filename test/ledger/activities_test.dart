@@ -56,7 +56,7 @@ void main() {
       );
       expect(
         ledger.categories(LedgerAccountKind.expense).map((c) => c.name),
-        containsAll(['Food and groceries', 'Transport', 'Family support']),
+        containsAll(['Groceries', 'Transport', 'Family support']),
       );
     });
 
@@ -118,7 +118,7 @@ void main() {
         amountMinor: 5000,
         description: 'Team lunch',
         categoryId: categoryNamed(
-          'Food and groceries',
+          'Groceries',
           LedgerAccountKind.expense,
         ),
         occurredAt: DateTime(2026, 3, 10),

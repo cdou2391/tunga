@@ -2,6 +2,7 @@
 const categoryIconKeys = {
   'category',
   'food',
+  'groceries',
   'housing',
   'transport',
   'utilities',
@@ -33,7 +34,8 @@ String uncategorizedCategoryId(bool income) =>
 
 String defaultCategoryIconKey(String? id) => switch (id) {
   'category:gift_received' => 'gift',
-  'category:food' ||
+  'category:food' => 'groceries',
+  'category:restaurants' => 'food',
   'category:housing' ||
   'category:transport' ||
   'category:utilities' ||

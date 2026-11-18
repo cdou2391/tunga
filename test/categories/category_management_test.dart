@@ -97,12 +97,12 @@ void main() {
         .toList();
     ledger.updateCategory(
       categoryId: 'category:food',
-      name: 'Groceries',
+      name: 'Market food',
       iconKey: 'shopping',
     );
     ledger.archiveCategory('category:food');
     expect(ledger.balanceOf(wallet), 95000);
-    expect(ledger.activityItem(id).categoryName, 'Groceries');
+    expect(ledger.activityItem(id).categoryName, 'Market food');
     expect(ledger.activityItem(id).categoryIconKey, 'shopping');
     expect(
       database.db
@@ -162,7 +162,7 @@ void main() {
       ),
       error(LedgerErrorCode.duplicateCategoryName),
     );
-    expect(ledger.category('category:food').name, 'Food and groceries');
+    expect(ledger.category('category:food').name, 'Groceries');
     ledger.restoreCategory('category:transport');
     expect(ledger.category('category:transport').isArchived, isFalse);
   });
@@ -230,7 +230,11 @@ void main() {
       addTearDown(upgraded.close);
       final upgradedLedger = Ledger(upgraded);
       expect(upgradedLedger.balanceOf(wallet), 4000);
-      expect(upgradedLedger.activityItem(transaction).categoryIconKey, 'food');
+      // Food and groceries became Groceries, with a cart, in the latest step.
+      expect(
+        upgradedLedger.activityItem(transaction).categoryIconKey,
+        'groceries',
+      );
       expect(upgradedLedger.category('category:gift_received').iconKey, 'gift');
       expect(upgradedLedger.category('custom').iconKey, 'category');
       expect(upgradedLedger.category('custom').isArchived, isTrue);

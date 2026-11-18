@@ -6,6 +6,7 @@ import 'category_keys.dart';
 const categoryIcons = <String, (String, IconData)>{
   'category': ('General', Icons.category_outlined),
   'food': ('Food', Icons.restaurant_outlined),
+  'groceries': ('Groceries', Icons.shopping_cart_outlined),
   'housing': ('Home', Icons.home_outlined),
   'transport': ('Transport', Icons.directions_car_outlined),
   'utilities': ('Utilities', Icons.lightbulb_outline),

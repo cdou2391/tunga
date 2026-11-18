@@ -222,7 +222,7 @@ void main() {
     fixture();
     await pump(tester);
 
-    await tap(tester, find.text('Food and groceries'));
+    await tap(tester, find.text('Groceries'));
 
     expect(find.byType(ActivitiesScreen), findsOneWidget);
     expect(find.text('November 2026'), findsOneWidget);
