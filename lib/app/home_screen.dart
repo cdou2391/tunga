@@ -23,6 +23,7 @@ import '../payments/payment_orchestrator.dart';
 import '../planned/planned_labels.dart';
 import '../planned/planned_payments_screen.dart';
 import '../planned/planned_types.dart';
+import '../planned/subscription_marks.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/hidden_amount.dart';
 import '../updates/app_update_notice.dart';
@@ -1220,6 +1221,9 @@ class _ComingUp extends StatelessWidget {
   final Occurrence occurrence;
   final IconData icon;
   final DateTime today;
+
+  /// A known subscription's initial, shown instead of [icon].
+  SubscriptionMark? get _mark => subscriptionMarkFor(plan.title);
   final bool isHidden;
   final VoidCallback onOpen;
 
@@ -1232,6 +1236,10 @@ class _ComingUp extends StatelessWidget {
       // Lines up with the other sections, as Recent transactions does.
       padding: const EdgeInsets.symmetric(vertical: 12),
       icon: icon,
+      leading: switch (_mark) {
+        final mark? => SubscriptionTile(mark),
+        null => null,
+      },
       title: plan.title,
       subtitle: occurrenceLabel(occurrence, today),
       isWarning: occurrence.status == OccurrenceStatus.overdue,

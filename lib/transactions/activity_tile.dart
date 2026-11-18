@@ -18,9 +18,13 @@ class ActivityTile extends StatelessWidget {
     this.status,
     this.isWarning = false,
     this.padding = const EdgeInsets.all(12),
+    this.leading,
   });
 
   final IconData icon;
+
+  /// Shown instead of [icon]'s tile, such as a subscription's initial.
+  final Widget? leading;
   final String title;
   final String subtitle;
   final String amount;
@@ -60,18 +64,19 @@ class ActivityTile extends StatelessWidget {
           child: AmountRow(
             details: Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: RangaColors.iconTint,
-                    border: Border.all(color: RangaColors.border),
-                    borderRadius: BorderRadius.circular(
-                      RangaSpacing.smallRadius,
+                leading ??
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: RangaColors.iconTint,
+                        border: Border.all(color: RangaColors.border),
+                        borderRadius: BorderRadius.circular(
+                          RangaSpacing.smallRadius,
+                        ),
+                      ),
+                      child: Icon(icon, size: 20, color: RangaColors.softText),
                     ),
-                  ),
-                  child: Icon(icon, size: 20, color: RangaColors.softText),
-                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

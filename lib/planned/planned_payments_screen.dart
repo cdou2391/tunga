@@ -22,6 +22,7 @@ import 'plan_form_screen.dart';
 import 'planned_calendar.dart';
 import 'planned_labels.dart';
 import 'planned_types.dart';
+import 'subscription_marks.dart';
 
 enum _Show { upcoming, overdue, done, archived }
 
@@ -762,7 +763,7 @@ class _PlanRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 14),
         child: Row(
           children: [
-            IconTile(planIcon(ledger, plan)),
+            planTile(ledger, plan),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -785,6 +786,13 @@ class _PlanRow extends StatelessWidget {
     );
   }
 }
+
+/// A known subscription's initial on its colour, or else the plan's icon.
+Widget planTile(Ledger ledger, PlannedPayment plan) =>
+    switch (subscriptionMarkFor(plan.title)) {
+      final mark? => SubscriptionTile(mark),
+      null => IconTile(planIcon(ledger, plan)),
+    };
 
 /// The plan's category icon, or a calendar without one.
 IconData planIcon(Ledger ledger, PlannedPayment plan) {
