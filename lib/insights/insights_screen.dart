@@ -12,6 +12,7 @@ import '../planned/planned_types.dart';
 import '../theme/ranga_theme.dart';
 import '../transactions/activities_screen.dart';
 import '../transactions/month_calendar.dart';
+import '../widgets/figure_parts.dart' show dueIn;
 import '../widgets/hidden_amount.dart';
 import 'insights_data.dart';
 import 'money_figures.dart';
@@ -273,15 +274,23 @@ class _InsightsScreenState extends State<InsightsScreen> {
               )
             else ...[
               _net(data),
-              const SizedBox(height: RangaSpacing.screen * 2),
+              const SizedBox(height: RangaSpacing.screen + 8),
+              Divider(color: RangaColors.border, height: 1),
+              const SizedBox(height: RangaSpacing.screen + 8),
+              _moneyIn(data),
+              const SizedBox(height: RangaSpacing.screen),
+              Divider(color: RangaColors.border, height: 1),
+              const SizedBox(height: RangaSpacing.screen + 8),
+              _moneyOut(data),
+              if (_monthEnd(data) case final card?) ...[
+                const SizedBox(height: RangaSpacing.screen),
+                card,
+              ],
+              const SizedBox(height: RangaSpacing.screen + 8),
               Divider(color: RangaColors.border, height: 1),
               if (_showsPace(data)) ...[
                 const SizedBox(height: RangaSpacing.screen * 2),
                 _pace(data),
-              ],
-              if (!data.stillDue.isEmpty) ...[
-                const SizedBox(height: RangaSpacing.screen * 2),
-                _stillDue(data),
               ],
               if (data.report.categories?.isNotEmpty ?? true) ...[
                 const SizedBox(height: RangaSpacing.screen * 2),
@@ -298,79 +307,45 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   // ----------------------------------------------------------------- Net
 
+  /// The days the month's figures cover: `1 – 18 Nov`, or the whole month.
+  String _span(InsightsData data) {
+    final short = _shortMonths[data.month.month - 1];
+    final last = data.isCurrentMonth
+        ? widget.now().toLocal().day
+        : monthBounds(data.month).days;
+    return last == 1 ? '1 $short' : '1 – $last $short';
+  }
+
+  /// The parts added up, or null if one is unavailable.
+  int? _sum(List<Money?> parts) => parts.any((part) => part == null)
+      ? null
+      : parts.fold<int>(0, (sum, part) => sum + part!.minor);
+
+  String _titleOf(String planId) {
+    try {
+      return widget.ledger.plans.plan(planId).title;
+    } on PlannedException {
+      return '';
+    }
+  }
+
   Widget _net(InsightsData data) {
     final report = data.report;
     final net = report.net.total;
-    final received = report.received.total;
-    final borrowed = report.borrowed.total;
-    final spent = report.spent.total;
-    final loans = report.loanPayments.total;
+    final cameIn = _sum([report.received.total, report.borrowed.total]);
+    final wentOut = _sum([report.spent.total, report.loanPayments.total]);
     final heading = data.isCurrentMonth
-        ? 'Net this month'
+        ? 'Net so far'
         : 'Net in ${formatMonth(data.month)}';
-    final missing = {
-      ...report.received.missing,
-      ...report.borrowed.missing,
-      ...report.spent.missing,
-      ...report.loanPayments.missing,
-    };
-
-    final String subtitle;
-    var base = 0;
-    if (net == null ||
-        received == null ||
-        borrowed == null ||
-        spent == null ||
-        loans == null) {
-      subtitle = _noRate(missing);
-    } else {
-      final cameIn = received.minor + borrowed.minor;
-      final wentOut = spent.minor + loans.minor;
-      if (cameIn == 0 && wentOut == 0) {
-        subtitle = 'Nothing came in or went out';
-      } else if (net.minor < 0) {
-        subtitle =
-            '${_amount(-net.minor, report.currency)} more went out than came in';
-        base = wentOut;
-      } else {
-        final borrowedNote = borrowed.minor > 0
-            ? ', ${_money(borrowed)} of it borrowed'
-            : '';
-        subtitle =
-            'Of the ${_amount(cameIn, report.currency)} that came in'
-            '$borrowedNote';
-        base = cameIn;
-      }
-    }
-    String? share(int minor) => _isHidden || base <= 0 || minor <= 0
-        ? null
-        : '${(minor * 100 / base).round()}%';
-    final rows = [
-      if (spent != null)
-        _Share(
-          label: 'Spent',
-          color: RangaColors.text,
-          amount: _money(spent),
-          share: share(spent.minor),
-          minor: spent.minor,
-        ),
-      if (loans != null && loans.minor != 0)
-        _Share(
-          label: 'Loan payments',
-          color: RangaColors.tertiaryText,
-          amount: _money(loans),
-          share: share(loans.minor),
-          minor: loans.minor,
-        ),
-      if (net != null && net.minor > 0)
-        _Share(
-          label: 'Net',
-          color: RangaColors.primary,
-          amount: _money(net),
-          share: share(net.minor),
-          minor: net.minor,
-        ),
-    ];
+    final subtitle = net == null || cameIn == null || wentOut == null
+        ? _noRate({
+            ...report.received.missing,
+            ...report.borrowed.missing,
+            ...report.spent.missing,
+            ...report.loanPayments.missing,
+          })
+        : '${_amount(cameIn, report.currency)} in · '
+              '${_amount(wentOut, report.currency)} out · ${_span(data)}';
     final figure = net == null
         ? '—'
         : _isHidden
@@ -418,44 +393,319 @@ class _InsightsScreenState extends State<InsightsScreen> {
         ),
         const SizedBox(height: RangaSpacing.fine),
         _Line(subtitle),
-        if (_stillToCome(data) case final toCome?) ...[
-          const SizedBox(height: 2),
-          _Line(toCome),
-        ],
-        if (base > 0) ...[
-          const SizedBox(height: RangaSpacing.screen + 4),
-          _ShareBar(
-            parts: [
-              for (final row in rows)
-                (row.minor <= 0 ? 0 : row.minor / base, row.color),
-            ],
-          ),
-        ],
-        const SizedBox(height: RangaSpacing.base),
-        for (final row in rows) row,
       ],
     );
   }
 
-  /// This month, what's still expected in and still due, when income is
-  /// expected: planned amounts, never added into the figures above.
-  String? _stillToCome(InsightsData data) {
+  // ------------------------------------------------------- Money in / out
+
+  /// Expected on a day still to come, or late.
+  String _expectedDetail(Occurrence occurrence, DateTime today) {
+    final day = dayLabel(occurrence.dueOn, today: today);
+    return occurrence.dueOn.isBefore(today)
+        ? 'Was expected $day'
+        : 'Expected $day · ${dueIn(occurrence.dueOn, today).toLowerCase()}';
+  }
+
+  _MoneyRow _pastRow(PastDue item, DateTime today, String leftWord) {
+    final occurrence = item.occurrence;
+    return _MoneyRow(
+      label: item.title,
+      detail: [TextSpan(text: _pastDetail(item, today))],
+      isWarning: item.remainingMinor > 0,
+      amount: item.remainingMinor > 0
+          ? '${_amount(item.remainingMinor, occurrence.currency)} $leftWord'
+          : _amount(occurrence.expectedMinor, occurrence.currency),
+      mark: _Mark.planned,
+      color: occurrence.isIncome ? RangaColors.primary : RangaColors.text,
+    );
+  }
+
+  Widget _moneyIn(InsightsData data) {
+    final report = data.report;
+    final received = report.received.total;
+    final borrowed = report.borrowed.total;
     final current = data.stillDue.current;
+    final expected = current?.expected ?? const <Occurrence>[];
     final expectedTotal = current?.expectedTotal;
-    if (current == null || expectedTotal == null) return null;
-    final expected = expectedTotal.isComplete
-        ? _money(expectedTotal.total)
-        : _amounts(_remainingByCurrency(current.expected));
-    final open = [...current.overdue, ...current.dueThisMonth];
+    final today = rwandaToday(widget.now());
+    final got = _sum([received, borrowed]);
+    final coming = expectedTotal != null && expectedTotal.isComplete
+        ? expectedTotal.total.minor
+        : null;
+    final String? headline;
+    if (got == null) {
+      headline = _noRate({
+        ...report.received.missing,
+        ...report.borrowed.missing,
+      });
+    } else if (expected.isEmpty) {
+      headline = _amount(got, report.currency);
+    } else if (coming == null) {
+      headline = _noRate(expectedTotal?.missing ?? const []);
+    } else {
+      headline = '${_amount(got + coming, report.currency)} expected';
+    }
+    return _MoneySection(
+      title: 'Money in',
+      headline: headline,
+      bar: got == null
+          ? const []
+          : [
+              (got, RangaColors.primary, false),
+              if (coming != null) (coming, RangaColors.primary, true),
+            ],
+      rows: [
+        if (received != null)
+          _MoneyRow(
+            label: 'Received',
+            amount: _money(received),
+            mark: _Mark.counted,
+            color: RangaColors.primary,
+            amountColor: RangaColors.primary,
+          ),
+        if (borrowed != null && borrowed.minor != 0)
+          _MoneyRow(
+            label: 'Borrowed',
+            amount: _money(borrowed),
+            mark: _Mark.counted,
+            color: RangaColors.tertiaryText,
+          ),
+        for (final occurrence in expected)
+          _MoneyRow(
+            label: _titleOf(occurrence.planId),
+            detail: [TextSpan(text: _expectedDetail(occurrence, today))],
+            isWarning: occurrence.dueOn.isBefore(today),
+            amount: _amount(occurrence.remainingMinor, occurrence.currency),
+            mark: _Mark.planned,
+            color: RangaColors.primary,
+            onTap: _openPlanned,
+          ),
+        for (final item in data.stillDue.pastIncome)
+          _pastRow(item, today, 'to come'),
+      ],
+    );
+  }
+
+  Widget _moneyOut(InsightsData data) {
+    final report = data.report;
+    final spent = report.spent.total;
+    final loans = report.loanPayments.total;
+    final current = data.stillDue.current;
+    final open = current == null
+        ? const <Occurrence>[]
+        : [...current.overdue, ...current.dueThisMonth];
+    final today = rwandaToday(widget.now());
+    final overdue = open.where((item) => item.dueOn.isBefore(today)).length;
+    final owed = current?.owed;
     final due = open.isEmpty
-        ? null
-        : current.owed.isComplete
-        ? _money(current.owed.total)
-        : _amounts(_remainingByCurrency(open));
-    return [
-      '$expected still expected',
-      if (due != null) '$due still due',
-    ].join(' · ');
+        ? 0
+        : owed != null && owed.isComplete
+        ? owed.total.minor
+        : null;
+    final out = _sum([spent, loans]);
+    final String headline;
+    if (out == null) {
+      headline = _noRate({
+        ...report.spent.missing,
+        ...report.loanPayments.missing,
+      });
+    } else if (open.isEmpty) {
+      headline = _amount(out, report.currency);
+    } else if (due == null) {
+      headline = _noRate(owed?.missing ?? const []);
+    } else {
+      headline = '${_amount(out + due, report.currency)} this month';
+    }
+    final next = current?.next;
+    final past = data.stillDue.past;
+    return _MoneySection(
+      title: 'Money out',
+      headline: headline,
+      bar: out == null
+          ? const []
+          : [
+              (out, RangaColors.text, false),
+              if (open.isNotEmpty && due != null) (due, RangaColors.text, true),
+            ],
+      rows: [
+        if (spent != null)
+          _MoneyRow(
+            label: 'Spent',
+            amount: _money(spent),
+            mark: _Mark.counted,
+            color: RangaColors.text,
+          ),
+        if (loans != null && loans.minor != 0)
+          _MoneyRow(
+            label: 'Loan payments',
+            amount: _money(loans),
+            mark: _Mark.counted,
+            color: RangaColors.tertiaryText,
+          ),
+        if (open.isNotEmpty)
+          _MoneyRow(
+            label: 'Still due',
+            detail: [
+              TextSpan(text: _count(open.length, 'planned payment')),
+              if (next != null)
+                TextSpan(text: ' · next ${dayLabel(next.dueOn, today: today)}'),
+              if (overdue > 0)
+                TextSpan(
+                  text: ' · $overdue overdue',
+                  style: TextStyle(color: RangaColors.error),
+                ),
+            ],
+            amount: due != null
+                ? _amount(due, report.currency)
+                : _amounts(_remainingByCurrency(open)),
+            mark: _Mark.planned,
+            color: RangaColors.text,
+            onTap: _openPlanned,
+          ),
+        for (final item in past) _pastRow(item, today, 'left'),
+      ],
+      note:
+          data.stillDue.hasArchivedPlans &&
+              (past.isNotEmpty || data.stillDue.pastIncome.isNotEmpty)
+          ? 'Archived plans show only what was paid, skipped or cancelled'
+          : null,
+    );
+  }
+
+  // ------------------------------------------------------------ Month end
+
+  /// This month as it ends if what's expected comes and what's due is paid,
+  /// and whether recorded balances cover what's due. Planned amounts, never
+  /// added into the figures above.
+  Widget? _monthEnd(InsightsData data) {
+    final current = data.stillDue.current;
+    if (!data.isCurrentMonth || current == null) return null;
+    final open = [...current.overdue, ...current.dueThisMonth];
+    if (open.isEmpty && current.expected.isEmpty) return null;
+    final report = data.report;
+    final net = report.net.total;
+    final expectedTotal = current.expectedTotal;
+    final today = rwandaToday(widget.now());
+    final days = monthBounds(data.month).days;
+    final heading =
+        'If everything lands by $days ${_shortMonths[data.month.month - 1]}';
+    final complete =
+        net != null &&
+        (open.isEmpty || current.owed.isComplete) &&
+        (expectedTotal?.isComplete ?? true);
+    final coming = expectedTotal?.total.minor ?? 0;
+    final due = open.isEmpty ? 0 : current.owed.total.minor;
+    final projected = complete ? net.minor + coming - due : 0;
+    final currency = report.currency;
+    final Widget? badge;
+    if (open.isEmpty) {
+      badge = null;
+    } else if (!current.canCompare) {
+      badge = _Badge(
+        text: _noRate({...current.owed.missing, ...current.recorded.missing}),
+      );
+    } else if (current.shortMinor == 0) {
+      badge = const _Badge(
+        text: 'Covered by recorded balances',
+        icon: Icons.check,
+        tone: _Tone.good,
+      );
+    } else if (current.canCompareWithIncome && current.coveredOnce != null) {
+      badge = _Badge(
+        text:
+            'Covered once ${_titleOf(current.coveredOnce!.planId)} arrives · '
+            // The date stays on one line.
+            '${dayLabel(current.coveredOnce!.dueOn, today: today).replaceAll(' ', ' ')}',
+        icon: Icons.schedule,
+        tone: _Tone.good,
+      );
+    } else if (current.canCompareWithIncome) {
+      badge = _Badge(
+        text:
+            '${_amount(current.shortWithIncomeMinor, currency)} short, even '
+            'with expected income',
+        icon: Icons.error_outline,
+        tone: _Tone.warning,
+      );
+    } else {
+      badge = _Badge(
+        text:
+            '${_amount(current.shortMinor, currency)} more than recorded '
+            'balances',
+        icon: Icons.error_outline,
+        tone: _Tone.warning,
+      );
+    }
+    final figure = !complete
+        ? '—'
+        : projected < 0
+        ? '−${_amount(-projected, currency)}'
+        : '+${_amount(projected, currency)}';
+    final sum = !complete
+        ? _noRate({
+            ...report.net.missing,
+            ...current.owed.missing,
+            ...?expectedTotal?.missing,
+          })
+        : [
+            '${_amount(net.minor, currency)} so far',
+            if (current.expected.isNotEmpty)
+              '+ ${_amount(coming, currency)} expected',
+            if (open.isNotEmpty) '− ${_amount(due, currency)} due',
+          ].join(' ');
+    return Material(
+      color: RangaColors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+        side: BorderSide(color: RangaColors.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _Overline(heading),
+            const SizedBox(height: RangaSpacing.base),
+            Semantics(
+              container: true,
+              label: spokenAmount('Month net, $figure'),
+              excludeSemantics: true,
+              child: Wrap(
+                spacing: RangaSpacing.base,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                children: [
+                  Text(
+                    figure,
+                    style: RangaText.sectionTitle.copyWith(
+                      fontSize: 30,
+                      color: complete && projected < 0
+                          ? RangaColors.warningText
+                          : RangaColors.primary,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      'month net',
+                      style: RangaText.bodySmall.copyWith(
+                        color: RangaColors.secondaryText,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: RangaSpacing.fine),
+            _Line(sum),
+            if (badge != null) ...[
+              const SizedBox(height: RangaSpacing.screen),
+              badge,
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   // ---------------------------------------------------------------- Pace
@@ -553,179 +803,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
 
-  // ----------------------------------------------------------- Still due
-
-  Widget _stillDue(InsightsData data) {
-    final due = data.stillDue;
-    final current = due.current;
-    final today = rwandaToday(widget.now());
-    final List<Widget> content;
-    if (current != null) {
-      final open = [...current.overdue, ...current.dueThisMonth];
-      final overdue = open.where((item) => item.dueOn.isBefore(today)).length;
-      final total = current.owed.isComplete
-          ? _money(current.owed.total)
-          : _amounts(_remainingByCurrency(open));
-      final next = current.next;
-      content = [
-        _Overline('Still due this month'),
-        const SizedBox(height: RangaSpacing.base),
-        _Amount(total),
-        const SizedBox(height: RangaSpacing.fine),
-        Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(text: _count(open.length, 'payment')),
-              if (next != null)
-                TextSpan(
-                  text: ' · next on ${dayLabel(next.dueOn, today: today)}',
-                ),
-              if (overdue > 0)
-                TextSpan(
-                  text: ' · $overdue overdue',
-                  style: TextStyle(color: RangaColors.error),
-                ),
-            ],
-          ),
-          style: RangaText.bodySmall.copyWith(color: RangaColors.secondaryText),
-        ),
-        const SizedBox(height: RangaSpacing.screen),
-        if (!current.canCompare)
-          _Badge(
-            text: _noRate({
-              ...current.owed.missing,
-              ...current.recorded.missing,
-            }),
-          )
-        else if (current.shortMinor == 0)
-          const _Badge(
-            text: 'Covered by recorded balances',
-            icon: Icons.check,
-            tone: _Tone.good,
-          )
-        else if (current.canCompareWithIncome && current.coveredOnce != null)
-          _Badge(
-            text:
-                'Covered once '
-                '${widget.ledger.plans.plan(current.coveredOnce!.planId).title} '
-                'arrives · ${dayLabel(current.coveredOnce!.dueOn, today: today)}',
-            icon: Icons.schedule,
-            tone: _Tone.good,
-          )
-        else if (current.canCompareWithIncome)
-          _Badge(
-            text:
-                '${_amount(current.shortWithIncomeMinor, current.owed.total.currency)} '
-                'short, even with expected income',
-            icon: Icons.error_outline,
-            tone: _Tone.warning,
-          )
-        else
-          _Badge(
-            text:
-                '${_amount(current.shortMinor, current.owed.total.currency)} '
-                'more than recorded balances',
-            icon: Icons.error_outline,
-            tone: _Tone.warning,
-          ),
-      ];
-    } else {
-      final expected = <String, int>{};
-      for (final item in due.past) {
-        final currency = item.occurrence.currency;
-        expected[currency] =
-            (expected[currency] ?? 0) + item.occurrence.expectedMinor;
-      }
-      final income = <String, int>{};
-      for (final item in due.pastIncome) {
-        final currency = item.occurrence.currency;
-        income[currency] =
-            (income[currency] ?? 0) + item.occurrence.expectedMinor;
-      }
-      content = [
-        if (due.past.isNotEmpty) ...[
-          _Overline('Due in ${formatMonth(data.month)}'),
-          const SizedBox(height: RangaSpacing.base),
-          _Amount(_amounts(expected)),
-          const SizedBox(height: RangaSpacing.fine),
-          _Line(_outcomes(due.past)),
-          const SizedBox(height: RangaSpacing.base),
-          for (final item in due.past)
-            _PastRow(
-              title: item.title,
-              detail: _pastDetail(item, today),
-              amount: item.remainingMinor > 0
-                  ? '${_amount(item.remainingMinor, item.occurrence.currency)} left'
-                  : _amount(
-                      item.occurrence.expectedMinor,
-                      item.occurrence.currency,
-                    ),
-              isWarning: item.remainingMinor > 0,
-            ),
-        ],
-        if (due.pastIncome.isNotEmpty) ...[
-          if (due.past.isNotEmpty) const SizedBox(height: RangaSpacing.screen),
-          _Overline('Expected in ${formatMonth(data.month)}'),
-          const SizedBox(height: RangaSpacing.base),
-          _Amount(_amounts(income)),
-          const SizedBox(height: RangaSpacing.fine),
-          _Line(_outcomes(due.pastIncome)),
-          const SizedBox(height: RangaSpacing.base),
-          for (final item in due.pastIncome)
-            _PastRow(
-              title: item.title,
-              detail: _pastDetail(item, today),
-              amount: item.remainingMinor > 0
-                  ? '${_amount(item.remainingMinor, item.occurrence.currency)} to come'
-                  : _amount(
-                      item.occurrence.expectedMinor,
-                      item.occurrence.currency,
-                    ),
-              isWarning: item.remainingMinor > 0,
-            ),
-        ],
-        if (due.hasArchivedPlans)
-          const _Line(
-            'Archived plans show only what was paid, skipped or cancelled',
-          ),
-      ];
-    }
-    return Semantics(
-      container: true,
-      button: true,
-      child: Material(
-        color: RangaColors.card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
-          side: BorderSide(color: RangaColors.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: _openPlanned,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 20, 16, 20),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: content,
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right,
-                  size: 22,
-                  color: RangaColors.secondaryText,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Map<String, int> _remainingByCurrency(List<Occurrence> occurrences) {
     final totals = <String, int>{};
     for (final occurrence in occurrences) {
@@ -733,19 +810,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
           (totals[occurrence.currency] ?? 0) + occurrence.remainingMinor;
     }
     return totals;
-  }
-
-  String _outcomes(List<PastDue> past) {
-    final counts = <DueOutcome, int>{};
-    for (final item in past) {
-      counts[item.outcome] = (counts[item.outcome] ?? 0) + 1;
-    }
-    final isIncome = past.firstOrNull?.occurrence.isIncome ?? false;
-    return [
-      for (final outcome in DueOutcome.values)
-        if (counts[outcome] case final count?)
-          '$count ${_outcomeLabel(outcome, isIncome).toLowerCase()}',
-    ].join(' · ');
   }
 
   /// How it turned out, in words for money out or money in.
@@ -781,7 +845,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
         : _showsAllCategories
         ? categories
         : categories.take(_topCategories).toList();
-    final biggest = categories?.firstOrNull?.amount.minor ?? 0;
     final hasMore = (categories?.length ?? 0) > _topCategories;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -821,9 +884,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
               share: _isHidden || spent <= 0 || category.amount.minor <= 0
                   ? null
                   : '${(category.amount.minor * 100 / spent).round()}%',
-              fraction: biggest <= 0 || category.amount.minor <= 0
+              fraction: spent <= 0 || category.amount.minor <= 0
                   ? 0
-                  : category.amount.minor / biggest,
+                  : category.amount.minor / spent,
               isTop: index == 0,
               onTap: category.isFees ? null : () => _openCategory(category),
             ),
@@ -843,8 +906,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     } else if (count == 0) {
       detail = total.minor == 0 ? 'None this month' : 'Corrections only';
     } else {
-      final average = Money(total.minor ~/ count, total.currency);
-      detail = '$count charged · average ${_money(average)}';
+      detail = _count(count, 'charge');
     }
     final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: RangaSpacing.screen + 2),
@@ -953,110 +1015,193 @@ class _MonthPill extends StatelessWidget {
   }
 }
 
-/// One part of the month's money: a swatch, what it is, and how much.
-class _Share extends StatelessWidget {
-  const _Share({
-    required this.label,
-    required this.color,
-    required this.amount,
-    required this.share,
-    required this.minor,
+/// Counted money is a filled square; planned money an outlined one, as on
+/// the bar, so colour isn't all that tells them apart.
+enum _Mark { counted, planned }
+
+/// Money in or money out: a heading with its total, a bar, and its rows.
+class _MoneySection extends StatelessWidget {
+  const _MoneySection({
+    required this.title,
+    required this.headline,
+    required this.bar,
+    required this.rows,
+    this.note,
   });
 
-  final String label;
-  final Color color;
-  final String amount;
-  final String? share;
-  final int minor;
+  final String title;
+  final String? headline;
+
+  /// Each part's amount and colour, and whether it's still to come.
+  final List<(int, Color, bool)> bar;
+  final List<_MoneyRow> rows;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
-    final spoken = share == null
-        ? '$label, $amount'
-        : '$label, $amount, $share';
-    return Semantics(
-      container: true,
-      label: spokenAmount(spoken),
-      excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: RangaSpacing.base + 2),
-        child: Row(
+    final total = bar.fold<int>(0, (sum, part) => sum + part.$1.abs());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: RangaSpacing.base,
           children: [
-            Container(
-              width: 14,
-              height: 14,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-            const SizedBox(width: RangaSpacing.screen),
-            Expanded(
-              // The amount moves under the label when both can't fit.
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                spacing: RangaSpacing.base,
-                children: [
-                  Text(
-                    label,
-                    style: RangaText.body.copyWith(
-                      color: RangaColors.secondaryText,
-                    ),
+            Text(title, style: RangaText.sectionTitle),
+            if (headline case final text?)
+              Semantics(
+                label: spokenAmount(text),
+                excludeSemantics: true,
+                child: Text(
+                  text,
+                  style: RangaText.bodySmall.copyWith(
+                    color: RangaColors.secondaryText,
                   ),
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: amount,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        if (share != null)
-                          TextSpan(
-                            text: ' · $share',
-                            style: TextStyle(color: RangaColors.secondaryText),
-                          ),
-                      ],
-                    ),
-                    style: RangaText.figure,
-                  ),
-                ],
+                ),
               ),
-            ),
           ],
         ),
-      ),
+        if (total > 0) ...[
+          const SizedBox(height: RangaSpacing.screen),
+          _MoneyBar(
+            parts: [
+              for (final (minor, color, isPlanned) in bar)
+                if (minor > 0) (minor / total, color, isPlanned),
+            ],
+          ),
+        ],
+        const SizedBox(height: RangaSpacing.base),
+        for (final (index, row) in rows.indexed) ...[
+          if (index > 0) Divider(color: RangaColors.border, height: 1),
+          row,
+        ],
+        if (note case final text?) ...[
+          const SizedBox(height: RangaSpacing.base),
+          _Line(text),
+        ],
+      ],
     );
   }
 }
 
-/// The parts side by side, each as long as its share, with a gap between.
-class _ShareBar extends StatelessWidget {
-  const _ShareBar({required this.parts});
+/// One line of a section: a mark, what it is, maybe when, and how much.
+class _MoneyRow extends StatelessWidget {
+  const _MoneyRow({
+    required this.label,
+    required this.amount,
+    required this.mark,
+    required this.color,
+    this.detail = const [],
+    this.isWarning = false,
+    this.amountColor,
+    this.onTap,
+  });
 
-  final List<(double, Color)> parts;
+  final String label;
+  final List<InlineSpan> detail;
+  final bool isWarning;
+  final String amount;
+  final _Mark mark;
+  final Color color;
+  final Color? amountColor;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final shown = [
-      for (final (share, color) in parts)
-        if (share > 0) (share, color),
-    ];
+    final words = detail.map((span) => span.toPlainText()).join();
+    // At large text the amount goes under the words, so the words keep room.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    final figure = Text(
+      amount,
+      style: RangaText.figure.copyWith(
+        fontWeight: FontWeight.w700,
+        color: amountColor,
+      ),
+    );
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(vertical: RangaSpacing.base + 4),
+      child: Row(
+        children: [
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: mark == _Mark.counted ? color : null,
+              border: Border.all(color: color, width: 1.5),
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+          const SizedBox(width: RangaSpacing.screen),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: RangaText.body),
+                if (detail.isNotEmpty)
+                  Text.rich(
+                    TextSpan(children: detail),
+                    style: RangaText.caption.copyWith(
+                      color: isWarning
+                          ? RangaColors.warningText
+                          : RangaColors.secondaryText,
+                    ),
+                  ),
+                if (stacked) ...[const SizedBox(height: 2), figure],
+              ],
+            ),
+          ),
+          if (!stacked) ...[const SizedBox(width: RangaSpacing.base), figure],
+          if (onTap != null) ...[
+            const SizedBox(width: RangaSpacing.base),
+            Icon(
+              Icons.chevron_right,
+              size: 20,
+              color: RangaColors.tertiaryText,
+            ),
+          ],
+        ],
+      ),
+    );
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: spokenAmount(
+        [label, if (words.isNotEmpty) words, amount].join(', '),
+      ),
+      excludeSemantics: true,
+      child: onTap == null ? row : InkWell(onTap: onTap, child: row),
+    );
+  }
+}
+
+/// The parts side by side, each as long as its share: counted money solid,
+/// money still to come hatched.
+class _MoneyBar extends StatelessWidget {
+  const _MoneyBar({required this.parts});
+
+  final List<(double, Color, bool)> parts;
+
+  @override
+  Widget build(BuildContext context) {
     return ExcludeSemantics(
       child: SizedBox(
         height: 12,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final (index, (share, color)) in shown.indexed) ...[
+            for (final (index, (share, color, isPlanned)) in parts.indexed) ...[
               if (index > 0) const SizedBox(width: 4),
               Expanded(
                 flex: (share * 1000).round().clamp(1, 1000),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                ),
+                child: isPlanned
+                    ? CustomPaint(painter: _HatchPainter(color))
+                    : DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: color,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
               ),
             ],
           ],
@@ -1064,6 +1209,43 @@ class _ShareBar extends StatelessWidget {
       ),
     );
   }
+}
+
+class _HatchPainter extends CustomPainter {
+  const _HatchPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shape = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(6),
+    );
+    canvas.save();
+    canvas.clipRRect(shape);
+    final stripe = Paint()
+      ..color = color.withValues(alpha: 0.45)
+      ..strokeWidth = 1.5;
+    for (var x = -size.height; x < size.width; x += 6) {
+      canvas.drawLine(
+        Offset(x, size.height),
+        Offset(x + size.height, 0),
+        stripe,
+      );
+    }
+    canvas.restore();
+    canvas.drawRRect(
+      shape.deflate(0.75),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_HatchPainter old) => old.color != color;
 }
 
 class _Overline extends StatelessWidget {
@@ -1074,30 +1256,6 @@ class _Overline extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Text(text.toUpperCase(), semanticsLabel: text, style: RangaText.overline);
-}
-
-class _Amount extends StatelessWidget {
-  const _Amount(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      label: spokenAmount(text),
-      excludeSemantics: true,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Text(
-          text,
-          maxLines: 1,
-          style: RangaText.sectionTitle.copyWith(fontSize: 30),
-        ),
-      ),
-    );
-  }
 }
 
 class _Line extends StatelessWidget {
@@ -1228,7 +1386,7 @@ class _CategoryBar extends StatelessWidget {
   final String amount;
   final String? share;
 
-  /// Its length against the biggest category's, from 0 to 1.
+  /// Its share of what was spent, from 0 to 1.
   final double fraction;
 
   /// The biggest category is in the accent colour, the rest in grey.
@@ -1297,55 +1455,6 @@ class _CategoryBar extends StatelessWidget {
       label: spokenAmount(spoken),
       excludeSemantics: true,
       child: onTap == null ? row : InkWell(onTap: onTap, child: row),
-    );
-  }
-}
-
-class _PastRow extends StatelessWidget {
-  const _PastRow({
-    required this.title,
-    required this.detail,
-    required this.amount,
-    required this.isWarning,
-  });
-
-  final String title;
-  final String detail;
-  final String amount;
-  final bool isWarning;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      label: spokenAmount('$title, $detail, $amount'),
-      excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: RangaSpacing.base),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: RangaText.body),
-                  Text(
-                    detail,
-                    style: RangaText.caption.copyWith(
-                      color: isWarning
-                          ? RangaColors.warningText
-                          : RangaColors.secondaryText,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: RangaSpacing.base),
-            Text(amount, style: RangaText.figure),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -147,14 +147,20 @@ void main() {
     await pump(tester);
 
     expect(find.text('Nov 2026'), findsOneWidget);
-    expect(find.text('NET THIS MONTH'), findsOneWidget);
+    expect(find.text('NET SO FAR'), findsOneWidget);
     expect(find.text('606,000'), findsOneWidget);
-    expect(find.text('Of the RWF 850,000 that came in'), findsOneWidget);
+    expect(
+      find.text('RWF 850,000 in · RWF 244,000 out · 1 – 14 Nov'),
+      findsOneWidget,
+    );
+    expect(find.text('Received'), findsOneWidget);
     // Six categories and the transfer's fee; not the loan repayment.
-    expect(find.text('RWF 94,000 · 11%', findRichText: true), findsOneWidget);
+    expect(find.text('Spent'), findsOneWidget);
+    expect(find.text('RWF 94,000'), findsOneWidget);
     expect(find.text('Loan payments'), findsOneWidget);
-    expect(find.text('RWF 150,000 · 18%', findRichText: true), findsOneWidget);
-    expect(find.text('RWF 606,000 · 71%', findRichText: true), findsOneWidget);
+    expect(find.text('RWF 150,000'), findsOneWidget);
+    // With the RWF 25,000 still due.
+    expect(find.text('RWF 269,000 this month'), findsOneWidget);
     // Against 30,250 by 14 October.
     expect(
       find.text('RWF 63,750 more than this time in October'),
@@ -197,9 +203,13 @@ void main() {
     expect(find.text('Oct 2026'), findsOneWidget);
     expect(find.text('NET IN OCTOBER 2026'), findsOneWidget);
     expect(find.text('814,750'), findsOneWidget);
-    expect(find.text('RWF 35,250 · 4%', findRichText: true), findsOneWidget);
-    // A past month makes no comparison of its own.
+    expect(
+      find.text('RWF 850,000 in · RWF 35,250 out · 1 – 31 Oct'),
+      findsOneWidget,
+    );
+    // A past month makes no comparison, and looks ahead to nothing.
     expect(find.textContaining('than this time'), findsNothing);
+    expect(find.textContaining('If everything lands'), findsNothing);
 
     await tap(tester, find.byTooltip('Previous month'));
     expect(find.text('Sep 2026'), findsOneWidget);
@@ -241,14 +251,17 @@ void main() {
     fixture();
     await pump(tester);
 
-    expect(find.text('STILL DUE THIS MONTH'), findsOneWidget);
+    expect(find.text('Still due'), findsOneWidget);
     expect(
-      find.text('1 payment · next on 20 Nov', findRichText: true),
+      find.text('1 planned payment · next 20 Nov', findRichText: true),
       findsOneWidget,
     );
+    expect(find.text('IF EVERYTHING LANDS BY 30 NOV'), findsOneWidget);
+    expect(find.text('+RWF 581,000'), findsOneWidget);
+    expect(find.text('RWF 606,000 so far − RWF 25,000 due'), findsOneWidget);
     expect(find.text('Covered by recorded balances'), findsOneWidget);
 
-    await tap(tester, find.text('STILL DUE THIS MONTH'));
+    await tap(tester, find.text('Still due'));
     expect(find.byType(PlannedPaymentsScreen), findsOneWidget);
   });
 
@@ -257,7 +270,7 @@ void main() {
     await pump(tester);
 
     expect(find.text('RWF 1,500'), findsOneWidget);
-    expect(find.text('1 charged · average RWF 1,500'), findsOneWidget);
+    expect(find.text('1 charge'), findsOneWidget);
 
     await tap(tester, find.text('Fees').last);
     expect(find.byType(ActivitiesScreen), findsOneWidget);
@@ -276,7 +289,7 @@ void main() {
       direction: PlanDirection.income,
     );
     await pump(tester);
-    expect(find.textContaining('still expected'), findsOneWidget);
+    expect(find.text('Salary'), findsOneWidget);
 
     await tap(tester, find.byTooltip('Hide amounts'));
 
@@ -330,12 +343,20 @@ void main() {
       income('Salary', 500000, calendarDay(2026, 11, 25));
       await pump(tester);
 
+      expect(find.text('RWF 1,350,000 expected'), findsOneWidget);
+      expect(find.text('Salary'), findsOneWidget);
       expect(
-        find.text('RWF 500,000 still expected · RWF 25,000 still due'),
+        find.text('Expected 25 Nov · in 11 days', findRichText: true),
         findsOneWidget,
       );
+      expect(find.text('RWF 500,000'), findsOneWidget);
       // The figures count only money that moved.
       expect(find.text('606,000'), findsOneWidget);
+      expect(find.text('+RWF 1,081,000'), findsOneWidget);
+      expect(
+        find.text('RWF 606,000 so far + RWF 500,000 expected − RWF 25,000 due'),
+        findsOneWidget,
+      );
       expect(find.text('Covered by recorded balances'), findsOneWidget);
     });
 
@@ -350,7 +371,10 @@ void main() {
         firstDueOn: calendarDay(2026, 11, 28),
       );
       await pump(tester);
-      expect(find.text('Covered once Salary arrives · 25 Nov'), findsOneWidget);
+      expect(
+        find.text('Covered once Salary arrives · 25 Nov'),
+        findsOneWidget,
+      );
 
       ledger.plans.changeSchedule(
         id: rent,
@@ -379,9 +403,14 @@ void main() {
       await pump(tester);
       await tap(tester, find.byTooltip('Previous month'));
 
-      expect(find.text('EXPECTED IN OCTOBER 2026'), findsOneWidget);
-      expect(find.text('1 received · 1 not received'), findsOneWidget);
-      expect(find.text('Expected 2 Oct · Received'), findsOneWidget);
+      expect(
+        find.text('Expected 2 Oct · Received', findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Expected 10 Oct · Not received', findRichText: true),
+        findsOneWidget,
+      );
       expect(find.text('RWF 40,000 to come'), findsOneWidget);
     });
   });

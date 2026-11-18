@@ -728,7 +728,7 @@ void main() {
     await openTab(tester, 'Insights');
 
     expect(find.byType(InsightsScreen), findsOneWidget);
-    expect(find.text('NET THIS MONTH'), findsOneWidget);
+    expect(find.text('NET SO FAR'), findsOneWidget);
     expect(find.text('Spending pace'), findsNothing);
   });
 
