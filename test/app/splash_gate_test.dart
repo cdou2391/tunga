@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/app/splash_animation.dart';
 import 'package:ranga/app/splash_gate.dart';
 import 'package:ranga/theme/ranga_theme.dart';
 import 'package:ranga/widgets/ranga_wordmark.dart';
@@ -101,18 +102,19 @@ void main() {
       tester,
     ) async {
       await show(tester);
-      // Decoding happens outside the test's clock; each frame's wait in it.
-      for (var step = 0; step < 80; step++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 5)),
-        );
-        await tester.pump(const Duration(milliseconds: 40));
-      }
-
-      expect(find.byType(RawImage), findsOneWidget);
-      expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
+      expect(find.byType(RangaSplashAnimation), findsOneWidget);
+      // Nothing written yet, and no dots while it plays.
       expect(find.byType(RangaWordmark), findsNothing);
-      // At its end, the dots wait with it.
+      expect(dots, findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(find.byType(RangaWordmark), findsOneWidget);
+      expect(dots, findsNothing);
+
+      await tester.pump(splashAnimationLength);
+      await tester.pump();
+      // At its end, the wordmark stays and the dots wait with it.
+      expect(find.byType(RangaWordmark), findsOneWidget);
       expect(dots, findsNWidgets(3));
     });
 
@@ -121,7 +123,7 @@ void main() {
       addTearDown(() => RangaColors.use(lightPalette));
       await show(tester);
 
-      expect(find.byType(RawImage), findsNothing);
+      expect(find.byType(RangaSplashAnimation), findsNothing);
       expect(find.byType(RangaWordmark), findsOneWidget);
     });
 
@@ -130,7 +132,7 @@ void main() {
     ) async {
       await show(tester, reduceMotion: true);
 
-      expect(find.byType(RawImage), findsNothing);
+      expect(find.byType(RangaSplashAnimation), findsNothing);
       expect(find.byType(RangaWordmark), findsOneWidget);
     });
   });

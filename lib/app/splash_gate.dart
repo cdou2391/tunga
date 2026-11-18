@@ -1,11 +1,10 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../theme/ranga_theme.dart';
 import '../widgets/ranga_wordmark.dart';
+import 'splash_animation.dart';
 
 /// Shows the splash screen over [child] until [ready] has finished and at least
 /// [minimum] has passed, then fades it away. [child] starts behind it, so the
@@ -91,14 +90,8 @@ class SplashScreen extends StatelessWidget {
   }
 }
 
-/// The animation's own cream, which the native splash's background is close
-/// enough to that one follows the other without a jump.
-const Color _splashCream = Color(0xFFFBF7ED);
-
-const String _splashAsset = 'assets/splash/ranga_splash.webp';
-
-/// Plays the splash animation once at its own frame timing, then holds the
-/// last frame, the wordmark, with dots under it until the app is ready.
+/// Plays the splash animation once, then holds the wordmark, with dots
+/// under it until the app is ready.
 class _AnimatedSplash extends StatefulWidget {
   const _AnimatedSplash();
 
@@ -107,81 +100,20 @@ class _AnimatedSplash extends StatefulWidget {
 }
 
 class _AnimatedSplashState extends State<_AnimatedSplash> {
-  ui.Codec? _codec;
-  ui.Image? _frame;
-  Timer? _next;
   bool _isDone = false;
-  bool _hasFailed = false;
-  bool _isDisposed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_start());
-  }
-
-  Future<void> _start() async {
-    try {
-      final data = await rootBundle.load(_splashAsset);
-      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
-      if (_isDisposed) {
-        codec.dispose();
-        return;
-      }
-      _codec = codec;
-      await _show(0);
-    } on Object {
-      if (!_isDisposed) setState(() => _hasFailed = true);
-    }
-  }
-
-  Future<void> _show(int index) async {
-    final codec = _codec;
-    if (codec == null || _isDisposed) return;
-    final frame = await codec.getNextFrame();
-    if (_isDisposed) {
-      frame.image.dispose();
-      return;
-    }
-    final last = index >= codec.frameCount - 1;
-    setState(() {
-      _frame?.dispose();
-      _frame = frame.image;
-      _isDone = last;
-    });
-    if (last) return;
-    _next = Timer(frame.duration, () => unawaited(_show(index + 1)));
-  }
-
-  @override
-  void dispose() {
-    _isDisposed = true;
-    _next?.cancel();
-    _frame?.dispose();
-    _codec?.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
-    if (_hasFailed) return const _StillSplash();
-    final frame = _frame;
-    return ColoredBox(
-      color: _splashCream,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (frame != null)
-            ExcludeSemantics(
-              child: RawImage(image: frame, fit: BoxFit.contain),
-            ),
-          if (_isDone)
-            const Align(
-              alignment: Alignment(0, 0.72),
-              child: ExcludeSemantics(child: _LoadingDots()),
-            ),
-        ],
-      ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        RangaSplashAnimation(onDone: () => setState(() => _isDone = true)),
+        if (_isDone)
+          const Align(
+            alignment: Alignment(0, 0.72),
+            child: ExcludeSemantics(child: _LoadingDots()),
+          ),
+      ],
     );
   }
 }
