@@ -198,8 +198,10 @@ class FactRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
+        // Both halves fixed, so every value ends at the right edge whatever
+        // its label's length; a loose label would push its value along.
         children: [
-          Flexible(child: labelText),
+          Expanded(child: labelText),
           const SizedBox(width: RangaSpacing.base),
           Expanded(
             child: Text(value, textAlign: TextAlign.end, style: valueStyle),
