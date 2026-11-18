@@ -134,6 +134,37 @@ void main() {
     expect(find.text('USD 11.00'), findsNWidgets(2));
   });
 
+  testWidgets('cards, credit cards too, can be the account to pay from', (
+    tester,
+  ) async {
+    // Made-up cards.
+    final credit = ledger.createAccount(
+      name: 'Test credit card',
+      type: TrackedAccountType.creditCard,
+      institution: 'Test Bank',
+      openingBalanceMinor: 0,
+      openedAt: DateTime.utc(2026, 1, 1),
+    );
+    ledger.createAccount(
+      name: 'Test prepaid card',
+      type: TrackedAccountType.prepaidCard,
+      institution: 'Test Bank',
+      openingBalanceMinor: 50000,
+      openedAt: DateTime.utc(2026, 1, 1),
+    );
+    await pump(tester);
+
+    await tap(tester, find.text('Add a planned payment'));
+    await tester.enterText(field('Name'), 'Netflix');
+    await tester.enterText(field('Amount'), '11000');
+    await tap(tester, find.text('Choose when paying'));
+    expect(find.text('Test prepaid card'), findsWidgets);
+    await tap(tester, find.text('Test credit card').last);
+    await tap(tester, find.text('Add planned payment'));
+
+    expect(ledger.plans.plans().single.sourceAccountId, credit);
+  });
+
   testWidgets(
     'recording a dollar plan from a franc account starts in dollars',
     (tester) async {

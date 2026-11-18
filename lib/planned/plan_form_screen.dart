@@ -51,10 +51,9 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
   final _categoryMenu = MenuController();
   final _accountMenu = MenuController();
 
-  late final List<TrackedAccount> _accounts = widget.ledger
-      .accounts()
-      .where((account) => account.kind != LedgerAccountKind.liability)
-      .toList();
+  /// Every account a plan can be paid from or into: wallets, banks, cash,
+  /// prepaid and credit cards alike.
+  late final List<TrackedAccount> _accounts = widget.ledger.accounts();
   late final DateTime _today = rwandaToday(widget.now());
 
   Repeat _repeat = Repeat.monthly;
