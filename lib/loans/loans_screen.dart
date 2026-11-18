@@ -318,7 +318,12 @@ class _LoanRow extends StatelessWidget {
     final next = nextDue;
     final isLate = next != null && next.dueOn.isBefore(today);
     final dueText = next == null
-        ? null
+        ? (loan.outstandingMinor <= 0
+              ? Text(
+                  'Repaid',
+                  style: _small.copyWith(color: RangaColors.primary),
+                )
+              : null)
         : Text(
             isLate
                 ? 'Was due ${dayLabel(next.dueOn, today: today)}'

@@ -101,6 +101,43 @@ void main() {
       expect(ledger.plans.plans(), hasLength(1));
     });
 
+    test('a loan repaid in full has no installment still due', () {
+      // Made up: a short loan repaid early, not against an installment.
+      final id = ledger.addLoan(
+        name: 'Phone loan',
+        lender: 'Test Lender',
+        currency: 'RWF',
+        outstandingMinor: 100000,
+        installmentMinor: 50000,
+      );
+      ledger.setLoanInstallments(
+        loanId: id,
+        amountMinor: 50000,
+        firstDueOn: day(2026, 11, 18),
+        endsOn: day(2026, 12, 18),
+      );
+      expect(ledger.plans.next()?.dueOn, day(2026, 11, 18));
+
+      final repaid = ledger.recordLoanRepayment(
+        loanId: id,
+        accountId: bank,
+        amountMinor: 100000,
+        principalMinor: 100000,
+        idempotencyKey: 'repay:all',
+        occurredAt: DateTime.utc(2026, 11, 14, 9),
+      );
+      expect(ledger.loan(id).outstandingMinor, 0);
+
+      expect(ledger.plans.next(), isNull);
+      expect(ledger.plans.upcoming(), isEmpty);
+      expect(ledger.plans.openUpTo(day(2026, 12, 31)), isEmpty);
+
+      // Reversed, the loan is owed again, and so are its installments.
+      ledger.reverse(transactionId: repaid, idempotencyKey: 'undo:repay');
+      expect(ledger.loan(id).outstandingMinor, 100000);
+      expect(ledger.plans.next()?.dueOn, day(2026, 11, 18));
+    });
+
     test('closing the loan puts them away, reopening brings them back', () {
       final id = staffLoan();
 

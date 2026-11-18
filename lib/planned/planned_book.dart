@@ -798,17 +798,42 @@ class PlannedBook {
       }
     }
     final today = this.today;
+    // A loan with nothing left has no installment still to pay; those it
+    // paid stay in its history.
+    final isRepaid = _loanRepaid(plan);
     return [
       for (final day in {...expected.keys, ...stored.keys})
-        _occurrence(
-          plan,
-          parseDay(day),
-          stored[day]?['amount_minor'] as int? ?? expected[day]!,
-          settled[day] ?? 0,
-          OccurrenceChoice.fromWire(stored[day]?['state'] as String?),
-          today,
-        ),
+        if (_occurrence(
+              plan,
+              parseDay(day),
+              stored[day]?['amount_minor'] as int? ?? expected[day]!,
+              settled[day] ?? 0,
+              OccurrenceChoice.fromWire(stored[day]?['state'] as String?),
+              today,
+            )
+            case final occurrence when !(isRepaid && occurrence.status.isOpen))
+          occurrence,
     ]..sort((x, y) => x.dueOn.compareTo(y.dueOn));
+  }
+
+  /// Whether [plan] is a loan's installments and the loan has nothing left
+  /// to repay.
+  bool _loanRepaid(PlannedPayment plan) {
+    final loanId = plan.loanId;
+    if (loanId == null) return false;
+    final row = _db
+        .select(
+          '''
+      SELECT COALESCE(SUM(e.amount_minor), 0) AS total
+      FROM loans l
+      LEFT JOIN ledger_entries e ON e.ledger_account_id = l.ledger_account_id
+      WHERE l.id = ?
+      ''',
+          [loanId],
+        )
+        .firstOrNull;
+    // The loan's account holds what's owed as a negative balance.
+    return row != null && -(row['total'] as int) <= 0;
   }
 
   Occurrence _occurrence(
