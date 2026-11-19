@@ -55,3 +55,21 @@ ConsolidatedTotal consolidate(
   }
   return ConsolidatedTotal(total: total, missing: missing, ratesAsOf: oldest);
 }
+
+/// [amounts] as one figure in [currency], when they're in more than one
+/// currency and every one has a rate. Null otherwise: one currency shows as
+/// it is, and a missing rate leaves each currency on its own rather than
+/// guessing.
+ConsolidatedTotal? combinedTotal(
+  Map<String, int> amounts,
+  String currency,
+  RateBook rates,
+) {
+  final present = {
+    for (final MapEntry(:key, :value) in amounts.entries)
+      if (value != 0) key: value,
+  };
+  if (present.length < 2) return null;
+  final total = consolidate(present, currency, rates);
+  return total.isComplete ? total : null;
+}

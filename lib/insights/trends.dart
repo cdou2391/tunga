@@ -2,8 +2,11 @@ import '../ledger/ledger.dart';
 import 'money_figures.dart';
 import 'month_bounds.dart';
 
-/// How many months Trends looks back over, this one included.
+/// How many months Trends looks back over by default, this one included.
 const int trendMonths = 6;
+
+/// The spans Trends and Progress can show, in months.
+const List<int> insightSpans = [3, 6, 9, 12];
 
 /// One month's money in and out, in the reporting currency.
 class TrendMonth {
@@ -146,23 +149,25 @@ class Trends {
 /// month's spending, so a small one doubling isn't news.
 const double _changeFloor = 0.03;
 
-/// Works out the last [trendMonths] months from [ledger], up to the one [now]
-/// is in.
+/// Works out the last [months] months from [ledger], up to the one [now] is
+/// in.
 Trends loadTrends({
   required Ledger ledger,
   required DateTime now,
   required String currency,
   required DateTime? firstTransactionAt,
+  int months = trendMonths,
 }) {
+  final span = months;
   final current = monthBounds(now).from;
   final first = firstTransactionAt?.toLocal();
   final firstMonth = first == null ? current : monthBounds(first).from;
-  var start = DateTime(current.year, current.month - (trendMonths - 1));
+  var start = DateTime(current.year, current.month - (span - 1));
   if (start.isBefore(firstMonth)) start = firstMonth;
   final links = ledger.moneyLinks();
   final rates = ledger.rates;
 
-  final months = <TrendMonth>[];
+  final found = <TrendMonth>[];
   final categoriesByMonth = <DateTime, Map<String, int>?>{};
   final categoryNames = <String, String>{};
   for (
@@ -182,7 +187,7 @@ Trends loadTrends({
     int? sum(List<ReportedMoney> parts) => parts.any((p) => !p.isAvailable)
         ? null
         : parts.fold<int>(0, (total, p) => total + p.total!.minor);
-    months.add(
+    found.add(
       TrendMonth(
         month: month,
         moneyIn: sum([report.received, report.borrowed]),
@@ -205,7 +210,7 @@ Trends loadTrends({
 
   // The last whole month, against the whole months before it.
   final whole = [
-    for (final month in months)
+    for (final month in found)
       if (month.isWhole && !month.isCurrent) month.month,
   ];
   final compared = whole.length >= 2 ? whole.last : null;
@@ -308,7 +313,7 @@ Trends loadTrends({
 
   return Trends(
     currency: currency,
-    months: months,
+    months: found,
     comparedMonth: changes.isEmpty && compared == null ? null : compared,
     changes: changes,
     payees: payees,

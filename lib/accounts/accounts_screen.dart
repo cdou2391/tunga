@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../ledger/currency.dart';
+import '../fx/consolidated_total.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../payments/account_finder.dart';
@@ -179,7 +180,14 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     AccountsFoundBanner(found: _found, onReview: _reviewFound),
                     const SizedBox(height: RangaSpacing.base + 4),
                   ],
-                  _TotalBalanceCard(totals: _totals),
+                  _TotalBalanceCard(
+                    totals: _totals,
+                    combined: combinedTotal(
+                      _totals,
+                      widget.ledger.reportingCurrency,
+                      widget.ledger.rates,
+                    ),
+                  ),
                   const SizedBox(height: RangaSpacing.base + 4),
                   // Wraps onto two lines rather than overflowing at large text.
                   Wrap(
@@ -338,12 +346,63 @@ class _EmptyState extends StatelessWidget {
 /// What's held in each currency, on the ground: an overline, then each
 /// currency's figure beside its accent prefix, split by a vertical hairline.
 class _TotalBalanceCard extends StatelessWidget {
-  const _TotalBalanceCard({required this.totals});
+  const _TotalBalanceCard({required this.totals, this.combined});
 
   final Map<String, int> totals;
 
+  /// The balances as one figure, when they're in more than one currency.
+  final ConsolidatedTotal? combined;
+
   @override
   Widget build(BuildContext context) {
+    if (combined case final total?) {
+      final money = formatMoney(total.total.minor, total.total.currency);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'TOTAL BALANCE',
+            semanticsLabel: 'Total balance',
+            style: RangaText.overline,
+          ),
+          const SizedBox(height: RangaSpacing.base),
+          Semantics(
+            container: true,
+            label: money,
+            excludeSemantics: true,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, right: 6),
+                    child: Text(
+                      total.total.currency,
+                      style: RangaText.currencyPrefix,
+                    ),
+                  ),
+                  Text(
+                    formatAmount(total.total.minor, total.total.currency),
+                    style: RangaText.hero.copyWith(fontSize: 40),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: RangaSpacing.fine),
+          Text(
+            '${[for (final MapEntry(:key, :value) in totals.entries) formatMoney(value, key)].join(' · ')}, at today\'s rates',
+            style: RangaText.bodySmall.copyWith(
+              color: RangaColors.secondaryText,
+            ),
+          ),
+          const SizedBox(height: RangaSpacing.screen),
+          Divider(color: RangaColors.border),
+        ],
+      );
+    }
     final amounts = (totals.isEmpty ? const {'RWF': 0} : totals).entries
         .toList();
     final amountStyle = RangaText.hero.copyWith(fontSize: 40);

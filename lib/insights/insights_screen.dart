@@ -83,11 +83,16 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Trends? _trends;
   Progress? _progress;
 
+  /// How many months Trends and Progress cover.
+  int _trendSpan = trendMonths;
+  int _progressSpan = progressMonths;
+
   Trends get _trendsData => _trends ??= loadTrends(
     ledger: widget.ledger,
     now: widget.now(),
     currency: widget.reportingCurrency,
     firstTransactionAt: _firstAt,
+    months: _trendSpan,
   );
 
   Progress get _progressData => _progress ??= loadProgress(
@@ -95,7 +100,19 @@ class _InsightsScreenState extends State<InsightsScreen> {
     now: widget.now(),
     currency: widget.reportingCurrency,
     firstTransactionAt: _firstAt,
+    months: _progressSpan,
   );
+
+  void _selectTab(InsightsTab tab) => setState(() => _tab = tab);
+
+  /// A swipe left goes to the next tab, a swipe right to the one before.
+  void _swiped(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity.abs() < 250) return;
+    final next = _tab.index + (velocity < 0 ? 1 : -1);
+    if (next < 0 || next >= InsightsTab.values.length) return;
+    _selectTab(InsightsTab.values[next]);
+  }
 
   /// Forgets everything worked out, after the data changed.
   void _forget() {
@@ -273,8 +290,22 @@ class _InsightsScreenState extends State<InsightsScreen> {
     // Month has its switcher; the others say the span they cover.
     final Widget span = switch (_tab) {
       InsightsTab.month => month,
-      InsightsTab.trends => const SpanPill('Last 6 months'),
-      InsightsTab.progress => const SpanPill('Last 12 months'),
+      InsightsTab.trends => SpanPill(
+        months: _trendSpan,
+        spans: insightSpans,
+        onChanged: (months) => setState(() {
+          _trendSpan = months;
+          _trends = null;
+        }),
+      ),
+      InsightsTab.progress => SpanPill(
+        months: _progressSpan,
+        spans: insightSpans,
+        onChanged: (months) => setState(() {
+          _progressSpan = months;
+          _progress = null;
+        }),
+      ),
     };
     return Scaffold(
       appBar: AppBar(
@@ -291,78 +322,80 @@ class _InsightsScreenState extends State<InsightsScreen> {
       ),
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          // Clear of the floating bar, with rows scrolling under it.
-          padding: EdgeInsets.fromLTRB(
-            RangaSpacing.gutter,
-            RangaSpacing.base,
-            RangaSpacing.gutter,
-            MediaQuery.paddingOf(context).bottom + RangaSpacing.navClearance,
-          ),
-          children: [
-            if (isStacked) ...[
-              Wrap(
-                spacing: RangaSpacing.base,
-                runSpacing: RangaSpacing.base,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [span, eye],
-              ),
-              const SizedBox(height: RangaSpacing.screen),
-            ],
-            if (_firstAt != null && data != null) ...[
-              InsightsTabs(
-                selected: _tab,
-                onSelect: (tab) => setState(() => _tab = tab),
-              ),
-              const SizedBox(height: RangaSpacing.screen + 4),
-            ],
-            if (_firstAt == null || data == null)
-              Padding(
-                padding: const EdgeInsets.all(RangaSpacing.screen * 2),
-                child: Text(
-                  'Nothing recorded yet.',
-                  textAlign: TextAlign.center,
-                  style: RangaText.body.copyWith(
-                    color: RangaColors.secondaryText,
-                  ),
+        child: GestureDetector(
+          onHorizontalDragEnd: _firstAt == null || data == null
+              ? null
+              : _swiped,
+          child: ListView(
+            // Clear of the floating bar, with rows scrolling under it.
+            padding: EdgeInsets.fromLTRB(
+              RangaSpacing.gutter,
+              RangaSpacing.base,
+              RangaSpacing.gutter,
+              MediaQuery.paddingOf(context).bottom + RangaSpacing.navClearance,
+            ),
+            children: [
+              if (isStacked) ...[
+                Wrap(
+                  spacing: RangaSpacing.base,
+                  runSpacing: RangaSpacing.base,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [span, eye],
                 ),
-              )
-            else if (_tab == InsightsTab.trends)
-              TrendsView(trends: _trendsData, isHidden: _isHidden)
-            else if (_tab == InsightsTab.progress)
-              ProgressView(
-                progress: _progressData,
-                isHidden: _isHidden,
-                onPlan: _planCost,
-              )
-            else ...[
-              _net(data),
-              const SizedBox(height: RangaSpacing.screen + 8),
-              Divider(color: RangaColors.border, height: 1),
-              const SizedBox(height: RangaSpacing.screen + 8),
-              _moneyIn(data),
-              const SizedBox(height: RangaSpacing.screen),
-              Divider(color: RangaColors.border, height: 1),
-              const SizedBox(height: RangaSpacing.screen + 8),
-              _moneyOut(data),
-              if (_monthEnd(data) case final card?) ...[
                 const SizedBox(height: RangaSpacing.screen),
-                card,
               ],
-              const SizedBox(height: RangaSpacing.screen + 8),
-              Divider(color: RangaColors.border, height: 1),
-              if (_showsPace(data)) ...[
+              if (_firstAt != null && data != null) ...[
+                InsightsTabs(selected: _tab, onSelect: _selectTab),
+                const SizedBox(height: RangaSpacing.screen + 4),
+              ],
+              if (_firstAt == null || data == null)
+                Padding(
+                  padding: const EdgeInsets.all(RangaSpacing.screen * 2),
+                  child: Text(
+                    'Nothing recorded yet.',
+                    textAlign: TextAlign.center,
+                    style: RangaText.body.copyWith(
+                      color: RangaColors.secondaryText,
+                    ),
+                  ),
+                )
+              else if (_tab == InsightsTab.trends)
+                TrendsView(trends: _trendsData, isHidden: _isHidden)
+              else if (_tab == InsightsTab.progress)
+                ProgressView(
+                  progress: _progressData,
+                  isHidden: _isHidden,
+                  onPlan: _planCost,
+                )
+              else ...[
+                _net(data),
+                const SizedBox(height: RangaSpacing.screen + 8),
+                Divider(color: RangaColors.border, height: 1),
+                const SizedBox(height: RangaSpacing.screen + 8),
+                _moneyIn(data),
+                const SizedBox(height: RangaSpacing.screen),
+                Divider(color: RangaColors.border, height: 1),
+                const SizedBox(height: RangaSpacing.screen + 8),
+                _moneyOut(data),
+                if (_monthEnd(data) case final card?) ...[
+                  const SizedBox(height: RangaSpacing.screen),
+                  card,
+                ],
+                const SizedBox(height: RangaSpacing.screen + 8),
+                Divider(color: RangaColors.border, height: 1),
+                if (_showsPace(data)) ...[
+                  const SizedBox(height: RangaSpacing.screen * 2),
+                  _pace(data),
+                ],
+                if (data.report.categories?.isNotEmpty ?? true) ...[
+                  const SizedBox(height: RangaSpacing.screen * 2),
+                  _whereItWent(data),
+                ],
                 const SizedBox(height: RangaSpacing.screen * 2),
-                _pace(data),
+                _fees(data),
               ],
-              if (data.report.categories?.isNotEmpty ?? true) ...[
-                const SizedBox(height: RangaSpacing.screen * 2),
-                _whereItWent(data),
-              ],
-              const SizedBox(height: RangaSpacing.screen * 2),
-              _fees(data),
             ],
-          ],
+          ),
         ),
       ),
     );

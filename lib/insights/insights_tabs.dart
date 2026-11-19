@@ -123,25 +123,55 @@ class InsightsTabs extends StatelessWidget {
   }
 }
 
-/// The span a tab covers, where Month has its month switcher.
+/// The months a tab covers, where Month has its month switcher, with a menu
+/// to choose another span.
 class SpanPill extends StatelessWidget {
-  const SpanPill(this.label, {super.key});
+  const SpanPill({
+    super.key,
+    required this.months,
+    required this.spans,
+    required this.onChanged,
+  });
 
-  final String label;
+  final int months;
+  final List<int> spans;
+  final ValueChanged<int> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: RangaSpacing.tapTarget),
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: ShapeDecoration(
-        shape: StadiumBorder(side: BorderSide(color: RangaColors.border)),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        style: RangaText.body.copyWith(fontWeight: FontWeight.w600),
+    return PopupMenuButton<int>(
+      tooltip: 'Choose how many months',
+      initialValue: months,
+      onSelected: onChanged,
+      itemBuilder: (_) => [
+        for (final span in spans)
+          PopupMenuItem(value: span, child: Text('Last $span months')),
+      ],
+      child: Container(
+        constraints: const BoxConstraints(minHeight: RangaSpacing.tapTarget),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.only(left: 14, right: 8),
+        decoration: ShapeDecoration(
+          shape: StadiumBorder(side: BorderSide(color: RangaColors.border)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Shrinks only when a narrow phone has very large text.
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Last $months months',
+                  maxLines: 1,
+                  style: RangaText.body.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+            const SizedBox(width: 2),
+            Icon(Icons.expand_more, size: 20, color: RangaColors.secondaryText),
+          ],
+        ),
       ),
     );
   }

@@ -75,6 +75,10 @@ class Ledger {
   /// change what's been posted.
   late final RateBook rates = RateBook(_db);
 
+  /// The currency totals across currencies are shown in. The app keeps it
+  /// as the person chose it in Profile.
+  String reportingCurrency = 'RWF';
+
   /// Provider announcements, separate from balances and financial activity.
   late final ServiceNoticeBook serviceNotices = ServiceNoticeBook(
     _db,

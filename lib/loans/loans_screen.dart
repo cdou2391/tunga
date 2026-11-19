@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../accounts/account_labels.dart';
 import '../accounts/accounts_screen.dart' show RangaBackButton;
 import '../ledger/currency.dart';
+import '../fx/consolidated_total.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../planned/due_dates.dart';
@@ -157,17 +158,35 @@ class _LoansScreenState extends State<LoansScreen> {
                 ),
                 children: [
                   if (main != null) ...[
-                    HeroFigure(
-                      overline: 'Total left to repay',
-                      minor: totals[main]!,
-                      currency: main,
-                      caption: [
-                        active.length == 1
-                            ? 'Across 1 loan'
-                            : 'Across ${active.length} loans',
-                        if (others.isNotEmpty) 'plus ${others.join(', ')}',
-                      ].join(' · '),
-                    ),
+                    if (combinedTotal(
+                          totals,
+                          widget.ledger.reportingCurrency,
+                          widget.ledger.rates,
+                        )
+                        case final combined?)
+                      HeroFigure(
+                        overline: 'Total left to repay',
+                        minor: combined.total.minor,
+                        currency: combined.total.currency,
+                        caption: [
+                          active.length == 1
+                              ? 'Across 1 loan'
+                              : 'Across ${active.length} loans',
+                          'at today\'s rates',
+                        ].join(' · '),
+                      )
+                    else
+                      HeroFigure(
+                        overline: 'Total left to repay',
+                        minor: totals[main]!,
+                        currency: main,
+                        caption: [
+                          active.length == 1
+                              ? 'Across 1 loan'
+                              : 'Across ${active.length} loans',
+                          if (others.isNotEmpty) 'plus ${others.join(', ')}',
+                        ].join(' · '),
+                      ),
                     const SizedBox(height: RangaSpacing.screen + 8),
                   ],
                   if (soonest != null) ...[

@@ -102,18 +102,20 @@ const int _recurringLookback = 4;
 /// cost.
 const double _recurringSpread = 0.2;
 
-/// Works out [Progress] from [ledger], up to [now].
+/// Works out [Progress] from [ledger], up to [now], over the last [months]
+/// month ends.
 Progress loadProgress({
   required Ledger ledger,
   required DateTime now,
   required String currency,
   required DateTime? firstTransactionAt,
+  int months = progressMonths,
 }) {
   final rates = ledger.rates;
   final current = monthBounds(now).from;
   final first = firstTransactionAt?.toLocal();
   final firstMonth = first == null ? current : monthBounds(first).from;
-  var start = DateTime(current.year, current.month - (progressMonths - 1));
+  var start = DateTime(current.year, current.month - (months - 1));
   if (start.isBefore(firstMonth)) start = firstMonth;
 
   int? inCurrency(Map<String, int> amounts, DateTime at) {

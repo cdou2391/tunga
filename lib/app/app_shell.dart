@@ -85,6 +85,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     // A payment may have been interrupted when the app last stopped.
     widget.payments.recover();
     widget.payments.settledByMessage.addListener(_refreshTabs);
+    widget.ledger.reportingCurrency = _reporting.code;
+    _reporting.addListener(_keepReportingCurrency);
     _reporting.addListener(_refreshTabs);
     widget.ratesUpdated?.addListener(_refreshTabs);
     WidgetsBinding.instance.addObserver(this);
@@ -111,9 +113,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   late final ReportingCurrency _reporting =
       widget.reportingCurrency ?? ReportingCurrency();
 
+  void _keepReportingCurrency() =>
+      widget.ledger.reportingCurrency = _reporting.code;
+
   @override
   void dispose() {
     widget.payments.settledByMessage.removeListener(_refreshTabs);
+    _reporting.removeListener(_keepReportingCurrency);
     _reporting.removeListener(_refreshTabs);
     widget.ratesUpdated?.removeListener(_refreshTabs);
     WidgetsBinding.instance.removeObserver(this);

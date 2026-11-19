@@ -5,6 +5,7 @@ import '../beneficiaries/beneficiary_types.dart';
 import '../categories/category_icons.dart';
 import '../categories/category_keys.dart';
 import '../ledger/currency.dart';
+import '../fx/consolidated_total.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../loans/loans_screen.dart';
@@ -251,7 +252,11 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                   if (_day case final day?)
                     ..._dayList(day, today)
                   else ...[
-                    _MonthSummary(due: _thisMonth, today: today),
+                    _MonthSummary(
+                      due: _thisMonth,
+                      today: today,
+                      ledger: widget.ledger,
+                    ),
                     const SizedBox(height: RangaSpacing.screen + 8),
                     Wrap(
                       spacing: RangaSpacing.base,
@@ -309,7 +314,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                         _DayHeading(
                           day: group.first.dueOn,
                           today: today,
-                          total: _totalLabel(group),
+                          total: _totalLabel(group, widget.ledger),
                         ),
                         for (final (position, occurrence) in group.indexed)
                           if (_plans[occurrence.planId] case final plan?) ...[
@@ -369,7 +374,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
       _DayHeading(
         day: day,
         today: today,
-        total: due.isEmpty ? null : _totalLabel(due),
+        total: due.isEmpty ? null : _totalLabel(due, widget.ledger),
       ),
       if (due.isEmpty)
         Padding(
@@ -428,7 +433,7 @@ List<List<Occurrence>> _byDay(List<Occurrence> occurrences) {
 
 /// What [occurrences] come to, each currency apart, with income on its own:
 /// `RWF 735,000 · +RWF 500,000`.
-String _totalLabel(List<Occurrence> occurrences) {
+String _totalLabel(List<Occurrence> occurrences, Ledger ledger) {
   final out = <String, int>{};
   final income = <String, int>{};
   for (final occurrence in occurrences) {
@@ -436,12 +441,25 @@ String _totalLabel(List<Occurrence> occurrences) {
     totals[occurrence.currency] =
         (totals[occurrence.currency] ?? 0) + occurrence.remainingMinor;
   }
-  return [
-    for (final MapEntry(key: currency, value: minor) in out.entries)
-      formatMoney(minor, currency),
-    for (final MapEntry(key: currency, value: minor) in income.entries)
-      '+${formatMoney(minor, currency)}',
-  ].join(' · ');
+  // Several currencies are added up in the reporting currency, if they can be.
+  List<String> shown(Map<String, int> totals, String sign) {
+    final combined = combinedTotal(
+      totals,
+      ledger.reportingCurrency,
+      ledger.rates,
+    );
+    if (combined != null) {
+      return [
+        '$sign${formatMoney(combined.total.minor, combined.total.currency)}',
+      ];
+    }
+    return [
+      for (final MapEntry(key: currency, value: minor) in totals.entries)
+        '$sign${formatMoney(minor, currency)}',
+    ];
+  }
+
+  return [...shown(out, ''), ...shown(income, '+')].join(' · ');
 }
 
 /// The categories a plan's category is one of: income for income.
@@ -635,11 +653,15 @@ class _OverdueBanner extends StatelessWidget {
 
 /// What's still due this month, from today, and what's still expected in.
 class _MonthSummary extends StatelessWidget {
-  const _MonthSummary({required List<Occurrence> due, required this.today})
-    : all = due;
+  const _MonthSummary({
+    required List<Occurrence> due,
+    required this.today,
+    required this.ledger,
+  }) : all = due;
 
   final List<Occurrence> all;
   final DateTime today;
+  final Ledger ledger;
 
   @override
   Widget build(BuildContext context) {
@@ -653,24 +675,48 @@ class _MonthSummary extends StatelessWidget {
       coming[occurrence.currency] =
           (coming[occurrence.currency] ?? 0) + occurrence.remainingMinor;
     }
-    final expected = [
-      for (final MapEntry(key: currency, value: minor) in coming.entries)
-        formatMoney(minor, currency),
-    ];
+    final comingCombined = combinedTotal(
+      coming,
+      ledger.reportingCurrency,
+      ledger.rates,
+    );
+    final expected = comingCombined != null
+        ? [
+            formatMoney(
+              comingCombined.total.minor,
+              comingCombined.total.currency,
+            ),
+          ]
+        : [
+            for (final MapEntry(key: currency, value: minor) in coming.entries)
+              formatMoney(minor, currency),
+          ];
     final totals = <String, int>{};
     for (final occurrence in due) {
       totals[occurrence.currency] =
           (totals[occurrence.currency] ?? 0) + occurrence.remainingMinor;
     }
-    final main = totals.containsKey('RWF') ? 'RWF' : totals.keys.firstOrNull;
+    // Several currencies are added up in the reporting currency, if they can
+    // be; otherwise the main one leads and the rest follow.
+    final combined = combinedTotal(
+      totals,
+      ledger.reportingCurrency,
+      ledger.rates,
+    );
+    final main = combined != null
+        ? combined.total.currency
+        : totals.containsKey('RWF')
+        ? 'RWF'
+        : totals.keys.firstOrNull;
     final others = [
-      for (final MapEntry(key: currency, value: minor) in totals.entries)
-        if (currency != main) formatMoney(minor, currency),
+      if (combined == null)
+        for (final MapEntry(key: currency, value: minor) in totals.entries)
+          if (currency != main) formatMoney(minor, currency),
     ];
     final month = monthLabel(today, today);
     final figure = HeroFigure(
       overline: 'Due in $month',
-      minor: main == null ? 0 : totals[main]!,
+      minor: combined?.total.minor ?? (main == null ? 0 : totals[main]!),
       currency: main ?? 'RWF',
       caption: due.isEmpty
           ? 'Nothing else due'
