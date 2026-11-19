@@ -21,7 +21,11 @@ class PaceChart extends StatelessWidget {
     required this.semanticsLabel,
     this.showsToday = false,
     this.note,
+    this.progress = 1,
   });
+
+  /// How much of the lines is drawn, from 0 to 1, as they draw themselves in.
+  final double progress;
 
   /// Running totals, one per day from the 1st, up to today or the month end.
   final List<int> current;
@@ -70,6 +74,7 @@ class PaceChart extends StatelessWidget {
                   span: span,
                   showsToday: showsToday,
                   note: note,
+                  progress: progress,
                   noteStyle: axis,
                   line: RangaColors.primary,
                   compare: RangaColors.secondaryText,
@@ -204,8 +209,10 @@ class _PacePainter extends CustomPainter {
     required this.line,
     required this.compare,
     required this.ground,
+    this.progress = 1,
   });
 
+  final double progress;
   final List<int> current;
   final List<int>? previous;
   final int span;
@@ -260,7 +267,16 @@ class _PacePainter extends CustomPainter {
         final point = at(index, points[index]);
         path.lineTo(point.dx, point.dy);
       }
-      return path;
+      if (progress >= 1) return path;
+      // Only as far as it has drawn so far.
+      final drawn = Path();
+      for (final metric in path.computeMetrics()) {
+        drawn.addPath(
+          metric.extractPath(0, metric.length * progress),
+          Offset.zero,
+        );
+      }
+      return drawn;
     }
 
     if (showsToday && current.isNotEmpty) {
@@ -299,7 +315,7 @@ class _PacePainter extends CustomPainter {
         ..strokeCap = StrokeCap.round,
     );
     if (note case (final index, final word)
-        when index > 0 && index < current.length) {
+        when progress >= 0.9 && index > 0 && index < current.length) {
       final text = TextPainter(
         text: TextSpan(text: word, style: noteStyle),
         textDirection: TextDirection.ltr,
@@ -316,7 +332,7 @@ class _PacePainter extends CustomPainter {
       );
       text.paint(canvas, Offset(x, y));
     }
-    if (showsToday) {
+    if (showsToday && progress >= 1) {
       canvas.drawCircle(
         at(current.length - 1, current.last),
         5,
@@ -327,6 +343,7 @@ class _PacePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PacePainter old) =>
+      old.progress != progress ||
       old.span != span ||
       old.showsToday != showsToday ||
       old.note != note ||

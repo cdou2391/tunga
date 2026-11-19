@@ -17,6 +17,7 @@ import '../widgets/hidden_amount.dart';
 import '../planned/plan_form_screen.dart';
 import 'insights_data.dart';
 import 'insights_tabs.dart';
+import 'motion.dart';
 import 'money_figures.dart';
 import 'month_bounds.dart';
 import 'pace_chart.dart';
@@ -103,7 +104,23 @@ class _InsightsScreenState extends State<InsightsScreen> {
     months: _progressSpan,
   );
 
-  void _selectTab(InsightsTab tab) => setState(() => _tab = tab);
+  /// Which way a tab change slides: from the right going on, from the left
+  /// going back, and not at all for a new month or span.
+  double _slideFrom = 0;
+
+  void _selectTab(InsightsTab tab) => setState(() {
+    if (tab == _tab) return;
+    _slideFrom = tab.index > _tab.index ? 1 : -1;
+    _tab = tab;
+  });
+
+  /// What the shown content is, so a change of tab, month or span plays its
+  /// way in again.
+  String get _contentKey => switch (_tab) {
+    InsightsTab.month => 'month-$_month',
+    InsightsTab.trends => 'trends-$_trendSpan',
+    InsightsTab.progress => 'progress-$_progressSpan',
+  };
 
   /// A swipe left goes to the next tab, a swipe right to the one before.
   void _swiped(DragEndDetails details) {
@@ -185,6 +202,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   void _move(int months) {
     setState(() {
+      _slideFrom = 0;
       _month = DateTime(_month.year, _month.month + months);
       _showsAllCategories = false;
       _load();
@@ -294,6 +312,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
         months: _trendSpan,
         spans: insightSpans,
         onChanged: (months) => setState(() {
+          _slideFrom = 0;
           _trendSpan = months;
           _trends = null;
         }),
@@ -302,6 +321,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
         months: _progressSpan,
         spans: insightSpans,
         onChanged: (months) => setState(() {
+          _slideFrom = 0;
           _progressSpan = months;
           _progress = null;
         }),
@@ -359,46 +379,106 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     ),
                   ),
                 )
-              else if (_tab == InsightsTab.trends)
-                TrendsView(trends: _trendsData, isHidden: _isHidden)
-              else if (_tab == InsightsTab.progress)
-                ProgressView(
-                  progress: _progressData,
-                  isHidden: _isHidden,
-                  onPlan: _planCost,
-                  months: _progressSpan,
-                )
-              else ...[
-                _net(data),
-                const SizedBox(height: RangaSpacing.screen + 8),
-                Divider(color: RangaColors.border, height: 1),
-                const SizedBox(height: RangaSpacing.screen + 8),
-                _moneyIn(data),
-                const SizedBox(height: RangaSpacing.screen),
-                Divider(color: RangaColors.border, height: 1),
-                const SizedBox(height: RangaSpacing.screen + 8),
-                _moneyOut(data),
-                if (_monthEnd(data) case final card?) ...[
-                  const SizedBox(height: RangaSpacing.screen),
-                  card,
-                ],
-                const SizedBox(height: RangaSpacing.screen + 8),
-                Divider(color: RangaColors.border, height: 1),
-                if (_showsPace(data)) ...[
-                  const SizedBox(height: RangaSpacing.screen * 2),
-                  _pace(data),
-                ],
-                if (data.report.categories?.isNotEmpty ?? true) ...[
-                  const SizedBox(height: RangaSpacing.screen * 2),
-                  _whereItWent(data),
-                ],
-                const SizedBox(height: RangaSpacing.screen * 2),
-                _fees(data),
-              ],
+              else
+                AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 320),
+                  // The old tab goes quickly, then the new one comes in, so
+                  // the two never read over each other.
+                  reverseDuration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 110),
+                  switchInCurve: const Interval(
+                    0.3,
+                    1,
+                    curve: Curves.easeOutCubic,
+                  ),
+                  switchOutCurve: Curves.easeIn,
+                  // The new content on top, from the top, over what it
+                  // replaces.
+                  layoutBuilder: (current, previous) => Stack(
+                    alignment: Alignment.topCenter,
+                    children: [...previous, ?current],
+                  ),
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween(
+                        begin: Offset(0.08 * _slideFrom, 0),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  ),
+                  child: KeyedSubtree(
+                    key: ValueKey(_contentKey),
+                    child: switch (_tab) {
+                      InsightsTab.trends => TrendsView(
+                        trends: _trendsData,
+                        isHidden: _isHidden,
+                      ),
+                      InsightsTab.progress => ProgressView(
+                        progress: _progressData,
+                        isHidden: _isHidden,
+                        onPlan: _planCost,
+                        months: _progressSpan,
+                      ),
+                      InsightsTab.month => _monthView(data),
+                    },
+                  ),
+                ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  /// The Month tab, each section coming in a beat after the one above.
+  Widget _monthView(InsightsData data) {
+    var order = 0;
+    Widget section(List<Widget> parts) => Reveal(
+      order: order++,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: parts,
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        section([_net(data)]),
+        section([
+          const SizedBox(height: RangaSpacing.screen + 8),
+          Divider(color: RangaColors.border, height: 1),
+          const SizedBox(height: RangaSpacing.screen + 8),
+          _moneyIn(data),
+        ]),
+        section([
+          const SizedBox(height: RangaSpacing.screen),
+          Divider(color: RangaColors.border, height: 1),
+          const SizedBox(height: RangaSpacing.screen + 8),
+          _moneyOut(data),
+          if (_monthEnd(data) case final card?) ...[
+            const SizedBox(height: RangaSpacing.screen),
+            card,
+          ],
+          const SizedBox(height: RangaSpacing.screen + 8),
+          Divider(color: RangaColors.border, height: 1),
+        ]),
+        if (_showsPace(data))
+          section([
+            const SizedBox(height: RangaSpacing.screen * 2),
+            _pace(data),
+          ]),
+        if (data.report.categories?.isNotEmpty ?? true)
+          section([
+            const SizedBox(height: RangaSpacing.screen * 2),
+            _whereItWent(data),
+          ]),
+        section([const SizedBox(height: RangaSpacing.screen * 2), _fees(data)]),
+      ],
     );
   }
 
@@ -483,7 +563,19 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   ),
                 ),
                 const SizedBox(width: RangaSpacing.base + 4),
-                Text(figure, style: RangaText.hero),
+                if (net == null || _isHidden)
+                  Text(figure, style: RangaText.hero)
+                else
+                  CountUp(
+                    value: net.minor,
+                    format: (shown) => Text(
+                      formatMoney(
+                        shown,
+                        net.currency,
+                      ).replaceFirst('${net.currency} ', ''),
+                      style: RangaText.hero,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -884,17 +976,20 @@ class _InsightsScreenState extends State<InsightsScreen> {
           ),
         ],
         const SizedBox(height: RangaSpacing.screen + 4),
-        PaceChart(
-          current: current,
-          previous: previous,
-          days: days,
-          currentLabel: monthName,
-          previousLabel: previousName,
-          startLabel: '1 $short',
-          endLabel: '$days $short',
-          showsToday: data.isCurrentMonth,
-          note: note,
-          semanticsLabel: spokenAmount('$spoken.'),
+        Grow(
+          builder: (context, t) => PaceChart(
+            progress: t,
+            current: current,
+            previous: previous,
+            days: days,
+            currentLabel: monthName,
+            previousLabel: previousName,
+            startLabel: '1 $short',
+            endLabel: '$days $short',
+            showsToday: data.isCurrentMonth,
+            note: note,
+            semanticsLabel: spokenAmount('$spoken.'),
+          ),
         ),
       ],
     );
@@ -985,6 +1080,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   ? 0
                   : category.amount.minor / spent,
               isTop: index == 0,
+              order: index,
               onTap: category.isFees ? null : () => _openCategory(category),
             ),
       ],
@@ -1161,11 +1257,18 @@ class _MoneySection extends StatelessWidget {
         ),
         if (total > 0) ...[
           const SizedBox(height: RangaSpacing.screen),
-          _MoneyBar(
-            parts: [
-              for (final (minor, color, isPlanned) in bar)
-                if (minor > 0) (minor / total, color, isPlanned),
-            ],
+          Grow(
+            order: 1,
+            builder: (context, t) => FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: t,
+              child: _MoneyBar(
+                parts: [
+                  for (final (minor, color, isPlanned) in bar)
+                    if (minor > 0) (minor / total, color, isPlanned),
+                ],
+              ),
+            ),
           ),
         ],
         const SizedBox(height: RangaSpacing.base),
@@ -1477,7 +1580,11 @@ class _CategoryBar extends StatelessWidget {
     required this.fraction,
     required this.isTop,
     required this.onTap,
+    this.order = 0,
   });
+
+  /// Which bar it is, so each grows a beat after the one above.
+  final int order;
 
   final String name;
   final String amount;
@@ -1523,23 +1630,28 @@ class _CategoryBar extends StatelessWidget {
             ],
           ),
           const SizedBox(height: RangaSpacing.base),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: SizedBox(
-              height: 8,
-              child: Stack(
-                children: [
-                  Positioned.fill(child: ColoredBox(color: RangaColors.border)),
-                  FractionallySizedBox(
-                    widthFactor: fraction.clamp(0, 1),
-                    heightFactor: 1,
-                    child: ColoredBox(
-                      color: isTop
-                          ? RangaColors.primary
-                          : RangaColors.tertiaryText,
+          Grow(
+            order: order,
+            builder: (context, grown) => ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: SizedBox(
+                height: 8,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: ColoredBox(color: RangaColors.border),
                     ),
-                  ),
-                ],
+                    FractionallySizedBox(
+                      widthFactor: fraction.clamp(0, 1) * grown,
+                      heightFactor: 1,
+                      child: ColoredBox(
+                        color: isTop
+                            ? RangaColors.primary
+                            : RangaColors.tertiaryText,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

@@ -6,6 +6,7 @@ import '../ledger/currency.dart';
 import '../planned/due_dates.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/hidden_amount.dart';
+import 'motion.dart';
 import 'progress.dart';
 import 'trends.dart';
 
@@ -83,7 +84,9 @@ class InsightsTabs extends StatelessWidget {
                     behavior: HitTestBehavior.opaque,
                     onTap: () => onSelect(tab),
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 180),
                       constraints: const BoxConstraints(
                         minHeight: RangaSpacing.tapTarget - 6,
                       ),
@@ -200,6 +203,8 @@ class _Hero extends StatelessWidget {
     required this.figure,
     required this.spoken,
     this.line,
+    this.countTo,
+    this.formatCount,
   });
 
   final String overline;
@@ -207,6 +212,10 @@ class _Hero extends StatelessWidget {
   final String figure;
   final String spoken;
   final Widget? line;
+
+  /// When given, the figure counts up to it, written by [formatCount].
+  final int? countTo;
+  final String Function(int shown)? formatCount;
 
   @override
   Widget build(BuildContext context) {
@@ -240,7 +249,14 @@ class _Hero extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: RangaSpacing.base + 4),
-                Text(figure, style: RangaText.hero),
+                if (countTo case final value? when formatCount != null)
+                  CountUp(
+                    value: value,
+                    format: (shown) =>
+                        Text(formatCount!(shown), style: RangaText.hero),
+                  )
+                else
+                  Text(figure, style: RangaText.hero),
               ],
             ),
           ),
@@ -387,6 +403,8 @@ class TrendsView extends StatelessWidget {
           overline: 'Average month',
           currency: trends.currency,
           figure: format.signed(averageIn - averageOut),
+          countTo: isHidden ? null : averageIn - averageOut,
+          formatCount: format.signed,
           spoken: format.money(averageIn - averageOut),
           line: _Line(
             '${format.money(averageIn)} in · ${format.money(averageOut)} '
@@ -475,9 +493,18 @@ class TrendsView extends StatelessWidget {
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
+      children: _staggered(children),
     );
   }
+}
+
+/// [children] coming in one after another, spacing as it is.
+List<Widget> _staggered(List<Widget> children) {
+  var order = 0;
+  return [
+    for (final child in children)
+      child is SizedBox ? child : Reveal(order: order++, child: child),
+  ];
 }
 
 /// The top payees, with the rest a tap away.
@@ -551,12 +578,16 @@ class _TrendBars extends StatelessWidget {
           excludeSemantics: true,
           child: SizedBox(
             height: 150,
-            child: CustomPaint(
-              painter: _BarsPainter(
-                months: months,
-                moneyIn: RangaColors.primary,
-                moneyOut: RangaColors.text,
-                ground: RangaColors.border,
+            child: Grow(
+              order: 1,
+              builder: (context, t) => CustomPaint(
+                painter: _BarsPainter(
+                  months: months,
+                  moneyIn: RangaColors.primary,
+                  moneyOut: RangaColors.text,
+                  ground: RangaColors.border,
+                  grow: t,
+                ),
               ),
             ),
           ),
@@ -634,8 +665,12 @@ class _BarsPainter extends CustomPainter {
     required this.moneyIn,
     required this.moneyOut,
     required this.ground,
+    this.grow = 1,
   });
 
+  /// How far the bars have grown, from 0 to 1, each a little after the one
+  /// before.
+  final double grow;
   final List<TrendMonth> months;
   final Color moneyIn;
   final Color moneyOut;
@@ -661,12 +696,16 @@ class _BarsPainter extends CustomPainter {
     for (final (index, month) in months.indexed) {
       final centre = slot * index + slot / 2;
       final alpha = month.isCurrent ? 0.45 : 1.0;
+      // Left to right, each bar starting a little after the last.
+      final lag = months.length <= 1 ? 0.0 : 0.4 * index / (months.length - 1);
+      final grown = ((grow - lag) / (1 - lag)).clamp(0.0, 1.0);
       for (final (value, colour, side) in [
         (month.moneyIn, moneyIn, -1.0),
         (month.moneyOut, moneyOut, 1.0),
       ]) {
         if (value == null || value <= 0) continue;
-        final height = size.height * value / top;
+        final height = size.height * value / top * grown;
+        if (height <= 0) continue;
         final left = side < 0 ? centre - bar - 1 : centre + 1;
         canvas.drawRRect(
           RRect.fromRectAndCorners(
@@ -682,6 +721,7 @@ class _BarsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BarsPainter old) =>
+      old.grow != grow ||
       old.months != months ||
       old.moneyIn != moneyIn ||
       old.moneyOut != moneyOut ||
@@ -729,6 +769,11 @@ class ProgressView extends StatelessWidget {
                 progress.currency,
               ).replaceFirst('${progress.currency} ', ''),
         spoken: latest == null ? 'unavailable' : format.money(latest),
+        countTo: isHidden ? null : latest,
+        formatCount: (shown) => formatMoney(
+          shown,
+          progress.currency,
+        ).replaceFirst('${progress.currency} ', ''),
         line: change == null || first == null
             ? null
             : _Line(
@@ -822,7 +867,7 @@ class ProgressView extends StatelessWidget {
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
+      children: _staggered(children),
     );
   }
 }
@@ -865,11 +910,13 @@ class _LoanRow extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: RangaSpacing.base),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: share,
-                minHeight: 6,
-                color: RangaColors.primary,
-                backgroundColor: RangaColors.raised,
+              child: Grow(
+                builder: (context, t) => LinearProgressIndicator(
+                  value: share * t,
+                  minHeight: 6,
+                  color: RangaColors.primary,
+                  backgroundColor: RangaColors.raised,
+                ),
               ),
             ),
           ),
@@ -901,11 +948,16 @@ class _NetWorthLine extends StatelessWidget {
           excludeSemantics: true,
           child: SizedBox(
             height: 130,
-            child: CustomPaint(
-              painter: _NetWorthPainter(
-                points: points,
-                line: RangaColors.primary,
-                ground: RangaColors.border,
+            child: Grow(
+              order: 1,
+              duration: const Duration(milliseconds: 900),
+              builder: (context, t) => CustomPaint(
+                painter: _NetWorthPainter(
+                  points: points,
+                  line: RangaColors.primary,
+                  ground: RangaColors.border,
+                  drawn: t,
+                ),
               ),
             ),
           ),
@@ -942,11 +994,15 @@ class _NetWorthPainter extends CustomPainter {
     required this.points,
     required this.line,
     required this.ground,
+    this.drawn = 1,
   });
 
   final List<NetWorthPoint> points;
   final Color line;
   final Color ground;
+
+  /// How much of the line is drawn, from 0 to 1, as it draws itself in.
+  final double drawn;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -983,8 +1039,19 @@ class _NetWorthPainter extends CustomPainter {
       }
       last = spot;
     }
+    var shown = path;
+    if (drawn < 1) {
+      // Only as far as it has drawn so far.
+      shown = Path();
+      for (final metric in path.computeMetrics()) {
+        shown.addPath(
+          metric.extractPath(0, metric.length * drawn),
+          Offset.zero,
+        );
+      }
+    }
     canvas.drawPath(
-      path,
+      shown,
       Paint()
         ..color = line
         ..style = PaintingStyle.stroke
@@ -992,10 +1059,15 @@ class _NetWorthPainter extends CustomPainter {
         ..strokeJoin = StrokeJoin.round
         ..strokeCap = StrokeCap.round,
     );
-    if (last != null) canvas.drawCircle(last, 5, Paint()..color = line);
+    if (last != null && drawn >= 1) {
+      canvas.drawCircle(last, 5, Paint()..color = line);
+    }
   }
 
   @override
   bool shouldRepaint(_NetWorthPainter old) =>
-      old.points != points || old.line != line || old.ground != ground;
+      old.drawn != drawn ||
+      old.points != points ||
+      old.line != line ||
+      old.ground != ground;
 }
