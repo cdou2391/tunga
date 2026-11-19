@@ -96,27 +96,47 @@ class RateBook {
   CachedRate? asOf(String base, String quote, DateTime at) =>
       _newest(base, quote, at.toUtc().toIso8601String());
 
-  CachedRate? _newest(String base, String quote, String? until) {
+  /// The oldest rate Ranga has from [base] to [quote], worked out the same
+  /// ways as [latest]: the nearest there is to a day before rates were first
+  /// fetched.
+  CachedRate? earliest(String base, String quote) =>
+      _newest(base, quote, null, oldest: true);
+
+  CachedRate? _newest(
+    String base,
+    String quote,
+    String? until, {
+    bool oldest = false,
+  }) {
     if (base == quote) {
       throw ArgumentError('A rate is between two different currencies.');
     }
     final candidates = <CachedRate>[
-      ?_direct(base, quote, until),
-      ?_direct(quote, base, until)?.inverted,
-      ?_cross(base, quote, until),
+      ?_direct(base, quote, until, oldest: oldest),
+      ?_direct(quote, base, until, oldest: oldest)?.inverted,
+      ?_cross(base, quote, until, oldest: oldest),
     ];
     if (candidates.isEmpty) return null;
-    candidates.sort((a, b) => b.effectiveAt.compareTo(a.effectiveAt));
+    candidates.sort(
+      (a, b) => oldest
+          ? a.effectiveAt.compareTo(b.effectiveAt)
+          : b.effectiveAt.compareTo(a.effectiveAt),
+    );
     return candidates.first;
   }
 
-  CachedRate? _direct(String base, String quote, String? until) {
+  CachedRate? _direct(
+    String base,
+    String quote,
+    String? until, {
+    bool oldest = false,
+  }) {
     final rows = _db.select(
       '''
       SELECT rate, provider, effective_at FROM exchange_rates
       WHERE base_currency = ? AND quote_currency = ?
         AND (? IS NULL OR effective_at <= ?)
-      ORDER BY effective_at DESC
+      ORDER BY effective_at ${oldest ? 'ASC' : 'DESC'}
       LIMIT 1
       ''',
       [base, quote, until, until],
@@ -132,7 +152,12 @@ class RateBook {
 
   /// [base] to [quote] through a shared currency, from rates that one provider
   /// published together.
-  CachedRate? _cross(String base, String quote, String? until) {
+  CachedRate? _cross(
+    String base,
+    String quote,
+    String? until, {
+    bool oldest = false,
+  }) {
     final rows = _db.select(
       '''
       SELECT a.base_currency AS via, a.rate AS to_base, b.rate AS to_quote,
@@ -144,7 +169,7 @@ class RateBook {
        AND b.effective_at = a.effective_at
       WHERE a.quote_currency = ? AND b.quote_currency = ?
         AND (? IS NULL OR a.effective_at <= ?)
-      ORDER BY a.effective_at DESC
+      ORDER BY a.effective_at ${oldest ? 'ASC' : 'DESC'}
       LIMIT 1
       ''',
       [base, quote, until, until],

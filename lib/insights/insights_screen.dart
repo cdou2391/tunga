@@ -366,6 +366,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   progress: _progressData,
                   isHidden: _isHidden,
                   onPlan: _planCost,
+                  months: _progressSpan,
                 )
               else ...[
                 _net(data),

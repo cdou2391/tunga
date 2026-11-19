@@ -372,4 +372,101 @@ void main() {
       });
     }
   });
+
+  group('progress over time', () {
+    testWidgets('a dollar account still has a history before rates', (
+      tester,
+    ) async {
+      ledger.createAccount(
+        name: 'Dollar account',
+        type: TrackedAccountType.bank,
+        currency: 'USD',
+        openingBalanceMinor: 10000,
+        openedAt: DateTime(2026, 5, 1),
+      );
+      // Rates only from today, as on a phone that fetched them recently.
+      ledger.rates.save(
+        provider: 'Test',
+        base: 'USD',
+        effectiveAt: now.toUtc(),
+        rates: {'RWF': '1400'},
+      );
+
+      final points = progress().netWorth;
+      expect(points.every((point) => point.minor != null), isTrue);
+      // RWF 500,000 and USD 100 at the only rate there is.
+      expect(points.first.minor, 500000 + 140000);
+    });
+
+    Future<void> openProgress(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildRangaTheme(),
+          home: InsightsScreen(
+            ledger: ledger,
+            privacyStore: FakePrivacyStore(),
+            now: () => now,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Progress'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> choose(WidgetTester tester, int months) async {
+      await tester.tap(find.byTooltip('Choose how many months'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Last $months months').last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the span changes how far back it looks', (tester) async {
+      income(100000, DateTime(2026, 6, 10));
+      income(100000, DateTime(2026, 9, 10));
+      await openProgress(tester);
+
+      // Twelve months asks for more than there is: from May.
+      expect(
+        find.text(
+          'Your records start in May 2026, so this goes back no further',
+        ),
+        findsOneWidget,
+      );
+      await choose(tester, 3);
+      // From the end of September, after both incomes.
+      expect(
+        find.textContaining('since the end of September 2026'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Your records start'), findsNothing);
+
+      await choose(tester, 6);
+      expect(find.textContaining('since the end of June 2026'), findsOneWidget);
+    });
+
+    testWidgets('records from this month only say so', (tester) async {
+      database.dispose();
+      database = TestDatabase();
+      ledger = Ledger(database.db, now: () => now.toUtc());
+      ledger.createAccount(
+        name: 'Bank',
+        type: TrackedAccountType.bank,
+        openingBalanceMinor: 100000,
+        openedAt: DateTime(2026, 11, 2),
+      );
+      await openProgress(tester);
+
+      expect(
+        find.text(
+          'Your records start in November 2026. Each month that ends adds to '
+          'the history.',
+        ),
+        findsOneWidget,
+      );
+    });
+  });
 }

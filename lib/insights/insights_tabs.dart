@@ -698,10 +698,14 @@ class ProgressView extends StatelessWidget {
     required this.progress,
     required this.isHidden,
     required this.onPlan,
+    this.months,
   });
 
   final Progress progress;
   final bool isHidden;
+
+  /// The span chosen, to say when the records don't go back that far.
+  final int? months;
 
   /// Opens a new planned payment for a cost spotted in the records.
   final ValueChanged<RecurringCost> onPlan;
@@ -736,10 +740,31 @@ class ProgressView extends StatelessWidget {
               ),
       ),
     ];
-    if (progress.netWorth.length >= 2) {
+    final points = progress.netWorth;
+    final known = points.where((point) => point.minor != null).length;
+    if (known >= 2) {
       children.addAll([
         const SizedBox(height: RangaSpacing.screen + 4),
-        _NetWorthLine(points: progress.netWorth, format: format),
+        _NetWorthLine(points: points, format: format),
+      ]);
+      if (months case final span? when points.length < span) {
+        final from = points.first.month;
+        children.addAll([
+          const SizedBox(height: RangaSpacing.fine),
+          _Line(
+            'Your records start in ${_monthNames[from.month - 1]} '
+            '${from.year}, so this goes back no further',
+          ),
+        ]);
+      }
+    } else if (first != null) {
+      // One month's end isn't a line yet: say why, rather than nothing.
+      children.addAll([
+        const SizedBox(height: RangaSpacing.screen),
+        _Line(
+          'Your records start in ${_monthNames[first.month - 1]} '
+          '${first.year}. Each month that ends adds to the history.',
+        ),
       ]);
     }
 

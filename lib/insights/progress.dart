@@ -71,7 +71,8 @@ class Progress {
 
   final String currency;
 
-  /// Oldest first, ending now.
+  /// Oldest first, ending now. Never before the person's first records, so
+  /// it can be shorter than the span asked for.
   final List<NetWorthPoint> netWorth;
   final List<LoanProgress> loans;
 
@@ -126,7 +127,10 @@ Progress loadProgress({
         continue;
       }
       if (minor == 0) continue;
-      final rate = rates.asOf(code, currency, at);
+      // Before rates were first fetched, the oldest one is the nearest there
+      // is, rather than leaving the month out.
+      final rate =
+          rates.asOf(code, currency, at) ?? rates.earliest(code, currency);
       if (rate == null) return null;
       total += rate.rate.convert(Money(minor, code)).minor;
     }
