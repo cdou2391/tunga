@@ -984,7 +984,16 @@ class _AccountCard extends StatelessWidget {
                   amount: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,
-                    child: Text(balance, maxLines: 1, style: RangaText.figure),
+                    child: isHidden
+                        ? Text(balance, maxLines: 1, style: RangaText.figure)
+                        : CountUp(
+                            value: account.balanceMinor,
+                            format: (shown) => Text(
+                              formatMoney(shown, account.currency),
+                              maxLines: 1,
+                              style: RangaText.figure,
+                            ),
+                          ),
                   ),
                 ),
               ),

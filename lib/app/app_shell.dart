@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../widgets/motion.dart';
 import '../fx/reporting_currency.dart';
 import '../insights/insights_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
@@ -125,6 +126,9 @@ class _AppShellState extends State<AppShell>
     widget.ratesUpdated?.removeListener(_refreshTabs);
     WidgetsBinding.instance.removeObserver(this);
     _tabIn.dispose();
+    for (final replay in _replays) {
+      replay.dispose();
+    }
     for (final scroller in _scrollers) {
       scroller.dispose();
     }
@@ -143,6 +147,11 @@ class _AppShellState extends State<AppShell>
   /// Which side the new tab comes from: the right for one further along.
   double _tabFrom = 0;
 
+  /// One per tab, to play its motion again each time it's shown.
+  final List<MotionReplay> _replays = [
+    for (var i = 0; i < 5; i++) MotionReplay(),
+  ];
+
   void _select(int index) {
     if (index == _index) return;
     setState(() {
@@ -155,6 +164,7 @@ class _AppShellState extends State<AppShell>
     } else {
       _tabIn.forward(from: 0);
     }
+    _replays[index].replay();
   }
 
   /// A tap in the bar: the tab, from the top.
@@ -218,7 +228,7 @@ class _AppShellState extends State<AppShell>
                 // Each tab's main list takes its controller.
                 PrimaryScrollController(
                   controller: _scrollers[index],
-                  child: tab,
+                  child: MotionReplayScope(replay: _replays[index], child: tab),
                 ),
             ],
           ),

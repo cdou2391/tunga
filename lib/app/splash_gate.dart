@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../theme/ranga_theme.dart';
+import '../widgets/motion.dart';
 import '../widgets/ranga_wordmark.dart';
 import 'splash_animation.dart';
 
@@ -35,21 +36,33 @@ class _SplashGateState extends State<SplashGate> {
 
   bool get _isFinished => _isMinimumOver && _isReady;
 
+  /// Holds the app's motion while the splash screen covers it, so what's
+  /// built under it plays once it can be seen.
+  final MotionHold _hold = MotionHold();
+
+  void _releaseIfFinished() {
+    if (_isFinished) _hold.release();
+  }
+
   @override
   void initState() {
     super.initState();
     _minimumTimer = Timer(widget.minimum, () {
       setState(() => _isMinimumOver = true);
+      _releaseIfFinished();
     });
     // A failure shows its own screen, which the splash screen shouldn't hide.
     widget.ready.then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
-      if (mounted) setState(() => _isReady = true);
+      if (!mounted) return;
+      setState(() => _isReady = true);
+      _releaseIfFinished();
     });
   }
 
   @override
   void dispose() {
     _minimumTimer?.cancel();
+    _hold.dispose();
     super.dispose();
   }
 
@@ -59,7 +72,10 @@ class _SplashGateState extends State<SplashGate> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        ExcludeSemantics(excluding: !_isFinished, child: widget.child),
+        ExcludeSemantics(
+          excluding: !_isFinished,
+          child: MotionHoldScope(hold: _hold, child: widget.child),
+        ),
         if (!_isGone && !(_isFinished && reduceMotion))
           IgnorePointer(
             ignoring: _isFinished,

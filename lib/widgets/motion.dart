@@ -13,8 +13,55 @@ const Duration _grow = Duration(milliseconds: 750);
 /// so a long page doesn't keep arriving.
 const int _maxOrder = 6;
 
-/// Runs once from 0 to 1 when it first shows, [order] beats after the first,
-/// and gives [builder] the value. With animations off, it's 1 straight away.
+/// Holds motion back while something covers the screen, such as the splash
+/// screen: what's built under it waits, then plays when it's [release]d.
+class MotionHold extends ChangeNotifier {
+  MotionHold([this._isHeld = true]);
+
+  bool _isHeld;
+  bool get isHeld => _isHeld;
+
+  void release() {
+    if (!_isHeld) return;
+    _isHeld = false;
+    notifyListeners();
+  }
+}
+
+/// Plays a tab's motion again each time it's shown, as a kept tab doesn't
+/// build again.
+class MotionReplay extends ChangeNotifier {
+  int _count = 0;
+  int get count => _count;
+
+  void replay() {
+    _count++;
+    notifyListeners();
+  }
+}
+
+/// Puts [hold] over [child].
+class MotionHoldScope extends InheritedNotifier<MotionHold> {
+  const MotionHoldScope({
+    super.key,
+    required MotionHold hold,
+    required super.child,
+  }) : super(notifier: hold);
+}
+
+/// Puts [replay] over [child].
+class MotionReplayScope extends InheritedNotifier<MotionReplay> {
+  const MotionReplayScope({
+    super.key,
+    required MotionReplay replay,
+    required super.child,
+  }) : super(notifier: replay);
+}
+
+/// Runs from 0 to 1 when it first shows, [order] beats after the first, and
+/// gives [builder] the value. It waits while a [MotionHold] above it is
+/// held, and plays again when a [MotionReplay] above it says so. With
+/// animations off, it's 1 straight away.
 class Grow extends StatefulWidget {
   const Grow({
     super.key,
@@ -48,16 +95,48 @@ class _GrowState extends State<Grow> with SingleTickerProviderStateMixin {
     ),
   );
   bool _started = false;
+  bool _waiting = false;
+  int _replays = 0;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    if (MediaQuery.disableAnimationsOf(context)) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    final held =
+        context
+            .dependOnInheritedWidgetOfExactType<MotionHoldScope>()
+            ?.notifier
+            ?.isHeld ??
+        false;
+    final replays =
+        context
+            .dependOnInheritedWidgetOfExactType<MotionReplayScope>()
+            ?.notifier
+            ?.count ??
+        0;
+    if (still) {
+      _started = true;
+      _waiting = false;
+      _replays = replays;
       _controller.value = 1;
-    } else {
-      _controller.forward();
+      return;
+    }
+    if (!_started) {
+      _started = true;
+      _replays = replays;
+      if (held) {
+        _waiting = true;
+      } else {
+        _controller.forward();
+      }
+      return;
+    }
+    if (_waiting && !held) {
+      _waiting = false;
+      _controller.forward(from: 0);
+    } else if (replays != _replays) {
+      _replays = replays;
+      if (!held) _controller.forward(from: 0);
     }
   }
 
