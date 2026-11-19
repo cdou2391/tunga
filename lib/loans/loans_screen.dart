@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import '../widgets/motion.dart';
 import '../accounts/account_labels.dart';
 import '../accounts/accounts_screen.dart' show RangaBackButton;
 import '../ledger/currency.dart';
@@ -156,7 +157,7 @@ class _LoansScreenState extends State<LoansScreen> {
                   RangaSpacing.gutter,
                   RangaSpacing.screen,
                 ),
-                children: [
+                children: staggered([
                   if (main != null) ...[
                     if (combinedTotal(
                           totals,
@@ -237,7 +238,7 @@ class _LoansScreenState extends State<LoansScreen> {
                     ],
                     Divider(color: RangaColors.border, height: 1),
                   ],
-                ],
+                ]),
               ),
       ),
     );
@@ -404,12 +405,14 @@ class _LoanRow extends StatelessWidget {
                     const SizedBox(height: 12),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(3),
-                      child: LinearProgressIndicator(
-                        value: repaid,
-                        minHeight: 6,
-                        backgroundColor: RangaColors.raised,
-                        color: RangaColors.primary,
-                        semanticsLabel: 'Repaid',
+                      child: Grow(
+                        builder: (context, t) => LinearProgressIndicator(
+                          value: repaid * t,
+                          minHeight: 6,
+                          backgroundColor: RangaColors.raised,
+                          color: RangaColors.primary,
+                          semanticsLabel: 'Repaid',
+                        ),
                       ),
                     ),
                     const SizedBox(height: RangaSpacing.base),
@@ -976,7 +979,7 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
             RangaSpacing.gutter,
             RangaSpacing.screen,
           ),
-          children: [
+          children: staggered([
             HeroFigure(
               overline: isActive ? 'Left to repay' : 'Closed · left to repay',
               minor: loan.outstandingMinor,
@@ -989,11 +992,13 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
               const SizedBox(height: RangaSpacing.screen),
               ClipRRect(
                 borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(
-                  value: (repaid! / original).clamp(0.0, 1.0),
-                  minHeight: 6,
-                  backgroundColor: RangaColors.raised,
-                  color: RangaColors.primary,
+                child: Grow(
+                  builder: (context, t) => LinearProgressIndicator(
+                    value: (repaid! / original).clamp(0.0, 1.0) * t,
+                    minHeight: 6,
+                    backgroundColor: RangaColors.raised,
+                    color: RangaColors.primary,
+                  ),
                 ),
               ),
             ],
@@ -1155,7 +1160,7 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
               Divider(color: RangaColors.border, height: 1),
               FactRow(label, value),
             ],
-          ],
+          ]),
         ),
       ),
     );

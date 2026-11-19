@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/motion.dart';
 import '../accounts/accounts_screen.dart' show RangaBackButton;
 import '../beneficiaries/beneficiary_types.dart';
 import '../categories/category_icons.dart';
@@ -224,7 +225,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                   RangaSpacing.gutter,
                   RangaSpacing.screen,
                 ),
-                children: [
+                children: staggered([
                   if (_overdue.any((o) => !o.isIncome)) ...[
                     _OverdueBanner(
                       overdue: [
@@ -358,7 +359,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                           ),
                         ],
                   ],
-                ],
+                ]),
               ),
       ),
     );
@@ -1147,7 +1148,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
             RangaSpacing.gutter,
             RangaSpacing.screen,
           ),
-          children: [
+          children: staggered([
             Align(
               alignment: Alignment.centerLeft,
               child: _RepeatPill(plan: plan),
@@ -1236,7 +1237,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
               Divider(color: RangaColors.border, height: 1),
               FactRow(label, value),
             ],
-          ],
+          ]),
         ),
       ),
     );

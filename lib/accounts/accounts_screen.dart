@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/motion.dart';
 import '../ledger/currency.dart';
 import '../fx/consolidated_total.dart';
 import '../ledger/ledger.dart';
@@ -175,7 +176,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   RangaSpacing.gutter,
                   RangaSpacing.screen,
                 ),
-                children: [
+                children: staggered([
                   if (_found.isNotEmpty) ...[
                     AccountsFoundBanner(found: _found, onReview: _reviewFound),
                     const SizedBox(height: RangaSpacing.base + 4),
@@ -295,7 +296,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                           onTap: () => _open(account),
                         ),
                   ],
-                ],
+                ]),
               ),
       ),
     );
@@ -383,9 +384,12 @@ class _TotalBalanceCard extends StatelessWidget {
                       style: RangaText.currencyPrefix,
                     ),
                   ),
-                  Text(
-                    formatAmount(total.total.minor, total.total.currency),
-                    style: RangaText.hero.copyWith(fontSize: 40),
+                  CountUp(
+                    value: total.total.minor,
+                    format: (shown) => Text(
+                      formatAmount(shown, total.total.currency),
+                      style: RangaText.hero.copyWith(fontSize: 40),
+                    ),
                   ),
                 ],
               ),

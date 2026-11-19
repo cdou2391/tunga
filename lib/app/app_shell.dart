@@ -57,7 +57,8 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
+class _AppShellState extends State<AppShell>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   static const int _homeIndex = 0;
   static const int _payIndex = 2;
   static const int _activitiesIndex = 3;
@@ -123,6 +124,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _reporting.removeListener(_refreshTabs);
     widget.ratesUpdated?.removeListener(_refreshTabs);
     WidgetsBinding.instance.removeObserver(this);
+    _tabIn.dispose();
     for (final scroller in _scrollers) {
       scroller.dispose();
     }
@@ -131,12 +133,28 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   void _refreshTabs() => setState(() => _refreshCount++);
 
+  /// Plays a newly chosen tab in.
+  late final AnimationController _tabIn = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+    value: 1,
+  );
+
+  /// Which side the new tab comes from: the right for one further along.
+  double _tabFrom = 0;
+
   void _select(int index) {
     if (index == _index) return;
     setState(() {
+      _tabFrom = index > _index ? 1 : -1;
       _index = index;
       _refreshCount++;
     });
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _tabIn.value = 1;
+    } else {
+      _tabIn.forward(from: 0);
+    }
   }
 
   /// A tap in the bar: the tab, from the top.
@@ -181,16 +199,29 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         resizeToAvoidBottomInset: false,
         // The bar floats, so tabs scroll under it.
         extendBody: true,
-        body: IndexedStack(
-          index: _index,
-          children: [
-            for (final (index, tab) in _tabs(context).indexed)
-              // Each tab's main list takes its controller.
-              PrimaryScrollController(
-                controller: _scrollers[index],
-                child: tab,
+        body: AnimatedBuilder(
+          animation: _tabIn,
+          builder: (context, stack) {
+            final t = Curves.easeOutCubic.transform(_tabIn.value);
+            return Opacity(
+              opacity: 0.3 + 0.7 * t,
+              child: Transform.translate(
+                offset: Offset(24 * _tabFrom * (1 - t), 0),
+                child: stack,
               ),
-          ],
+            );
+          },
+          child: IndexedStack(
+            index: _index,
+            children: [
+              for (final (index, tab) in _tabs(context).indexed)
+                // Each tab's main list takes its controller.
+                PrimaryScrollController(
+                  controller: _scrollers[index],
+                  child: tab,
+                ),
+            ],
+          ),
         ),
         bottomNavigationBar: Column(
           mainAxisSize: MainAxisSize.min,

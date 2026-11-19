@@ -563,6 +563,13 @@ ThemeData buildRangaTheme() {
 
   final theme = ThemeData(
     colorScheme: scheme,
+    // Every screen opens and closes the same way.
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        for (final platform in TargetPlatform.values)
+          platform: const RangaPageTransitions(),
+      },
+    ),
     fontFamily: RangaFonts.body,
     scaffoldBackgroundColor: RangaColors.background,
     appBarTheme: AppBarTheme(
@@ -672,4 +679,48 @@ ThemeData buildRangaTheme() {
       labelSmall: tabular(text.labelSmall),
     ),
   );
+}
+
+/// A screen opening slides in from the right as it fades in, while the one
+/// behind eases left; closing plays it back. With animations off, screens
+/// change at once.
+class RangaPageTransitions extends PageTransitionsBuilder {
+  const RangaPageTransitions();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final into = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    final behind = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return SlideTransition(
+      position: Tween(
+        begin: Offset.zero,
+        end: const Offset(-0.06, 0),
+      ).animate(behind),
+      child: FadeTransition(
+        opacity: into,
+        child: SlideTransition(
+          position: Tween(
+            begin: const Offset(0.12, 0),
+            end: Offset.zero,
+          ).animate(into),
+          child: child,
+        ),
+      ),
+    );
+  }
 }

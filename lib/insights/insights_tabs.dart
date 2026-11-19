@@ -6,7 +6,7 @@ import '../ledger/currency.dart';
 import '../planned/due_dates.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/hidden_amount.dart';
-import 'motion.dart';
+import '../widgets/motion.dart';
 import 'progress.dart';
 import 'trends.dart';
 
@@ -493,18 +493,9 @@ class TrendsView extends StatelessWidget {
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: _staggered(children),
+      children: staggered(children),
     );
   }
-}
-
-/// [children] coming in one after another, spacing as it is.
-List<Widget> _staggered(List<Widget> children) {
-  var order = 0;
-  return [
-    for (final child in children)
-      child is SizedBox ? child : Reveal(order: order++, child: child),
-  ];
 }
 
 /// The top payees, with the rest a tap away.
@@ -867,7 +858,7 @@ class ProgressView extends StatelessWidget {
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: _staggered(children),
+      children: staggered(children),
     );
   }
 }

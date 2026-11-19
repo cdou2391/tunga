@@ -113,3 +113,16 @@ class CountUp extends StatelessWidget {
     builder: (context, t) => format((value * t).round()),
   );
 }
+
+/// [children] coming in one after another, each a beat after the last.
+/// Spacing comes as it is, and a list longer than the stagger arrives with
+/// its last beat.
+List<Widget> staggered(List<Widget> children) {
+  var order = 0;
+  return [
+    for (final child in children)
+      child is SizedBox || child is Divider
+          ? child
+          : Reveal(order: order++, child: child),
+  ];
+}

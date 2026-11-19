@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/insights/insights_screen.dart';
-import 'package:ranga/insights/motion.dart';
+import 'package:ranga/widgets/motion.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/theme/ranga_theme.dart';

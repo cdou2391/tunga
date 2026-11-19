@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../widgets/motion.dart';
 import '../fx/consolidated_total.dart';
 import '../accounts/account_detail_screen.dart';
 import '../accounts/account_form_screen.dart';
@@ -250,7 +251,7 @@ class _HomeScreenState extends State<HomeScreen> {
             top: RangaSpacing.base,
             bottom: MediaQuery.paddingOf(context).bottom + RangaSpacing.base,
           ),
-          children: [
+          children: staggered([
             inset(const AppUpdateNotice()),
             inset(
               _NetWorthHero(
@@ -402,7 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ],
-          ],
+          ]),
         ),
       ),
     );
@@ -572,7 +573,20 @@ class _NetWorthHero extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 8, right: 6),
                   child: Text(total.currency, style: RangaText.currencyPrefix),
                 ),
-                Text(figure, maxLines: 1, style: RangaText.hero),
+                if (isHidden)
+                  Text(figure, maxLines: 1, style: RangaText.hero)
+                else
+                  CountUp(
+                    value: total.minor,
+                    format: (shown) => Text(
+                      formatMoney(
+                        shown,
+                        total.currency,
+                      ).replaceFirst('${total.currency} ', ''),
+                      maxLines: 1,
+                      style: RangaText.hero,
+                    ),
+                  ),
               ],
             ),
           ),

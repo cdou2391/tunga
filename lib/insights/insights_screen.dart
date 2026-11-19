@@ -17,7 +17,7 @@ import '../widgets/hidden_amount.dart';
 import '../planned/plan_form_screen.dart';
 import 'insights_data.dart';
 import 'insights_tabs.dart';
-import 'motion.dart';
+import '../widgets/motion.dart';
 import 'money_figures.dart';
 import 'month_bounds.dart';
 import 'pace_chart.dart';

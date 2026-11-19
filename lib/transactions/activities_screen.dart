@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/motion.dart';
 import '../accounts/account_labels.dart';
 import '../accounts/account_period.dart';
 import '../beneficiaries/beneficiary_types.dart';
@@ -543,7 +544,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
             RangaSpacing.gutter,
             MediaQuery.paddingOf(context).bottom + RangaSpacing.base,
           ),
-          children: [
+          children: staggered([
             if (_isSearching) ...[
               TextField(
                 controller: _search,
@@ -637,7 +638,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
               const SizedBox(height: RangaSpacing.base),
               TextButton(onPressed: _loadMore, child: const Text('Load more')),
             ],
-          ],
+          ]),
         ),
       ),
     );

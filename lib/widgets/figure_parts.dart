@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../ledger/currency.dart';
 import '../theme/ranga_theme.dart';
+import 'motion.dart';
 
 /// A screen's main figure: an optional overline, the amount large with its
 /// currency small beside it, and an optional line under it.
@@ -45,7 +46,13 @@ class HeroFigure extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 8, right: 6),
                   child: Text(currency, style: RangaText.currencyPrefix),
                 ),
-                Text(formatAmount(minor, currency), style: RangaText.hero),
+                CountUp(
+                  value: minor,
+                  format: (shown) => Text(
+                    formatAmount(shown, currency),
+                    style: RangaText.hero,
+                  ),
+                ),
               ],
             ),
           ),
