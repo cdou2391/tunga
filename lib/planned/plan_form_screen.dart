@@ -25,7 +25,15 @@ class PlanFormScreen extends StatefulWidget {
     this.plan,
     this.now = DateTime.now,
     this.phoneReminders = const AndroidPhoneReminders(),
+    this.initialTitle,
+    this.initialAmountMinor,
+    this.initialCurrency,
   });
+
+  /// For a new plan, what it starts with, such as a cost Insights spotted.
+  final String? initialTitle;
+  final int? initialAmountMinor;
+  final String? initialCurrency;
 
   final Ledger ledger;
   final PhoneReminders phoneReminders;
@@ -83,7 +91,8 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
 
   /// What the plan is in. A new one starts in RWF, or the chosen account's
   /// currency until one is picked.
-  late String _currency = widget.plan?.currency ?? 'RWF';
+  late String _currency =
+      widget.plan?.currency ?? widget.initialCurrency ?? 'RWF';
   bool _currencyPicked = false;
   final _currencyMenu = MenuController();
 
@@ -91,7 +100,13 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
   void initState() {
     super.initState();
     final plan = widget.plan;
-    if (plan == null) return;
+    if (plan == null) {
+      _title.text = widget.initialTitle ?? '';
+      if (widget.initialAmountMinor case final amount?) {
+        _amount.text = formatAmount(amount, _currency);
+      }
+      return;
+    }
     final schedule = plan.schedule;
     _was = schedule;
     _title.text = plan.title;

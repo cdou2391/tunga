@@ -523,6 +523,37 @@ class Ledger {
     },
   );
 
+  /// For transactions from [from] until [until] paid to a saved beneficiary,
+  /// that beneficiary's ID and name, by transaction. A correction is its
+  /// original's.
+  Map<String, ({String id, String name})> beneficiariesBetween(
+    DateTime from,
+    DateTime until,
+  ) => {
+    for (final row in _db.select(
+      '''
+      SELECT t.id, b.id AS beneficiary_id, b.display_name
+      FROM transactions t
+      JOIN transactions o ON o.id = COALESCE(t.reverses_transaction_id, t.id)
+      JOIN beneficiaries b ON b.id = o.beneficiary_id
+      WHERE t.occurred_at >= ? AND t.occurred_at < ?
+      ''',
+      [from.toUtc().toIso8601String(), until.toUtc().toIso8601String()],
+    ))
+      row['id'] as String: (
+        id: row['beneficiary_id'] as String,
+        name: row['display_name'] as String,
+      ),
+  };
+
+  /// Every transaction counted towards a planned payment.
+  Set<String> plannedSettlementTransactions() => {
+    for (final row in _db.select(
+      'SELECT DISTINCT transaction_id FROM planned_settlements',
+    ))
+      row['transaction_id'] as String,
+  };
+
   /// One posted transaction, as the screens show it.
   ActivityItem activityItem(String transactionId) {
     _requireTransaction(transactionId);
@@ -855,6 +886,40 @@ class Ledger {
   /// not to count. Amounts in different
   /// currencies aren't added together. A liability's negative entries reduce
   /// the total.
+  /// Net worth as it stood just before [until], per currency, counted the way
+  /// [netWorth] counts now: the accounts in net worth today and the loans
+  /// still active, from what was recorded before then.
+  Map<String, int> netWorthAt(DateTime until) {
+    final at = until.toUtc().toIso8601String();
+    final totals = <String, int>{};
+    for (final query in [
+      '''
+      SELECT a.currency AS currency, COALESCE(SUM(e.amount_minor), 0) AS total
+      FROM tracked_accounts t
+      JOIN ledger_accounts a ON a.id = t.ledger_account_id
+      JOIN ledger_entries e ON e.ledger_account_id = a.id
+      JOIN transactions x ON x.id = e.transaction_id
+      WHERE t.archived_at IS NULL AND t.in_net_worth = 1 AND x.occurred_at < ?
+      GROUP BY a.currency
+      ''',
+      '''
+      SELECT a.currency AS currency, COALESCE(SUM(e.amount_minor), 0) AS total
+      FROM loans l
+      JOIN ledger_accounts a ON a.id = l.ledger_account_id
+      JOIN ledger_entries e ON e.ledger_account_id = a.id
+      JOIN transactions x ON x.id = e.transaction_id
+      WHERE l.status = 'ACTIVE' AND x.occurred_at < ?
+      GROUP BY a.currency
+      ''',
+    ]) {
+      for (final row in _db.select(query, [at])) {
+        final currency = row['currency'] as String;
+        totals[currency] = (totals[currency] ?? 0) + (row['total'] as int);
+      }
+    }
+    return totals;
+  }
+
   Map<String, int> netWorth() {
     final rows = _db.select('''
       SELECT a.currency AS currency,

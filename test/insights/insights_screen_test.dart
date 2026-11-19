@@ -371,10 +371,7 @@ void main() {
         firstDueOn: calendarDay(2026, 11, 28),
       );
       await pump(tester);
-      expect(
-        find.text('Covered once Salary arrives · 25 Nov'),
-        findsOneWidget,
-      );
+      expect(find.text('Covered once Salary arrives · 25 Nov'), findsOneWidget);
 
       ledger.plans.changeSchedule(
         id: rent,

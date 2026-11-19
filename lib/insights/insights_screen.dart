@@ -14,11 +14,15 @@ import '../transactions/activities_screen.dart';
 import '../transactions/month_calendar.dart';
 import '../widgets/figure_parts.dart' show dueIn;
 import '../widgets/hidden_amount.dart';
+import '../planned/plan_form_screen.dart';
 import 'insights_data.dart';
+import 'insights_tabs.dart';
 import 'money_figures.dart';
 import 'month_bounds.dart';
 import 'pace_chart.dart';
+import 'progress.dart';
 import 'still_due.dart';
+import 'trends.dart';
 
 const List<String> _shortMonths = [
   'Jan',
@@ -72,6 +76,33 @@ class _InsightsScreenState extends State<InsightsScreen> {
   bool _showsAllCategories = false;
   final Map<DateTime, InsightsData> _cache = {};
   InsightsData? _data;
+  InsightsTab _tab = InsightsTab.month;
+
+  /// Worked out the first time their tab is opened, and again only after the
+  /// data changes.
+  Trends? _trends;
+  Progress? _progress;
+
+  Trends get _trendsData => _trends ??= loadTrends(
+    ledger: widget.ledger,
+    now: widget.now(),
+    currency: widget.reportingCurrency,
+    firstTransactionAt: _firstAt,
+  );
+
+  Progress get _progressData => _progress ??= loadProgress(
+    ledger: widget.ledger,
+    now: widget.now(),
+    currency: widget.reportingCurrency,
+    firstTransactionAt: _firstAt,
+  );
+
+  /// Forgets everything worked out, after the data changed.
+  void _forget() {
+    _cache.clear();
+    _trends = null;
+    _progress = null;
+  }
 
   @override
   void initState() {
@@ -85,7 +116,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.refreshCount != widget.refreshCount ||
         oldWidget.reportingCurrency != widget.reportingCurrency) {
-      _cache.clear();
+      _forget();
       _load();
       _loadPrivacy();
     }
@@ -148,10 +179,21 @@ class _InsightsScreenState extends State<InsightsScreen> {
         .push<void>(MaterialPageRoute(builder: (_) => screen));
     if (!mounted) return;
     setState(() {
-      _cache.clear();
+      _forget();
       _load();
     });
   }
+
+  /// A new planned payment for a cost spotted in the records.
+  void _planCost(RecurringCost cost) => _push(
+    PlanFormScreen(
+      ledger: widget.ledger,
+      now: widget.now,
+      initialTitle: cost.name,
+      initialAmountMinor: cost.monthlyMinor,
+      initialCurrency: widget.reportingCurrency,
+    ),
+  );
 
   void _openCategory(CategorySpend category) => _push(
     ActivitiesScreen(
@@ -228,13 +270,19 @@ class _InsightsScreenState extends State<InsightsScreen> {
       onPrevious: _canGoBack ? () => _move(-1) : null,
       onNext: _canGoOn ? () => _move(1) : null,
     );
+    // Month has its switcher; the others say the span they cover.
+    final Widget span = switch (_tab) {
+      InsightsTab.month => month,
+      InsightsTab.trends => const SpanPill('Last 6 months'),
+      InsightsTab.progress => const SpanPill('Last 12 months'),
+    };
     return Scaffold(
       appBar: AppBar(
         titleSpacing: RangaSpacing.gutter,
         title: Text('Insights', style: RangaText.screenTitle),
         actions: [
           if (!isStacked) ...[
-            month,
+            span,
             const SizedBox(width: RangaSpacing.base),
             eye,
             const SizedBox(width: RangaSpacing.gutter),
@@ -257,9 +305,16 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 spacing: RangaSpacing.base,
                 runSpacing: RangaSpacing.base,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                children: [month, eye],
+                children: [span, eye],
               ),
               const SizedBox(height: RangaSpacing.screen),
+            ],
+            if (_firstAt != null && data != null) ...[
+              InsightsTabs(
+                selected: _tab,
+                onSelect: (tab) => setState(() => _tab = tab),
+              ),
+              const SizedBox(height: RangaSpacing.screen + 4),
             ],
             if (_firstAt == null || data == null)
               Padding(
@@ -271,6 +326,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     color: RangaColors.secondaryText,
                   ),
                 ),
+              )
+            else if (_tab == InsightsTab.trends)
+              TrendsView(trends: _trendsData, isHidden: _isHidden)
+            else if (_tab == InsightsTab.progress)
+              ProgressView(
+                progress: _progressData,
+                isHidden: _isHidden,
+                onPlan: _planCost,
               )
             else ...[
               _net(data),

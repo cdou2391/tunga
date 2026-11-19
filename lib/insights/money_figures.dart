@@ -85,9 +85,19 @@ class MoneyPart {
     this.categoryKey,
     this.categoryName,
     this.conversion,
+    this.accountId,
+    this.accountName,
+    this.counterpartyName,
   });
 
   final String transactionId;
+
+  /// The account the line is on, such as the one a fee came out of.
+  final String? accountId;
+  final String? accountName;
+
+  /// Who the transaction was with, as recorded.
+  final String? counterpartyName;
   final MoneyFigure figure;
 
   /// Signed so that it adds to [figure]: a refund of spending is negative
@@ -192,6 +202,9 @@ class MoneyFigures {
                 ? item.categoryName ?? 'Uncategorized'
                 : feeLinesName,
             conversion: item.conversion,
+            accountId: line.accountId,
+            accountName: line.accountName,
+            counterpartyName: item.counterpartyName,
           ),
         );
       }
@@ -431,6 +444,11 @@ class MoneyReport {
     return total;
   }
 }
+
+/// [part] in [currency], or null without a rate: at its own transaction's
+/// rate, else the rate book's for its day.
+int? partInCurrency(MoneyPart part, String currency, RateBook rates) =>
+    _inCurrency(part, currency, rates);
 
 /// [part] in [currency], or null without a rate.
 int? _inCurrency(MoneyPart part, String currency, RateBook rates) {
