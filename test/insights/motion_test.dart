@@ -48,13 +48,16 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildRangaTheme(),
-        home: MediaQuery(
-          data: MediaQueryData(disableAnimations: reduceMotion),
-          child: InsightsScreen(
-            ledger: ledger,
-            privacyStore: FakePrivacyStore(),
-            now: () => now,
-          ),
+        // The real display settings, with only animations changed.
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(disableAnimations: reduceMotion),
+          child: child!,
+        ),
+        home: InsightsScreen(
+          ledger: ledger,
+          privacyStore: FakePrivacyStore(),
+          now: () => now,
         ),
       ),
     );
@@ -107,14 +110,38 @@ void main() {
     await pump(tester);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Progress'));
+    await tester.tap(find.text('Trends'));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    // Both, while one gives way to the other.
+    // Side by side, the next sliding in as the last slides out.
     expect(find.text('NET SO FAR'), findsOneWidget);
-    expect(find.text('NET WORTH'), findsOneWidget);
+    expect(find.text('In and out', skipOffstage: false), findsOneWidget);
 
     await tester.pumpAndSettle();
     expect(find.text('NET SO FAR'), findsNothing);
-    expect(find.text('NET WORTH'), findsOneWidget);
+    expect(find.text('In and out'), findsOneWidget);
+  });
+
+  testWidgets('a drag shows the next tab under the finger', (tester) async {
+    await pump(tester);
+    await tester.pumpAndSettle();
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('NET SO FAR')),
+    );
+    // A finger moves in steps: the first claims the drag, the next moves it.
+    await gesture.moveBy(const Offset(-20, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-130, 0));
+    await tester.pump();
+    // Part way: both tabs showing, and still on Month.
+    expect(find.text('NET SO FAR'), findsOneWidget);
+    expect(find.text('In and out', skipOffstage: false), findsOneWidget);
+
+    // Let go before half way and it settles back.
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.text('NET SO FAR'), findsOneWidget);
+    expect(find.text('In and out'), findsNothing);
   });
 }

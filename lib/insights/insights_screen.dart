@@ -104,32 +104,34 @@ class _InsightsScreenState extends State<InsightsScreen> {
     months: _progressSpan,
   );
 
-  /// Which way a tab change slides: from the right going on, from the left
-  /// going back, and not at all for a new month or span.
-  double _slideFrom = 0;
+  /// The three tabs side by side, so a swipe drags the next one in under the
+  /// finger.
+  final PageController _pages = PageController();
 
-  void _selectTab(InsightsTab tab) => setState(() {
+  /// A tap on a tab slides across to it.
+  void _selectTab(InsightsTab tab) {
     if (tab == _tab) return;
-    _slideFrom = tab.index > _tab.index ? 1 : -1;
-    _tab = tab;
-  });
+    if (!_pages.hasClients) {
+      setState(() => _tab = tab);
+      return;
+    }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pages.jumpToPage(tab.index);
+    } else {
+      _pages.animateToPage(
+        tab.index,
+        duration: const Duration(milliseconds: 340),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
 
-  /// What the shown content is, so a change of tab, month or span plays its
-  /// way in again.
-  String get _contentKey => switch (_tab) {
+  /// What [tab] shows, so a new month or span plays its way in again.
+  String _contentKey(InsightsTab tab) => switch (tab) {
     InsightsTab.month => 'month-$_month',
     InsightsTab.trends => 'trends-$_trendSpan',
     InsightsTab.progress => 'progress-$_progressSpan',
   };
-
-  /// A swipe left goes to the next tab, a swipe right to the one before.
-  void _swiped(DragEndDetails details) {
-    final velocity = details.primaryVelocity ?? 0;
-    if (velocity.abs() < 250) return;
-    final next = _tab.index + (velocity < 0 ? 1 : -1);
-    if (next < 0 || next >= InsightsTab.values.length) return;
-    _selectTab(InsightsTab.values[next]);
-  }
 
   /// Forgets everything worked out, after the data changed.
   void _forget() {
@@ -143,6 +145,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
     super.initState();
     _load();
     _loadPrivacy();
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
   }
 
   @override
@@ -202,7 +210,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   void _move(int months) {
     setState(() {
-      _slideFrom = 0;
       _month = DateTime(_month.year, _month.month + months);
       _showsAllCategories = false;
       _load();
@@ -312,7 +319,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
         months: _trendSpan,
         spans: insightSpans,
         onChanged: (months) => setState(() {
-          _slideFrom = 0;
           _trendSpan = months;
           _trends = null;
         }),
@@ -321,7 +327,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
         months: _progressSpan,
         spans: insightSpans,
         onChanged: (months) => setState(() {
-          _slideFrom = 0;
           _progressSpan = months;
           _progress = null;
         }),
@@ -342,98 +347,96 @@ class _InsightsScreenState extends State<InsightsScreen> {
       ),
       body: SafeArea(
         bottom: false,
-        child: GestureDetector(
-          onHorizontalDragEnd: _firstAt == null || data == null
-              ? null
-              : _swiped,
-          child: ListView(
-            // Clear of the floating bar, with rows scrolling under it.
-            padding: EdgeInsets.fromLTRB(
-              RangaSpacing.gutter,
-              RangaSpacing.base,
-              RangaSpacing.gutter,
-              MediaQuery.paddingOf(context).bottom + RangaSpacing.navClearance,
-            ),
-            children: [
-              if (isStacked) ...[
-                Wrap(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (isStacked)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  RangaSpacing.gutter,
+                  RangaSpacing.base,
+                  RangaSpacing.gutter,
+                  0,
+                ),
+                child: Wrap(
                   spacing: RangaSpacing.base,
                   runSpacing: RangaSpacing.base,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [span, eye],
                 ),
-                const SizedBox(height: RangaSpacing.screen),
-              ],
-              if (_firstAt != null && data != null) ...[
-                InsightsTabs(selected: _tab, onSelect: _selectTab),
-                const SizedBox(height: RangaSpacing.screen + 4),
-              ],
-              if (_firstAt == null || data == null)
-                Padding(
+              ),
+            if (_firstAt == null || data == null)
+              Expanded(
+                child: ListView(
                   padding: const EdgeInsets.all(RangaSpacing.screen * 2),
-                  child: Text(
-                    'Nothing recorded yet.',
-                    textAlign: TextAlign.center,
-                    style: RangaText.body.copyWith(
-                      color: RangaColors.secondaryText,
-                    ),
-                  ),
-                )
-              else
-                AnimatedSwitcher(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 320),
-                  // The old tab goes quickly, then the new one comes in, so
-                  // the two never read over each other.
-                  reverseDuration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 110),
-                  switchInCurve: const Interval(
-                    0.3,
-                    1,
-                    curve: Curves.easeOutCubic,
-                  ),
-                  switchOutCurve: Curves.easeIn,
-                  // The new content on top, from the top, over what it
-                  // replaces.
-                  layoutBuilder: (current, previous) => Stack(
-                    alignment: Alignment.topCenter,
-                    children: [...previous, ?current],
-                  ),
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(
-                      position: Tween(
-                        begin: Offset(0.08 * _slideFrom, 0),
-                        end: Offset.zero,
-                      ).animate(animation),
-                      child: child,
-                    ),
-                  ),
-                  child: KeyedSubtree(
-                    key: ValueKey(_contentKey),
-                    child: switch (_tab) {
-                      InsightsTab.trends => TrendsView(
-                        trends: _trendsData,
-                        isHidden: _isHidden,
+                  children: [
+                    Text(
+                      'Nothing recorded yet.',
+                      textAlign: TextAlign.center,
+                      style: RangaText.body.copyWith(
+                        color: RangaColors.secondaryText,
                       ),
-                      InsightsTab.progress => ProgressView(
-                        progress: _progressData,
-                        isHidden: _isHidden,
-                        onPlan: _planCost,
-                        months: _progressSpan,
-                      ),
-                      InsightsTab.month => _monthView(data),
-                    },
-                  ),
+                    ),
+                  ],
                 ),
+              )
+            else ...[
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  RangaSpacing.gutter,
+                  isStacked ? RangaSpacing.screen : RangaSpacing.base,
+                  RangaSpacing.gutter,
+                  RangaSpacing.screen + 4,
+                ),
+                child: InsightsTabs(selected: _tab, onSelect: _selectTab),
+              ),
+              Expanded(
+                child: PageView(
+                  controller: _pages,
+                  onPageChanged: (index) =>
+                      setState(() => _tab = InsightsTab.values[index]),
+                  children: [
+                    for (final tab in InsightsTab.values) _page(tab, data),
+                  ],
+                ),
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
   }
+
+  /// One tab's page, scrolling on its own.
+  Widget _page(InsightsTab tab, InsightsData data) => ListView(
+    // The tab shown takes the app's scroll-to-top.
+    primary: tab == _tab,
+    // Clear of the floating bar, with rows scrolling under it.
+    padding: EdgeInsets.fromLTRB(
+      RangaSpacing.gutter,
+      0,
+      RangaSpacing.gutter,
+      MediaQuery.paddingOf(context).bottom + RangaSpacing.navClearance,
+    ),
+    children: [
+      KeyedSubtree(
+        key: ValueKey(_contentKey(tab)),
+        child: switch (tab) {
+          InsightsTab.trends => TrendsView(
+            trends: _trendsData,
+            isHidden: _isHidden,
+          ),
+          InsightsTab.progress => ProgressView(
+            progress: _progressData,
+            isHidden: _isHidden,
+            onPlan: _planCost,
+            months: _progressSpan,
+          ),
+          InsightsTab.month => _monthView(data),
+        },
+      ),
+    ],
+  );
 
   /// The Month tab, each section coming in a beat after the one above.
   Widget _monthView(InsightsData data) {
