@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ranga/widgets/motion.dart';
 import 'package:ranga/app/app_shell.dart';
 import 'package:ranga/app/ranga_nav_bar.dart';
 import 'package:ranga/app/home_screen.dart';
@@ -266,6 +267,34 @@ void main() {
 
     expect(find.text('Savings'), findsOneWidget);
     expect(find.text('Card'), findsNothing);
+  });
+
+  testWidgets('balances count up once, not each time a card swipes in', (
+    tester,
+  ) async {
+    addWallet('MoMo');
+    addOtherAccounts();
+    await pump(tester);
+    await openTab(tester, 'Home');
+
+    Finder countIn(String name) => find.descendant(
+      of: find
+          .ancestor(of: find.text(name), matching: find.byType(Material))
+          .first,
+      matching: find.byType(CountUp),
+    );
+    // The card showing first counts up.
+    expect(countIn('Savings'), findsOneWidget);
+
+    await tester.fling(find.text('Savings'), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    // The next one swipes in as it is.
+    expect(countIn('Card'), findsNothing);
+
+    await tester.fling(find.text('Card'), const Offset(300, 0), 1000);
+    await tester.pumpAndSettle();
+    // And the first doesn't count again.
+    expect(countIn('Savings'), findsNothing);
   });
 
   testWidgets('a short drag settles back on the same account', (tester) async {

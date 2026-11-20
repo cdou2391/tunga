@@ -731,6 +731,11 @@ class _AccountCarouselState extends State<_AccountCarousel>
 
   int get _lastPage => widget.accounts.length - 1;
 
+  /// Balances count up once: on the cards showing when Home first appears.
+  /// Swiping never counts again, as a card leaving the screen is done.
+  Set<String>? _counting;
+  final Set<String> _counted = {};
+
   @override
   void didUpdateWidget(_AccountCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -787,8 +792,13 @@ class _AccountCarouselState extends State<_AccountCarousel>
     // the edge is only an edge.
     final detail = isLeaving ? 1.0 : (1 - distance / 0.6).clamp(0.0, 1.0);
     final card = _AccountCard(
+      // The same card stays the same as it moves, so nothing restarts.
+      key: ValueKey(account.id),
       account: account,
       isHidden: widget.isHidden,
+      countsUp:
+          (_counting?.contains(account.id) ?? false) &&
+          !_counted.contains(account.id),
       detail: detail,
       onTap: distance == 0 ? () => widget.onOpen(account) : null,
     );
@@ -801,7 +811,7 @@ class _AccountCarouselState extends State<_AccountCarousel>
         opacity: isLeaving ? (1 + distance).clamp(0.0, 1.0) : 1,
         child: Transform.translate(
           offset: Offset(distance * step, 0),
-          child: distance == 0 ? card : IgnorePointer(child: card),
+          child: IgnorePointer(ignoring: distance != 0, child: card),
         ),
       ),
     );
@@ -827,6 +837,20 @@ class _AccountCarouselState extends State<_AccountCarousel>
             final page = position.round();
             final following = (_lastPage - position).clamp(0.0, 1.0);
             final cardWidth = space - _peek * following;
+            final shown = {
+              for (var index = 0; index < count; index++)
+                if (index - position > -1 && index - position < 2)
+                  widget.accounts[index].id,
+            };
+            // The first time, the cards in view are the ones that count.
+            _counting ??= {
+              for (var index = 0; index < count; index++)
+                if (index - position > -1 && index - position < 0.6)
+                  widget.accounts[index].id,
+            };
+            for (final id in _counting!) {
+              if (!shown.contains(id)) _counted.add(id);
+            }
             final visible = <Widget>[
               for (var index = count - 1; index >= 0; index--)
                 if (index - position > -1 && index - position < 2)
@@ -908,14 +932,19 @@ class _Dot extends StatelessWidget {
 
 class _AccountCard extends StatelessWidget {
   const _AccountCard({
+    super.key,
     required this.account,
     required this.isHidden,
     required this.detail,
     required this.onTap,
+    this.countsUp = true,
   });
 
   final TrackedAccount account;
   final bool isHidden;
+
+  /// Whether the balance counts up as it shows.
+  final bool countsUp;
 
   /// How much of the card's details show, from 0 to 1.
   final double detail;
@@ -984,7 +1013,7 @@ class _AccountCard extends StatelessWidget {
                   amount: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,
-                    child: isHidden
+                    child: isHidden || !countsUp
                         ? Text(balance, maxLines: 1, style: RangaText.figure)
                         : CountUp(
                             value: account.balanceMinor,
