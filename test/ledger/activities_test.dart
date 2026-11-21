@@ -117,10 +117,7 @@ void main() {
         accountId: wallet,
         amountMinor: 5000,
         description: 'Team lunch',
-        categoryId: categoryNamed(
-          'Groceries',
-          LedgerAccountKind.expense,
-        ),
+        categoryId: categoryNamed('Groceries', LedgerAccountKind.expense),
         occurredAt: DateTime(2026, 3, 10),
         idempotencyKey: key(),
       );

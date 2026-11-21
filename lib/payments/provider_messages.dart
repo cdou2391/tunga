@@ -80,7 +80,9 @@ abstract interface class SmsInbox {
   /// closed, oldest first.
   Future<List<SmsText>> unreadSms();
 
-  /// Everything [unreadSms] last returned has been recorded.
+  /// Everything [unreadSms] last returned has finished processing. A failed or
+  /// interrupted batch must not be acknowledged, even if earlier texts saved.
+  /// The whole batch will be returned again on the next catch-up.
   Future<void> acknowledgeSms();
 
   /// The chosen senders' texts since [since], oldest first, for importing
@@ -280,20 +282,8 @@ class MessageWatcher with WidgetsBindingObserver {
     if (messages case final SmsInbox inbox) {
       try {
         final texts = await inbox.unreadSms();
-        for (final text in texts) {
-          if (text.isNotice) {
-            await _receiveNotice(
-              ServiceNoticeMessage(
-                sender: text.sender,
-                body: text.body,
-                receivedAt: text.receivedAt,
-              ),
-            );
-          } else {
-            _receive(text.body);
-          }
-        }
-        if (!_stopped) await inbox.acknowledgeSms();
+        if (!_recordSmsBatch(texts)) return;
+        await inbox.acknowledgeSms();
         if (!_stopped) unawaited(history?.runIfNeverRun());
       } on Exception {
         // Not acknowledged, so the next catch-up reads them again.
@@ -301,11 +291,57 @@ class MessageWatcher with WidgetsBindingObserver {
     }
   }
 
+  /// Process the inbox's oldest-first batch, stopping at the first failure or
+  /// interruption. Earlier saves remain durable and are replayed on retry.
+  bool _recordSmsBatch(List<SmsText> texts) {
+    for (final text in texts) {
+      if (_stopped) return false;
+      if (text.isNotice) {
+        if (!_recordNotice(
+          ServiceNoticeMessage(
+            sender: text.sender,
+            body: text.body,
+            receivedAt: text.receivedAt,
+          ),
+        )) {
+          return false;
+        }
+      } else {
+        for (final part in providerMessageParts(text.body)) {
+          // A recording can notify listeners that stop this watcher, including
+          // between two parts of the same text.
+          if (_stopped) return false;
+          _recordTransaction(part);
+        }
+      }
+    }
+    return !_stopped;
+  }
+
+  // Recording helpers deliberately let persistence errors reach the caller.
+  // An SMS batch must stay unacknowledged if any of its records fail.
+  void _recordTransaction(String part) {
+    payments.receiveMessage(part);
+  }
+
+  bool _recordNotice(ServiceNoticeMessage notice) {
+    final book = serviceNotices;
+    if (_stopped ||
+        book == null ||
+        notice.sender.trim().toLowerCase() != 'momo' ||
+        notice.body.trim().isEmpty) {
+      return false;
+    }
+    // record returns false for a duplicate, which is already safely stored.
+    book.record(notice);
+    return true;
+  }
+
   void _receive(String message) {
     if (_stopped) return;
     for (final part in providerMessageParts(message)) {
       try {
-        payments.receiveMessage(part);
+        _recordTransaction(part);
       } on Exception {
         // A message is only extra evidence. The person can still answer.
       }
@@ -313,15 +349,8 @@ class MessageWatcher with WidgetsBindingObserver {
   }
 
   Future<void> _receiveNotice(ServiceNoticeMessage notice) async {
-    final book = serviceNotices;
-    if (_stopped ||
-        book == null ||
-        notice.sender.trim().toLowerCase() != 'momo' ||
-        notice.body.trim().isEmpty) {
-      return;
-    }
     try {
-      book.record(notice);
+      if (!_recordNotice(notice)) return;
       if (messages case final ProviderServiceMessages source) {
         await source.acknowledgeNotice(notice);
       }
