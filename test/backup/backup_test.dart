@@ -45,6 +45,285 @@ void main() {
     other.deleteSync(recursive: true);
   });
 
+  void stageCandidate(String livePath) {
+    writeBackup(source.db, backupPath, _password);
+    stageRestore(
+      backupPath: backupPath,
+      password: _password,
+      stagedPath: stagedRestorePath(livePath),
+      keyHex: _otherKey,
+    );
+  }
+
+  String originalData() {
+    final path = p.join(other.path, 'ranga.db');
+    final db = openAppDatabase(path: path, keyHex: _otherKey);
+    Ledger(db).createAccount(
+      name: 'Original',
+      type: TrackedAccountType.cash,
+      openingBalanceMinor: 7,
+    );
+    db.close();
+    return path;
+  }
+
+  void expectOriginal(String path) {
+    final db = openAppDatabase(path: path, keyHex: _otherKey);
+    try {
+      final ledger = Ledger(db);
+      final account = ledger.accounts().single;
+      expect(account.name, 'Original');
+      expect(ledger.balanceOf(account.id), 7);
+    } finally {
+      db.close();
+    }
+  }
+
+  void expectRestored(String path) {
+    final db = openAppDatabase(path: path, keyHex: _otherKey);
+    try {
+      expect(Ledger(db).balanceOf(wallet), 42000);
+      expect(Ledger(db).accounts().map((a) => a.name), ['Card', 'Wallet']);
+    } finally {
+      db.close();
+    }
+  }
+
+  // Copy a committed WAL while its source connection is still open, as after
+  // process termination without a close/checkpoint. All data is fabricated.
+  String originalDataWithWal() {
+    final seedPath = p.join(other.path, 'wal-seed.db');
+    final db = openAppDatabase(path: seedPath, keyHex: _otherKey);
+    final path = p.join(other.path, 'ranga.db');
+    try {
+      db.execute('PRAGMA wal_autocheckpoint = 0');
+      db.select('PRAGMA wal_checkpoint(TRUNCATE)');
+      Ledger(db).createAccount(
+        name: 'Original',
+        type: TrackedAccountType.cash,
+        openingBalanceMinor: 7,
+      );
+      expect(File('$seedPath-wal').lengthSync(), greaterThan(0));
+      for (final suffix in const ['', '-wal', '-shm']) {
+        final file = File('$seedPath$suffix');
+        if (file.existsSync()) file.copySync('$path$suffix');
+      }
+    } finally {
+      db.close();
+    }
+    return path;
+  }
+
+  for (final legacy in [false, true]) {
+    test(
+      'a ${legacy ? 'legacy' : 'new'} unconfirmed candidate never replaces live data',
+      () {
+        final livePath = originalData();
+        stageCandidate(livePath);
+        if (legacy) {
+          File(stagedRestorePath(livePath)).renameSync('$livePath.restore');
+        }
+
+        expect(applyStagedRestore(livePath, keyHex: _otherKey), isFalse);
+        expectOriginal(livePath);
+        expect(
+          File(
+            legacy
+                ? '$livePath.restore-unconfirmed'
+                : stagedRestorePath(livePath),
+          ).existsSync(),
+          isTrue,
+        );
+        expect(File('$livePath.restore').existsSync(), isFalse);
+        expect(File(confirmedRestorePath(livePath)).existsSync(), isFalse);
+
+        // A later startup must still require the same explicit consent.
+        expect(applyStagedRestore(livePath, keyHex: _otherKey), isFalse);
+        expectOriginal(livePath);
+      },
+    );
+  }
+
+  test(
+    'a legacy candidate is isolated even when a newer restore was confirmed',
+    () {
+      final livePath = originalData();
+      File('$livePath.restore')
+          .writeAsStringSync('legacy unconfirmed candidate');
+      stageCandidate(livePath);
+      commitStagedRestore(livePath);
+
+      expect(applyStagedRestore(livePath, keyHex: _otherKey), isTrue);
+      expect(File('$livePath.restore').existsSync(), isFalse);
+      expect(File('$livePath.restore-unconfirmed').existsSync(), isTrue);
+      expectRestored(livePath);
+      expectOriginal(beforeRestorePath(livePath));
+    },
+  );
+
+  test('consent commits the candidate and startup consumes it only once', () {
+    final livePath = originalData();
+    stageCandidate(livePath);
+    commitStagedRestore(livePath);
+    expect(File(stagedRestorePath(livePath)).existsSync(), isFalse);
+    expectOriginal(livePath);
+
+    expect(applyStagedRestore(livePath, keyHex: _otherKey), isTrue);
+    expectRestored(livePath);
+    expectOriginal(beforeRestorePath(livePath));
+    expect(File(confirmedRestorePath(livePath)).existsSync(), isFalse);
+    expect(applyStagedRestore(livePath, keyHex: _otherKey), isFalse);
+    expectOriginal(beforeRestorePath(livePath));
+  });
+
+  test('cancelling a confirmed attempt disarms its next-start replacement', () {
+    final livePath = originalData();
+    stageCandidate(livePath);
+    commitStagedRestore(livePath);
+    discardStagedRestore(livePath, committed: true);
+
+    expect(applyStagedRestore(livePath, keyHex: _otherKey), isFalse);
+    expectOriginal(livePath);
+    expect(File(confirmedRestorePath(livePath)).existsSync(), isFalse);
+  });
+
+  test(
+    'discarding an inactive candidate preserves a previously confirmed restore',
+    () {
+      final livePath = originalData();
+      stageCandidate(livePath);
+      commitStagedRestore(livePath);
+      stageCandidate(livePath);
+      discardStagedRestore(livePath);
+
+      expect(File(stagedRestorePath(livePath)).existsSync(), isFalse);
+      expect(File(confirmedRestorePath(livePath)).existsSync(), isTrue);
+      expectOriginal(livePath);
+    },
+  );
+
+  test('a missing candidate cannot be committed', () {
+    final livePath = originalData();
+    expect(
+      () => commitStagedRestore(livePath),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(File(confirmedRestorePath(livePath)).existsSync(), isFalse);
+    expectOriginal(livePath);
+  });
+
+  test('restore checkpoints committed WAL data into a complete undo copy', () {
+    final livePath = originalDataWithWal();
+    stageCandidate(livePath);
+    commitStagedRestore(livePath);
+
+    expect(applyStagedRestore(livePath, keyHex: _otherKey), isTrue);
+    expectRestored(livePath);
+    expectOriginal(beforeRestorePath(livePath));
+    expect(File('$livePath-wal').existsSync(), isFalse);
+  });
+
+  for (final undoReady in [false, true]) {
+    test(
+      'startup resumes safely with an interrupted ${undoReady ? 'completed' : 'partial'} undo copy',
+      () {
+        final livePath = originalData();
+        stageCandidate(livePath);
+        commitStagedRestore(livePath);
+        final aside = beforeRestorePath(livePath);
+        if (undoReady) {
+          File(livePath).copySync(aside);
+        } else {
+          File('$aside.tmp').writeAsStringSync('incomplete encrypted copy');
+        }
+
+        expect(applyStagedRestore(livePath, keyHex: _otherKey), isTrue);
+        expectRestored(livePath);
+        expectOriginal(aside);
+      },
+    );
+  }
+
+  test('an interruption after replacement does not overwrite the undo copy on restart', () {
+    final livePath = originalData();
+    stageCandidate(livePath);
+    commitStagedRestore(livePath);
+    File(livePath).copySync(beforeRestorePath(livePath));
+    File(confirmedRestorePath(livePath)).renameSync(livePath);
+
+    expect(applyStagedRestore(livePath, keyHex: _otherKey), isFalse);
+    expectRestored(livePath);
+    expectOriginal(beforeRestorePath(livePath));
+  });
+
+  test(
+    'an undo-copy failure leaves live data and the confirmed candidate intact',
+    () {
+      final livePath = originalData();
+      stageCandidate(livePath);
+      commitStagedRestore(livePath);
+      final blocker = Directory(beforeRestorePath(livePath))..createSync();
+
+      expect(
+        () => applyStagedRestore(livePath, keyHex: _otherKey),
+        throwsA(isA<FileSystemException>()),
+      );
+      expectOriginal(livePath);
+      expect(File(confirmedRestorePath(livePath)).existsSync(), isTrue);
+
+      blocker.deleteSync();
+      expect(applyStagedRestore(livePath, keyHex: _otherKey), isTrue);
+      expectRestored(livePath);
+      expectOriginal(beforeRestorePath(livePath));
+    },
+  );
+
+  test('a busy WAL checkpoint cannot replace live data', () {
+    final livePath = originalDataWithWal();
+    stageCandidate(livePath);
+    commitStagedRestore(livePath);
+    final writer = openAppDatabase(path: livePath, keyHex: _otherKey);
+    try {
+      writer.execute('BEGIN IMMEDIATE');
+      expect(
+        () => applyStagedRestore(livePath, keyHex: _otherKey),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(File(livePath).existsSync(), isTrue);
+      expect(File(confirmedRestorePath(livePath)).existsSync(), isTrue);
+      writer.execute('ROLLBACK');
+    } finally {
+      writer.close();
+    }
+    expect(applyStagedRestore(livePath, keyHex: _otherKey), isTrue);
+    expectRestored(livePath);
+    expectOriginal(beforeRestorePath(livePath));
+  });
+
+  for (var movedJournals = 0; movedJournals <= 2; movedJournals++) {
+    test(
+      'legacy interrupted swap with $movedJournals moved journals recovers original data without applying the candidate',
+      () {
+        final livePath = originalDataWithWal();
+        stageCandidate(livePath);
+        File(stagedRestorePath(livePath)).renameSync('$livePath.restore');
+        final aside = beforeRestorePath(livePath);
+        File(livePath).renameSync(aside);
+        for (final suffix in const ['-wal', '-shm'].take(movedJournals)) {
+          final journal = File('$livePath$suffix');
+          if (journal.existsSync()) journal.renameSync('$aside$suffix');
+        }
+
+        expect(applyStagedRestore(livePath, keyHex: _otherKey), isFalse);
+        expectOriginal(livePath);
+        expect(File('$livePath.restore').existsSync(), isFalse);
+        expect(File('$livePath.restore-unconfirmed').existsSync(), isTrue);
+        expect(applyStagedRestore(livePath, keyHex: _otherKey), isFalse);
+        expectOriginal(livePath);
+      },
+    );
+  }
+
   test('a backup restores onto a device with another key', () {
     writeBackup(source.db, backupPath, _password);
 
@@ -65,7 +344,8 @@ void main() {
       keyHex: _otherKey,
     );
     expect(version, appMigrations.length);
-    expect(applyStagedRestore(livePath), isTrue);
+    commitStagedRestore(livePath);
+    expect(applyStagedRestore(livePath, keyHex: _otherKey), isTrue);
     expect(File(stagedRestorePath(livePath)).existsSync(), isFalse);
 
     final restored = openAppDatabase(path: livePath, keyHex: _otherKey);
@@ -165,7 +445,8 @@ void main() {
       ),
       9,
     );
-    applyStagedRestore(livePath);
+    commitStagedRestore(livePath);
+    applyStagedRestore(livePath, keyHex: _otherKey);
     final restored = openAppDatabase(path: livePath, keyHex: _otherKey);
     addTearDown(restored.close);
     expect(restored.userVersion, appMigrations.length);
@@ -216,10 +497,12 @@ void main() {
       stagedPath: stagedRestorePath(livePath),
       keyHex: _otherKey,
     );
-    applyStagedRestore(livePath);
+    commitStagedRestore(livePath);
+    applyStagedRestore(livePath, keyHex: _otherKey);
 
     expect(stageUndoRestore(livePath: livePath, keyHex: _otherKey), isTrue);
-    applyStagedRestore(livePath);
+    commitStagedRestore(livePath);
+    applyStagedRestore(livePath, keyHex: _otherKey);
 
     final back = openAppDatabase(path: livePath, keyHex: _otherKey);
     addTearDown(back.close);
@@ -233,7 +516,7 @@ void main() {
 
   test('nothing happens without a staged restore', () {
     final livePath = p.join(other.path, 'ranga.db');
-    expect(applyStagedRestore(livePath), isFalse);
+    expect(applyStagedRestore(livePath, keyHex: _otherKey), isFalse);
   });
 
   test('a short password is refused', () {

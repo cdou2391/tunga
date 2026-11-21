@@ -12,16 +12,14 @@ import '../updates/app_restart.dart';
 import 'backup.dart';
 import 'backup_files.dart';
 
-/// Checks a backup and stages it to replace the data on the next start.
+/// Checks a backup and prepares an inactive restore candidate.
 typedef StageRestore = Future<int> Function(String backupPath, String password);
 
-/// Throws away a staged restore that the person didn't confirm.
-typedef DiscardRestore = Future<void> Function();
+/// Makes the prepared candidate eligible for startup after explicit consent.
+typedef CommitRestore = Future<void> Function();
 
-Future<void> _discardDeviceRestore() async {
-  final staged = File(stagedRestorePath(await deviceDatabasePath()));
-  if (staged.existsSync()) staged.deleteSync();
-}
+/// Discards a candidate, or also cancels this attempt's committed restore.
+typedef DiscardRestore = Future<void> Function({bool committed});
 
 /// Saves an encrypted copy of all the data, or replaces it from one.
 class BackupScreen extends StatefulWidget {
@@ -30,7 +28,8 @@ class BackupScreen extends StatefulWidget {
     required this.ledger,
     this.files = const AndroidBackupFiles(),
     this.stage = stageDeviceRestore,
-    this.discard = _discardDeviceRestore,
+    this.commit = commitDeviceRestore,
+    this.discard = discardDeviceRestore,
     this.canUndo = canUndoDeviceRestore,
     this.stageUndo = stageDeviceUndoRestore,
     this.restarter = const AndroidAppRestarter(),
@@ -41,12 +40,13 @@ class BackupScreen extends StatefulWidget {
   final Ledger ledger;
   final BackupFiles files;
   final StageRestore stage;
+  final CommitRestore commit;
   final DiscardRestore discard;
 
   /// Whether the data the last restore replaced can still be put back.
   final Future<bool> Function() canUndo;
 
-  /// Stages that data to come back on the next start.
+  /// Prepares an inactive candidate containing that data.
   final Future<bool> Function() stageUndo;
   final AppRestarter restarter;
   final Future<Directory> Function() workDirectory;
@@ -59,6 +59,19 @@ class BackupScreen extends StatefulWidget {
 class _BackupScreenState extends State<BackupScreen> {
   bool _busy = false;
   bool _canUndo = false;
+  bool _restartRequested = false;
+
+  static const _pendingRestoreMessage =
+      'The restore may still be pending. Close and reopen ranga before trying again.';
+
+  Future<bool> _discard({required bool committed}) async {
+    try {
+      await widget.discard(committed: committed);
+      return true;
+    } on Exception {
+      return false;
+    }
+  }
 
   @override
   void initState() {
@@ -97,16 +110,28 @@ class _BackupScreenState extends State<BackupScreen> {
     );
     if (confirmed != true || !mounted) return;
     setState(() => _busy = true);
+    var commitAttempted = false;
+    String? failure;
     try {
       await Future<void>.delayed(Duration.zero);
       if (await widget.stageUndo()) {
+        if (!mounted) return;
+        commitAttempted = true;
+        await widget.commit();
+        if (!mounted) return;
         await widget.restarter.restart();
+        _restartRequested = true;
       }
     } on Exception {
-      await widget.discard();
-      _say('Couldn’t undo it. Your data hasn’t changed.');
+      failure = 'Couldn’t undo it. Your data hasn’t changed.';
     } finally {
+      if (!_restartRequested && !await _discard(committed: commitAttempted)) {
+        failure = commitAttempted
+            ? _pendingRestoreMessage
+            : 'Couldn’t remove the temporary backup. Your data hasn’t changed.';
+      }
       if (mounted) setState(() => _busy = false);
+      if (failure != null) _say(failure);
     }
   }
 
@@ -159,6 +184,9 @@ class _BackupScreenState extends State<BackupScreen> {
   Future<void> _restore() async {
     setState(() => _busy = true);
     File? file;
+    var prepared = false;
+    var commitAttempted = false;
+    String? failure;
     try {
       final bytes = await widget.files.open();
       if (bytes == null || !mounted) return;
@@ -170,16 +198,8 @@ class _BackupScreenState extends State<BackupScreen> {
       await Future<void>.delayed(Duration.zero);
       file = await _workFile('restore.tmp');
       await file.writeAsBytes(bytes, flush: true);
-      try {
-        await widget.stage(file.path, password);
-      } on BackupException catch (error) {
-        _say(switch (error.error) {
-          BackupError.cantOpen => 'Wrong password, or not a ranga backup.',
-          BackupError.newerVersion =>
-            'This backup is from a newer ranga. Update the app first.',
-        });
-        return;
-      }
+      prepared = true;
+      await widget.stage(file.path, password);
       if (!mounted) return;
       final confirmed = await showDialog<bool>(
         context: context,
@@ -201,16 +221,35 @@ class _BackupScreenState extends State<BackupScreen> {
           ],
         ),
       );
-      if (confirmed != true) {
-        await widget.discard();
-        return;
-      }
+      if (confirmed != true || !mounted) return;
+      commitAttempted = true;
+      await widget.commit();
+      if (!mounted) return;
       await widget.restarter.restart();
+      _restartRequested = true;
+    } on BackupException catch (error) {
+      failure = switch (error.error) {
+        BackupError.cantOpen => 'Wrong password, or not a ranga backup.',
+        BackupError.newerVersion =>
+          'This backup is from a newer ranga. Update the app first.',
+      };
     } on Exception {
-      _say('Couldn’t restore the backup. Your data hasn’t changed.');
+      failure = 'Couldn’t restore the backup. Your data hasn’t changed.';
     } finally {
-      if (file != null && file.existsSync()) file.deleteSync();
+      if (prepared &&
+          !_restartRequested &&
+          !await _discard(committed: commitAttempted)) {
+        failure = commitAttempted
+            ? _pendingRestoreMessage
+            : 'Couldn’t remove the temporary backup. Your data hasn’t changed.';
+      }
+      try {
+        if (file != null && file.existsSync()) file.deleteSync();
+      } on FileSystemException {
+        // This encrypted picker copy is never eligible for startup restore.
+      }
       if (mounted) setState(() => _busy = false);
+      if (failure != null) _say(failure);
     }
   }
 
@@ -246,7 +285,7 @@ class _BackupScreenState extends State<BackupScreen> {
             ),
             const SizedBox(height: RangaSpacing.screen),
             FilledButton.icon(
-              onPressed: _busy ? null : _backUp,
+              onPressed: _busy || _restartRequested ? null : _backUp,
               icon: const Icon(Icons.lock_outline),
               label: const Text('Save backup'),
             ),
@@ -264,14 +303,14 @@ class _BackupScreenState extends State<BackupScreen> {
             ),
             const SizedBox(height: RangaSpacing.screen),
             OutlinedButton.icon(
-              onPressed: _busy ? null : _restore,
+              onPressed: _busy || _restartRequested ? null : _restore,
               icon: const Icon(Icons.restore),
               label: const Text('Restore from backup'),
             ),
             if (_canUndo) ...[
               const SizedBox(height: RangaSpacing.base),
               TextButton(
-                onPressed: _busy ? null : _undo,
+                onPressed: _busy || _restartRequested ? null : _undo,
                 child: const Text('Undo last restore'),
               ),
             ],

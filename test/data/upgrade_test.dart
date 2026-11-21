@@ -279,7 +279,8 @@ void main() {
         stagedPath: stagedRestorePath(livePath),
         keyHex: _otherKey,
       );
-      applyStagedRestore(livePath);
+      commitStagedRestore(livePath);
+      applyStagedRestore(livePath, keyHex: _otherKey);
       final restored = openAppDatabase(path: livePath, keyHex: _otherKey);
       addTearDown(restored.close);
 

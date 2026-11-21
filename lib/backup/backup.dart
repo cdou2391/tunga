@@ -25,8 +25,11 @@ class BackupException implements Exception {
   String toString() => 'BackupException: ${error.name}';
 }
 
-/// Where a restored copy waits until the app next opens its data.
-String stagedRestorePath(String livePath) => '$livePath.restore';
+/// An unconfirmed candidate. Neither current nor older startup code applies it.
+String stagedRestorePath(String livePath) => '$livePath.restore-candidate';
+
+/// A complete restore that the person explicitly confirmed.
+String confirmedRestorePath(String livePath) => '$livePath.restore-confirmed';
 
 /// Where the data replaced by a restore is kept.
 String beforeRestorePath(String livePath) => '$livePath.before-restore.bak';
@@ -51,7 +54,8 @@ void writeBackup(Database db, String path, String password) {
 
 /// Opens the backup at [backupPath] with [password], checks it, and writes it
 /// to [stagedPath] encrypted with the device key [keyHex]. The live data isn't
-/// touched; [applyStagedRestore] swaps it in before the data is next opened.
+/// touched. Only [commitStagedRestore], after replacement consent, makes the
+/// candidate eligible for [applyStagedRestore] on the next start.
 ///
 /// Returns the backup's schema version.
 int stageRestore({
@@ -62,8 +66,7 @@ int stageRestore({
   int latestVersion = -1,
 }) {
   final latest = latestVersion < 0 ? appMigrations.length : latestVersion;
-  final staged = File(stagedPath);
-  if (staged.existsSync()) staged.deleteSync();
+  _deleteDatabaseFiles(stagedPath);
   // Opened for writing only so the staged copy can be attached; the backup
   // itself is a temporary copy, and nothing is written to it.
   final backup = sqlite3.open(backupPath);
@@ -106,7 +109,7 @@ int stageRestore({
     }
     return version;
   } catch (_) {
-    if (staged.existsSync()) staged.deleteSync();
+    _deleteDatabaseFiles(stagedPath);
     rethrow;
   } finally {
     backup.close();
@@ -141,14 +144,13 @@ Set<String> _expectedSchema(int version) {
 bool _sameSchema(Set<String> a, Set<String> b) =>
     a.length == b.length && a.containsAll(b);
 
-/// Stages the data a restore replaced, so it comes back on the next start.
-/// Returns false if there's none.
+/// Prepares an inactive copy of the data a restore replaced. After Undo consent,
+/// [commitStagedRestore] makes it eligible for the next start. False if absent.
 bool stageUndoRestore({required String livePath, required String keyHex}) {
   final aside = beforeRestorePath(livePath);
   if (!File(aside).existsSync()) return false;
   final stagedPath = stagedRestorePath(livePath);
-  final staged = File(stagedPath);
-  if (staged.existsSync()) staged.deleteSync();
+  _deleteDatabaseFiles(stagedPath);
   final db = sqlite3.open(aside);
   try {
     db.execute("PRAGMA key = \"x'$keyHex'\"");
@@ -162,30 +164,109 @@ bool stageUndoRestore({required String livePath, required String keyHex}) {
     }
     return true;
   } catch (_) {
-    if (staged.existsSync()) staged.deleteSync();
+    _deleteDatabaseFiles(stagedPath);
     rethrow;
   } finally {
     db.close();
   }
 }
 
-/// If a restore is waiting, moves the current data aside, with its journal,
-/// and puts the restored copy in its place. Call before opening [livePath].
+/// Arms a fully written candidate only after explicit Replace/Undo consent.
+/// The rename is the commit point: an interrupted validation never creates a
+/// confirmed file, and an interrupted confirmed restore stays eligible.
+void commitStagedRestore(String livePath) {
+  File(stagedRestorePath(livePath)).renameSync(confirmedRestorePath(livePath));
+}
+
+/// Discards a candidate; [committed] also cancels this attempt's confirmed
+/// restore if committing or requesting a restart failed.
+void discardStagedRestore(String livePath, {bool committed = false}) {
+  _deleteDatabaseFiles(stagedRestorePath(livePath));
+  if (committed) _deleteDatabaseFiles(confirmedRestorePath(livePath));
+}
+
+void _deleteDatabaseFiles(String path) {
+  for (final suffix in const ['', '-wal', '-shm', '-journal']) {
+    final file = File('$path$suffix');
+    if (file.existsSync()) file.deleteSync();
+  }
+}
+
+/// Applies only a confirmed restore. Call before opening [livePath].
+///
+/// Checkpointing first keeps committed WAL writes in the old main file. A
+/// complete encrypted undo copy is installed before the confirmed file is
+/// renamed over the live file. Until that final rename, live data stays in
+/// place; after it, the missing confirmed file prevents a second replacement.
 ///
 /// Returns whether a restore was applied.
-bool applyStagedRestore(String livePath) {
-  final staged = File(stagedRestorePath(livePath));
-  if (!staged.existsSync()) return false;
+bool applyStagedRestore(String livePath, {required String keyHex}) {
+  _recoverLegacyRestore(livePath);
+  final confirmed = File(confirmedRestorePath(livePath));
+  if (!confirmed.existsSync()) return false;
+  if (!RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(keyHex)) {
+    throw ArgumentError('The key must be 64 hexadecimal digits.');
+  }
+  final live = File(livePath);
   final aside = beforeRestorePath(livePath);
-  for (final suffix in const ['', '-wal', '-shm']) {
-    final old = File('$aside$suffix');
-    if (old.existsSync()) old.deleteSync();
+  if (live.existsSync()) {
+    final db = sqlite3.open(livePath);
+    try {
+      if (db.select('PRAGMA cipher_version').isEmpty) {
+        throw const FileSystemException('This build has no SQLCipher.');
+      }
+      db.execute("PRAGMA key = \"x'$keyHex'\"");
+      db.select('SELECT count(*) FROM sqlite_master');
+      final checkpoint = db.select('PRAGMA wal_checkpoint(TRUNCATE)');
+      if (checkpoint.single.values.first != 0) {
+        throw FileSystemException('The database is still in use.', livePath);
+      }
+    } finally {
+      db.close();
+    }
+    // No live connection may remain while startup is replacing the file.
+    final wal = File('$livePath-wal');
+    if (wal.existsSync() && wal.lengthSync() != 0) {
+      throw FileSystemException(
+        'The database journal is still in use.',
+        livePath,
+      );
+    }
+    for (final suffix in const ['-wal', '-shm']) {
+      final journal = File('$livePath$suffix');
+      if (journal.existsSync()) journal.deleteSync();
+    }
+    final undo = live.copySync('$aside.tmp');
+    // Old undo journals must not be paired with the newly copied main file.
+    for (final suffix in const ['-wal', '-shm', '-journal']) {
+      final journal = File('$aside$suffix');
+      if (journal.existsSync()) journal.deleteSync();
+    }
+    undo.renameSync(aside);
   }
-  // The journal holds writes not yet in the main file, so it moves too.
-  for (final suffix in const ['', '-wal', '-shm']) {
-    final live = File('$livePath$suffix');
-    if (live.existsSync()) live.renameSync('$aside$suffix');
-  }
-  staged.renameSync(livePath);
+  confirmed.renameSync(livePath);
   return true;
+}
+
+// Older versions moved the main file before its WAL. If that was interrupted,
+// put the original data back; never treat the old unconfirmed candidate as
+// permission to replace it. Move the main file last so recovery is repeatable.
+void _recoverLegacyRestore(String livePath) {
+  final legacy = File('$livePath.restore');
+  if (!legacy.existsSync()) return;
+  final aside = beforeRestorePath(livePath);
+  if (!File(livePath).existsSync() && File(aside).existsSync()) {
+    for (final suffix in const ['-wal', '-shm']) {
+      if (File('$aside$suffix').existsSync() &&
+          File('$livePath$suffix').existsSync()) {
+        throw FileSystemException('Conflicting restore journals.', livePath);
+      }
+    }
+    for (final suffix in const ['-wal', '-shm', '']) {
+      final old = File('$aside$suffix');
+      if (old.existsSync()) old.renameSync('$livePath$suffix');
+    }
+  }
+  // Keep the old candidate for recovery, outside the name old startup consumes.
+  legacy.renameSync('$livePath.restore-unconfirmed');
 }

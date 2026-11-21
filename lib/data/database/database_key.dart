@@ -51,8 +51,8 @@ Future<String> deviceDatabasePath() async {
   return p.join(directory.path, _databaseFileName);
 }
 
-/// Checks a backup and stages it to replace this device's data on the next
-/// start. Returns the backup's schema version.
+/// Checks a backup and prepares an inactive candidate. Returns its schema
+/// version; [commitDeviceRestore] requires separate replacement consent.
 Future<int> stageDeviceRestore(String backupPath, String password) async {
   final path = await deviceDatabasePath();
   final key = await loadDatabaseKey(databaseExists: File(path).existsSync());
@@ -64,11 +64,20 @@ Future<int> stageDeviceRestore(String backupPath, String password) async {
   );
 }
 
+/// Called only after the person taps Replace or confirms Undo.
+Future<void> commitDeviceRestore() async =>
+    commitStagedRestore(await deviceDatabasePath());
+
+/// Removes an inactive candidate, also cancelling this attempt's committed
+/// restore when committing or requesting a restart failed.
+Future<void> discardDeviceRestore({bool committed = false}) async =>
+    discardStagedRestore(await deviceDatabasePath(), committed: committed);
+
 /// Whether a restore replaced data that can still be put back.
 Future<bool> canUndoDeviceRestore() async =>
     File(beforeRestorePath(await deviceDatabasePath())).existsSync();
 
-/// Stages the data the last restore replaced, to come back on the next start.
+/// Prepares an inactive undo candidate; commit it after Undo consent.
 Future<bool> stageDeviceUndoRestore() async {
   final path = await deviceDatabasePath();
   final key = await loadDatabaseKey(databaseExists: File(path).existsSync());
@@ -76,10 +85,19 @@ Future<bool> stageDeviceUndoRestore() async {
 }
 
 /// Opens the app's database using its key from Android Keystore-backed storage.
-/// A restore staged earlier takes the data's place first.
+/// Only an explicitly confirmed restore takes the data's place first.
 Future<Database> openDeviceDatabase() async {
   final path = await deviceDatabasePath();
-  applyStagedRestore(path);
-  final key = await loadDatabaseKey(databaseExists: File(path).existsSync());
+  final key = await loadDatabaseKey(
+    databaseExists: [
+      path,
+      stagedRestorePath(path),
+      '$path.restore',
+      '$path.restore-unconfirmed',
+      confirmedRestorePath(path),
+      beforeRestorePath(path),
+    ].any((file) => File(file).existsSync()),
+  );
+  applyStagedRestore(path, keyHex: key);
   return openAppDatabase(path: path, keyHex: key);
 }

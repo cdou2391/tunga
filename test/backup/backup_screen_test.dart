@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -7,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:ranga/backup/backup.dart';
 import 'package:ranga/backup/backup_files.dart';
 import 'package:ranga/backup/backup_screen.dart';
+import 'package:ranga/data/database/app_database.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/theme/ranga_theme.dart';
@@ -34,9 +36,15 @@ class _Files implements BackupFiles {
 
 class _Restarter implements AppRestarter {
   int restarts = 0;
+  bool fails = false;
+  void Function()? onRestart;
 
   @override
-  Future<void> restart() async => restarts++;
+  Future<void> restart() async {
+    restarts++;
+    onRestart?.call();
+    if (fails) throw Exception('restart unavailable');
+  }
 }
 
 void main() {
@@ -46,7 +54,9 @@ void main() {
   late _Files files;
   late _Restarter restarter;
   late String stagedPath;
+  late String livePath;
   late int discards;
+  late int commits;
 
   setUp(() {
     database = TestDatabase();
@@ -59,8 +69,18 @@ void main() {
     work = Directory.systemTemp.createTempSync('ranga_backup_ui_');
     files = _Files();
     restarter = _Restarter();
-    stagedPath = p.join(work.path, 'staged.db');
+    livePath = p.join(work.path, 'ranga.db');
+    final live = openAppDatabase(path: livePath, keyHex: testKey);
+    Ledger(live).createAccount(
+      name: 'Original',
+      type: TrackedAccountType.cash,
+      openingBalanceMinor: 7,
+    );
+    live.close();
+    File(livePath).copySync(beforeRestorePath(livePath));
+    stagedPath = stagedRestorePath(livePath);
     discards = 0;
+    commits = 0;
   });
 
   tearDown(() {
@@ -72,6 +92,9 @@ void main() {
     WidgetTester tester, {
     bool canUndo = false,
     void Function()? onUndo,
+    StageRestore? stage,
+    CommitRestore? commit,
+    DiscardRestore? discard,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -82,20 +105,30 @@ void main() {
           restarter: restarter,
           workDirectory: () async => work,
           now: () => DateTime(2026, 11, 11, 14, 5),
-          stage: (path, password) async => stageRestore(
-            backupPath: path,
-            password: password,
-            stagedPath: stagedPath,
-            keyHex: testKey,
-          ),
-          discard: () async {
-            discards++;
-            File(stagedPath).deleteSync();
-          },
+          stage:
+              stage ??
+              (path, password) async => stageRestore(
+                backupPath: path,
+                password: password,
+                stagedPath: stagedPath,
+                keyHex: testKey,
+              ),
+          commit:
+              commit ??
+              () async {
+                commits++;
+                commitStagedRestore(livePath);
+              },
+          discard:
+              discard ??
+              ({bool committed = false}) async {
+                discards++;
+                discardStagedRestore(livePath, committed: committed);
+              },
           canUndo: () async => canUndo,
           stageUndo: () async {
             onUndo?.call();
-            return true;
+            return stageUndoRestore(livePath: livePath, keyHex: testKey);
           },
         ),
       ),
@@ -118,6 +151,20 @@ void main() {
       }
     });
     await tester.pump(const Duration(milliseconds: 500));
+  }
+
+  Future<void> pumpUntil(WidgetTester tester, bool Function() done) async {
+    await tester.runAsync(() async {
+      for (var i = 0; i < 100 && !done(); i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    });
+    expect(
+      done(),
+      isTrue,
+      reason: 'The asynchronous restore step did not finish',
+    );
   }
 
   Future<void> makeBackup(WidgetTester tester) async {
@@ -147,6 +194,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(undos, 1);
+    expect(commits, 1);
     expect(restarter.restarts, 1);
   });
 
@@ -194,14 +242,32 @@ void main() {
     expect(files.savedBytes, isNull);
   });
 
-  Future<void> startRestore(WidgetTester tester, String password) async {
+  Future<void> enterRestorePassword(
+    WidgetTester tester,
+    String password,
+  ) async {
     files.toOpen = files.savedBytes;
     await tapReal(tester, 'Restore from backup');
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Password'),
       password,
     );
+  }
+
+  Future<void> startRestore(WidgetTester tester, String password) async {
+    await enterRestorePassword(tester, password);
     await tapReal(tester, 'Continue');
+  }
+
+  void expectOriginalData() {
+    final db = openAppDatabase(path: livePath, keyHex: testKey);
+    try {
+      final accounts = Ledger(db).accounts();
+      expect(accounts.single.name, 'Original');
+      expect(Ledger(db).balanceOf(accounts.single.id), 7);
+    } finally {
+      db.close();
+    }
   }
 
   testWidgets('restores after confirming, then restarts', (tester) async {
@@ -211,7 +277,17 @@ void main() {
 
     expect(find.text('Replace your data?'), findsOneWidget);
     expect(File(stagedPath).existsSync(), isTrue);
+    expect(File(confirmedRestorePath(livePath)).existsSync(), isFalse);
+    expect(applyStagedRestore(livePath, keyHex: testKey), isFalse);
+    expect(commits, 0);
+    restarter.onRestart = () {
+      expect(commits, 1);
+      expect(File(confirmedRestorePath(livePath)).existsSync(), isTrue);
+    };
     await tapReal(tester, 'Replace');
+    expect(commits, 1);
+    expect(File(confirmedRestorePath(livePath)).existsSync(), isTrue);
+    expect(File(stagedPath).existsSync(), isFalse);
     expect(restarter.restarts, 1);
     expect(discards, 0);
   });
@@ -226,6 +302,10 @@ void main() {
     await tapReal(tester, 'Cancel');
     expect(discards, 1);
     expect(File(stagedPath).existsSync(), isFalse);
+    expect(File(confirmedRestorePath(livePath)).existsSync(), isFalse);
+    expect(commits, 0);
+    expect(applyStagedRestore(livePath, keyHex: testKey), isFalse);
+    expectOriginalData();
     expect(restarter.restarts, 0);
   });
 
@@ -238,5 +318,204 @@ void main() {
     expect(find.text('Replace your data?'), findsNothing);
     expect(File(stagedPath).existsSync(), isFalse);
     expect(restarter.restarts, 0);
+  });
+
+  testWidgets('disposing the confirmation screen cannot arm a restore', (
+    tester,
+  ) async {
+    await pump(tester);
+    await makeBackup(tester);
+    await startRestore(tester, _password);
+    expect(find.text('Replace your data?'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+
+    expect(commits, 0);
+    expect(restarter.restarts, 0);
+    expect(File(confirmedRestorePath(livePath)).existsSync(), isFalse);
+    expect(applyStagedRestore(livePath, keyHex: testKey), isFalse);
+    expectOriginalData();
+  });
+
+  testWidgets(
+    'validation completing after disposal cleans up without committing',
+    (tester) async {
+      final prepared = Completer<void>();
+      final finish = Completer<void>();
+      final discarded = Completer<void>();
+      await pump(
+        tester,
+        stage: (path, password) async {
+          final version = stageRestore(
+            backupPath: path,
+            password: password,
+            stagedPath: stagedPath,
+            keyHex: testKey,
+          );
+          prepared.complete();
+          await finish.future;
+          return version;
+        },
+        discard: ({bool committed = false}) async {
+          discardStagedRestore(livePath, committed: committed);
+          discarded.complete();
+        },
+      );
+      await makeBackup(tester);
+      await enterRestorePassword(tester, _password);
+
+      await tester.tap(find.text('Continue'));
+      await pumpUntil(tester, () => prepared.isCompleted);
+      await tester.pumpWidget(const SizedBox());
+      finish.complete();
+      await pumpUntil(tester, () => discarded.isCompleted);
+      await tester.pump();
+
+      expect(commits, 0);
+      expect(restarter.restarts, 0);
+      expect(File(stagedPath).existsSync(), isFalse);
+      expect(File(confirmedRestorePath(livePath)).existsSync(), isFalse);
+      expect(applyStagedRestore(livePath, keyHex: testKey), isFalse);
+      expectOriginalData();
+    },
+  );
+
+  testWidgets(
+    'validation failing after writing a candidate still discards it',
+    (tester) async {
+      await pump(
+        tester,
+        stage: (path, password) async {
+          stageRestore(
+            backupPath: path,
+            password: password,
+            stagedPath: stagedPath,
+            keyHex: testKey,
+          );
+          throw const FileSystemException('validation interrupted');
+        },
+      );
+      await makeBackup(tester);
+      await startRestore(tester, _password);
+
+      expect(discards, 1);
+      expect(commits, 0);
+      expect(restarter.restarts, 0);
+      expect(File(stagedPath).existsSync(), isFalse);
+      expect(File(confirmedRestorePath(livePath)).existsSync(), isFalse);
+      expectOriginalData();
+    },
+  );
+
+  testWidgets('a restart failure disarms the confirmed restore', (
+    tester,
+  ) async {
+    restarter.fails = true;
+    await pump(tester);
+    await makeBackup(tester);
+    await startRestore(tester, _password);
+    await tapReal(tester, 'Replace');
+
+    expect(commits, 1);
+    expect(discards, 1);
+    expect(File(confirmedRestorePath(livePath)).existsSync(), isFalse);
+    expect(applyStagedRestore(livePath, keyHex: testKey), isFalse);
+    expectOriginalData();
+    expect(
+      find.text('Couldn’t restore the backup. Your data hasn’t changed.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a commit that throws after renaming is also disarmed', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      commit: () async {
+        commits++;
+        commitStagedRestore(livePath);
+        throw const FileSystemException('commit result unavailable');
+      },
+    );
+    await makeBackup(tester);
+    await startRestore(tester, _password);
+    await tapReal(tester, 'Replace');
+
+    expect(commits, 1);
+    expect(restarter.restarts, 0);
+    expect(File(confirmedRestorePath(livePath)).existsSync(), isFalse);
+    expect(applyStagedRestore(livePath, keyHex: testKey), isFalse);
+    expectOriginalData();
+  });
+
+  testWidgets(
+    'a failed cancellation reports a pending restore instead of unchanged data',
+    (tester) async {
+      restarter.fails = true;
+      await pump(
+        tester,
+        discard: ({bool committed = false}) async {
+          throw const FileSystemException('cannot cancel');
+        },
+      );
+      await makeBackup(tester);
+      await startRestore(tester, _password);
+      await tapReal(tester, 'Replace');
+
+      expect(File(confirmedRestorePath(livePath)).existsSync(), isTrue);
+      expect(
+        find.text(
+          'The restore may still be pending. Close and reopen ranga before trying again.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Couldn’t restore the backup. Your data hasn’t changed.'),
+        findsNothing,
+      );
+      expectOriginalData();
+      // Consent was given; if cancellation fails, startup may apply this copy.
+      expect(applyStagedRestore(livePath, keyHex: testKey), isTrue);
+    },
+  );
+
+  testWidgets('a failed Undo restart cancels its committed replacement', (
+    tester,
+  ) async {
+    restarter.fails = true;
+    await pump(tester, canUndo: true);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Undo last restore'));
+    await tester.pumpAndSettle();
+    await tapReal(tester, 'Undo');
+
+    expect(commits, 1);
+    expect(File(confirmedRestorePath(livePath)).existsSync(), isFalse);
+    expect(applyStagedRestore(livePath, keyHex: testKey), isFalse);
+    expectOriginalData();
+    expect(
+      find.text('Couldn’t undo it. Your data hasn’t changed.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('cancelling Undo does not prepare or commit a replacement', (
+    tester,
+  ) async {
+    var undos = 0;
+    await pump(tester, canUndo: true, onUndo: () => undos++);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Undo last restore'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(undos, 0);
+    expect(commits, 0);
+    expect(restarter.restarts, 0);
+    expect(File(confirmedRestorePath(livePath)).existsSync(), isFalse);
+    expectOriginalData();
   });
 }
