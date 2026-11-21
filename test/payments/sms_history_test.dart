@@ -114,6 +114,40 @@ void main() {
 
   group('importing', () {
     test(
+      'imports tracked BKCardalert SMS purchases without counting them twice',
+      () async {
+        final card = Ledger(database.db, now: () => DateTime.utc(2026, 9, 1))
+            .createAccount(
+              name: 'BK card',
+              type: TrackedAccountType.creditCard,
+              institution: 'Bank of Kigali',
+              maskedIdentifier: '1234',
+              openingBalanceMinor: 0,
+              creditLimitMinor: 300000,
+            );
+        final cardText = SmsText(
+          sender: 'BKCardalert',
+          body:
+              'TEST,RWF5 000 Purchase approved with **1234 at TEST SHOP on '
+              '16:02 01.10.26.Avail Bal RWF295 000.Queries?Call +250700000000.',
+          receivedAt: DateTime.parse('2026-10-01T16:02:00+02:00'),
+        );
+
+        final first = await importer().run([cardText]);
+        final count = ledger.activities(accountId: card).length;
+        final again = await importer().run([cardText]);
+
+        expect(first.recorded, 1);
+        expect(first.notRead, 0);
+        expect(again.recorded, 0);
+        expect(again.already, 1);
+        expect(ledger.balanceOf(card).abs(), 5000);
+        expect(ledger.activities(accountId: card), hasLength(count));
+        expect(ledger.integrityProblems(), isEmpty);
+      },
+    );
+
+    test(
       'rebuilds the account from its texts and ends on the latest',
       () async {
         final summary = await importer().run([_paid, _received, _sent]);

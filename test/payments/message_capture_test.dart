@@ -12,6 +12,7 @@ import 'package:ranga/payments/rails/mtn_messages.dart';
 import 'package:ranga/payments/rails/ussd_rail.dart';
 import 'package:ranga/transactions/activity_labels.dart';
 
+import '../support/fake_message_source.dart';
 import '../support/test_database.dart';
 
 // All made up, in the format of the real messages.
@@ -912,6 +913,58 @@ void main() {
         MessageResult.duplicate,
       );
     });
+
+    test('notification-only capture records a card purchase once', () async {
+      final card = addCard();
+      final before = ledger.activities(accountId: card).length;
+      final messages = _ShowingMessages([purchase(paid: 'RWF5 000')]);
+      // This source has notification access only, with no SmsInbox/history.
+      expect(messages, isNot(isA<SmsInbox>()));
+      final watcher = MessageWatcher(messages, payments);
+
+      await watcher.check();
+      await watcher.check();
+
+      expect(ledger.balanceOf(card).abs(), 5000);
+      expect(ledger.activities(accountId: card), hasLength(before + 1));
+      final recorded = ledger.activities(accountId: card).first;
+      expect(recorded.origin, TransactionOrigin.imported);
+      expect(recorded.counterpartyName, 'Dublin');
+      expect(recorded.needsReview, isTrue);
+      expect(ledger.integrityProblems(), isEmpty);
+    });
+
+    for (final notifications in [false, true]) {
+      test(
+        'BKCardalert SMS catch-up records once, notifications=$notifications',
+        () async {
+          final card = addCard();
+          final before = ledger.activities(accountId: card).length;
+          final body = purchase(paid: 'RWF5 000');
+          final messages = FakeMessageSource()
+            ..smsAllowed = true
+            ..access = notifications
+            ..showing = [body]
+            ..unread = [
+              SmsText(
+                sender: 'BKCardalert',
+                body: body,
+                receivedAt: DateTime.parse('2026-11-06T16:02:00+02:00'),
+              ),
+            ];
+          final watcher = MessageWatcher(messages, payments);
+
+          await watcher.check();
+          expect(messages.smsAcknowledgements, 1);
+          expect(messages.unread, isEmpty);
+          await watcher.check();
+
+          expect(ledger.balanceOf(card).abs(), 5000);
+          expect(ledger.activities(accountId: card), hasLength(before + 1));
+          expect(ledger.integrityProblems(), isEmpty);
+        },
+      );
+    }
 
     test('abroad, it\'s how far the available balance fell', () {
       final card = addCard();

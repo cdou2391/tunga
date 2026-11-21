@@ -109,10 +109,12 @@ internal object ProviderSms {
             "${Telephony.Sms.DATE} ASC",
         )?.use { cursor ->
             while (cursor.moveToNext()) {
-                val sender = MessageSenders.senderFor(cursor.getString(0), enabled) ?: continue
-                val body = cursor.getString(1)?.trim().orEmpty()
-                val text = ProviderText(sender, body, cursor.getLong(2))
-                if (MessageSenders.isRead(text)) texts.add(text)
+                MessageSenders.readSms(
+                    address = cursor.getString(0),
+                    enabled = enabled,
+                    receivedAt = cursor.getLong(2),
+                    body = { cursor.getString(1).orEmpty() },
+                )?.let(texts::add)
             }
         }
         return texts
@@ -130,12 +132,15 @@ class ProviderSmsReceiver : BroadcastReceiver() {
         val texts = parts.filterNotNull()
             .groupBy { it.displayOriginatingAddress ?: it.originatingAddress }
             .mapNotNull { (address, pieces) ->
-                val sender = MessageSenders.senderFor(address, enabled) ?: return@mapNotNull null
-                val body = pieces.joinToString("") { it.displayMessageBody ?: it.messageBody ?: "" }
-                    .trim()
-                ProviderText(sender, body, pieces.minOf { it.timestampMillis })
+                MessageSenders.readSms(
+                    address = address,
+                    enabled = enabled,
+                    receivedAt = pieces.minOf { it.timestampMillis },
+                    body = {
+                        pieces.joinToString("") { it.displayMessageBody ?: it.messageBody ?: "" }
+                    },
+                )
             }
-            .filter(MessageSenders::isRead)
         if (texts.isEmpty()) return
         // Kept until Dart has recorded it, in case Ranga isn't running.
         SmsBacklog.add(context, texts)

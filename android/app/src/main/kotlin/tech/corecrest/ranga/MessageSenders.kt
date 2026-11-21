@@ -3,7 +3,7 @@ package tech.corecrest.ranga
 /** Exact sender IDs, never arbitrary prefixes or message-body guesses. */
 internal object MessageSenders {
     val ids = listOf("M-Money", "BKeBANK", "BK BANK", "BKCardalert", "MoMo")
-    val transactionPrefixes = mapOf(
+    private val transactionPrefixes = mapOf(
         "M-Money" to listOf(
             "*162*",
             "*164*",
@@ -45,8 +45,26 @@ internal object MessageSenders {
     fun senderFor(address: CharSequence?, enabled: Set<String>): String? =
         senderIn(listOf(address), enabled)
 
+    /** Shared by inbox/history reads and live SMS reception, including cards.
+     * Read the body only after the exact sender has been enabled. */
+    fun readSms(
+        address: CharSequence?,
+        enabled: Set<String>,
+        receivedAt: Long,
+        body: () -> String,
+    ): ProviderText? {
+        val sender = senderFor(address, enabled) ?: return null
+        val text = ProviderText(sender, body().trim(), receivedAt)
+        return text.takeIf(::isRead)
+    }
+
+    /** Both prefix-based texts and pattern-based card/loan texts are supported. */
+    fun isTransactionSender(sender: String): Boolean =
+        sender in transactionPrefixes || sender in transactionPatterns
+
     /** Whether [body] from [sender] is a transaction Ranga reads. */
     fun isTransaction(sender: String, body: String): Boolean {
+        if (!isTransactionSender(sender)) return false
         val plain = body.trim().replace(Regex("\\s+"), " ")
         return transactionPrefixes[sender].orEmpty().any { plain.startsWith(it) } ||
             transactionPatterns[sender].orEmpty().any { it.containsMatchIn(plain) }

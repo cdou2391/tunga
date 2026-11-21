@@ -74,35 +74,34 @@ class ProviderMessageListener : NotificationListenerService() {
         return listOfNotNull(notice(full, fallbackTime))
     }
 
-    private fun messagesIn(notification: StatusBarNotification): List<String> {
-        if (notification.packageName != Telephony.Sms.getDefaultSmsPackage(this)) {
-            return emptyList()
-        }
-        val extras = notification.notification.extras
-        val sender = listOf(
-            extras.getCharSequence(Notification.EXTRA_TITLE),
-            extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE),
+    private fun messagesIn(notification: StatusBarNotification): List<String> =
+        ProviderNotificationMessages.read(
+            packageName = notification.packageName,
+            defaultSmsPackage = Telephony.Sms.getDefaultSmsPackage(this),
+            enabledSenders = { MessageSenderPreferences.enabled(this) },
+            senderHeaders = {
+                val extras = notification.notification.extras
+                listOf(
+                    extras.getCharSequence(Notification.EXTRA_TITLE),
+                    extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE),
+                )
+            },
+            messageTexts = {
+                val extras = notification.notification.extras
+                val texts = mutableListOf(
+                    extras.getCharSequence(Notification.EXTRA_TEXT),
+                    extras.getCharSequence(Notification.EXTRA_BIG_TEXT),
+                )
+                // Inbox-style notifications keep each SMS in a separate text line.
+                extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.let { texts.addAll(it) }
+                // A conversation's messages are listed separately.
+                @Suppress("DEPRECATION")
+                extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.forEach { message ->
+                    texts.add((message as? Bundle)?.getCharSequence("text"))
+                }
+                texts
+            },
         )
-        // Decide from the sender header before extracting any message bodies.
-        val id = MessageSenders.senderIn(sender, MessageSenderPreferences.enabled(this))
-            ?: return emptyList()
-        if (id !in MessageSenders.transactionPrefixes) return emptyList()
-        val texts = mutableListOf(
-            extras.getCharSequence(Notification.EXTRA_TEXT),
-            extras.getCharSequence(Notification.EXTRA_BIG_TEXT),
-        )
-        // Inbox-style notifications keep each SMS in a separate text line.
-        extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.let { texts.addAll(it) }
-        // A conversation's messages are listed separately.
-        @Suppress("DEPRECATION")
-        extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.forEach { message ->
-            texts.add((message as? Bundle)?.getCharSequence("text"))
-        }
-        return texts
-            .mapNotNull { it?.toString()?.trim() }
-            .filter { MessageSenders.isTransaction(id, it) }
-            .distinct()
-    }
 
     private fun showing(): List<String> =
         try {

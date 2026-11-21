@@ -14,6 +14,9 @@ class FakeMessageSource
   bool failRead = false;
   bool failSave = false;
   int opens = 0;
+  List<String> showing = const [];
+  List<SmsText> unread = const [];
+  int smsAcknowledgements = 0;
 
   @override
   Future<Map<MessageSender, bool>> readSenderSettings() async {
@@ -34,7 +37,7 @@ class FakeMessageSource
   Future<void> openSettings() async => opens++;
 
   @override
-  Future<List<String>> active() async => const [];
+  Future<List<String>> active() async => access ? showing : const [];
 
   @override
   Stream<String> get incoming => const Stream.empty();
@@ -53,10 +56,13 @@ class FakeMessageSource
   Future<void> openAppSettings() async => appSettingsOpens++;
 
   @override
-  Future<List<SmsText>> unreadSms() async => const [];
+  Future<List<SmsText>> unreadSms() async => unread;
 
   @override
-  Future<void> acknowledgeSms() async {}
+  Future<void> acknowledgeSms() async {
+    smsAcknowledgements++;
+    unread = const [];
+  }
 
   List<SmsText> history = const [];
 

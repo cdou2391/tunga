@@ -4,6 +4,54 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MessageSendersTest {
+    private val cardPurchase =
+        "TEST,RWF5 000 Purchase approved with **1234 at TEST SHOP on 16:02 06.11.26."
+
+    @Test fun cardSmsAreRecognizedByTheSharedReceiverAndInboxFilter() {
+        listOf("BKCardalert", " bkcardalert ", "BKCARDALERT").forEach { address ->
+            val text = MessageSenders.readSms(address, MessageSenders.ids.toSet(), 123L) {
+                " $cardPurchase "
+            }
+            assertEquals(ProviderText("BKCardalert", cardPurchase, 123L), text)
+            assertFalse(text!!.isNotice)
+            assertEquals("BKCardalert", text.toMap()["sender"])
+        }
+    }
+
+    @Test fun disabledAndLookalikeCardSmsNeverReadTheirBodies() {
+        listOf("BKCardalert", "BK Cards", "BKCardalert offers", null).forEach { address ->
+            val selected = if (address == "BKCardalert") {
+                MessageSenders.ids.toSet() - "BKCardalert"
+            } else {
+                MessageSenders.ids.toSet()
+            }
+            assertNull(MessageSenders.readSms(address, selected, 123L) {
+                throw AssertionError("Rejected SMS body was read")
+            })
+        }
+    }
+
+    @Test fun cardSmsMustContainASupportedPurchase() {
+        listOf("", "Your OTP is 1234", "Purchase declined", "Win a prize")
+            .forEach { body ->
+                assertNull(MessageSenders.readSms("BKCardalert", setOf("BKCardalert"), 123L) { body })
+            }
+    }
+
+    @Test fun allSmsSendersKeepTheirExistingTransactionOrNoticeRoute() {
+        mapOf(
+            "M-Money" to "TxId:12345 Your payment of 100 RWF",
+            "BKeBANK" to "TRANSFER - EKASH Beneficiary: TEST",
+            "BK BANK" to "Dear TEST, your account has been credited",
+            "BKCardalert" to cardPurchase,
+            "MoMo" to "Test service maintenance notice",
+        ).forEach { (sender, body) ->
+            val text = MessageSenders.readSms(sender, MessageSenders.ids.toSet(), 123L) { body }
+            assertNotNull(sender, text)
+            assertEquals(sender == "MoMo", text!!.isNotice)
+        }
+    }
+
     @Test fun newUsersStartWithNoSendersSelected() {
         assertTrue(MessageSenders.initialSelection(false).isEmpty())
     }
@@ -36,8 +84,12 @@ class MessageSendersTest {
     }
 
     @Test fun serviceNoticesCannotEnterTheTransactionPath() {
-        assertFalse(MessageSenders.transactionPrefixes.containsKey("MoMo"))
-        assertEquals(setOf("M-Money", "BKeBANK", "BK BANK"), MessageSenders.transactionPrefixes.keys)
+        assertFalse(MessageSenders.isTransactionSender("MoMo"))
+        assertFalse(MessageSenders.isTransaction("MoMo", "TxId: 1 You have paid RWF 100"))
+        assertEquals(
+            setOf("M-Money", "BKeBANK", "BK BANK", "BKCardalert"),
+            MessageSenders.ids.filter(MessageSenders::isTransactionSender).toSet(),
+        )
     }
 
     @Test fun theBankAlertSenderStartsAsTheBankTransferSenderIs() {
