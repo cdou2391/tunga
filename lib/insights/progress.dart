@@ -19,13 +19,13 @@ class NetWorthPoint {
   final int? minor;
 }
 
-/// One active loan's progress.
+/// One active loan's recorded principal progress. Installment amounts may
+/// include interest and fees, so they do not establish a payoff date.
 class LoanProgress {
   const LoanProgress({
     required this.name,
     required this.left,
     required this.repaidShare,
-    required this.paidOffBy,
   });
 
   final String name;
@@ -33,10 +33,6 @@ class LoanProgress {
 
   /// From 0 to 1, when the original amount is known.
   final double? repaidShare;
-
-  /// The month of the last installment at the current schedule, when it has
-  /// a monthly one.
-  final DateTime? paidOffBy;
 }
 
 /// Something paid every month: a plan, or a payee paid that way without one.
@@ -168,29 +164,6 @@ Progress loadProgress({
   final loans = <LoanProgress>[];
   for (final loan in ledger.loans()) {
     final original = loan.originalMinor;
-    DateTime? paidOffBy;
-    final plan = ledger.loanPlan(loan.id);
-    final schedule = plan?.schedule;
-    if (plan != null &&
-        schedule != null &&
-        schedule.repeat == Repeat.monthly &&
-        schedule.amountMinor > 0 &&
-        loan.outstandingMinor > 0) {
-      final next = ledger.plans
-          .occurrences(
-            from: plan.schedules.first.startsOn,
-            to: ledger.plans.today.add(const Duration(days: 400)),
-            planId: plan.id,
-          )
-          .where((occurrence) => occurrence.status.isOpen)
-          .firstOrNull;
-      if (next != null) {
-        final count =
-            (loan.outstandingMinor + schedule.amountMinor - 1) ~/
-            schedule.amountMinor;
-        paidOffBy = DateTime(next.dueOn.year, next.dueOn.month + count - 1);
-      }
-    }
     loans.add(
       LoanProgress(
         name: loan.name,
@@ -198,7 +171,6 @@ Progress loadProgress({
         repaidShare: original == null || original <= 0
             ? null
             : ((original - loan.outstandingMinor) / original).clamp(0.0, 1.0),
-        paidOffBy: paidOffBy,
       ),
     );
   }

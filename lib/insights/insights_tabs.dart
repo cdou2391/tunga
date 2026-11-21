@@ -888,19 +888,13 @@ class _LoanRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final share = loan.repaidShare;
-    final paidOffBy = loan.paidOffBy;
-    final detail = [
-      if (share != null) '${(share * 100).round()}% repaid',
-      if (paidOffBy != null)
-        'Paid off by ${_short(paidOffBy)} ${paidOffBy.year} at this pace',
-    ].join(' · ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Row(
           isFirst: isFirst,
           label: loan.name,
-          detail: detail.isEmpty ? null : detail,
+          detail: share == null ? null : '${(share * 100).round()}% repaid',
           trailing: _figure(
             isHidden
                 ? '${loan.left.currency} $hiddenAmount'

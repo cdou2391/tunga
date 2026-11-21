@@ -208,7 +208,7 @@ void main() {
       expect(progress().netWorth.last.minor, ledger.netWorth()['RWF']);
     });
 
-    test('a loan says when it is paid off at its schedule', () {
+    test('loan progress shows recorded principal and the share repaid', () {
       final id = ledger.addLoan(
         name: 'Test loan',
         lender: 'Test Bank',
@@ -226,8 +226,8 @@ void main() {
       final loan = progress().loans.single;
       expect(loan.left.minor, 300000);
       expect(loan.repaidShare, 0.25);
-      // Three installments: November, December, January.
-      expect(loan.paidOffBy, DateTime(2027, 1));
+      expect(loan.left.currency, 'RWF');
+      expect(loan.name, 'Test loan');
     });
 
     test('a payee paid the same each month is spotted, unless planned', () {
