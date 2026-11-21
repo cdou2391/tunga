@@ -823,13 +823,24 @@ class ProgressView extends StatelessWidget {
       ]);
     }
 
-    if (progress.recurring.isNotEmpty) {
+    final recurringMonthly = progress.recurringMonthly;
+    if (progress.recurring.isNotEmpty || !progress.isRecurringComplete) {
       children.addAll([
         const SizedBox(height: _gap),
         _Heading(
           'Recurring',
-          trailing: '${format.money(progress.recurringMonthly)} a month',
+          trailing: recurringMonthly == null
+              ? 'Total unavailable'
+              : '${format.money(recurringMonthly)} a month',
         ),
+        if (!progress.isRecurringComplete) ...[
+          const SizedBox(height: RangaSpacing.fine),
+          _Line(
+            'Missing exchange rates for '
+            '${(progress.recurringMissing.toList()..sort()).join(', ')}. '
+            'Some recurring costs are not included.',
+          ),
+        ],
         const SizedBox(height: RangaSpacing.base),
         for (final (index, cost) in progress.recurring.indexed)
           _Row(

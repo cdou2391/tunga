@@ -1,4 +1,3 @@
-import '../fx/consolidated_total.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../planned/due_dates.dart';
@@ -67,6 +66,7 @@ class Progress {
     required this.netWorth,
     required this.loans,
     required this.recurring,
+    required this.recurringMissing,
   });
 
   final String currency;
@@ -79,6 +79,12 @@ class Progress {
   /// Planned first, then spotted; biggest first in each.
   final List<RecurringCost> recurring;
 
+  /// Rates needed for recurring plans or potentially recurring payees. Their
+  /// costs cannot be included in [recurring] until conversion is possible.
+  final Set<String> recurringMissing;
+
+  bool get isRecurringComplete => recurringMissing.isEmpty;
+
   NetWorthPoint? get latest => netWorth.lastOrNull;
 
   /// How much net worth moved since the first point, when both are known.
@@ -90,8 +96,10 @@ class Progress {
         : last - first;
   }
 
-  int get recurringMonthly =>
-      recurring.fold<int>(0, (sum, cost) => sum + cost.monthlyMinor);
+  /// Null instead of a partial total when any recurring costs lack rates.
+  int? get recurringMonthly => isRecurringComplete
+      ? recurring.fold<int>(0, (sum, cost) => sum + cost.monthlyMinor)
+      : null;
 }
 
 /// A payee counts as paid every month when paid in at least this many of
@@ -197,6 +205,7 @@ Progress loadProgress({
 
   // Planned costs that repeat, in a month's terms.
   final planned = <RecurringCost>[];
+  final recurringMissing = <String>{};
   final plannedNames = <String>{};
   final plannedBeneficiaries = <String>{};
   for (final plan in ledger.plans.plans()) {
@@ -208,19 +217,35 @@ Progress loadProgress({
     plannedNames.add(plan.title.trim().toLowerCase());
     if (plan.beneficiaryId case final id?) plannedBeneficiaries.add(id);
     final schedule = plan.schedule;
-    final monthly = switch (schedule.repeat) {
+    final factor = switch (schedule.repeat) {
       Repeat.once => null,
-      Repeat.weekly => schedule.amountMinor * 52 ~/ 12,
-      Repeat.monthly => schedule.amountMinor,
-      Repeat.yearly => schedule.amountMinor ~/ 12,
+      Repeat.weekly => (52, 12),
+      Repeat.monthly => (1, 1),
+      Repeat.yearly => (1, 12),
     };
-    if (monthly == null) continue;
-    final converted = consolidate({plan.currency: monthly}, currency, rates);
-    if (!converted.isComplete) continue;
+    if (factor == null) continue;
+    final int monthly;
+    if (plan.currency == currency) {
+      monthly = schedule.amountMinor * factor.$1 ~/ factor.$2;
+    } else {
+      final rate = rates.latest(plan.currency, currency);
+      if (rate == null) {
+        recurringMissing.add(plan.currency);
+        continue;
+      }
+      // Apply the monthly fraction and FX rate together, before rounding.
+      monthly = rate.rate
+          .convertScaled(
+            Money(schedule.amountMinor, plan.currency),
+            numerator: factor.$1,
+            denominator: factor.$2,
+          )
+          .minor;
+    }
     planned.add(
       RecurringCost(
         name: plan.title,
-        monthlyMinor: converted.total.minor,
+        monthlyMinor: monthly,
         isPlanned: true,
         repeat: schedule.repeat,
       ),
@@ -245,10 +270,16 @@ Progress loadProgress({
       links,
     );
     final byPayee = <String, Map<DateTime, int>>{};
+    final paidMonths = <String, Set<DateTime>>{};
+    final missingByPayee = <String, Set<String>>{};
     final names = <String, String>{};
     final skipped = <String>{};
     for (final part in figures.parts) {
-      if (part.figure != MoneyFigure.spent || part.isFee) continue;
+      if (part.figure != MoneyFigure.spent ||
+          part.isFee ||
+          part.amount.minor == 0) {
+        continue;
+      }
       final saved = beneficiaries[part.transactionId];
       final name = part.counterpartyName?.trim();
       final key = saved != null
@@ -265,16 +296,30 @@ Progress loadProgress({
         skipped.add(key);
         continue;
       }
-      final value = partInCurrency(part, currency, rates);
-      if (value == null) continue;
       final local = part.occurredAt.toLocal();
       final month = DateTime(local.year, local.month);
       final months = byPayee[key] ??= {};
-      months[month] = (months[month] ?? 0) + value;
       names[key] = shown;
+      if (part.amount.minor > 0) {
+        (paidMonths[key] ??= {}).add(month);
+      }
+      final value = partInCurrency(part, currency, rates);
+      if (value == null) {
+        (missingByPayee[key] ??= {}).add(part.amount.currency);
+        continue;
+      }
+      months[month] = (months[month] ?? 0) + value;
     }
     for (final MapEntry(key: key, value: months) in byPayee.entries) {
       if (skipped.contains(key)) continue;
+      if (missingByPayee[key] case final missing?) {
+        if ((paidMonths[key]?.length ?? 0) >= _recurringMonthsPaid) {
+          recurringMissing.addAll(missing);
+        }
+        // Even three convertible months must not manufacture a steady cost
+        // by silently omitting an unconvertible payment from the same payee.
+        continue;
+      }
       final amounts = months.values.where((amount) => amount > 0).toList()
         ..sort();
       if (amounts.length < _recurringMonthsPaid) continue;
@@ -295,5 +340,6 @@ Progress loadProgress({
     netWorth: netWorth,
     loans: loans,
     recurring: [...planned, ...spotted],
+    recurringMissing: recurringMissing,
   );
 }

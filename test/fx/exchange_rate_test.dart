@@ -116,5 +116,77 @@ void main() {
     test('only converts its own base currency', () {
       expect(() => usdRwf.convert(const Money(1, 'EUR')), throwsArgumentError);
     });
+
+    test(
+      'scaled conversions round once after the monthly fraction and FX rate',
+      () {
+        final rate = ExchangeRate.tryParse('USD', 'RWF', '1400')!;
+        expect(
+          rate.convertScaled(
+            const Money(1, 'USD'),
+            numerator: 1,
+            denominator: 12,
+          ),
+          const Money(1, 'RWF'),
+        );
+        expect(
+          rate.inverse.convertScaled(
+            const Money(2, 'RWF'),
+            numerator: 52,
+            denominator: 12,
+          ),
+          const Money(1, 'USD'),
+        );
+        expect(
+          rate.inverse.convert(const Money(2, 'RWF')),
+          const Money(0, 'USD'),
+        );
+      },
+    );
+
+    test('scaled conversions retain half-away-from-zero rounding', () {
+      final rate = ExchangeRate.tryParse('USD', 'RWF', '150')!;
+      expect(
+        rate.convertScaled(const Money(1, 'USD'), numerator: 1, denominator: 3),
+        const Money(1, 'RWF'),
+      );
+      expect(
+        rate.convertScaled(
+          const Money(-1, 'USD'),
+          numerator: 1,
+          denominator: 3,
+        ),
+        const Money(-1, 'RWF'),
+      );
+    });
+
+    test(
+      'scaled conversions require positive factors and the right currency',
+      () {
+        for (final (numerator, denominator) in [
+          (0, 1),
+          (-1, 1),
+          (1, 0),
+          (1, -1),
+        ]) {
+          expect(
+            () => usdRwf.convertScaled(
+              const Money(1, 'USD'),
+              numerator: numerator,
+              denominator: denominator,
+            ),
+            throwsArgumentError,
+          );
+        }
+        expect(
+          () => usdRwf.convertScaled(
+            const Money(1, 'EUR'),
+            numerator: 1,
+            denominator: 12,
+          ),
+          throwsArgumentError,
+        );
+      },
+    );
   });
 }

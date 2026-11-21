@@ -93,6 +93,25 @@ class ExchangeRate {
     return Money(_roundHalfAwayFromZero(numerator, denominator), quote);
   }
 
+  /// Converts [amount] multiplied by a positive fraction, rounding only the
+  /// final result. For example, 52/12 turns a weekly cost into a monthly one
+  /// without first rounding away small source or converted amounts.
+  Money convertScaled(
+    Money amount, {
+    required int numerator,
+    required int denominator,
+  }) {
+    if (numerator <= 0 || denominator <= 0) {
+      throw ArgumentError('A conversion factor must be positive.');
+    }
+    return ExchangeRate._(
+      base,
+      quote,
+      _numerator * BigInt.from(numerator),
+      _denominator * BigInt.from(denominator),
+    ).convert(amount);
+  }
+
   /// The rate as decimal text with at most [rateDecimals] places, such as
   /// `1453.27`. A rate that doesn't end, such as a third, is rounded.
   String toDecimalString({int places = rateDecimals}) {
