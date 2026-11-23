@@ -1,19 +1,28 @@
 package tech.corecrest.ranga
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
+import android.view.View
+import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import com.google.zxing.BarcodeFormat
 import com.google.zxing.client.android.Intents
+import com.journeyapps.barcodescanner.BarcodeView
+import com.journeyapps.barcodescanner.DefaultDecoderFactory
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMessageCodec
+import io.flutter.plugin.platform.PlatformView
+import io.flutter.plugin.platform.PlatformViewFactory
 
 /**
- * Scans one QR code with ZXing, on the phone. The camera picture never leaves
- * the scanner; only what the code says comes back. The camera permission is
- * asked here first, so a refusal is answered in Ranga, not by the scanner.
+ * Keeps the existing single-scan channel, and provides the camera-permission
+ * request for an embedded [QrCameraView]. A refusal is answered in Ranga.
  */
 internal class QrScanner(
     private val activity: FlutterFragmentActivity,
@@ -23,6 +32,7 @@ internal class QrScanner(
     private var pending: MethodChannel.Result? = null
     private var asking = false
     private var closed = false
+    private var permissionOnly = false
 
     private val scanner = activity.registerForActivityResult(ScanContract()) { result ->
         val waiting = pending ?: return@registerForActivityResult
@@ -40,13 +50,14 @@ internal class QrScanner(
             val foreground = !closed &&
                 activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
             when {
-                call.method != "scan" -> result.notImplemented()
+                call.method != "camera" && call.method != "scan" -> result.notImplemented()
                 !foreground -> result.error("not_foreground", "Open Ranga first.", null)
                 pending != null -> result.error("busy", "The scanner is already open.", null)
                 else -> {
                     pending = result
+                    permissionOnly = call.method == "camera"
                     if (hasCamera()) {
-                        launch()
+                        cameraReady()
                     } else {
                         asking = true
                         activity.requestPermissions(
@@ -63,7 +74,13 @@ internal class QrScanner(
         activity.checkSelfPermission(Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
 
-    private fun launch() {
+    private fun cameraReady() {
+        if (permissionOnly) {
+            val waiting = pending
+            pending = null
+            waiting?.success(true)
+            return
+        }
         try {
             scanner.launch(
                 ScanOptions()
@@ -85,7 +102,7 @@ internal class QrScanner(
         asking = false
         val waiting = pending ?: return true
         when {
-            hasCamera() -> launch()
+            hasCamera() -> cameraReady()
             activity.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) -> {
                 pending = null
                 waiting.error("camera_denied", "Allow the camera.", null)
@@ -108,5 +125,73 @@ internal class QrScanner(
 
     private companion object {
         const val CAMERA_PERMISSION_REQUEST = 4105
+    }
+}
+
+/** Makes [QrCameraView]s for Ranga's scan screen. */
+internal class QrCameraViewFactory(
+    private val activity: FlutterFragmentActivity,
+    private val messenger: BinaryMessenger,
+) : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
+    override fun create(context: Context, viewId: Int, args: Any?): PlatformView =
+        QrCameraView(activity, messenger, viewId)
+
+    companion object {
+        const val VIEW_TYPE = "tech.corecrest.ranga/qr_camera"
+    }
+}
+
+/**
+ * The camera, reading QR codes with ZXing, on the phone: the picture never
+ * leaves it, and only what a code says goes back to Ranga. It runs only while
+ * Ranga is in front, and stops when the screen closes.
+ */
+internal class QrCameraView(
+    private val activity: FlutterFragmentActivity,
+    messenger: BinaryMessenger,
+    viewId: Int,
+) : PlatformView, DefaultLifecycleObserver {
+    private val channel = MethodChannel(messenger, "tech.corecrest.ranga/qr_camera_$viewId")
+    private val camera = BarcodeView(activity).apply {
+        decoderFactory = DefaultDecoderFactory(listOf(BarcodeFormat.QR_CODE))
+    }
+    private var disposed = false
+
+    init {
+        channel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "torch" -> {
+                    camera.setTorch(call.arguments == true)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        // One code is all a scan needs.
+        camera.decodeSingle { scanned ->
+            if (!disposed) channel.invokeMethod("scanned", scanned.text)
+        }
+        activity.lifecycle.addObserver(this)
+        if (activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            camera.resume()
+        }
+    }
+
+    override fun getView(): View = camera
+
+    override fun onResume(owner: LifecycleOwner) {
+        if (!disposed) camera.resume()
+    }
+
+    override fun onPause(owner: LifecycleOwner) {
+        camera.pause()
+    }
+
+    override fun dispose() {
+        disposed = true
+        activity.lifecycle.removeObserver(this)
+        channel.setMethodCallHandler(null)
+        camera.setTorch(false)
+        camera.pause()
     }
 }

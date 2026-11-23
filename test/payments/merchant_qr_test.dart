@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/beneficiaries/beneficiary_types.dart';
 import 'package:ranga/ledger/ledger.dart';
@@ -31,6 +32,51 @@ class _FakeScanner implements QrScanner {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('Android scanner channel', () {
+    const channel = MethodChannel('tech.corecrest.ranga/scanner');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+    tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    for (final scanned in ['000123@momopay', null]) {
+      test(
+        'single scan returns $scanned through the existing channel',
+        () async {
+          messenger.setMockMethodCallHandler(channel, (call) async {
+            expect(call.method, 'scan');
+            return scanned;
+          });
+          expect(await const AndroidQrScanner().scan(), scanned);
+        },
+      );
+    }
+
+    for (final (code, problem) in [
+      ('camera_denied', ScanProblem.cameraDenied),
+      ('camera_blocked', ScanProblem.cameraBlocked),
+      ('unavailable', ScanProblem.unavailable),
+    ]) {
+      test('native $code is reported without a scan result', () async {
+        messenger.setMockMethodCallHandler(channel, (_) async {
+          throw PlatformException(code: code);
+        });
+        await expectLater(
+          const AndroidQrScanner().scan(),
+          throwsA(
+            isA<ScanException>().having(
+              (error) => error.problem,
+              'problem',
+              problem,
+            ),
+          ),
+        );
+      });
+    }
+  });
+
   group('reading a MoMo Pay code', () {
     test('takes the merchant code', () {
       expect(merchantCodeFromQr('000123@momopay'), '000123');

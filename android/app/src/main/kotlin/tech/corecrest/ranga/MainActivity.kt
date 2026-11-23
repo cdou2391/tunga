@@ -32,6 +32,11 @@ class MainActivity : FlutterFragmentActivity() {
         contactPicker = ContactPicker(this, flutterEngine.dartExecutor.binaryMessenger)
         placeReader = PlaceReader(this, flutterEngine.dartExecutor.binaryMessenger)
         qrScanner = QrScanner(this, flutterEngine.dartExecutor.binaryMessenger)
+        // The camera shown inside Ranga's own scan screen.
+        flutterEngine.platformViewsController.registry.registerViewFactory(
+            QrCameraViewFactory.VIEW_TYPE,
+            QrCameraViewFactory(this, flutterEngine.dartExecutor.binaryMessenger),
+        )
         // Remember the initial choices before access can be granted elsewhere.
         // A settings failure is closed to capture and remains visible in Profile.
         MessageSenderPreferences.enabled(this)
