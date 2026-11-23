@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Insights tabs</title>
+<style>
+  :root {
+    --canvas: #FAF9F6; --card: #FFFFFF; --raised: #EFEDE7; --border: #E3E0D8;
+    --text: #15201B; --soft: #4A5550; --muted: #7A847F; --faint: #B9BFBB;
+    --green: #1E6B4A; --deep: #073D2C; --tint: #DDEDE3; --warn: #8A5A12; --warnbg: #F6ECD9;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #E9E6DF; font-family: Inter, system-ui, -apple-system, Segoe UI, sans-serif; color: var(--text); padding: 24px 16px; }
+  h1.page { font-size: 18px; font-weight: 600; text-align: center; margin-bottom: 4px; }
+  p.page { font-size: 13px; color: var(--soft); text-align: center; margin-bottom: 20px; }
+  .row { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
+  .phone { width: 360px; background: var(--canvas); border-radius: 28px; padding: 18px 18px 22px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+  .label { font-size: 12px; font-weight: 600; letter-spacing: .08em; color: var(--muted); text-align: center; margin-bottom: 8px; }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .title { font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+  .pill { border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 600; display: flex; gap: 10px; align-items: center; }
+  .pill span { color: var(--muted); }
+  .eye { width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 50%; display: grid; place-items: center; font-size: 15px; }
+  .tabs { display: flex; background: var(--raised); border-radius: 999px; padding: 3px; margin-bottom: 18px; }
+  .tabs div { flex: 1; text-align: center; padding: 7px 0; font-size: 14px; font-weight: 600; color: var(--soft); border-radius: 999px; }
+  .tabs .on { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .over { font-size: 11px; font-weight: 600; letter-spacing: .09em; color: var(--muted); text-transform: uppercase; }
+  .hero { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0 2px; }
+  .hero small { color: var(--green); font-weight: 600; font-size: 13px; margin-top: 8px; }
+  .hero b { font-size: 40px; letter-spacing: -.02em; font-weight: 700; }
+  .line { font-size: 13px; color: var(--soft); }
+  .sec { margin-top: 20px; }
+  .sec-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .sec-h h3 { font-size: 17px; font-weight: 600; }
+  .sec-h span { font-size: 13px; color: var(--muted); }
+  .sec-h a { font-size: 13px; color: var(--green); font-weight: 600; text-decoration: none; }
+  .bar { display: flex; gap: 4px; height: 10px; margin-bottom: 8px; }
+  .bar i { border-radius: 6px; display: block; }
+  .hatch { background: repeating-linear-gradient(135deg, transparent 0 3px, rgba(30,107,74,.45) 3px 4.5px); border: 1.5px solid var(--green); }
+  .hatch.dark { background: repeating-linear-gradient(135deg, transparent 0 3px, rgba(21,32,27,.45) 3px 4.5px); border-color: var(--text); }
+  .r { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 14px; }
+  .r:first-of-type { border-top: 0; }
+  .r .m { width: 11px; height: 11px; border-radius: 3px; flex: none; }
+  .r .w { flex: 1; }
+  .r .w small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+  .r b { font-weight: 700; font-size: 14px; }
+  .up { color: var(--warn); } .down { color: var(--green); }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 16px; margin-top: 16px; }
+  .badge { display: inline-flex; gap: 6px; align-items: center; background: var(--tint); color: var(--green); font-weight: 600; font-size: 12px; border-radius: 999px; padding: 6px 11px; margin-top: 10px; }
+  .chip { display: inline-flex; gap: 6px; background: var(--raised); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+  .catbar { height: 6px; background: var(--raised); border-radius: 4px; margin: 6px 0 4px; }
+  .catbar i { display: block; height: 6px; border-radius: 4px; background: var(--faint); }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--soft); margin-top: 6px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .btn { font-size: 12px; font-weight: 600; color: var(--green); border: 1px solid var(--green); border-radius: 999px; padding: 4px 10px; }
+  .note { max-width: 1120px; margin: 22px auto 0; font-size: 13px; color: var(--soft); line-height: 1.5; }
+  .note b { color: var(--text); }
+</style>
+</head>
+<body>
+<h1 class="page">Insights, with everything done</h1>
+<p class="page">Three tabs instead of one long page. Made-up figures.</p>
+
+<div class="row">
+
+<!-- MONTH -->
+<div>
+<div class="label">MONTH (today's screen)</div>
+<div class="phone">
+  <div class="top"><div class="title">Insights</div><div class="pill"><span>‹</span>Nov 2026<span>›</span></div><div class="eye">◉</div></div>
+  <div class="tabs"><div class="on">Month</div><div>Trends</div><div>Progress</div></div>
+  <div class="over">Net so far</div>
+  <div class="hero"><small>RWF</small><b>648,000</b></div>
+  <div class="line">RWF 850,000 in · RWF 202,000 out · 1 – 19 Nov</div>
+
+  <div class="sec">
+    <div class="sec-h"><h3>Money in</h3><span>RWF 1,250,000 expected</span></div>
+    <div class="bar"><i style="flex:68;background:var(--green)"></i><i class="hatch" style="flex:32"></i></div>
+    <div class="r"><i class="m" style="background:var(--green)"></i><div class="w">Received</div><b style="color:var(--green)">RWF 850,000</b></div>
+    <div class="r"><i class="m" style="border:1.5px solid var(--green)"></i><div class="w">Freelance<small>Expected 25 Nov · in 6 days</small></div><b>RWF 400,000</b></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><h3>Money out</h3><span>RWF 427,000 this month</span></div>
+    <div class="bar"><i style="flex:47;background:var(--text)"></i><i class="hatch dark" style="flex:53"></i></div>
+    <div class="r"><i class="m" style="background:var(--text)"></i><div class="w">Spent</div><b>RWF 202,000</b></div>
+    <div class="r"><i class="m" style="border:1.5px solid var(--text)"></i><div class="w">Still due<small>2 planned payments · next 20 Nov</small></div><b>RWF 225,000</b></div>
+  </div>
+
+  <div class="card">
+    <div class="over">If everything lands by 30 Nov</div>
+    <div style="font-size:26px;font-weight:700;color:var(--green);margin-top:4px">+RWF 823,000 <span style="font-size:13px;color:var(--muted);font-weight:400">month net</span></div>
+    <div class="badge">✓ Covered by recorded balances</div>
+  </div>
+
+  <div class="sec"><div class="sec-h"><h3>Spending pace</h3></div>
+    <svg viewBox="0 0 320 90" width="100%"><polyline points="0,86 30,80 60,66 90,60 120,40 150,36 180,22 200,20" fill="none" stroke="#1E6B4A" stroke-width="2.5"/><polyline points="0,86 60,80 120,78 180,62 210,60" fill="none" stroke="#7A847F" stroke-width="2" stroke-dasharray="5 4"/><circle cx="200" cy="20" r="4" fill="#1E6B4A"/></svg>
+  </div>
+  <div class="sec"><div class="sec-h"><h3>Where it went</h3><a>See all ›</a></div>
+    <div style="font-size:14px;display:flex;justify-content:space-between">Shopping<b>RWF 64,000 · 32%</b></div><div class="catbar"><i style="width:32%;background:var(--green)"></i></div>
+    <div style="font-size:14px;display:flex;justify-content:space-between">Groceries<b>RWF 42,500 · 21%</b></div><div class="catbar"><i style="width:21%"></i></div>
+  </div>
+</div>
+</div>
+
+<!-- TRENDS -->
+<div>
+<div class="label">TRENDS (Release 2)</div>
+<div class="phone">
+  <div class="top"><div class="title">Insights</div><div class="pill">Last 6 months</div><div class="eye">◉</div></div>
+  <div class="tabs"><div>Month</div><div class="on">Trends</div><div>Progress</div></div>
+  <div class="over">Average month</div>
+  <div class="hero"><small>RWF</small><b>+512,000</b></div>
+  <div class="line">RWF 905,000 in · RWF 393,000 out, June to November</div>
+
+  <div class="sec">
+    <div class="sec-h"><h3>In and out</h3></div>
+    <svg viewBox="0 0 320 120" width="100%">
+      <g fill="#1E6B4A">
+        <rect x="8" y="22" width="16" height="78" rx="3"/><rect x="62" y="20" width="16" height="80" rx="3"/><rect x="116" y="18" width="16" height="82" rx="3"/><rect x="170" y="10" width="16" height="90" rx="3"/><rect x="224" y="20" width="16" height="80" rx="3"/><rect x="278" y="30" width="16" height="70" rx="3"/>
+      </g>
+      <g fill="#15201B">
+        <rect x="26" y="66" width="16" height="34" rx="3"/><rect x="80" y="58" width="16" height="42" rx="3"/><rect x="134" y="62" width="16" height="38" rx="3"/><rect x="188" y="46" width="16" height="54" rx="3"/><rect x="242" y="64" width="16" height="36" rx="3"/><rect x="296" y="78" width="16" height="22" rx="3"/>
+      </g>
+      <g font-size="10" fill="#7A847F" text-anchor="middle"><text x="25" y="114">Jun</text><text x="79" y="114">Jul</text><text x="133" y="114">Aug</text><text x="187" y="114">Sep</text><text x="241" y="114">Oct</text><text x="295" y="114">Nov</text></g>
+    </svg>
+    <div class="legend"><span><i style="background:var(--green)"></i>In</span><span><i style="background:var(--text)"></i>Out</span><span>Nov so far</span></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><h3>Biggest changes</h3><span>vs your average</span></div>
+    <div class="r"><div class="w">Shopping<small>RWF 64,000 · usually RWF 28,000</small></div><b class="up">↑ 129%</b></div>
+    <div class="r"><div class="w">Transport<small>RWF 12,000 · usually RWF 31,000</small></div><b class="down">↓ 61%</b></div>
+    <div class="r"><div class="w">Fast food and restaurants<small>RWF 22,000 · usually RWF 15,500</small></div><b class="up">↑ 42%</b></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><h3>Top payees</h3><a>See all ›</a></div>
+    <div class="r"><div class="w">Landlord<small>6 payments</small></div><b>RWF 900,000</b></div>
+    <div class="r"><div class="w">Test Supermarket<small>14 payments</small></div><b>RWF 186,500</b></div>
+    <div class="r"><div class="w">Test Fuel Station<small>9 payments</small></div><b>RWF 142,000</b></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><h3>Fees by account</h3><span>RWF 18,400 in all</span></div>
+    <div class="r"><div class="w">MoMo<small>41 charged</small></div><b>RWF 12,900</b></div>
+    <div class="r"><div class="w">BK Current<small>11 charged</small></div><b>RWF 5,500</b></div>
+  </div>
+</div>
+</div>
+
+<!-- PROGRESS -->
+<div>
+<div class="label">PROGRESS (Release 3)</div>
+<div class="phone">
+  <div class="top"><div class="title">Insights</div><div class="pill">Last 12 months</div><div class="eye">◉</div></div>
+  <div class="tabs"><div>Month</div><div>Trends</div><div class="on">Progress</div></div>
+  <div class="over">Net worth</div>
+  <div class="hero"><small>RWF</small><b>4,812,000</b></div>
+  <div class="line"><span class="down">↑ RWF 1,940,000</span> since December 2025</div>
+
+  <div class="sec">
+    <svg viewBox="0 0 320 110" width="100%">
+      <line x1="0" y1="100" x2="320" y2="100" stroke="#E3E0D8"/>
+      <polyline points="0,82 29,80 58,74 87,76 116,66 145,60 174,62 203,50 232,44 261,40 290,30 316,22" fill="none" stroke="#1E6B4A" stroke-width="2.5" stroke-linejoin="round"/>
+      <circle cx="316" cy="22" r="4" fill="#1E6B4A"/>
+      <g font-size="10" fill="#7A847F"><text x="0" y="110">Dec</text><text x="290" y="110">Nov</text></g>
+    </svg>
+    <div class="legend"><span>Each month's end, from your records</span></div>
+  </div>
+
+  <div class="card">
+    <div class="sec-h"><h3>Loans</h3><span>RWF 23,228,400 left</span></div>
+    <div style="font-size:14px;display:flex;justify-content:space-between">BK Personal Loan<b>20% repaid</b></div>
+    <div class="catbar"><i style="width:20%;background:var(--green)"></i></div>
+    <div class="line">Paid off by Sep 2030 at this pace · RWF 4.1M interest still to come</div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><h3>Recurring</h3><span>RWF 96,500 a month</span></div>
+    <div class="r"><div class="w">Netflix<small>Planned · monthly</small></div><b>RWF 11,000</b></div>
+    <div class="r"><div class="w">Canal+<small>Looks monthly · not planned</small></div><span class="btn">Plan it</span></div>
+    <div class="r"><div class="w">Gym<small>Looks monthly · not planned</small></div><span class="btn">Plan it</span></div>
+  </div>
+</div>
+</div>
+
+</div>
+
+<div class="note">
+  <b>Why tabs:</b> each tab answers one question, so none gets longer than today's screen. <b>Month</b> is what happened and what's still coming. <b>Trends</b> compares months. <b>Progress</b> is the long view. The month pill only shows on Month; the others show the span they cover. Hiding amounts covers all three tabs.
+</div>
+</body>
+</html>
