@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../ledger/wallet_funding.dart';
 import '../theme/ranga_theme.dart';
 import '../widgets/provider_logo.dart';
 import '../widgets/ranga_dropdown_field.dart';
@@ -135,11 +136,11 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
             _currency,
             allowNegative: true,
           )!,
-          fundingProvider:
-              _type == TrackedAccountType.mobileWallet &&
-                  _currency == 'RWF' &&
-                  institution == supportedPaymentProvider
-              ? institution
+          fundingProvider: _type == TrackedAccountType.mobileWallet
+              ? walletFundingProvider(
+                  currency: _currency,
+                  institution: institution,
+                )
               : null,
         );
       }

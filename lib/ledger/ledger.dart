@@ -15,6 +15,7 @@ import '../planned/due_dates.dart';
 import '../planned/planned_book.dart';
 import '../planned/planned_types.dart';
 import 'ledger_types.dart';
+import 'wallet_funding.dart';
 import 'reference.dart';
 
 part 'ledger_loans.dart';
@@ -177,7 +178,8 @@ class Ledger {
   }
 
   /// Updates an account's descriptive details, keeping an audit trail. An
-  /// account's type, currency, and balance can't change here.
+  /// account's type, currency, and balance can't change here. Wallet payment
+  /// eligibility follows its provider in the same transaction.
   void updateAccount({
     required String accountId,
     required String name,
@@ -232,7 +234,47 @@ class Ledger {
         'in_net_worth = ?, updated_at = ? WHERE ledger_account_id = ?',
         [institution, maskedIdentifier, counts ? 1 : 0, at, accountId],
       );
+      if (current.type == TrackedAccountType.mobileWallet) {
+        _syncWalletFunding(accountId, current.currency, institution, at);
+      }
     });
+  }
+
+  void _syncWalletFunding(
+    String accountId,
+    String currency,
+    String? institution,
+    String at,
+  ) {
+    final provider = walletFundingProvider(
+      currency: currency,
+      institution: institution,
+    );
+    final stored = _db.select(
+      'SELECT provider, enabled FROM funding_sources WHERE ledger_account_id = ?',
+      [accountId],
+    ).firstOrNull;
+    final previous = stored?['enabled'] == 1
+        ? stored!['provider'] as String
+        : null;
+    if (previous == provider) return;
+    if (provider == null) {
+      // Saved payments reference this row. Keep it for their history.
+      _db.execute(
+        'UPDATE funding_sources SET enabled = 0, updated_at = ? '
+        'WHERE ledger_account_id = ?',
+        [at, accountId],
+      );
+    } else {
+      _db.execute(
+        'INSERT INTO funding_sources (ledger_account_id, provider, enabled, '
+        'updated_at) VALUES (?, ?, 1, ?) '
+        'ON CONFLICT(ledger_account_id) DO UPDATE SET '
+        'provider = excluded.provider, enabled = 1, updated_at = excluded.updated_at',
+        [accountId, provider, at],
+      );
+    }
+    _audit('account', accountId, 'funding_provider', previous, provider, at);
   }
 
   /// Saves or clears a credit card's limit, keeping an audit trail.
@@ -858,7 +900,18 @@ class Ledger {
           institution: row['institution'] as String?,
           maskedIdentifier: row['masked_identifier'] as String?,
           archivedAt: _parseTime(row['archived_at'] as String?),
-          fundingProvider: row['provider'] as String?,
+          fundingProvider:
+              row['provider'] != null &&
+                  fundingProviderMatchesAccount(
+                    provider: row['provider'] as String,
+                    type: TrackedAccountType.fromWire(
+                      row['account_type'] as String,
+                    ),
+                    currency: row['currency'] as String,
+                    institution: row['institution'] as String?,
+                  )
+              ? row['provider'] as String
+              : null,
           isFavorite: row['is_favorite'] == 1,
           countsInNetWorth: row['in_net_worth'] == 1,
           creditLimitMinor: row['credit_limit_minor'] as int?,

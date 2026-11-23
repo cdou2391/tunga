@@ -930,6 +930,37 @@ void main() {
   });
 
   group('account detail', () {
+    for (final toMtn in [false, true]) {
+      testWidgets(
+        'editing provider updates payment eligibility, toMtn=$toMtn',
+        (tester) async {
+          await useCompactPhone(tester);
+          final id = ledger.createAccount(
+            name: 'My wallet',
+            type: TrackedAccountType.mobileWallet,
+            institution: toMtn ? 'Airtel Money' : 'MTN MoMo',
+            fundingProvider: toMtn ? null : 'MTN MoMo',
+            openingBalanceMinor: 100000,
+          );
+          await pumpScreen(tester);
+          await tapText(tester, 'My wallet');
+          await tapText(tester, 'Edit');
+          await choose(tester, 'Provider', toMtn ? 'MTN MoMo' : 'Airtel Money');
+          await tapText(tester, 'Save changes');
+
+          final account = ledger.account(id);
+          expect(account.institution, toMtn ? 'MTN MoMo' : 'Airtel Money');
+          expect(account.fundingProvider, toMtn ? 'MTN MoMo' : null);
+          expect(account.balanceMinor, 100000);
+          expect(
+            find.text(toMtn ? 'Pays through MTN MoMo' : 'Tracking only'),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
     testWidgets('labels the balance as tracked and shows history', (
       tester,
     ) async {

@@ -6,6 +6,7 @@ import '../beneficiaries/beneficiary_matching.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../ledger/wallet_funding.dart';
 import '../places/merchant_places.dart';
 import '../places/place_reader.dart';
 import '../planned/due_dates.dart';
@@ -241,6 +242,7 @@ class PaymentOrchestrator {
       if (intent.status != PaymentStatus.initiationRequested) return null;
       final last = _lastAttempt(id);
       if (last != null && last.outcome == null) return null;
+      _validateSavedSource(intent);
       final rail = _rails.choose(
         _requestFrom(intent),
         provider: intent.provider,
@@ -481,6 +483,7 @@ class PaymentOrchestrator {
           'Check that the last attempt didn\'t go through first.',
         );
       }
+      _validateSavedSource(get(id));
       _move(
         id,
         PaymentStatus.initiationRequested,
@@ -960,20 +963,39 @@ class PaymentOrchestrator {
   (String, String) _source(String accountId) {
     final rows = _db.select(
       '''
-      SELECT f.provider, a.currency FROM funding_sources f
+      SELECT f.provider, a.currency, t.account_type, t.institution
+      FROM funding_sources f
       JOIN tracked_accounts t ON t.ledger_account_id = f.ledger_account_id
       JOIN ledger_accounts a ON a.id = f.ledger_account_id
       WHERE f.ledger_account_id = ? AND f.enabled = 1 AND t.archived_at IS NULL
       ''',
       [accountId],
     );
-    if (rows.isEmpty) {
+    if (rows.isEmpty ||
+        !fundingProviderMatchesAccount(
+          provider: rows.first['provider'] as String,
+          type: TrackedAccountType.fromWire(
+            rows.first['account_type'] as String,
+          ),
+          currency: rows.first['currency'] as String,
+          institution: rows.first['institution'] as String?,
+        )) {
       throw const PaymentException(
         PaymentErrorCode.sourceNotEligible,
         'ranga can\'t make payments from this account.',
       );
     }
     return (rows.first['provider'] as String, rows.first['currency'] as String);
+  }
+
+  void _validateSavedSource(PaymentIntent intent) {
+    final (provider, currency) = _source(intent.sourceAccountId);
+    if (provider != intent.provider || currency != intent.currency) {
+      throw const PaymentException(
+        PaymentErrorCode.sourceNotEligible,
+        'This account has changed. Review a new payment before sending.',
+      );
+    }
   }
 
   bool _canCheck(String id) {

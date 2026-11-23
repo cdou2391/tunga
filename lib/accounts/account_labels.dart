@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../ledger/ledger_types.dart';
 
+export '../ledger/wallet_funding.dart' show supportedPaymentProvider;
+
 const List<String> mobileWalletProviders = ['MTN MoMo', 'Airtel Money'];
 
 /// Rwanda's main banks. Bank of Kigali and BPR are the two largest, and the rest
@@ -21,9 +23,6 @@ const List<String> bankProviders = [
 
 /// The choice for a bank that isn't listed, which is then typed instead.
 const String otherProvider = 'Other';
-
-/// The wallet provider Ranga plans to support for payments first.
-const String supportedPaymentProvider = 'MTN MoMo';
 
 extension TrackedAccountTypeLabels on TrackedAccountType {
   String get label => switch (this) {
