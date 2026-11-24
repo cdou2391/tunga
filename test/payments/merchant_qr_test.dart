@@ -24,7 +24,7 @@ class _FakeScanner implements QrScanner {
   int opened = 0;
 
   @override
-  Future<String?> scan() async {
+  Future<String?> scan([BuildContext? context]) async {
     opened++;
     if (problem case final problem?) throw ScanException(problem);
     return next;

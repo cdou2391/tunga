@@ -528,7 +528,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
     final String? scanned;
     try {
-      scanned = await widget.scanner.scan();
+      scanned = await widget.scanner.scan(context);
     } on ScanException catch (error) {
       if (mounted) {
         tell(switch (error.problem) {

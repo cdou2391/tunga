@@ -1,4 +1,7 @@
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import 'qr_scan_screen.dart';
 
 /// Why a scan couldn't start.
 enum ScanProblem {
@@ -23,21 +26,29 @@ class ScanException implements Exception {
 
 /// Scans one QR code with the camera.
 abstract interface class QrScanner {
-  /// What the code says, or null if the person backed out.
-  Future<String?> scan();
+  /// What the code says, or null if the person backed out. With [context],
+  /// it scans inside Ranga's own screen; without, in the scanner's own.
+  Future<String?> scan([BuildContext? context]);
 }
 
 /// ZXing, on the phone: the picture never leaves it, and only what the code
 /// says comes back.
 class AndroidQrScanner implements QrScanner {
-  const AndroidQrScanner();
+  const AndroidQrScanner({this.camera = androidQrCamera});
+
+  /// The camera inside Ranga's scan screen.
+  final QrCameraBuilder camera;
 
   static const _channel = MethodChannel('tech.corecrest.ranga/scanner');
 
   @override
-  Future<String?> scan() async {
+  Future<String?> scan([BuildContext? context]) async {
     try {
-      return await _channel.invokeMethod<String>('scan');
+      if (context == null) {
+        return await _channel.invokeMethod<String>('scan');
+      }
+      // The camera is asked for first, so a refusal is answered here.
+      await _channel.invokeMethod<bool>('camera');
     } on PlatformException catch (error) {
       throw ScanException(switch (error.code) {
         'camera_denied' => ScanProblem.cameraDenied,
@@ -45,6 +56,10 @@ class AndroidQrScanner implements QrScanner {
         _ => ScanProblem.unavailable,
       });
     }
+    if (!context.mounted) return null;
+    return Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => QrScanScreen(camera: camera)),
+    );
   }
 }
 
