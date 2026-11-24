@@ -6,6 +6,7 @@ import '../backup/backup_screen.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
 import '../categories/categories_screen.dart';
 import '../fx/reporting_currency.dart';
+import '../goals/goals_screen.dart';
 import '../insights/month_start_setting.dart';
 import '../export/data_export_screen.dart';
 import '../ledger/ledger.dart';
@@ -21,6 +22,7 @@ import '../theme/ranga_theme.dart';
 import '../updates/app_restart.dart';
 import '../updates/app_update_scope.dart';
 import '../updates/app_updates_screen.dart';
+import 'home_screen.dart' show BalancePrivacyStore, SecureBalancePrivacyStore;
 
 /// The directory of secondary features, as flat rows under hairlines.
 class MoreScreen extends StatefulWidget {
@@ -33,6 +35,7 @@ class MoreScreen extends StatefulWidget {
     this.profileStore = const SecureProfileStore(),
     this.reportingCurrency,
     this.monthStart,
+    this.privacyStore = const SecureBalancePrivacyStore(),
     this.readVersion = _installedVersion,
   });
 
@@ -46,6 +49,9 @@ class MoreScreen extends StatefulWidget {
   final ProfileStore profileStore;
   final ReportingCurrency? reportingCurrency;
   final MonthStartSetting? monthStart;
+
+  /// Whether amounts are hidden, as chosen on Home.
+  final BalancePrivacyStore privacyStore;
 
   /// How the installed version is found. Tests can provide their own.
   final Future<String> Function() readVersion;
@@ -106,6 +112,13 @@ class _MoreScreenState extends State<MoreScreen> {
         icon: Icons.account_balance_outlined,
         label: 'Loans',
         onTap: () => open(LoansScreen(ledger: ledger, payments: payments)),
+      ),
+      _MoreRow(
+        icon: Icons.flag_outlined,
+        label: 'Goals',
+        onTap: () => open(
+          GoalsScreen(ledger: ledger, privacyStore: widget.privacyStore),
+        ),
       ),
       _MoreRow(
         icon: Icons.person_outline,

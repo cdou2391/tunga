@@ -328,6 +328,7 @@ class _AppShellState extends State<AppShell>
       profileStore: widget.profileStore,
       reportingCurrency: _reporting,
       monthStart: widget.monthStart,
+      privacyStore: widget.privacyStore,
     ),
   ];
 }

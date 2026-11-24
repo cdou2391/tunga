@@ -506,6 +506,10 @@ CREATE TABLE planned_payments (
 CREATE INDEX ix_planned_due ON planned_payments (status, due_on);
 ```
 
+**Goals** (schema version 28). `goals` holds what's being saved toward. `goal_allocation_events` holds each reservation, release, move, use and undo, and can't be updated or deleted; what's reserved is their sum. `goal_usage_links` points a use at a payment already posted, at most one current use per payment. Nothing here posts to the ledger. Backing, shortfalls and progress are worked out from recorded balances and never stored. See the [goals plan](./ranga-goals-implementation-plan.md).
+
+Version 28 needs a full release, not a Shorebird patch: a version without it refuses the database, and refuses backups made from it. Older backups restore and upgrade.
+
 **Left out of MVP:** budgets, goals, loans, households, recurring rules, exchange rates, and sync state. The PRD's `UserProfile` stays in device settings until a feature needs it in the database. Each of these can be added later with a migration and without changing the ledger.
 
 ## 8. Required tests

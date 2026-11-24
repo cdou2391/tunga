@@ -95,21 +95,37 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     }
   }
 
+  /// How many goals have money reserved here, if any. Its amount isn't said,
+  /// as amounts may be hidden. Archiving works without it.
+  int? _reservedForGoals() {
+    try {
+      final reserved = widget.ledger.goals.reservedIn(_account.id);
+      return reserved.goals == 0 ? null : reserved.goals;
+    } on Exception {
+      return null;
+    }
+  }
+
   Future<void> _archive() async {
     final balance = _account.balanceMinor;
+    final reserved = _reservedForGoals();
+    final lines = [
+      if (balance != 0)
+        _account.type.isLiability
+            ? '${formatMoney(balance, _account.currency)} will no '
+                  'longer show as owed.'
+            : '${formatMoney(balance, _account.currency)} will leave '
+                  'your total balance.',
+      if (reserved != null)
+        'Money reserved for '
+            '${reserved == 1 ? '1 goal' : '$reserved goals'} will no longer be '
+            'backed.',
+    ];
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Archive this account?'),
-        content: balance == 0
-            ? null
-            : Text(
-                _account.type.isLiability
-                    ? '${formatMoney(balance, _account.currency)} will no '
-                          'longer show as owed.'
-                    : '${formatMoney(balance, _account.currency)} will leave '
-                          'your total balance.',
-              ),
+        content: lines.isEmpty ? null : Text(lines.join('\n')),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),

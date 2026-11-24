@@ -10,6 +10,8 @@ import '../widgets/motion.dart';
 import 'progress.dart';
 import 'trends.dart';
 import 'month_bounds.dart';
+import '../goals/goal_types.dart';
+import '../goals/goals_screen.dart' show GoalRow;
 
 /// The three views of Insights.
 enum InsightsTab {
@@ -735,9 +737,13 @@ class ProgressView extends StatelessWidget {
     required this.isHidden,
     required this.onPlan,
     this.months,
+    this.goals = const [],
   });
 
   final Progress progress;
+
+  /// Goals being saved toward.
+  final List<GoalProgress> goals;
   final bool isHidden;
 
   /// The span chosen, to say when the records don't go back that far.
@@ -825,6 +831,18 @@ class ProgressView extends StatelessWidget {
         const SizedBox(height: RangaSpacing.base),
         for (final (index, loan) in progress.loans.indexed)
           _LoanRow(loan: loan, isFirst: index == 0, isHidden: isHidden),
+      ]);
+    }
+
+    if (goals.isNotEmpty) {
+      children.addAll([
+        const SizedBox(height: _gap),
+        const _Heading('Goals'),
+        const SizedBox(height: RangaSpacing.base),
+        for (final goal in goals) ...[
+          Divider(color: RangaColors.border, height: 1),
+          GoalRow(progress: goal, isHidden: isHidden),
+        ],
       ]);
     }
 

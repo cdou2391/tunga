@@ -19,6 +19,7 @@ import 'insights_data.dart';
 import 'insights_tabs.dart';
 import '../widgets/motion.dart';
 import 'money_figures.dart';
+import '../goals/goal_types.dart';
 import 'month_bounds.dart';
 import 'pace_chart.dart';
 import 'progress.dart';
@@ -84,6 +85,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Trends? _trends;
   Progress? _progress;
 
+  /// Goals being saved toward, read again whenever the data may have changed.
+  List<GoalProgress>? _goals;
+
   /// How many months Trends and Progress cover.
   int _trendSpan = trendMonths;
   int _progressSpan = progressMonths;
@@ -138,6 +142,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     _cache.clear();
     _trends = null;
     _progress = null;
+    _goals = null;
   }
 
   @override
@@ -164,11 +169,26 @@ class _InsightsScreenState extends State<InsightsScreen> {
     }
   }
 
+  /// Insights shows without them if they can't be read.
+  List<GoalProgress> _loadGoals() {
+    try {
+      return [
+        for (final progress in widget.ledger.goals.load().goals)
+          if (progress.goal.status == GoalStatus.active ||
+              progress.goal.status == GoalStatus.paused)
+            progress,
+      ];
+    } on Exception {
+      return const [];
+    }
+  }
+
   /// Works out the month shown, unless it already has been since the data
   /// last changed.
   void _load() {
     final now = widget.now();
     _firstAt = widget.ledger.firstTransactionAt();
+    _goals ??= _loadGoals();
     final latest = monthBounds(now).from;
     if (_month.isAfter(latest)) _month = latest;
     _data = _cache[_month] ??= loadInsights(
@@ -444,6 +464,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
             isHidden: _isHidden,
             onPlan: _planCost,
             months: _progressSpan,
+            goals: _goals ?? const [],
           ),
           InsightsTab.month => _monthView(data),
         },
