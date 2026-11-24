@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../insights/month_bounds.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../theme/ranga_theme.dart';
@@ -142,7 +143,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
       final now = widget.now();
       final from = switch (_period) {
         _Period.all => null,
-        _Period.month => DateTime(now.year, now.month),
+        _Period.month => monthBounds(now).from,
         _Period.custom => DateTime(
           _fromDate!.year,
           _fromDate!.month,
@@ -151,7 +152,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
       };
       final until = switch (_period) {
         _Period.all => null,
-        _Period.month => DateTime(now.year, now.month + 1),
+        _Period.month => monthBounds(now).until,
         _Period.custom => DateTime(
           _toDate!.year,
           _toDate!.month,

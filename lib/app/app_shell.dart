@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../widgets/motion.dart';
 import '../fx/reporting_currency.dart';
 import '../insights/insights_screen.dart';
+import '../insights/month_start_setting.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/ledger.dart';
 import '../payments/merchant_qr.dart';
@@ -33,6 +34,7 @@ class AppShell extends StatefulWidget {
     this.privacyStore = const SecureBalancePrivacyStore(),
     this.profileStore = const SecureProfileStore(),
     this.reportingCurrency,
+    this.monthStart,
     this.ratesUpdated,
     this.phoneReminders = const AndroidPhoneReminders(),
     this.scanner = const AndroidQrScanner(),
@@ -49,6 +51,9 @@ class AppShell extends StatefulWidget {
 
   /// The currency totals are shown in. Without one, totals are in RWF.
   final ReportingCurrency? reportingCurrency;
+
+  /// The day months start on. Without one, months start on the 1st.
+  final MonthStartSetting? monthStart;
 
   /// Goes up when new exchange rates arrive.
   final ValueListenable<int>? ratesUpdated;
@@ -96,6 +101,7 @@ class _AppShellState extends State<AppShell>
     widget.ledger.reportingCurrency = _reporting.code;
     _reporting.addListener(_keepReportingCurrency);
     _reporting.addListener(_refreshTabs);
+    widget.monthStart?.addListener(_refreshTabs);
     widget.ratesUpdated?.addListener(_refreshTabs);
     WidgetsBinding.instance.addObserver(this);
     _syncReminders();
@@ -129,6 +135,7 @@ class _AppShellState extends State<AppShell>
     widget.payments.settledByMessage.removeListener(_refreshTabs);
     _reporting.removeListener(_keepReportingCurrency);
     _reporting.removeListener(_refreshTabs);
+    widget.monthStart?.removeListener(_refreshTabs);
     widget.ratesUpdated?.removeListener(_refreshTabs);
     WidgetsBinding.instance.removeObserver(this);
     _tabIn.dispose();
@@ -277,6 +284,7 @@ class _AppShellState extends State<AppShell>
             appTheme: widget.appTheme,
             profileStore: widget.profileStore,
             reportingCurrency: _reporting,
+            monthStart: widget.monthStart,
             places: widget.ledger.places,
             placeReader: widget.payments.placeReader,
           ),
@@ -319,6 +327,7 @@ class _AppShellState extends State<AppShell>
       appTheme: widget.appTheme,
       profileStore: widget.profileStore,
       reportingCurrency: _reporting,
+      monthStart: widget.monthStart,
     ),
   ];
 }

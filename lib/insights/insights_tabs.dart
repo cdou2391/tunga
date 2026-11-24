@@ -9,6 +9,7 @@ import '../widgets/hidden_amount.dart';
 import '../widgets/motion.dart';
 import 'progress.dart';
 import 'trends.dart';
+import 'month_bounds.dart';
 
 /// The three views of Insights.
 enum InsightsTab {
@@ -51,7 +52,11 @@ const List<String> _monthNames = [
   'December',
 ];
 
-String _short(DateTime month) => _months[month.month - 1];
+/// A month's short name: from payday, the month most of its days are in.
+String _short(DateTime month) => _months[namedMonth(month).month - 1];
+
+/// A month's full name, the same way.
+String _name(DateTime month) => _monthNames[namedMonth(month).month - 1];
 
 /// Month, Trends and Progress, as one segmented switch.
 class InsightsTabs extends StatelessWidget {
@@ -395,8 +400,8 @@ class TrendsView extends StatelessWidget {
     final averageOut = trends.averageOut;
     final children = <Widget>[];
     if (averageIn != null && averageOut != null) {
-      final from = _monthNames[whole.first.month.month - 1];
-      final to = _monthNames[whole.last.month.month - 1];
+      final from = _name(whole.first.month);
+      final to = _name(whole.last.month);
       final span = whole.length == 1 ? 'in $to' : '$from to $to';
       children.add(
         _Hero(
@@ -434,7 +439,7 @@ class TrendsView extends StatelessWidget {
         const SizedBox(height: _gap),
         _Heading(
           'Biggest changes',
-          trailing: '${_monthNames[compared.month - 1]} vs your average',
+          trailing: '${_name(compared)} vs your average',
         ),
         const SizedBox(height: RangaSpacing.base),
         for (final (index, change) in trends.changes.take(3).indexed)
@@ -555,7 +560,7 @@ class _TrendBars extends StatelessWidget {
   Widget build(BuildContext context) {
     final spoken = [
       for (final month in months)
-        '${_monthNames[month.month.month - 1]}'
+        '${_name(month.month)}'
             '${month.isCurrent ? ' so far' : ''}: '
             '${month.moneyIn == null ? 'unavailable' : '${format.money(month.moneyIn!)} in'}, '
             '${month.moneyOut == null ? 'unavailable' : '${format.money(month.moneyOut!)} out'}',
@@ -769,7 +774,7 @@ class ProgressView extends StatelessWidget {
             ? null
             : _Line(
                 '${change >= 0 ? '↑' : '↓'} ${format.money(change.abs())} '
-                'since the end of ${_monthNames[first.month - 1]} ${first.year}',
+                'since the end of ${_name(first)} ${namedMonth(first).year}',
                 color: change >= 0
                     ? RangaColors.primary
                     : RangaColors.warningText,

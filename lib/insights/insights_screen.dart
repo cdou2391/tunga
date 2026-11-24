@@ -210,7 +210,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   void _move(int months) {
     setState(() {
-      _month = DateTime(_month.year, _month.month + months);
+      _month = shiftMonths(_month, months);
       _showsAllCategories = false;
       _load();
     });
@@ -237,12 +237,21 @@ class _InsightsScreenState extends State<InsightsScreen> {
     ),
   );
 
+  /// The month shown, for Activity: from payday, exactly its days, since
+  /// Activity's calendar shows calendar months.
+  ({DateTime from, DateTime until})? get _days {
+    if (monthStart == MonthStart.first) return null;
+    final bounds = monthBounds(_month);
+    return (from: bounds.from, until: bounds.until);
+  }
+
   void _openCategory(CategorySpend category) => _push(
     ActivitiesScreen(
       ledger: widget.ledger,
       payments: widget.payments,
-      showsCalendar: true,
+      showsCalendar: _days == null,
       initialMonth: _month,
+      days: _days,
       categoryId: category.key,
       title: category.name,
       now: widget.now,
@@ -253,8 +262,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
     ActivitiesScreen(
       ledger: widget.ledger,
       payments: widget.payments,
-      showsCalendar: true,
+      showsCalendar: _days == null,
       initialMonth: _month,
+      days: _days,
       initialTypeFilter: 'Fees',
       title: 'Fees',
       now: widget.now,
@@ -290,9 +300,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
   @override
   Widget build(BuildContext context) {
     final data = _data;
-    // At large text the month and the eye get a line of their own under the
-    // title.
-    final isStacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    // At large text, or with a month's days to show, the month and the eye
+    // get a line of their own under the title.
+    final monthLabel = _monthLabel();
+    final isStacked =
+        MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
+        (_tab == InsightsTab.month && monthLabel != null);
     final eye = IconButton(
       onPressed: _togglePrivacy,
       tooltip: _isHidden ? 'Show amounts' : 'Hide amounts',
@@ -307,8 +320,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
       ),
     );
     final month = _MonthPill(
-      label: '${_shortMonths[_month.month - 1]} ${_month.year}',
-      spoken: formatMonth(_month),
+      label: monthLabel ?? '${_shortMonths[_month.month - 1]} ${_month.year}',
+      spoken: monthLabel ?? formatMonth(_month),
       onPrevious: _canGoBack ? () => _move(-1) : null,
       onNext: _canGoOn ? () => _move(1) : null,
     );
@@ -485,15 +498,39 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
 
+  /// From payday, the month's days, as `25 Oct – 24 Nov`, with the year
+  /// when it isn't this one. Null for calendar months, which go by name.
+  String? _monthLabel() {
+    if (monthStart == MonthStart.first) return null;
+    final bounds = monthBounds(_month);
+    final end = lastDay(bounds);
+    final span = daySpan(bounds.from, end);
+    return bounds.from.year == end.year && end.year != widget.now().year
+        ? '$span ${end.year}'
+        : span;
+  }
+
   // ----------------------------------------------------------------- Net
 
   /// The days the month's figures cover: `1 – 18 Nov`, or the whole month.
-  String _span(InsightsData data) {
-    final short = _shortMonths[data.month.month - 1];
-    final last = data.isCurrentMonth
-        ? widget.now().toLocal().day
-        : monthBounds(data.month).days;
-    return last == 1 ? '1 $short' : '1 – $last $short';
+  /// From payday the switcher already says them, so it's the days left, or
+  /// nothing once the month is over.
+  String? _span(InsightsData data) {
+    final bounds = monthBounds(data.month);
+    if (monthStart != MonthStart.first) {
+      if (!data.isCurrentMonth) return null;
+      final left =
+          bounds.days - dayOfMonth(bounds.from, widget.now().toLocal());
+      return switch (left) {
+        0 => 'Last day',
+        1 => '1 day left',
+        _ => '$left days left',
+      };
+    }
+    return daySpan(
+      bounds.from,
+      data.isCurrentMonth ? widget.now().toLocal() : lastDay(bounds),
+    );
   }
 
   /// The parts added up, or null if one is unavailable.
@@ -516,7 +553,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final wentOut = _sum([report.spent.total, report.loanPayments.total]);
     final heading = data.isCurrentMonth
         ? 'Net so far'
-        : 'Net in ${formatMonth(data.month)}';
+        : monthStart == MonthStart.first
+        ? 'Net in ${formatMonth(data.month)}'
+        : 'Net, ${daySpan(data.month, lastDay(monthBounds(data.month)))}';
     final subtitle = net == null || cameIn == null || wentOut == null
         ? _noRate({
             ...report.received.missing,
@@ -524,8 +563,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
             ...report.spent.missing,
             ...report.loanPayments.missing,
           })
-        : '${_amount(cameIn, report.currency)} in · '
-              '${_amount(wentOut, report.currency)} out · ${_span(data)}';
+        : [
+            '${_amount(cameIn, report.currency)} in',
+            '${_amount(wentOut, report.currency)} out',
+            ?_span(data),
+          ].join(' · ');
     final figure = net == null
         ? '—'
         : _isHidden
@@ -779,9 +821,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final net = report.net.total;
     final expectedTotal = current.expectedTotal;
     final today = rwandaToday(widget.now());
-    final days = monthBounds(data.month).days;
     final heading =
-        'If everything lands by $days ${_shortMonths[data.month.month - 1]}';
+        'If everything lands by ${shortDay(lastDay(monthBounds(data.month)))}';
     final complete =
         net != null &&
         (open.isEmpty || current.owed.isComplete) &&
@@ -909,8 +950,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   Widget _pace(InsightsData data) {
     final report = data.report;
-    final days = monthBounds(data.month).days;
-    final shownDays = data.isCurrentMonth ? widget.now().toLocal().day : days;
+    final bounds = monthBounds(data.month);
+    final days = bounds.days;
+    final shownDays = data.isCurrentMonth
+        ? dayOfMonth(bounds.from, widget.now().toLocal())
+        : days;
     final current = [
       for (var day = 1; day <= shownDays; day++) report.spentThrough(day)!,
     ];
@@ -924,9 +968,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
             for (var day = 1; day <= previousDays; day++)
               previousReport!.spentThrough(day)!,
           ];
-    final monthName = formatMonth(data.month).split(' ').first;
-    final previousName = formatMonth(data.previousMonth).split(' ').first;
-    final short = _shortMonths[data.month.month - 1];
+    final monthName = formatMonth(namedMonth(data.month)).split(' ').first;
+    final previousName = formatMonth(namedMonth(data.previousMonth))
+        .split(' ')
+        .first;
 
     // The biggest day gets its main category written beside its jump.
     (int, String)? note;
@@ -987,8 +1032,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
             days: days,
             currentLabel: monthName,
             previousLabel: previousName,
-            startLabel: '1 $short',
-            endLabel: '$days $short',
+            startLabel: shortDay(bounds.from),
+            endLabel: shortDay(lastDay(bounds)),
             showsToday: data.isCurrentMonth,
             note: note,
             semanticsLabel: spokenAmount('$spoken.'),

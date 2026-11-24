@@ -162,7 +162,7 @@ Trends loadTrends({
   final current = monthBounds(now).from;
   final first = firstTransactionAt?.toLocal();
   final firstMonth = first == null ? current : monthBounds(first).from;
-  var start = DateTime(current.year, current.month - (span - 1));
+  var start = shiftMonths(current, -(span - 1));
   if (start.isBefore(firstMonth)) start = firstMonth;
   final links = ledger.moneyLinks();
   final rates = ledger.rates;
@@ -173,7 +173,7 @@ Trends loadTrends({
   for (
     var month = start;
     !month.isAfter(current);
-    month = DateTime(month.year, month.month + 1)
+    month = shiftMonths(month, 1)
   ) {
     final bounds = monthBounds(month);
     final report = MoneyReport.of(

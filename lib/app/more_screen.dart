@@ -6,6 +6,7 @@ import '../backup/backup_screen.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
 import '../categories/categories_screen.dart';
 import '../fx/reporting_currency.dart';
+import '../insights/month_start_setting.dart';
 import '../export/data_export_screen.dart';
 import '../ledger/ledger.dart';
 import '../loans/loans_screen.dart';
@@ -31,6 +32,7 @@ class MoreScreen extends StatefulWidget {
     required this.appTheme,
     this.profileStore = const SecureProfileStore(),
     this.reportingCurrency,
+    this.monthStart,
     this.readVersion = _installedVersion,
   });
 
@@ -43,6 +45,7 @@ class MoreScreen extends StatefulWidget {
   final AppTheme appTheme;
   final ProfileStore profileStore;
   final ReportingCurrency? reportingCurrency;
+  final MonthStartSetting? monthStart;
 
   /// How the installed version is found. Tests can provide their own.
   final Future<String> Function() readVersion;
@@ -113,6 +116,7 @@ class _MoreScreenState extends State<MoreScreen> {
             appTheme: widget.appTheme,
             profileStore: widget.profileStore,
             reportingCurrency: widget.reportingCurrency,
+            monthStart: widget.monthStart,
             places: ledger.places,
             placeReader: payments.placeReader,
           ),

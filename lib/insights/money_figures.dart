@@ -5,6 +5,7 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart'
     show loanReceivedCategoryId, loanRepaymentCategoryId;
 import '../ledger/ledger_types.dart';
+import 'month_bounds.dart';
 
 /// What a counted transaction is, for month figures. See docs/insights-plan.md.
 enum MoneyClass {
@@ -329,8 +330,9 @@ class MoneyReport {
   factory MoneyReport.of(
     MoneyFigures figures,
     String currency,
-    RateBook rates,
-  ) {
+    RateBook rates, {
+    DateTime? monthFrom,
+  }) {
     final sums = {for (final figure in MoneyFigure.values) figure: 0};
     final missing = {
       for (final figure in MoneyFigure.values) figure: <String>{},
@@ -354,7 +356,10 @@ class MoneyReport {
         final key = part.categoryKey!;
         byCategory[key] = (byCategory[key] ?? 0) + value;
         names[key] = part.categoryName!;
-        final day = part.occurredAt.toLocal().day;
+        final local = part.occurredAt.toLocal();
+        final day = monthFrom == null
+            ? local.day
+            : dayOfMonth(monthFrom, local);
         byDay[day] = (byDay[day] ?? 0) + value;
         final onDay = byDayCategory[day] ??= {};
         onDay[key] = (onDay[key] ?? 0) + value;

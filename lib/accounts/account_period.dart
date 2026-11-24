@@ -1,3 +1,4 @@
+import '../insights/month_bounds.dart';
 import '../ledger/ledger_types.dart';
 
 /// A period the account screen can summarize.
@@ -11,30 +12,29 @@ enum AccountPeriod {
 
   final String label;
 
-  /// When this period starts, or null if it has no start.
-  DateTime? from(DateTime now) => switch (this) {
-    thisMonth => DateTime(now.year, now.month),
-    lastMonth => DateTime(now.year, now.month - 1),
-    lastThreeMonths => DateTime(now.year, now.month - 2),
-    allTime => null,
-  };
+  /// When this period starts, or null if it has no start. Months start on
+  /// the day chosen, the 1st or payday.
+  DateTime? from(DateTime now) {
+    final month = monthBounds(now).from;
+    return switch (this) {
+      thisMonth => month,
+      lastMonth => shiftMonths(month, -1),
+      lastThreeMonths => shiftMonths(month, -2),
+      allTime => null,
+    };
+  }
 
   /// When this period ends, or null if it has no end.
   DateTime? until(DateTime now) =>
-      this == lastMonth ? DateTime(now.year, now.month) : null;
+      this == lastMonth ? monthBounds(now).from : null;
 
   /// Whether [occurred] falls in this period, in the phone's time zone.
   bool contains(DateTime occurred, DateTime now) {
     final local = occurred.toLocal();
-    final monthStart = DateTime(now.year, now.month);
-    return switch (this) {
-      thisMonth => !local.isBefore(monthStart),
-      lastMonth =>
-        !local.isBefore(DateTime(now.year, now.month - 1)) &&
-            local.isBefore(monthStart),
-      lastThreeMonths => !local.isBefore(DateTime(now.year, now.month - 2)),
-      allTime => true,
-    };
+    final start = from(now);
+    final end = until(now);
+    return (start == null || !local.isBefore(start)) &&
+        (end == null || local.isBefore(end));
   }
 }
 

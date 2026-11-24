@@ -8,6 +8,7 @@ import '../data/database/app_database.dart';
 import '../data/database/database_key.dart';
 import '../fx/rate_provider.dart';
 import '../fx/reporting_currency.dart';
+import '../insights/month_start_setting.dart';
 import '../ledger/ledger.dart';
 import '../notifications/phone_notices.dart';
 import '../onboarding/onboarding_screen.dart';
@@ -40,6 +41,7 @@ class RangaApp extends StatefulWidget {
     this.messages = const AndroidProviderMessages(),
     this.profileStore = const SecureProfileStore(),
     this.reportingCurrency,
+    this.monthStart,
     this.rateProvider,
     this.updates,
     this.restarter = const AndroidAppRestarter(),
@@ -69,6 +71,9 @@ class RangaApp extends StatefulWidget {
 
   /// The currency totals are shown in, already loaded.
   final ReportingCurrency? reportingCurrency;
+
+  /// The day months start on, already loaded.
+  final MonthStartSetting? monthStart;
 
   /// Where exchange rates come from. Without one, only cached rates are used.
   final RateProvider? rateProvider;
@@ -208,6 +213,7 @@ class _RangaAppState extends State<RangaApp> {
               appTheme: _appTheme,
               profileStore: profiles,
               reportingCurrency: _reporting,
+              monthStart: widget.monthStart,
               ratesUpdated: _rates?.updated,
             ),
           );

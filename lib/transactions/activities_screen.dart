@@ -69,6 +69,7 @@ class ActivitiesScreen extends StatefulWidget {
     this.beneficiaryId,
     this.categoryId,
     this.initialMonth,
+    this.days,
     this.initialTypeFilter,
     this.showsCalendar = false,
     this.title = 'Activity',
@@ -92,6 +93,10 @@ class ActivitiesScreen extends StatefulWidget {
 
   /// The month the calendar starts on, instead of this one.
   final DateTime? initialMonth;
+
+  /// Only these days, without the calendar: such as Insights' month from
+  /// payday, which a calendar month can't show.
+  final ({DateTime from, DateTime until})? days;
 
   /// The filter chip chosen to start with, such as 'Fees'.
   final String? initialTypeFilter;
@@ -121,7 +126,10 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   late String _typeFilter = widget.initialTypeFilter ?? _all;
   _StatusFilter _status = _StatusFilter.all;
   AccountPeriod _period = AccountPeriod.allTime;
-  late DateTime _month = monthBounds(widget.initialMonth ?? widget.now()).from;
+  late DateTime _month = monthBounds(
+    widget.initialMonth ?? widget.now(),
+    start: MonthStart.first,
+  ).from;
   DateTime? _selectedDay;
   List<ActivityItem> _items = const [];
   List<PaymentIntent> _waiting = const [];
@@ -181,15 +189,17 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   }
 
   DateTime? get _from {
+    if (widget.days case final days?) return days.from;
     if (!_usesCalendar) return _period.from(widget.now());
     return _selectedDay ?? _month;
   }
 
   DateTime? get _until {
+    if (widget.days case final days?) return days.until;
     if (!_usesCalendar) return _period.until(widget.now());
     final day = _selectedDay;
     return day == null
-        ? monthBounds(_month).until
+        ? monthBounds(_month, start: MonthStart.first).until
         : DateTime(day.year, day.month, day.day + 1);
   }
 
@@ -276,10 +286,14 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
         beneficiaryId: widget.beneficiaryId,
         categoryId: widget.categoryId,
         // The whole month shown, even when one of its days is chosen.
-        from: _usesCalendar ? _month : _summaryPeriod.from(now),
-        until: _usesCalendar
-            ? monthBounds(_month).until
-            : _summaryPeriod.until(now),
+        from:
+            widget.days?.from ??
+            (_usesCalendar ? _month : _summaryPeriod.from(now)),
+        until:
+            widget.days?.until ??
+            (_usesCalendar
+                ? monthBounds(_month, start: MonthStart.first).until
+                : _summaryPeriod.until(now)),
       ),
       widget.ledger.moneyLinks(),
       accountId: _accountId,

@@ -120,7 +120,7 @@ Progress loadProgress({
   final current = monthBounds(now).from;
   final first = firstTransactionAt?.toLocal();
   final firstMonth = first == null ? current : monthBounds(first).from;
-  var start = DateTime(current.year, current.month - (months - 1));
+  var start = shiftMonths(current, -(months - 1));
   if (start.isBefore(firstMonth)) start = firstMonth;
 
   int? inCurrency(Map<String, int> amounts, DateTime at) {
@@ -145,7 +145,7 @@ Progress loadProgress({
   for (
     var month = start;
     !month.isAfter(current);
-    month = DateTime(month.year, month.month + 1)
+    month = shiftMonths(month, 1)
   ) {
     // Now is Home's own net worth, so the two never differ.
     final isNow = month == current;
@@ -227,7 +227,8 @@ Progress loadProgress({
 
   // Payees paid about the same each month without a plan.
   final spotted = <RecurringCost>[];
-  final lastWhole = DateTime(current.year, current.month - 1);
+  final calendarNow = monthBounds(now, start: MonthStart.first).from;
+  final lastWhole = DateTime(calendarNow.year, calendarNow.month - 1);
   final lookbackStart = DateTime(
     lastWhole.year,
     lastWhole.month - (_recurringLookback - 1),
@@ -235,7 +236,7 @@ Progress loadProgress({
   if (first != null && !first.isAfter(lookbackStart)) {
     final links = ledger.moneyLinks();
     final settled = ledger.plannedSettlementTransactions();
-    final until = monthBounds(lastWhole).until;
+    final until = monthBounds(lastWhole, start: MonthStart.first).until;
     final beneficiaries = ledger.beneficiariesBetween(lookbackStart, until);
     final figures = MoneyFigures.of(
       ledger.activities(from: lookbackStart, until: until),

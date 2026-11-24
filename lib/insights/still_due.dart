@@ -151,8 +151,13 @@ StillDue stillDue(
 ) {
   final plans = ledger.plans;
   final bounds = monthBounds(month);
-  final first = calendarDay(month.year, month.month, 1);
-  final last = calendarDay(month.year, month.month, bounds.days);
+  final first = calendarDay(
+    bounds.from.year,
+    bounds.from.month,
+    bounds.from.day,
+  );
+  final end = lastDay(bounds);
+  final last = calendarDay(end.year, end.month, end.day);
   final hasArchived = plans
       .plans(includeArchived: true)
       .any((plan) => plan.status == PlanStatus.archived);

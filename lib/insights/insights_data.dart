@@ -16,7 +16,7 @@ class InsightsData {
     required this.stillDue,
   });
 
-  /// The first day of the month shown.
+  /// The first day of the month shown: the 1st, or the 25th from payday.
   final DateTime month;
   final bool isCurrentMonth;
   final MoneyFigures figures;
@@ -27,11 +27,12 @@ class InsightsData {
   final MoneyReport? previous;
 
   /// For the current month, the day of the month both months are compared
-  /// up to: today, or the previous month's last day if it's shorter.
+  /// up to, counted from each month's first day: today's, or the previous
+  /// month's last if it's shorter.
   final int comparedDay;
   final StillDue stillDue;
 
-  DateTime get previousMonth => DateTime(month.year, month.month - 1);
+  DateTime get previousMonth => shiftMonths(month, -1);
 
   /// How much more was spent this month than by the same day of the last
   /// one: negative when less. Null when it can't be compared.
@@ -58,17 +59,22 @@ InsightsData loadInsights({
     ledger.activities(from: bounds.from, until: bounds.until),
     links,
   );
-  final previousBounds = monthBounds(DateTime(month.year, month.month - 1));
+  final previousBounds = monthBounds(shiftMonths(bounds.from, -1));
   final first = firstTransactionAt?.toLocal();
   // Only a month with history from its first day can be compared.
   final hasPrevious = first != null && !first.isAfter(previousBounds.from);
   final isCurrent = bounds.from == monthBounds(now).from;
-  final today = now.toLocal().day;
+  final today = dayOfMonth(bounds.from, now.toLocal());
   return InsightsData(
     month: bounds.from,
     isCurrentMonth: isCurrent,
     figures: figures,
-    report: MoneyReport.of(figures, currency, ledger.rates),
+    report: MoneyReport.of(
+      figures,
+      currency,
+      ledger.rates,
+      monthFrom: bounds.from,
+    ),
     previous: hasPrevious
         ? MoneyReport.of(
             MoneyFigures.of(
@@ -80,6 +86,7 @@ InsightsData loadInsights({
             ),
             currency,
             ledger.rates,
+            monthFrom: previousBounds.from,
           )
         : null,
     comparedDay: isCurrent

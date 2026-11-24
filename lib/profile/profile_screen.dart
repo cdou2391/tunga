@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../accounts/accounts_screen.dart' show RangaBackButton;
 import '../beneficiaries/beneficiary_types.dart';
 import '../fx/reporting_currency.dart';
+import '../insights/month_bounds.dart';
+import '../insights/month_start_setting.dart';
 import '../ledger/currency.dart';
 import '../payments/provider_messages.dart';
 import '../places/merchant_places.dart';
@@ -23,6 +25,7 @@ class ProfileScreen extends StatefulWidget {
     this.messages = const AndroidProviderMessages(),
     this.profileStore = const SecureProfileStore(),
     this.reportingCurrency,
+    this.monthStart,
     this.places,
     this.placeReader,
   });
@@ -34,6 +37,9 @@ class ProfileScreen extends StatefulWidget {
 
   /// The currency totals are shown in, when it can be changed here.
   final ReportingCurrency? reportingCurrency;
+
+  /// The day months start on, when it can be changed here.
+  final MonthStartSetting? monthStart;
 
   /// Merchant places and how they're read, when they can be changed here.
   final MerchantPlaces? places;
@@ -103,6 +109,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
     if (chosen != null) await reporting.set(chosen);
+  }
+
+  /// Only changes how money is grouped into months.
+  Future<void> _chooseMonthStart(MonthStartSetting setting) async {
+    final chosen = await showModalBottomSheet<MonthStart>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final (start, detail) in [
+              (MonthStart.first, 'Calendar months'),
+              (MonthStart.payday, 'Payday: 25 Oct – 24 Nov'),
+            ])
+              ListTile(
+                title: Text('The ${start.label}'),
+                subtitle: Text(detail),
+                trailing: start == setting.start
+                    ? Icon(Icons.check, color: RangaColors.primary)
+                    : null,
+                onTap: () => Navigator.of(context).pop(start),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (chosen != null) await setting.set(chosen);
   }
 
   Future<void> _chooseAccent() async {
@@ -198,6 +231,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   widget.appLock,
                   widget.appTheme,
                   ?widget.reportingCurrency,
+                  ?widget.monthStart,
                 ]),
                 builder: (context, _) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -317,6 +351,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ],
                               ),
                               onTap: () => _chooseReportingCurrency(reporting),
+                            ),
+                          ],
+                          if (widget.monthStart case final setting?) ...[
+                            Divider(color: RangaColors.border),
+                            ListTile(
+                              minTileHeight: 56,
+                              leading: _IconTile(Icons.event_outlined),
+                              title: const Text('Month starts on'),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    setting.start.label,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall,
+                                  ),
+                                  const SizedBox(width: RangaSpacing.base),
+                                  Icon(
+                                    Icons.chevron_right,
+                                    color: RangaColors.tertiaryText,
+                                  ),
+                                ],
+                              ),
+                              onTap: () => _chooseMonthStart(setting),
                             ),
                           ],
                         ],

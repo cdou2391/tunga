@@ -7,6 +7,7 @@ import '../categories/category_icons.dart';
 import '../categories/category_keys.dart';
 import '../ledger/currency.dart';
 import '../fx/consolidated_total.dart';
+import '../insights/month_bounds.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../loans/loans_screen.dart';
@@ -85,7 +86,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
     _thisMonth = [
       for (final occurrence in plans.occurrences(
         from: today,
-        to: calendarDay(today.year, today.month + 1, 0),
+        to: _monthEnd(today),
       ))
         if (occurrence.status.isOpen &&
             _plans[occurrence.planId]?.status == PlanStatus.active)
@@ -652,6 +653,15 @@ class _OverdueBanner extends StatelessWidget {
   }
 }
 
+/// The last day of the month [today] is in, as a calendar day: the month's
+/// end, or the 24th from payday.
+DateTime _monthEnd(DateTime today) {
+  final end = lastDay(
+    monthBounds(DateTime(today.year, today.month, today.day)),
+  );
+  return calendarDay(end.year, end.month, end.day);
+}
+
 /// What's still due this month, from today, and what's still expected in.
 class _MonthSummary extends StatelessWidget {
   const _MonthSummary({
@@ -714,9 +724,12 @@ class _MonthSummary extends StatelessWidget {
         for (final MapEntry(key: currency, value: minor) in totals.entries)
           if (currency != main) formatMoney(minor, currency),
     ];
-    final month = monthLabel(today, today);
+    // From payday, the month is named by when it ends.
+    final month = monthStart == MonthStart.first
+        ? 'in ${monthLabel(today, today)}'
+        : 'by ${shortDay(_monthEnd(today))}';
     final figure = HeroFigure(
-      overline: 'Due in $month',
+      overline: 'Due $month',
       minor: combined?.total.minor ?? (main == null ? 0 : totals[main]!),
       currency: main ?? 'RWF',
       caption: due.isEmpty
