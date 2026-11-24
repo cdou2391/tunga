@@ -724,19 +724,31 @@ class _SummaryCard extends StatelessWidget {
   /// The figures in the reporting currency, when they're in more than one.
   final MoneyReport? converted;
 
-  /// [reported] as one amount when it could be converted, else [amounts]
-  /// with each currency on its own line.
-  String _figure(Map<String, int> amounts, ReportedMoney? reported) {
-    if (reported?.total case final total?) {
-      return formatMoney(total.minor, total.currency);
+  /// [reported] added up as one amount when they could all be converted,
+  /// else [amounts] with each currency on its own line.
+  String _figure(Map<String, int> amounts, List<ReportedMoney?> reported) {
+    final totals = [for (final part in reported) part?.total];
+    if (totals.every((total) => total != null)) {
+      final sum = totals.fold<int>(0, (sum, total) => sum + total!.minor);
+      return formatMoney(sum, totals.first!.currency);
     }
     return _totals(amounts);
   }
 
-  /// The currencies Spent and Received are in, or the fallback.
+  /// Spent with loan payments, and Received with money borrowed, the way
+  /// Insights counts money out and in, so the two never differ.
+  Map<String, int> _add(Map<String, int> a, Map<String, int> b) => {
+    for (final code in {...a.keys, ...b.keys})
+      code: (a[code] ?? 0) + (b[code] ?? 0),
+  };
+
+  Map<String, int> get _out => _add(summary.spent, summary.loanPayments);
+
+  Map<String, int> get _in => _add(summary.received, summary.borrowed);
+
+  /// The currencies money went out and came in, or the fallback.
   List<String> get _currencies {
-    final codes = {...summary.spent.keys, ...summary.received.keys}.toList()
-      ..sort();
+    final codes = {..._out.keys, ..._in.keys}.toList()..sort();
     return codes.isEmpty ? [fallbackCurrency] : codes;
   }
 
@@ -745,31 +757,6 @@ class _SummaryCard extends StatelessWidget {
     return [
       for (final code in _currencies) formatMoney(amounts[code] ?? 0, code),
     ].join('\n');
-  }
-
-  /// Loan payments and money borrowed, which aren't Spent or Received.
-  String? get _loans {
-    String? part(
-      String label,
-      Map<String, int> amounts,
-      ReportedMoney? reported,
-    ) {
-      if (amounts.values.every((minor) => minor == 0)) return null;
-      if (reported?.total case final total?) {
-        return '$label ${formatMoney(total.minor, total.currency)}';
-      }
-      final shown = [
-        for (final MapEntry(key: code, value: minor) in amounts.entries)
-          if (minor != 0) formatMoney(minor, code),
-      ];
-      return shown.isEmpty ? null : '$label ${shown.join(' + ')}';
-    }
-
-    final parts = [
-      ?part('Loan payments', summary.loanPayments, converted?.loanPayments),
-      ?part('Borrowed', summary.borrowed, converted?.borrowed),
-    ];
-    return parts.isEmpty ? null : parts.join(' · ');
   }
 
   /// Such as `this month`, or `in October 2026`.
@@ -781,12 +768,12 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final out = _Total(
       label: 'Spent $_period',
-      value: _figure(summary.spent, converted?.spent),
+      value: _figure(_out, [converted?.spent, converted?.loanPayments]),
       color: RangaColors.text,
     );
     final incoming = _Total(
       label: 'Received $_period',
-      value: _figure(summary.received, converted?.received),
+      value: _figure(_in, [converted?.received, converted?.borrowed]),
       color: RangaColors.positive,
     );
     // Side by side can't hold a whole amount at large text, so stack them.
@@ -816,13 +803,6 @@ class _SummaryCard extends StatelessWidget {
                 ],
               ),
             ),
-          if (_loans case final loans?) ...[
-            const SizedBox(height: RangaSpacing.base),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(loans, style: RangaText.caption),
-            ),
-          ],
         ],
       ),
     );

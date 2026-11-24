@@ -178,9 +178,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('RWF 94,000'), findsOneWidget);
+    // Spent counts the loan payment, as Insights' money out does.
+    expect(find.text('RWF 244,000'), findsOneWidget);
     expect(find.text('RWF 850,000'), findsWidgets);
-    expect(find.text('Loan payments RWF 150,000'), findsOneWidget);
+    expect(find.textContaining('Loan payments'), findsNothing);
   });
 
   testWidgets('months go back to the first transaction and up to this one', (
