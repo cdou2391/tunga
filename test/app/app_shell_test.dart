@@ -12,6 +12,7 @@ import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/notifications/service_notice_book.dart';
 import 'package:ranga/notifications/service_notices_screen.dart';
+import 'package:ranga/payments/merchant_qr.dart';
 import 'package:ranga/payments/payment_orchestrator.dart';
 import 'package:ranga/payments/payment_rail.dart';
 import 'package:ranga/planned/due_dates.dart';
@@ -51,6 +52,7 @@ void main() {
     double width = 360,
     double height = 1000,
     BalancePrivacyStore? privacyStore,
+    QrScanner? scanner,
   }) async {
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
@@ -71,6 +73,7 @@ void main() {
             appLock: unlockedAppLock(),
             appTheme: AppTheme(store: FakeAppThemeStore()),
             privacyStore: privacyStore ?? FakePrivacyStore(),
+            scanner: scanner ?? _FakeScanner(),
           ),
         ),
       ),
@@ -674,16 +677,40 @@ void main() {
     expect(find.byType(AddTransactionScreen), findsOneWidget);
   });
 
-  testWidgets('Home\'s unsupported actions do nothing', (tester) async {
+  testWidgets('Home\'s Scan QR scans, then pays that merchant', (tester) async {
     addWallet('MoMo');
-    await pump(tester);
+    final scanner = _FakeScanner('000123@momopay');
+    await pump(tester, scanner: scanner);
     await openTab(tester, 'Home');
 
-    for (final label in ['Scan QR']) {
-      await tester.tap(find.text(label));
-      await tester.pumpAndSettle();
-      expect(selectedTab(tester), 0);
-    }
+    await tester.tap(find.text('Scan QR'));
+    await tester.pumpAndSettle();
+    expect(selectedTab(tester), 2);
+    expect(find.text('Merchant'), findsOneWidget);
+    expect(find.text('000123'), findsOneWidget);
+    expect(scanner.opened, 1);
+  });
+
+  testWidgets('backing out of Home\'s scan leaves Pay on Merchant', (
+    tester,
+  ) async {
+    addWallet('MoMo');
+    final scanner = _FakeScanner();
+    await pump(tester, scanner: scanner);
+    await openTab(tester, 'Home');
+
+    await tester.tap(find.text('Scan QR'));
+    await tester.pumpAndSettle();
+    expect(selectedTab(tester), 2);
+    expect(find.text('Merchant'), findsOneWidget);
+    expect(scanner.opened, 1);
+
+    // Pay from the bar afterwards doesn't scan again.
+    await openTab(tester, 'Home');
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(find.text('Merchant'), findsNothing);
+    expect(scanner.opened, 1);
   });
 
   testWidgets(
@@ -939,4 +966,18 @@ void main() {
       tester.getTopLeft(find.text('Coming up')).dx,
     );
   });
+}
+
+/// Gives [next] as what a scan reads.
+class _FakeScanner implements QrScanner {
+  _FakeScanner([this.next]);
+
+  final String? next;
+  int opened = 0;
+
+  @override
+  Future<String?> scan([BuildContext? context]) async {
+    opened++;
+    return next;
+  }
 }

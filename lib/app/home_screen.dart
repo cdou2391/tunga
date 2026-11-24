@@ -69,6 +69,7 @@ class HomeScreen extends StatefulWidget {
     required this.onSendMoney,
     required this.onSendTo,
     required this.onPay,
+    required this.onScanQr,
     required this.onAirtime,
     required this.onProfile,
     required this.onViewActivities,
@@ -82,6 +83,9 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback onSendMoney;
   final ValueChanged<Beneficiary> onSendTo;
   final VoidCallback onPay;
+
+  /// Scans a merchant's QR code to pay it.
+  final VoidCallback onScanQr;
   final VoidCallback onAirtime;
   final VoidCallback onProfile;
   final VoidCallback onViewActivities;
@@ -271,9 +275,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: Icons.send_outlined,
                     onTap: widget.onSendMoney,
                   ),
-                  const _QuickAction(
+                  _QuickAction(
                     label: 'Scan QR',
                     icon: Icons.qr_code_scanner,
+                    onTap: widget.onScanQr,
                   ),
                   _QuickAction(
                     label: 'Pay',

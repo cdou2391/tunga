@@ -6,6 +6,7 @@ import '../fx/reporting_currency.dart';
 import '../insights/insights_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/ledger.dart';
+import '../payments/merchant_qr.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/send_money_screen.dart';
 import '../planned/phone_reminders.dart';
@@ -34,6 +35,7 @@ class AppShell extends StatefulWidget {
     this.reportingCurrency,
     this.ratesUpdated,
     this.phoneReminders = const AndroidPhoneReminders(),
+    this.scanner = const AndroidQrScanner(),
   });
 
   final Ledger ledger;
@@ -53,6 +55,9 @@ class AppShell extends StatefulWidget {
 
   /// Kept in line with the plans whenever the app opens or closes.
   final PhoneReminders phoneReminders;
+
+  /// Scans merchants' QR codes for Pay.
+  final QrScanner scanner;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -78,6 +83,7 @@ class _AppShellState extends State<AppShell>
   // What Home last asked Pay to show.
   bool _payIsPaying = false;
   bool _payIsAirtime = false;
+  bool _payScans = false;
   Beneficiary? _payBeneficiary;
   int _payStartCount = 0;
 
@@ -187,8 +193,10 @@ class _AppShellState extends State<AppShell>
   void _openPay({
     bool isPaying = false,
     bool isAirtime = false,
+    bool scans = false,
     Beneficiary? beneficiary,
   }) {
+    _payScans = scans;
     _payIsPaying = isPaying || isAirtime;
     _payIsAirtime = isAirtime;
     _payBeneficiary = beneficiary;
@@ -260,6 +268,7 @@ class _AppShellState extends State<AppShell>
       onSendMoney: _openPay,
       onSendTo: (beneficiary) => _openPay(beneficiary: beneficiary),
       onPay: () => _openPay(isPaying: true),
+      onScanQr: () => _openPay(isPaying: true, scans: true),
       onAirtime: () => _openPay(isAirtime: true),
       onProfile: () => Navigator.of(context).push<void>(
         MaterialPageRoute(
@@ -292,6 +301,8 @@ class _AppShellState extends State<AppShell>
       isPaying: _payIsPaying,
       startBeneficiary: _payBeneficiary,
       startsAirtime: _payIsAirtime,
+      startsScan: _payScans,
+      scanner: widget.scanner,
       profileStore: widget.profileStore,
       startCount: _payStartCount,
     ),

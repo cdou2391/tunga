@@ -49,6 +49,7 @@ class SendMoneyScreen extends StatefulWidget {
     this.isPaying = false,
     this.startBeneficiary,
     this.startsAirtime = false,
+    this.startsScan = false,
     this.profileStore = const SecureProfileStore(),
     this.contacts = const AndroidContactPicker(),
     this.scanner = const AndroidQrScanner(),
@@ -80,6 +81,9 @@ class SendMoneyScreen extends StatefulWidget {
 
   /// Whether [startCount] changing opens on buying airtime.
   final bool startsAirtime;
+
+  /// Whether [startCount] changing opens the scanner, to pay a merchant.
+  final bool startsScan;
 
   /// Where the person's own number comes from, to show for their airtime.
   final ProfileStore profileStore;
@@ -317,6 +321,11 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         _switchTo(widget.isPaying);
         _switchToAirtime(widget.startsAirtime);
         _findNearby();
+        if (widget.startsScan) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _scan();
+          });
+        }
       } else {
         _beneficiary = beneficiary;
         _number = '';
