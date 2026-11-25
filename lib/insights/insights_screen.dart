@@ -320,12 +320,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   @override
   Widget build(BuildContext context) {
     final data = _data;
-    // At large text, or with a month's days to show, the month and the eye
-    // get a line of their own under the title.
     final monthLabel = _monthLabel();
-    final isStacked =
-        MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
-        (_tab == InsightsTab.month && monthLabel != null);
     final eye = IconButton(
       onPressed: _togglePrivacy,
       tooltip: _isHidden ? 'Show amounts' : 'Hide amounts',
@@ -370,12 +365,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
         titleSpacing: RangaSpacing.gutter,
         title: Text('Insights', style: RangaText.screenTitle),
         actions: [
-          if (!isStacked) ...[
-            span,
-            const SizedBox(width: RangaSpacing.base),
-            eye,
-            const SizedBox(width: RangaSpacing.gutter),
-          ],
+          eye,
+          const SizedBox(width: RangaSpacing.gutter),
         ],
       ),
       body: SafeArea(
@@ -383,21 +374,21 @@ class _InsightsScreenState extends State<InsightsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (isStacked)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  RangaSpacing.gutter,
-                  RangaSpacing.base,
-                  RangaSpacing.gutter,
-                  0,
-                ),
-                child: Wrap(
-                  spacing: RangaSpacing.base,
-                  runSpacing: RangaSpacing.base,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [span, eye],
-                ),
+            // The full width, in the same place on every tab.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                RangaSpacing.gutter,
+                RangaSpacing.base,
+                RangaSpacing.gutter,
+                0,
               ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: RangaSpacing.touchTarget,
+                ),
+                child: span,
+              ),
+            ),
             if (_firstAt == null || data == null)
               Expanded(
                 child: ListView(
@@ -417,7 +408,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   RangaSpacing.gutter,
-                  isStacked ? RangaSpacing.screen : RangaSpacing.base,
+                  RangaSpacing.base + 4,
                   RangaSpacing.gutter,
                   RangaSpacing.screen + 4,
                 ),
@@ -1245,7 +1236,6 @@ class _MonthPill extends StatelessWidget {
         shape: StadiumBorder(side: BorderSide(color: RangaColors.border)),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
             tooltip: 'Previous month',
@@ -1254,7 +1244,7 @@ class _MonthPill extends StatelessWidget {
             onPressed: onPrevious,
           ),
           // Shrinks only when a narrow phone has very large text.
-          Flexible(
+          Expanded(
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(

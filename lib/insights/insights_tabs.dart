@@ -158,7 +158,7 @@ class SpanPill extends StatelessWidget {
           PopupMenuItem(value: span, child: Text('Last $span months')),
       ],
       child: Container(
-        constraints: const BoxConstraints(minHeight: RangaSpacing.tapTarget),
+        constraints: const BoxConstraints(minHeight: RangaSpacing.touchTarget),
         alignment: Alignment.center,
         padding: const EdgeInsets.only(left: 14, right: 8),
         decoration: ShapeDecoration(

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved; Milestone 1 built and checked on a phone, not yet released |
+| Status | Approved; Milestone 1 released in 0.51.0 |
 | Checked against | Ranga 0.50.1, commit `dc61dd8`, database version 27 |
 | Covers | Milestones 1 and 3 in full; integration contracts for Milestones 2 and 4 |
 
