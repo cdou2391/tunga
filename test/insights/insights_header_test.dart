@@ -89,12 +89,12 @@ void main() {
               final title = tester.getRect(find.text('Insights').first);
               places.add((at, tabs, eye));
 
-              // The whole width, under the title and above the tabs.
+              // The whole width, under the tabs, which are under the title.
               expect(at.left, RangaSpacing.gutter);
               expect(at.right, width - RangaSpacing.gutter);
               expect(at.height, greaterThanOrEqualTo(RangaSpacing.touchTarget));
-              expect(at.top, greaterThanOrEqualTo(title.bottom));
-              expect(at.bottom, lessThan(tabs.top));
+              expect(tabs.top, greaterThanOrEqualTo(title.bottom));
+              expect(at.top, greaterThan(tabs.bottom));
               // The eye is beside the title.
               expect(eye.center.dy, closeTo(title.center.dy, 1));
               expect(eye.right, lessThanOrEqualTo(width));

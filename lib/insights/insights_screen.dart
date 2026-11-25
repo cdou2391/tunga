@@ -374,21 +374,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // The full width, in the same place on every tab.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                RangaSpacing.gutter,
-                RangaSpacing.base,
-                RangaSpacing.gutter,
-                0,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: RangaSpacing.touchTarget,
-                ),
-                child: span,
-              ),
-            ),
             if (_firstAt == null || data == null)
               Expanded(
                 child: ListView(
@@ -406,13 +391,28 @@ class _InsightsScreenState extends State<InsightsScreen> {
               )
             else ...[
               Padding(
-                padding: EdgeInsets.fromLTRB(
+                padding: const EdgeInsets.fromLTRB(
+                  RangaSpacing.gutter,
+                  RangaSpacing.base,
                   RangaSpacing.gutter,
                   RangaSpacing.base + 4,
+                ),
+                child: InsightsTabs(selected: _tab, onSelect: _selectTab),
+              ),
+              // The full width, in the same place on every tab.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  RangaSpacing.gutter,
+                  0,
                   RangaSpacing.gutter,
                   RangaSpacing.screen + 4,
                 ),
-                child: InsightsTabs(selected: _tab, onSelect: _selectTab),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: RangaSpacing.touchTarget,
+                  ),
+                  child: span,
+                ),
               ),
               Expanded(
                 child: PageView(
