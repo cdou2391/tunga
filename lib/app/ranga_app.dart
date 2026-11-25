@@ -91,6 +91,17 @@ class _RangaAppState extends State<RangaApp> {
       AppLock(auth: LocalDeviceAuth(), store: const SecureAppLockStore());
   late final AppTheme _appTheme = widget.appTheme ?? AppTheme();
   Ledger? _ledger;
+
+  Ledger _openLedger(Database database) {
+    final ledger = Ledger(database);
+    try {
+      ledger.keepCardCurrencies();
+    } on Exception {
+      // Only what was paid in is missing; Ranga still opens.
+    }
+    return ledger;
+  }
+
   PaymentOrchestrator? _payments;
   ProfileStore? _profiles;
   MessageWatcher? _watcher;
@@ -170,7 +181,7 @@ class _RangaAppState extends State<RangaApp> {
             return const Scaffold(body: SizedBox.shrink());
           }
           // Once, however often this builds, as they hold the app's state.
-          final ledger = _ledger ??= Ledger(snapshot.data!);
+          final ledger = _ledger ??= _openLedger(snapshot.data!);
           final payments = _payments ??= PaymentOrchestrator(
             snapshot.data!,
             ledger,

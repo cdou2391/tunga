@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ranga/beneficiaries/beneficiary_types.dart';
 import 'package:ranga/ledger/ledger.dart';
 import 'package:ranga/fx/exchange_rate.dart';
+import 'package:ranga/ledger/currency.dart';
 import 'package:ranga/ledger/ledger_types.dart';
 import 'package:ranga/payments/account_finder.dart';
 import 'package:ranga/payments/payment_orchestrator.dart';
@@ -978,6 +979,10 @@ void main() {
       final item = ledger.activities(accountId: card).first;
       expect(item.description, 'EUR 49.00');
       expect(item.counterpartyName, 'Dublin');
+      expect(item.conversion!.original, const Money(4900, 'EUR'));
+      expect(item.conversion!.settled, const Money(78243, 'RWF'));
+      expect(item.conversion!.kind, RateKind.actual);
+      expect(ledger.integrityProblems(), isEmpty);
     });
 
     test('abroad with no text before, it\'s worked out from the rate', () {
@@ -992,6 +997,80 @@ void main() {
       payments.receiveMessage(purchase());
 
       expect(ledger.balanceOf(card).abs(), 78400);
+      final conversion = ledger.activities(accountId: card).first.conversion!;
+      expect(conversion.original, const Money(4900, 'EUR'));
+      expect(conversion.kind, RateKind.reference);
+    });
+
+    test('a purchase in the card\'s currency has no conversion', () {
+      final card = addCard();
+      payments.receiveMessage(purchase(paid: 'RWF5 000'));
+
+      expect(ledger.activities(accountId: card).first.conversion, isNull);
+      expect(ledger.keepCardCurrencies(), 0);
+    });
+
+    group('recorded before what it was paid in was kept', () {
+      late String card;
+
+      String record({
+        String key = 'message:card-1234-2026-11-06T14:02:00.000Z-USD-2000',
+        int amount = 29000,
+      }) => ledger.recordFromMessage(
+        fromAccountId: card,
+        amountMinor: amount,
+        feeAccountId: card,
+        idempotencyKey: key,
+        occurredAt: DateTime.utc(2026, 11, 6, 14, 2),
+        counterpartyName: 'Dublin',
+        description: 'USD 20.00',
+        needsReview: true,
+      );
+
+      setUp(() {
+        card = addCard();
+        now = DateTime.utc(2026, 11, 6, 14, 5);
+        ledger.rates.save(
+          provider: 'Test',
+          base: 'USD',
+          effectiveAt: DateTime.utc(2026, 11, 6, 6),
+          rates: {'RWF': '1450'},
+        );
+      });
+
+      test('it\'s filled in once, and nothing moves', () {
+        final id = record(amount: 29410);
+        final before = ledger.balanceOf(card);
+
+        expect(ledger.keepCardCurrencies(), 1);
+        expect(ledger.keepCardCurrencies(), 0);
+
+        final conversion = ledger.activityItem(id).conversion!;
+        expect(conversion.original, const Money(2000, 'USD'));
+        expect(conversion.settled, const Money(29410, 'RWF'));
+        expect(conversion.kind, RateKind.actual);
+        expect(ledger.balanceOf(card), before);
+        expect(ledger.integrityProblems(), isEmpty);
+      });
+
+      test('at the published rate, it was worked out from it', () {
+        final id = record();
+        ledger.keepCardCurrencies();
+        expect(ledger.activityItem(id).conversion!.kind, RateKind.reference);
+      });
+
+      test('anything else is left alone', () {
+        record(key: 'message:card-1234-2026-11-06T14:02:00.000Z-RWF-29000');
+        record(key: 'message:card-1234-2026-11-06T14:02:00.000Z-XYZ-2000');
+        record(key: 'message:card-USD');
+        record(key: 'message:FT1-USD-2000');
+        ledger.recordManualPayment(
+          accountId: card,
+          amountMinor: 100,
+          idempotencyKey: 'message:card-1234-2026-USD-2000',
+        );
+        expect(ledger.keepCardCurrencies(), 0);
+      });
     });
 
     test('abroad with neither, the person records it', () {

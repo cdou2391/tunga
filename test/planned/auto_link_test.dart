@@ -108,6 +108,136 @@ void main() {
 
   tearDown(() => database.dispose());
 
+  group('a card in francs, planned in dollars', () {
+    late String card;
+
+    setUp(() {
+      card = ledger.createAccount(
+        name: 'BK card',
+        type: TrackedAccountType.creditCard,
+        institution: 'Bank of Kigali',
+        maskedIdentifier: '1234',
+        openingBalanceMinor: 0,
+        creditLimitMinor: 300000,
+        openedAt: DateTime.utc(2026, 1, 1),
+      );
+      ledger.rates.save(
+        provider: 'Test',
+        base: 'USD',
+        effectiveAt: DateTime.utc(2026, 11, 1, 6),
+        rates: {'RWF': '1450'},
+      );
+    });
+
+    String plan(int amount, {String? account, String currency = 'USD'}) =>
+        ledger.plans.add(
+          title: 'Music',
+          amountMinor: amount,
+          currency: currency,
+          sourceAccountId: account,
+          firstDueOn: due,
+        );
+
+    void pay(String paid) {
+      now = DateTime.utc(2026, 11, 25, 12);
+      expect(
+        // Made up, in BKCardalert's format.
+        payments.receiveMessage(
+          'TEST,$paid Purchase approved with **1234 at Dublin on 12:02 '
+          '25.11.26.Avail Bal RWF136 757.Queries?Call +250700000000.',
+        ),
+        MessageResult.recorded,
+      );
+    }
+
+    OccurrenceStatus status(String id) =>
+        ledger.plans.occurrence(id, due).status;
+
+    test('the exact dollars are linked, and unlink', () {
+      final id = plan(2099, account: card);
+      pay('USD20.99');
+      expect(status(id), OccurrenceStatus.paid);
+      final paid = ledger.activities(accountId: card).first.id;
+      unlinkPlanned(ledger, planId: id, dueOn: due, transactionId: paid);
+      expect(status(id), OccurrenceStatus.due);
+      expect(linkPlannedFromTexts(ledger), 0);
+    });
+
+    test('other dollars are offered, not linked', () {
+      final id = plan(2000, account: card);
+      pay('USD20.99');
+      expect(status(id), OccurrenceStatus.due);
+      expect(ledger.plans.linkCandidates(id, due).single.availableMinor, 2099);
+    });
+
+    test('with no account, it\'s suggested', () {
+      final id = plan(2099);
+      pay('USD20.99');
+      expect(status(id), OccurrenceStatus.due);
+      expect(ledger.plans.suggestions().single.amountMinor, 2099);
+    });
+
+    test('euros aren\'t dollars', () {
+      ledger.rates.save(
+        provider: 'Test',
+        base: 'EUR',
+        effectiveAt: DateTime.utc(2026, 11, 1, 6),
+        rates: {'RWF': '1600'},
+      );
+      final id = plan(2099, account: card);
+      pay('EUR20.99');
+      expect(status(id), OccurrenceStatus.due);
+      expect(ledger.plans.linkCandidates(id, due), isEmpty);
+    });
+
+    test('the same number of francs is not a match', () {
+      final id = plan(2099, account: card);
+      pay('RWF2 099');
+      expect(ledger.plans.autoMatches(), isEmpty);
+      expect(status(id), OccurrenceStatus.due);
+      expect(ledger.plans.linkCandidates(id, due), isEmpty);
+    });
+
+    test('planned both in dollars and in francs, the person decides', () {
+      final dollars = plan(2000, account: card);
+      final francs = plan(29000, account: card, currency: 'RWF');
+      pay('USD20');
+      expect(status(dollars), OccurrenceStatus.due);
+      expect(status(francs), OccurrenceStatus.due);
+    });
+
+    test('income in dollars isn\'t a card payment', () {
+      ledger.plans.add(
+        title: 'Pay',
+        amountMinor: 2000,
+        currency: 'USD',
+        direction: PlanDirection.income,
+        sourceAccountId: card,
+        firstDueOn: due,
+      );
+      pay('USD20');
+      expect(ledger.plans.autoMatches(), isEmpty);
+    });
+
+    test('one recorded before is linked once it\'s repaired', () {
+      final id = plan(2000, account: card);
+      now = DateTime.utc(2026, 11, 25, 12);
+      ledger.recordFromMessage(
+        fromAccountId: card,
+        amountMinor: 29000,
+        feeAccountId: card,
+        idempotencyKey: 'message:card-1234-2026-11-25T10:02:00.000Z-USD-2000',
+        occurredAt: now,
+        counterpartyName: 'Dublin',
+      );
+      expect(ledger.plans.linkCandidates(id, due), isEmpty);
+      ledger.keepCardCurrencies();
+      expect(ledger.plans.linkCandidates(id, due), hasLength(1));
+      expect(linkPlannedFromTexts(ledger), 1);
+      expect(status(id), OccurrenceStatus.paid);
+    });
+  });
+
   String plan({
     String title = 'Rent',
     int amount = 150000,

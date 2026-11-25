@@ -1417,6 +1417,8 @@ class Ledger {
     String? counterpartyName,
     String? counterpartyIdentifier,
     String? description,
+    Money? originalAmount,
+    bool isEstimate = false,
     bool needsReview = false,
   }) => _inTransaction(() {
     final existing = _existing(idempotencyKey);
@@ -1464,6 +1466,16 @@ class Ledger {
         ],
       ],
     );
+    if (originalAmount != null) {
+      _recordConversion(
+        id,
+        _conversionFromText(
+          originalAmount,
+          Money(amountMinor, currency),
+          isEstimate: isEstimate,
+        ),
+      );
+    }
     if (needsReview) {
       _db.execute(
         'INSERT INTO message_reviews (transaction_id, flagged_at) VALUES (?, ?)',
@@ -1471,6 +1483,67 @@ class Ledger {
       );
     }
     return id;
+  });
+
+  /// An estimate's rate is the published one, not what the bank used.
+  Conversion _conversionFromText(
+    Money original,
+    Money settled, {
+    required bool isEstimate,
+  }) => Conversion(
+    original: original,
+    settled: settled,
+    rate: ExchangeRate.fromAmounts(original, settled).readable,
+    kind: isEstimate ? RateKind.reference : RateKind.actual,
+  );
+
+  static final RegExp _cardKey = RegExp(
+    r'^message:card-\d{4}-.+-([A-Z]{3})-(\d+)$',
+  );
+
+  /// Gives card purchases recorded from texts before Ranga kept it the amount
+  /// in the currency they were paid in, which their key has. Says how many.
+  int keepCardCurrencies() => _inTransaction(() {
+    var kept = 0;
+    for (final row in _db.select('''
+      SELECT t.id, t.idempotency_key, t.created_at,
+             e.currency, -SUM(e.amount_minor) AS settled
+      FROM transactions t
+      JOIN ledger_entries e ON e.transaction_id = t.id
+      JOIN tracked_accounts a ON a.ledger_account_id = e.ledger_account_id
+      WHERE t.origin = 'IMPORTED' AND t.type = 'PAYMENT'
+        AND substr(t.idempotency_key, 1, 13) = 'message:card-'
+        AND e.line = 'PRINCIPAL'
+        AND NOT EXISTS (SELECT 1 FROM transaction_conversions c
+                        WHERE c.transaction_id = t.id)
+      GROUP BY t.id, e.currency
+    ''')) {
+      final match = _cardKey.firstMatch(row['idempotency_key'] as String);
+      if (match == null) continue;
+      final original = Money(int.parse(match.group(2)!), match.group(1)!);
+      final settled = Money(row['settled'] as int, row['currency'] as String);
+      if (original.currency == settled.currency ||
+          original.minor <= 0 ||
+          settled.minor <= 0 ||
+          !isSupportedCurrency(original.currency)) {
+        continue;
+      }
+      final published = rates.asOf(
+        original.currency,
+        settled.currency,
+        DateTime.parse(row['created_at'] as String),
+      );
+      _recordConversion(
+        row['id'] as String,
+        _conversionFromText(
+          original,
+          settled,
+          isEstimate: published?.rate.convert(original).minor == settled.minor,
+        ),
+      );
+      kept++;
+    }
+    return kept;
   });
 
   /// Records a charge from a provider's message about money already recorded.

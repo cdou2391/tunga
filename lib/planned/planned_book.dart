@@ -332,7 +332,12 @@ class PlannedBook {
                 [transactionId, planId, dayKey(day)],
               ).first['total']
               as int;
-      if (elsewhere + already + amountMinor > moved) {
+      final inAnother = _db.select(
+        'SELECT 1 FROM planned_settlements '
+        'WHERE transaction_id = ? AND currency <> ?',
+        [transactionId, current.currency],
+      ).isNotEmpty;
+      if (inAnother || elsewhere + already + amountMinor > moved) {
         throw const PlannedException(
           PlannedErrorCode.overAllocated,
           'That\'s more than this transaction moved.',
@@ -412,8 +417,9 @@ class PlannedBook {
         ..sort((x, y) => y.dueOn.compareTo(x.dueOn));
 
   /// Posted transactions that could have paid an occurrence, most likely
-  /// first: in its currency, within six weeks of its due date, not reversed,
-  /// with some of their amount not yet counted anywhere. Paid to the plan's
+  /// first: in its currency, or paid in it, within six weeks of its due date,
+  /// not reversed, with some of their amount not yet counted anywhere, and none
+  /// of it counted in another currency. Paid to the plan's
   /// beneficiary, or for exactly what's left, ranks higher.
   List<LinkCandidate> linkCandidates(String planId, DateTime dueOn) {
     final plan = this.plan(planId);
@@ -428,6 +434,8 @@ class PlannedBook {
                 WHERE c.transaction_id = t.id AND c.original_currency = ?), 0) AS moved,
              (SELECT COALESCE(SUM(s.amount_minor), 0) FROM planned_settlements s
               WHERE s.transaction_id = t.id) AS counted,
+             EXISTS (SELECT 1 FROM planned_settlements s
+              WHERE s.transaction_id = t.id AND s.currency <> ?) AS elsewhere,
              (SELECT COUNT(*) FROM planned_settlements s
               WHERE s.transaction_id = t.id AND s.plan_id = ?
                 AND s.due_on = ?) AS here
@@ -441,6 +449,7 @@ class PlannedBook {
       [
         plan.currency,
         plan.currency,
+        plan.currency,
         planId,
         dayKey(day),
         day.subtract(const Duration(days: 42)).toIso8601String(),
@@ -449,7 +458,9 @@ class PlannedBook {
     );
     final candidates = [
       for (final row in rows)
-        if ((row['moved'] as int) > (row['counted'] as int) && row['here'] == 0)
+        if ((row['moved'] as int) > (row['counted'] as int) &&
+            row['here'] == 0 &&
+            row['elsewhere'] == 0)
           LinkCandidate(
             transactionId: row['id'] as String,
             availableMinor: (row['moved'] as int) - (row['counted'] as int),
@@ -599,12 +610,12 @@ class PlannedBook {
   /// Transactions seen in texts that are certainly what was planned.
   ///
   /// One is, when it moved exactly what's expected through the plan's own
-  /// account, in its currency, within [within] days of the due date, and it's
-  /// to the plan's beneficiary if it has one. A loan's installments with no
-  /// account of their own take one whose text named the loan. It has to be the
-  /// only transaction that fits that due date, typed in ones too, and that due
-  /// date the only one it fits. Due dates from before the plan was made aren't
-  /// touched, nor any partly settled, or turned down.
+  /// account, in its currency or paid in it, within [within] days of the due
+  /// date, and it's to the plan's beneficiary if it has one. A loan's
+  /// installments with no account of their own take one whose text named the
+  /// loan. It has to be the only transaction that fits that due date, typed in
+  /// ones too, and that due date the only one it fits. Due dates from before
+  /// the plan was made aren't touched, nor any partly settled, or turned down.
   List<PlanSuggestion> autoMatches({int days = 45, int within = 3}) {
     final today = this.today;
     final plans = {
@@ -649,19 +660,24 @@ class PlannedBook {
           AND NOT EXISTS (SELECT 1 FROM planned_settlements s
                           WHERE s.transaction_id = t.id)
           AND t.occurred_at BETWEEN ? AND ?
-          AND e.line = 'PRINCIPAL' AND e.currency = ?
+          AND e.line = 'PRINCIPAL'
           AND (? IS NULL OR e.ledger_account_id = ?)
         GROUP BY t.id
-        HAVING SUM(e.amount_minor) = ?
+        HAVING SUM(CASE WHEN e.currency = ? THEN e.amount_minor ELSE 0 END) = ?
+          OR (SUM(e.amount_minor) < 0
+              AND (SELECT -c.original_amount_minor FROM transaction_conversions c
+                   WHERE c.transaction_id = t.id AND c.original_currency = ?) = ?)
         ''',
         [
           occurrence.dueOn
               .subtract(Duration(days: within + 1))
               .toIso8601String(),
           occurrence.dueOn.add(Duration(days: within + 2)).toIso8601String(),
+          account,
+          account,
           plan.currency,
-          account,
-          account,
+          plan.isIncome ? occurrence.expectedMinor : -occurrence.expectedMinor,
+          plan.currency,
           plan.isIncome ? occurrence.expectedMinor : -occurrence.expectedMinor,
         ],
       )) {

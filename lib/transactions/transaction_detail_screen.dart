@@ -370,7 +370,9 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                         label: 'Destination',
                         value: formatDestination(item.counterpartyIdentifier!),
                       ),
-                    if (description.isNotEmpty && description != title)
+                    if (description.isNotEmpty &&
+                        description != title &&
+                        description != item.conversion?.original.format())
                       _ReceiptDetailRow(
                         label: 'Description',
                         value: description,

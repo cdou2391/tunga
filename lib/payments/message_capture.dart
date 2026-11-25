@@ -200,6 +200,7 @@ class MessageCapture {
     }
     final paidHere = movement.currency == card.currency;
     final int amount;
+    var isEstimate = false;
     if (paidHere) {
       amount = movement.amount;
     } else if (before != null && available != null && before > available) {
@@ -211,6 +212,7 @@ class MessageCapture {
           .convert(Money(movement.amount, movement.currency))
           .minor;
       if (amount <= 0) return null;
+      isEstimate = true;
     }
     final recorded = _ledger.recordFromMessage(
       fromAccountId: card.id,
@@ -222,6 +224,10 @@ class MessageCapture {
       description: paidHere
           ? null
           : formatMoney(movement.amount, movement.currency),
+      originalAmount: paidHere
+          ? null
+          : Money(movement.amount, movement.currency),
+      isEstimate: isEstimate,
       // A message can be faked, so the person says whether it's theirs.
       needsReview: true,
     );

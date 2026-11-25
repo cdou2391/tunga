@@ -323,6 +323,47 @@ void main() {
     );
   });
 
+  for (final dollarsFirst in [true, false]) {
+    test('it counts in one currency, dollarsFirst=$dollarsFirst', () {
+      final dollars = plans.add(
+        title: 'Netflix',
+        amountMinor: 1100,
+        currency: 'USD',
+        firstDueOn: day(2026, 11, 20),
+      );
+      final francs = plans.add(
+        title: 'Netflix francs',
+        amountMinor: 15950,
+        firstDueOn: day(2026, 11, 20),
+      );
+      final paid = ledger.recordManualPayment(
+        accountId: wallet,
+        amountMinor: 15950,
+        originalAmount: const Money(1100, 'USD'),
+        idempotencyKey: 'netflix',
+        occurredAt: DateTime.utc(2026, 11, 20, 9),
+      );
+      // Only part of it.
+      plans.settle(
+        planId: dollarsFirst ? dollars : francs,
+        dueOn: day(2026, 11, 20),
+        transactionId: paid,
+        amountMinor: 500,
+      );
+      final other = dollarsFirst ? francs : dollars;
+      expect(plans.linkCandidates(other, day(2026, 11, 20)), isEmpty);
+      expect(
+        () => plans.settle(
+          planId: other,
+          dueOn: day(2026, 11, 20),
+          transactionId: paid,
+          amountMinor: 100,
+        ),
+        throwsA(isA<PlannedException>()),
+      );
+    });
+  }
+
   group('the person\'s choices', () {
     test('skip, cancel and reopen', () {
       final id = rent();
