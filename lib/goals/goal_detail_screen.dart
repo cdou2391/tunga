@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../accounts/account_labels.dart';
+import '../accounts/account_detail_screen.dart';
 import '../accounts/accounts_screen.dart' show RangaBackButton;
 import '../app/home_screen.dart'
     show BalancePrivacyStore, SecureBalancePrivacyStore;
@@ -14,6 +15,14 @@ import 'goal_form_screen.dart';
 import 'goal_money_screen.dart';
 import 'goal_types.dart';
 import 'goal_widgets.dart';
+
+const IconData _reserveIcon = Icons.layers_outlined;
+const IconData _useIcon = Icons.north_east;
+const IconData _moveIcon = Icons.swap_horiz;
+const IconData _releaseIcon = Icons.lock_open_outlined;
+
+/// Space after the last action, so it ends where the content does.
+const double _actionsEnd = RangaSpacing.gutter - 2;
 
 enum _Action { pause, resume, complete, reopen, archive, restore }
 
@@ -225,19 +234,50 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
         '$shared';
   }
 
-  (String, String) _event(GoalEvent event) {
+  (IconData, String, String) _event(GoalEvent event) {
     final account = _accountNames[event.accountId] ?? '';
     return switch (event.kind) {
-      GoalEventKind.allocate => ('Reserved', account),
-      GoalEventKind.release => ('Released', account),
+      GoalEventKind.allocate => (_reserveIcon, 'Reserved', account),
+      GoalEventKind.release => (_releaseIcon, 'Released', account),
       GoalEventKind.move => (
+        _moveIcon,
         'Moved',
         '$account to ${_accountNames[event.otherAccountId] ?? ''}',
       ),
-      GoalEventKind.use => ('Used', account),
-      GoalEventKind.undoUse => ('Use undone', account),
+      GoalEventKind.use => (_useIcon, 'Used', account),
+      GoalEventKind.undoUse => (Icons.undo, 'Use undone', account),
     };
   }
+
+  /// Whether the goal's name fits the title, on two lines at most and without
+  /// breaking a word. Otherwise it goes under it.
+  bool _titleFits(BuildContext context, String name, int actions) {
+    final width =
+        MediaQuery.sizeOf(context).width -
+        (RangaSpacing.gutter - 2 + RangaSpacing.touchTarget) -
+        24 -
+        actions * RangaSpacing.touchTarget -
+        _actionsEnd;
+    final painter = TextPainter(
+      text: TextSpan(text: name, style: _titleStyle),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 2,
+    )..layout(maxWidth: width < 0 ? 0 : width);
+    final fits =
+        !painter.didExceedMaxLines && painter.minIntrinsicWidth <= width;
+    painter.dispose();
+    return fits;
+  }
+
+  TextStyle get _titleStyle =>
+      RangaText.screenTitle.copyWith(fontSize: 20, height: 1.15);
+
+  Widget _moneyButton(GoalMoney kind, IconData icon) => OutlinedButton.icon(
+    onPressed: () => _money(kind),
+    icon: Icon(icon, size: 20, color: RangaColors.primary),
+    label: Text(kind.title),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -260,6 +300,27 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
       else
         (_Action.archive, 'Archive'),
     ];
+    final titleFits = _titleFits(context, goal.name, isArchived ? 2 : 3);
+    final isLarge = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    final facts = <(IconData, String, String, String?)>[
+      (_reserveIcon, 'Reserved', money(progress.reservedMinor, currency), null),
+      (
+        Icons.verified_user_outlined,
+        'Backed',
+        range(progress.backed, currency),
+        'The part of what\'s reserved that your accounts cover.',
+      ),
+      (_useIcon, 'Used', money(progress.usedMinor, currency), null),
+      (Icons.adjust, 'Remaining', range(progress.remaining, currency), null),
+      if (goal.targetOn case final date?)
+        (Icons.event_outlined, 'By', formatDate(date), null),
+      if (goal.completedAt case final at?)
+        (Icons.check_circle_outline, 'Completed', _date(at), null),
+    ];
+    final used = [
+      for (final usage in progress.usages)
+        if (!usage.isUndone) usage,
+    ];
     return Scaffold(
       appBar: AppBar(
         leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
@@ -268,13 +329,21 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
           child: RangaBackButton(),
         ),
         titleSpacing: 12,
-        title: Text(goal.name, style: RangaText.screenTitle),
+        title: titleFits
+            ? Text(
+                goal.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: _titleStyle,
+              )
+            : Text('Goal', style: _titleStyle),
         actions: [
           privacyButton,
           if (!isArchived)
             IconButton(
               tooltip: 'Edit',
-              icon: const Icon(Icons.edit_outlined),
+              style: goalActionStyle(),
+              icon: const Icon(Icons.edit_outlined, size: 20),
               onPressed: () => _open(
                 GoalFormScreen(
                   ledger: widget.ledger,
@@ -286,148 +355,178 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
             ),
           PopupMenuButton<_Action>(
             tooltip: 'More',
+            style: goalActionStyle(),
+            icon: const Icon(Icons.more_vert, size: 20),
             onSelected: _do,
             itemBuilder: (_) => [
               for (final (action, label) in actions)
                 PopupMenuItem(value: action, child: Text(label)),
             ],
           ),
-          const SizedBox(width: RangaSpacing.fine),
+          const SizedBox(width: _actionsEnd),
         ],
       ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
             RangaSpacing.gutter,
-            RangaSpacing.base,
+            RangaSpacing.screen,
             RangaSpacing.gutter,
             RangaSpacing.screen,
           ),
           children: staggered([
-            // The title has no room for a whole name at large text.
-            if (MediaQuery.textScalerOf(context).scale(1) > 1.3) ...[
+            if (!titleFits) ...[
               Text(goal.name, style: RangaText.sectionTitle),
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: RangaSpacing.screen),
             ],
-            GoalFigure(
-              overline: 'Progress',
+            GoalHero(
+              progress: progress,
               amount: range(progress.progress, currency),
-              caption:
-                  'of ${money(goal.targetMinor, currency)} · '
-                  '${percentLabel(progress)}',
+              target: money(goal.targetMinor, currency),
             ),
-            const SizedBox(height: RangaSpacing.screen),
-            GoalBar(progress: progress),
             if (GoalChips.hasAny(progress)) ...[
               const SizedBox(height: RangaSpacing.base + 4),
               GoalChips(progress: progress),
             ],
-            const SizedBox(height: RangaSpacing.screen),
-            for (final (label, value) in [
-              ('Reserved', money(progress.reservedMinor, currency)),
-              ('Backed', range(progress.backed, currency)),
-              ('Used', money(progress.usedMinor, currency)),
-              ('Remaining', range(progress.remaining, currency)),
-              if (goal.targetOn case final date?) ('By', formatDate(date)),
-              if (goal.completedAt case final at?) ('Completed', _date(at)),
-            ]) ...[
-              Divider(color: RangaColors.border, height: 1),
-              GoalFact(label, value),
+            const SizedBox(height: RangaSpacing.screen + 4),
+            Divider(color: RangaColors.border, height: 1),
+            for (final (index, (icon, label, value, about))
+                in facts.indexed) ...[
+              if (index > 0) const GoalDivider(),
+              GoalFact(icon: icon, label: label, value: value, about: about),
             ],
             Divider(color: RangaColors.border, height: 1),
             if (!isArchived) ...[
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: RangaSpacing.screen + 4),
               if (canReserve)
-                FilledButton(
+                FilledButton.icon(
                   onPressed: () => _money(GoalMoney.reserve),
-                  child: const Text('Reserve money'),
+                  icon: const Icon(_reserveIcon, size: 20),
+                  label: const Text('Reserve money'),
                 ),
               if (hasReserved) ...[
-                if (canReserve) const SizedBox(height: RangaSpacing.base),
-                OutlinedButton(
-                  onPressed: () => _money(GoalMoney.use),
-                  child: const Text('Use money'),
-                ),
-                const SizedBox(height: RangaSpacing.base),
-                Wrap(
-                  spacing: RangaSpacing.base,
-                  children: [
-                    for (final kind in [GoalMoney.move, GoalMoney.release])
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(0, RangaSpacing.touchTarget),
-                        ),
-                        onPressed: () => _money(kind),
-                        child: Text(kind.title),
+                if (canReserve) const SizedBox(height: RangaSpacing.base + 4),
+                _moneyButton(GoalMoney.use, _useIcon),
+                const SizedBox(height: RangaSpacing.base + 4),
+                // At large text, one above the other so the words stay whole.
+                if (isLarge) ...[
+                  _moneyButton(GoalMoney.move, _moveIcon),
+                  const SizedBox(height: RangaSpacing.base + 4),
+                  _moneyButton(GoalMoney.release, _releaseIcon),
+                ] else
+                  Row(
+                    children: [
+                      Expanded(child: _moneyButton(GoalMoney.move, _moveIcon)),
+                      const SizedBox(width: RangaSpacing.base + 4),
+                      Expanded(
+                        child: _moneyButton(GoalMoney.release, _releaseIcon),
                       ),
-                  ],
-                ),
+                    ],
+                  ),
               ],
             ],
             if (progress.allocations.isNotEmpty) ...[
               sectionGap,
               const SectionHeading('Accounts'),
-              for (final allocation in progress.allocations) ...[
-                Divider(color: RangaColors.border, height: 1),
-                GoalLine(
-                  title: allocation.account.name,
-                  detail: allocation.needsAttention
-                      ? 'Backed ${range(allocation.backed, currency)}'
-                      : accountSubtitle(allocation.account),
-                  warning: _warning(allocation),
-                  amount: money(allocation.reservedMinor, currency),
+              for (final (index, allocation)
+                  in progress.allocations.indexed) ...[
+                if (index == 0)
+                  Divider(color: RangaColors.border, height: 1)
+                else
+                  const GoalDivider(),
+                MergeSemantics(
+                  child: Semantics(
+                    button: true,
+                    child: InkWell(
+                      onTap: () => _open(
+                        AccountDetailScreen(
+                          ledger: widget.ledger,
+                          accountId: allocation.account.id,
+                          now: widget.now,
+                        ),
+                      ),
+                      child: GoalLine(
+                        icon: allocation.account.type.icon,
+                        title: allocation.account.name,
+                        detail: allocation.needsAttention
+                            ? 'Backed ${range(allocation.backed, currency)}'
+                            : accountSubtitle(allocation.account),
+                        warning: _warning(allocation),
+                        amount: money(allocation.reservedMinor, currency),
+                        trailing: Padding(
+                          padding: const EdgeInsets.only(
+                            left: RangaSpacing.fine,
+                          ),
+                          child: Icon(
+                            Icons.chevron_right,
+                            size: 20,
+                            color: RangaColors.tertiaryText,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ],
-            if (progress.usages.any((usage) => !usage.isUndone)) ...[
+            if (used.isNotEmpty) ...[
               sectionGap,
               const SectionHeading('Used'),
-              for (final usage in progress.usages)
-                if (!usage.isUndone) ...[
-                  Divider(color: RangaColors.border, height: 1),
-                  GoalLine(
-                    title: switch (usage.transactionId) {
-                      final id? => _paymentNames[id] ?? 'Payment',
-                      null => 'Reported by you',
-                    },
-                    detail: [
-                      _date(usage.createdAt),
-                      _accountNames[usage.accountId] ?? '',
-                    ].join(' · '),
-                    warning: usage.isReturned
-                        ? 'Payment returned, '
-                              '${money(usage.countedMinor, currency)} counted'
-                        : null,
-                    amount: money(usage.amountMinor, currency),
-                    trailing: isArchived || usage.isReturned
-                        ? null
-                        : PopupMenuButton<bool>(
-                            tooltip: 'Use options',
-                            onSelected: (undo) =>
-                                undo ? _undo(usage) : _link(usage),
-                            itemBuilder: (_) => [
-                              if (!usage.isLinked)
-                                const PopupMenuItem(
-                                  value: false,
-                                  child: Text('Link a payment'),
-                                ),
+              for (final (index, usage) in used.indexed) ...[
+                if (index == 0)
+                  Divider(color: RangaColors.border, height: 1)
+                else
+                  const GoalDivider(),
+                GoalLine(
+                  icon: usage.isLinked
+                      ? Icons.receipt_long_outlined
+                      : Icons.edit_note,
+                  title: switch (usage.transactionId) {
+                    final id? => _paymentNames[id] ?? 'Payment',
+                    null => 'Reported by you',
+                  },
+                  detail: [
+                    _date(usage.createdAt),
+                    _accountNames[usage.accountId] ?? '',
+                  ].join(' · '),
+                  warning: usage.isReturned
+                      ? 'Payment returned, '
+                            '${money(usage.countedMinor, currency)} counted'
+                      : null,
+                  amount: money(usage.amountMinor, currency),
+                  trailing: isArchived || usage.isReturned
+                      ? null
+                      : PopupMenuButton<bool>(
+                          tooltip: 'Use options',
+                          onSelected: (undo) =>
+                              undo ? _undo(usage) : _link(usage),
+                          itemBuilder: (_) => [
+                            if (!usage.isLinked)
                               const PopupMenuItem(
-                                value: true,
-                                child: Text('Undo'),
+                                value: false,
+                                child: Text('Link a payment'),
                               ),
-                            ],
-                          ),
-                  ),
-                ],
+                            const PopupMenuItem(
+                              value: true,
+                              child: Text('Undo'),
+                            ),
+                          ],
+                        ),
+                ),
+              ],
             ],
             if (_history.isNotEmpty) ...[
               sectionGap,
               const SectionHeading('History'),
-              for (final event in _history) ...[
-                Divider(color: RangaColors.border, height: 1),
+              for (final (index, event) in _history.indexed) ...[
+                if (index == 0)
+                  Divider(color: RangaColors.border, height: 1)
+                else
+                  const GoalDivider(),
                 GoalLine(
-                  title: _event(event).$1,
-                  detail: '${_date(event.createdAt)} · ${_event(event).$2}',
+                  icon: _event(event).$1,
+                  title: _event(event).$2,
+                  detail: '${_date(event.createdAt)} · ${_event(event).$3}',
                   amount: money(event.amountMinor.abs(), currency),
                 ),
               ],

@@ -188,7 +188,8 @@ void main() {
     await tap(tester, find.widgetWithText(FilledButton, 'Reserve'));
     expect(find.byType(GoalDetailScreen), findsOneWidget);
     expect(find.text('RWF 400,000'), findsWidgets);
-    expect(find.text('of RWF 500,000 · 80%'), findsOneWidget);
+    expect(find.text('of RWF 500,000'), findsOneWidget);
+    expect(find.text('80%'), findsOneWidget);
     expect(ledger.balanceOf(bank), 500000);
     expect(find.text('Reserved'), findsWidgets);
   });
@@ -211,7 +212,8 @@ void main() {
     );
     await tap(tester, find.widgetWithText(FilledButton, 'Save'));
 
-    expect(find.text('of RWF 500,000 · 80%'), findsOneWidget);
+    expect(find.text('of RWF 500,000'), findsOneWidget);
+    expect(find.text('80%'), findsOneWidget);
     expect(find.text('Underfunded'), findsNothing);
     expect(find.text('Laptop shop'), findsOneWidget);
     expect(ledger.goals.load().of(id)!.usedMinor, 300000);
@@ -270,7 +272,7 @@ void main() {
   testWidgets('a reservation is moved, saying no money is', (tester) async {
     final id = goal('Laptop', reserved: 100000);
     await pump(tester, detail(id));
-    await tap(tester, find.widgetWithText(TextButton, 'Move'));
+    await tap(tester, find.widgetWithText(OutlinedButton, 'Move'));
     expect(find.text('This doesn\'t transfer money.'), findsOneWidget);
     expect(find.text('RWF 100,000 reserved'), findsOneWidget);
     await choose(tester, 'To', 'Cash');
@@ -286,7 +288,7 @@ void main() {
   testWidgets('money is released', (tester) async {
     final id = goal('Laptop', reserved: 100000);
     await pump(tester, detail(id));
-    await tap(tester, find.widgetWithText(TextButton, 'Release'));
+    await tap(tester, find.widgetWithText(OutlinedButton, 'Release'));
     await tester.enterText(field('Amount'), '100001');
     await tap(tester, find.widgetWithText(FilledButton, 'Release'));
     expect(find.text('That\'s more than is reserved there.'), findsOneWidget);
@@ -302,7 +304,8 @@ void main() {
     pay(100000);
     await pump(tester, detail(a));
     expect(find.text('RWF 200,000 – 300,000'), findsWidgets);
-    expect(find.text('of RWF 500,000 · 40–60%'), findsOneWidget);
+    expect(find.text('of RWF 500,000'), findsOneWidget);
+    expect(find.text('40–60%'), findsOneWidget);
     expect(find.text('Underfunded'), findsOneWidget);
     expect(find.text('Uncertain'), findsOneWidget);
     expect(
@@ -333,8 +336,8 @@ void main() {
     await pump(tester, detail(id));
     expect(find.text('Archived account'), findsOneWidget);
     expect(find.text('Underfunded'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Move'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Release'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Move'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Release'), findsOneWidget);
   });
 
   testWidgets('a goal is paused, completed, reopened, archived, restored', (
@@ -571,7 +574,43 @@ void main() {
       size: const Size(320, 640),
       scale: 2,
     );
-    expect(find.text(name), findsNWidgets(2));
+    // Not cut short in the title, but whole under it.
+    expect(find.text('Goal'), findsOneWidget);
+    expect(find.text(name), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, detail(goal('Car')));
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('Car')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Backed says what it means, and an account opens', (
+    tester,
+  ) async {
+    final id = goal('Laptop', reserved: 100000);
+    await pump(tester, detail(id));
+    await tap(tester, find.text('Backed'));
+    expect(
+      find.text('The part of what\'s reserved that your accounts cover.'),
+      findsOneWidget,
+    );
+    await tap(tester, find.text('OK'));
+
+    // Side by side at normal text.
+    final move = tester.getRect(find.widgetWithText(OutlinedButton, 'Move'));
+    final release = tester.getRect(
+      find.widgetWithText(OutlinedButton, 'Release'),
+    );
+    expect(move.top, release.top);
+    expect(move.width, closeTo(release.width, 1));
+
+    await tap(tester, find.text('Bank').first);
+    expect(find.byType(AccountDetailScreen), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(GoalDetailScreen), findsOneWidget);
   });
 
   group('fits', () {
