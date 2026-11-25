@@ -273,6 +273,30 @@ class PlanSuggestion {
   final int amountMinor;
 }
 
+/// A settlement Ranga made by itself, and what else it changed.
+class AutoLink {
+  const AutoLink({
+    required this.planId,
+    required this.dueOn,
+    required this.transactionId,
+    this.categoryBefore,
+    this.categorySet,
+    this.repaysLoan = false,
+  });
+
+  final String planId;
+  final DateTime dueOn;
+  final String transactionId;
+
+  /// The transaction's category before, and the one it was given, if it was
+  /// given one.
+  final String? categoryBefore;
+  final String? categorySet;
+
+  /// Whether linking it also counted it on the plan's loan.
+  final bool repaysLoan;
+}
+
 /// How long before a due date the phone reminds about it.
 enum RemindBefore {
   onTheDay(0),

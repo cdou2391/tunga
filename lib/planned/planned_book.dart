@@ -579,6 +579,202 @@ class PlannedBook {
     ];
   }
 
+  // ------------------------------------------------------- Automatic links
+
+  static const String _autoLinkKey = 'planned_auto_link';
+
+  /// Whether what's certain is linked by itself. On, unless turned off.
+  bool get linksAutomatically =>
+      _db.select('SELECT value FROM app_settings WHERE key = ?', [
+        _autoLinkKey,
+      ]).firstOrNull?['value'] !=
+      'off';
+
+  void setLinksAutomatically(bool on) => _db.execute(
+    'INSERT INTO app_settings (key, value) VALUES (?, ?) '
+    'ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+    [_autoLinkKey, on ? 'on' : 'off'],
+  );
+
+  /// Transactions seen in texts that are certainly what was planned.
+  ///
+  /// One is, when it moved exactly what's expected through the plan's own
+  /// account, in its currency, within [within] days of the due date, and it's
+  /// to the plan's beneficiary if it has one. A loan's installments with no
+  /// account of their own take one whose text named the loan. It has to be the
+  /// only transaction that fits that due date, typed in ones too, and that due
+  /// date the only one it fits. Due dates from before the plan was made aren't
+  /// touched, nor any partly settled, or turned down.
+  List<PlanSuggestion> autoMatches({int days = 45, int within = 3}) {
+    final today = this.today;
+    final plans = {
+      for (final plan in this.plans())
+        if (plan.status == PlanStatus.active) plan.id: plan,
+    };
+    final dismissed = {
+      for (final row in _db.select(
+        'SELECT transaction_id, plan_id, due_on '
+        'FROM planned_suggestions_dismissed',
+      ))
+        '${row['transaction_id']}|${row['plan_id']}|${row['due_on']}',
+    };
+    final found = <(PlanSuggestion, bool)>[];
+    for (final occurrence in openUpTo(today.add(Duration(days: within)))) {
+      final plan = plans[occurrence.planId];
+      if (plan == null ||
+          occurrence.settledMinor != 0 ||
+          occurrence.expectedMinor <= 0 ||
+          occurrence.dueOn.isBefore(today.subtract(Duration(days: days))) ||
+          occurrence.dueOn.isBefore(_rwandaDay(plan.createdAt))) {
+        continue;
+      }
+      final account = plan.sourceAccountId;
+      if (account == null && plan.loanId == null) continue;
+      for (final row in _db.select(
+        '''
+        SELECT t.id, t.occurred_at, t.beneficiary_id,
+               (t.origin = 'IMPORTED'
+                OR t.evidence IN ('CONFIRMED_BY_MESSAGE', 'PROVIDER_CONFIRMED')
+                OR EXISTS (SELECT 1 FROM message_claims c
+                           WHERE c.transaction_id = t.id)) AS seen_in_text,
+               (SELECT r.loan_id FROM loan_repayments r
+                WHERE r.transaction_id = t.id) AS loan_id
+        FROM transactions t
+        JOIN ledger_entries e ON e.transaction_id = t.id
+        JOIN tracked_accounts a ON a.ledger_account_id = e.ledger_account_id
+        WHERE t.type IN ${_typesFor(plan)}
+          AND t.reverses_transaction_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM transactions r
+                          WHERE r.reverses_transaction_id = t.id)
+          AND NOT EXISTS (SELECT 1 FROM planned_settlements s
+                          WHERE s.transaction_id = t.id)
+          AND t.occurred_at BETWEEN ? AND ?
+          AND e.line = 'PRINCIPAL' AND e.currency = ?
+          AND (? IS NULL OR e.ledger_account_id = ?)
+        GROUP BY t.id
+        HAVING SUM(e.amount_minor) = ?
+        ''',
+        [
+          occurrence.dueOn
+              .subtract(Duration(days: within + 1))
+              .toIso8601String(),
+          occurrence.dueOn.add(Duration(days: within + 2)).toIso8601String(),
+          plan.currency,
+          account,
+          account,
+          plan.isIncome ? occurrence.expectedMinor : -occurrence.expectedMinor,
+        ],
+      )) {
+        final id = row['id'] as String;
+        final loan = row['loan_id'] as String?;
+        final apart = _rwandaDay(DateTime.parse(row['occurred_at'] as String))
+            .difference(occurrence.dueOn)
+            .inDays
+            .abs();
+        if (apart > within ||
+            // Counted on a loan, it's that loan's, and no other plan's.
+            (loan != null && loan != plan.loanId) ||
+            // With no account to go by, only its text can say.
+            (account == null && loan == null) ||
+            (plan.beneficiaryId != null &&
+                row['beneficiary_id'] != plan.beneficiaryId) ||
+            dismissed.contains('$id|${plan.id}|${dayKey(occurrence.dueOn)}')) {
+          continue;
+        }
+        found.add((
+          PlanSuggestion(
+            transactionId: id,
+            planId: plan.id,
+            dueOn: occurrence.dueOn,
+            amountMinor: occurrence.expectedMinor,
+          ),
+          row['seen_in_text'] == 1,
+        ));
+      }
+    }
+    String due(PlanSuggestion match) =>
+        '${match.planId}|${dayKey(match.dueOn)}';
+    final byTransaction = <String, int>{};
+    final byDue = <String, int>{};
+    for (final (match, _) in found) {
+      byTransaction[match.transactionId] =
+          (byTransaction[match.transactionId] ?? 0) + 1;
+      byDue[due(match)] = (byDue[due(match)] ?? 0) + 1;
+    }
+    return [
+      for (final (match, seenInText) in found)
+        if (seenInText &&
+            byTransaction[match.transactionId] == 1 &&
+            byDue[due(match)] == 1)
+          match,
+    ];
+  }
+
+  DateTime _rwandaDay(DateTime at) =>
+      dayOf(at.toUtc().add(const Duration(hours: 2)));
+
+  /// Says Ranga made a settlement by itself.
+  void noteAutoLink(AutoLink link) => _db.execute(
+    'INSERT INTO planned_auto_links (plan_id, due_on, transaction_id, '
+    'category_before, category_set, repays_loan, created_at) '
+    'VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [
+      link.planId,
+      dayKey(dayOf(link.dueOn)),
+      link.transactionId,
+      link.categoryBefore,
+      link.categorySet,
+      link.repaysLoan ? 1 : 0,
+      _timestamp(),
+    ],
+  );
+
+  /// How [transactionId] was linked to the occurrence, if by itself.
+  AutoLink? autoLinkOf(String planId, DateTime dueOn, String transactionId) {
+    final row = _db.select(
+      'SELECT * FROM planned_auto_links WHERE plan_id = ? AND due_on = ? '
+      'AND transaction_id = ?',
+      [planId, dayKey(dayOf(dueOn)), transactionId],
+    ).firstOrNull;
+    return row == null
+        ? null
+        : AutoLink(
+            planId: planId,
+            dueOn: dayOf(dueOn),
+            transactionId: transactionId,
+            categoryBefore: row['category_before'] as String?,
+            categorySet: row['category_set'] as String?,
+            repaysLoan: row['repays_loan'] == 1,
+          );
+  }
+
+  /// [planId]'s due dates settled by something recorded from a text that the
+  /// person hasn't said is theirs.
+  Set<DateTime> settledToConfirm(String planId) => {
+    for (final row in _db.select(
+      '''
+      SELECT DISTINCT s.due_on FROM planned_settlements s
+      JOIN message_reviews m ON m.transaction_id = s.transaction_id
+      WHERE s.plan_id = ?
+        AND NOT EXISTS (SELECT 1 FROM transactions r
+                        WHERE r.reverses_transaction_id = s.transaction_id)
+      ''',
+      [planId],
+    ))
+      parseDay(row['due_on'] as String),
+  };
+
+  /// The account a plan is paid from or received into, for a loan's
+  /// installments, which have no form of their own.
+  void setSourceAccount(String id, String? accountId) => _inTransaction(() {
+    plan(id);
+    _db.execute(
+      'UPDATE planned_payments SET source_account_id = ?, updated_at = ? '
+      'WHERE id = ?',
+      [accountId, _timestamp(), id],
+    );
+  });
+
   /// Links a suggestion the person confirmed.
   void confirmSuggestion(PlanSuggestion suggestion) => settleWith(
     planId: suggestion.planId,
@@ -600,7 +796,8 @@ class PlannedBook {
       overdue().where((o) => !o.isIncome).firstOrNull ??
       upcoming().where((o) => !o.isIncome).firstOrNull;
 
-  /// Stops counting [transactionId] towards the occurrence.
+  /// Stops counting [transactionId] towards the occurrence, and remembers that,
+  /// so it isn't suggested or linked there again.
   void unsettle({
     required String planId,
     required DateTime dueOn,
@@ -612,6 +809,16 @@ class PlannedBook {
         'DELETE FROM planned_settlements WHERE plan_id = ? AND due_on = ? '
         'AND transaction_id = ?',
         [planId, dayKey(day), transactionId],
+      );
+      _db.execute(
+        'DELETE FROM planned_auto_links WHERE plan_id = ? AND due_on = ? '
+        'AND transaction_id = ?',
+        [planId, dayKey(day), transactionId],
+      );
+      _db.execute(
+        'INSERT OR IGNORE INTO planned_suggestions_dismissed '
+        '(transaction_id, plan_id, due_on) VALUES (?, ?, ?)',
+        [transactionId, planId, dayKey(day)],
       );
       if (settlementsOf(planId, day).isEmpty) {
         _db.execute(

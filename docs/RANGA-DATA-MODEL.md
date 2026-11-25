@@ -510,6 +510,8 @@ CREATE INDEX ix_planned_due ON planned_payments (status, due_on);
 
 Version 28 needs a full release, not a Shorebird patch: a version without it refuses the database, and refuses backups made from it. Older backups restore and upgrade.
 
+**Automatic links** (schema version 29). `planned_auto_links` marks a planned settlement Ranga made from a text by itself, and what else it changed (the transaction's category, or counting it on a loan), so unlinking can put that back. The settlement itself is an ordinary `planned_settlements` row, and nothing is posted. It needs a full release, for the same reasons as version 28.
+
 **Left out of MVP:** budgets, goals, loans, households, recurring rules, exchange rates, and sync state. The PRD's `UserProfile` stays in device settings until a feature needs it in the database. Each of these can be added later with a migration and without changing the ledger.
 
 ## 8. Required tests

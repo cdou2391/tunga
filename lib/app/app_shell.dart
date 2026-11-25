@@ -98,6 +98,8 @@ class _AppShellState extends State<AppShell>
     // A payment may have been interrupted when the app last stopped.
     widget.payments.recover();
     widget.payments.settledByMessage.addListener(_refreshTabs);
+    // What a text settled needs no reminder.
+    widget.payments.settledByMessage.addListener(_syncReminders);
     widget.ledger.reportingCurrency = _reporting.code;
     _reporting.addListener(_keepReportingCurrency);
     _reporting.addListener(_refreshTabs);
@@ -133,6 +135,7 @@ class _AppShellState extends State<AppShell>
   @override
   void dispose() {
     widget.payments.settledByMessage.removeListener(_refreshTabs);
+    widget.payments.settledByMessage.removeListener(_syncReminders);
     _reporting.removeListener(_keepReportingCurrency);
     _reporting.removeListener(_refreshTabs);
     widget.monthStart?.removeListener(_refreshTabs);
@@ -285,6 +288,7 @@ class _AppShellState extends State<AppShell>
             profileStore: widget.profileStore,
             reportingCurrency: _reporting,
             monthStart: widget.monthStart,
+            plans: widget.ledger.plans,
             places: widget.ledger.places,
             placeReader: widget.payments.placeReader,
           ),

@@ -1783,12 +1783,27 @@ class _InstallmentFormScreenState extends State<InstallmentFormScreen> {
   late final DateTime _today = rwandaToday(widget.now());
   late DateTime _first = _today;
   late DateTime? _ends = widget.loan.maturityOn;
+  final _accountMenu = MenuController();
+  List<TrackedAccount> _accounts = const [];
+  String _accountId = _noAccount;
   bool _saving = false;
+
+  static const String _noAccount = '';
 
   @override
   void initState() {
     super.initState();
     final plan = widget.ledger.loanPlan(widget.loan.id);
+    _accounts = [
+      for (final account in widget.ledger.accounts())
+        if (account.kind == LedgerAccountKind.asset &&
+            account.currency == widget.loan.currency)
+          account,
+    ];
+    if (plan?.sourceAccountId case final id?
+        when _accounts.any((account) => account.id == id)) {
+      _accountId = id;
+    }
     final amount = plan?.schedule.amountMinor ?? widget.loan.installmentMinor;
     if (amount != null) {
       _amount.text = formatAmount(amount, widget.loan.currency);
@@ -1816,6 +1831,7 @@ class _InstallmentFormScreenState extends State<InstallmentFormScreen> {
         amountMinor: parseAmount(_amount.text, widget.loan.currency)!,
         firstDueOn: _first,
         endsOn: _ends,
+        sourceAccountId: _accountId == _noAccount ? null : _accountId,
       );
       Navigator.of(context).pop(true);
     } on PlannedException catch (error) {
@@ -1829,53 +1845,74 @@ class _InstallmentFormScreenState extends State<InstallmentFormScreen> {
   Widget build(BuildContext context) {
     const gap = SizedBox(height: RangaSpacing.screen);
     final later = _today.add(const Duration(days: 365 * 40));
-    return Scaffold(
-      appBar: AppBar(title: const Text('Installments')),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(RangaSpacing.screen),
-            children: [
-              AmountField(
-                label: 'Monthly installment',
-                controller: _amount,
-                currency: widget.loan.currency,
-              ),
-              gap,
-              DateField(
-                label: 'Next due on',
-                value: _first,
-                now: widget.now(),
-                firstDate: DateTime(2000),
-                lastDate: later,
-                onChanged: (value) => setState(() => _first = dayOf(value)),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Ends'),
-                value: _ends != null,
-                onChanged: (ends) => setState(
-                  () => _ends = ends
-                      ? nthDueDate(_first, Repeat.monthly, 11)
-                      : null,
+    return MenuBackGuard(
+      menus: [_accountMenu],
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Installments')),
+        body: SafeArea(
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(RangaSpacing.screen),
+              children: [
+                AmountField(
+                  label: 'Monthly installment',
+                  controller: _amount,
+                  currency: widget.loan.currency,
                 ),
-              ),
-              if (_ends case final ends?)
+                gap,
                 DateField(
-                  label: 'Last due on',
-                  value: ends,
+                  label: 'Next due on',
+                  value: _first,
                   now: widget.now(),
-                  firstDate: _first,
+                  firstDate: DateTime(2000),
                   lastDate: later,
-                  onChanged: (value) => setState(() => _ends = dayOf(value)),
+                  onChanged: (value) => setState(() => _first = dayOf(value)),
                 ),
-              const SizedBox(height: RangaSpacing.screen * 1.5),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: const Text('Save installments'),
-              ),
-            ],
+                if (_accounts.isNotEmpty) ...[
+                  gap,
+                  RangaDropdownField<String>(
+                    label: 'Pay from (optional)',
+                    menuController: _accountMenu,
+                    value: _accountId,
+                    entries: {
+                      _noAccount: 'Choose when paying',
+                      for (final account in _accounts) account.id: account.name,
+                    },
+                    icons: {
+                      for (final account in _accounts)
+                        account.id: account.type.icon,
+                    },
+                    onSelected: (value) =>
+                        setState(() => _accountId = value ?? _noAccount),
+                  ),
+                ],
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Ends'),
+                  value: _ends != null,
+                  onChanged: (ends) => setState(
+                    () => _ends = ends
+                        ? nthDueDate(_first, Repeat.monthly, 11)
+                        : null,
+                  ),
+                ),
+                if (_ends case final ends?)
+                  DateField(
+                    label: 'Last due on',
+                    value: ends,
+                    now: widget.now(),
+                    firstDate: _first,
+                    lastDate: later,
+                    onChanged: (value) => setState(() => _ends = dayOf(value)),
+                  ),
+                const SizedBox(height: RangaSpacing.screen * 1.5),
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: const Text('Save installments'),
+                ),
+              ],
+            ),
           ),
         ),
       ),

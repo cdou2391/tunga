@@ -9,6 +9,7 @@ import '../ledger/ledger_types.dart';
 import '../ledger/wallet_funding.dart';
 import '../places/merchant_places.dart';
 import '../places/place_reader.dart';
+import '../planned/auto_link.dart';
 import '../planned/due_dates.dart';
 import '../planned/planned_types.dart';
 import 'account_finder.dart';
@@ -551,7 +552,26 @@ class PaymentOrchestrator {
         }
       }
     }
+    // A duplicate can be the text for a payment typed in by hand.
+    if (result != MessageResult.needsPerson &&
+        result != MessageResult.notRecognized) {
+      _linkPlanned();
+    }
     return result;
+  }
+
+  /// Links what was planned to what texts say happened, once everything about
+  /// the text is known. During an import, once at its end.
+  void _linkPlanned() {
+    if (_holding > 0) {
+      _linkHeld = true;
+      return;
+    }
+    try {
+      if (linkPlannedFromTexts(_ledger) > 0) _settledByMessage.value++;
+    } on Exception {
+      // The text is recorded all the same; it can still be linked by hand.
+    }
   }
 
   MessageResult _receive(String message) {
@@ -594,6 +614,7 @@ class PaymentOrchestrator {
 
   int _holding = 0;
   bool _held = false;
+  bool _linkHeld = false;
 
   /// Runs [action], telling screens once at the end rather than for each
   /// message, as when importing hundreds of past texts.
@@ -603,6 +624,10 @@ class PaymentOrchestrator {
       return await action();
     } finally {
       _holding--;
+      if (_holding == 0 && _linkHeld) {
+        _linkHeld = false;
+        _linkPlanned();
+      }
       if (_holding == 0 && _held) {
         _held = false;
         _settledByMessage.value++;

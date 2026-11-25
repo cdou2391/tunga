@@ -9,6 +9,7 @@ import '../loans/loans_screen.dart';
 import '../payments/account_finder.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/sms_history.dart';
+import '../planned/auto_link.dart';
 import '../planned/due_dates.dart';
 import '../planned/planned_labels.dart';
 import '../planned/planned_payments_screen.dart';
@@ -139,6 +140,11 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
     final ledger = widget.ledger!;
     try {
       ledger.plans.confirmSuggestion(suggestion);
+      adoptPlanCategory(
+        ledger,
+        ledger.plans.plan(suggestion.planId),
+        suggestion.transactionId,
+      );
       ledger.repayLoanOfPlan(suggestion.planId, suggestion.transactionId);
       final loanId = ledger.plans.plan(suggestion.planId).loanId;
       final repayment = loanId == null

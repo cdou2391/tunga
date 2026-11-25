@@ -130,6 +130,7 @@ class _MoreScreenState extends State<MoreScreen> {
             profileStore: widget.profileStore,
             reportingCurrency: widget.reportingCurrency,
             monthStart: widget.monthStart,
+            plans: ledger.plans,
             places: ledger.places,
             placeReader: payments.placeReader,
           ),

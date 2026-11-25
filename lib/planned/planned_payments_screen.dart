@@ -4,7 +4,6 @@ import '../widgets/motion.dart';
 import '../accounts/accounts_screen.dart' show RangaBackButton;
 import '../beneficiaries/beneficiary_types.dart';
 import '../categories/category_icons.dart';
-import '../categories/category_keys.dart';
 import '../ledger/currency.dart';
 import '../fx/consolidated_total.dart';
 import '../insights/month_bounds.dart';
@@ -20,6 +19,7 @@ import '../transactions/activity_tile.dart';
 import '../transactions/add_transaction_screen.dart';
 import '../widgets/figure_parts.dart';
 import '../widgets/form_helpers.dart';
+import 'auto_link.dart';
 import 'due_dates.dart';
 import 'plan_form_screen.dart';
 import 'planned_calendar.dart';
@@ -982,6 +982,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
   late PlannedPayment _plan;
   List<Occurrence> _coming = const [];
   List<Occurrence> _past = const [];
+  Set<DateTime> _toConfirm = const {};
   int _paidMinor = 0;
   late DateTime _today;
 
@@ -1005,6 +1006,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
       ...all.where((o) => o.status.isOpen && o.dueOn.isBefore(_today)),
       ...all.where((o) => !o.dueOn.isBefore(_today) && o.status.isOpen).take(3),
     ];
+    _toConfirm = plans.settledToConfirm(_plan.id);
     _paidMinor = all
         .where((o) => !o.status.isOpen)
         .fold(0, (sum, o) => sum + o.settledMinor);
@@ -1226,6 +1228,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                 Divider(color: RangaColors.border, height: 1),
                 _HistoryRow(
                   occurrence: occurrence,
+                  isToConfirm: _toConfirm.contains(occurrence.dueOn),
                   today: _today,
                   money: money,
                   onTap: () => _openOccurrence(occurrence),
@@ -1460,12 +1463,16 @@ class _ComingRow extends StatelessWidget {
 class _HistoryRow extends StatelessWidget {
   const _HistoryRow({
     required this.occurrence,
+    required this.isToConfirm,
     required this.today,
     required this.money,
     required this.onTap,
   });
 
   final Occurrence occurrence;
+
+  /// Whether what settled it is still for the person to confirm.
+  final bool isToConfirm;
   final DateTime today;
   final String Function(int minor) money;
   final VoidCallback onTap;
@@ -1512,12 +1519,15 @@ class _HistoryRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    switch (occurrence.status) {
-                      OccurrenceStatus.skipped => 'Skipped',
-                      OccurrenceStatus.cancelled => 'Cancelled',
-                      _ when occurrence.isIncome => 'Received',
-                      _ => 'Paid',
-                    },
+                    [
+                      switch (occurrence.status) {
+                        OccurrenceStatus.skipped => 'Skipped',
+                        OccurrenceStatus.cancelled => 'Cancelled',
+                        _ when occurrence.isIncome => 'Received',
+                        _ => 'Paid',
+                      },
+                      if (isPaid && isToConfirm) 'To confirm',
+                    ].join(' · '),
                     style: RangaText.bodySmall.copyWith(
                       fontSize: 13,
                       color: isPaid ? RangaColors.primary : null,
@@ -1661,7 +1671,8 @@ class OccurrenceSheet extends StatelessWidget {
                 settlement: settlement,
                 now: now,
                 onUnlink: () => run(
-                  () => plans.unsettle(
+                  () => unlinkPlanned(
+                    ledger,
                     planId: plan.id,
                     dueOn: occurrence.dueOn,
                     transactionId: settlement.transactionId,
@@ -1738,14 +1749,34 @@ class _SettledBy extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final item = ledger.activityItem(settlement.transactionId);
+    final isAutomatic =
+        ledger.plans.autoLinkOf(
+          settlement.planId,
+          settlement.dueOn,
+          settlement.transactionId,
+        ) !=
+        null;
     return Row(
       children: [
         Expanded(
-          child: Text(
-            '${itemListTitle(item)} · '
-            '${formatMoney(settlement.amountMinor, settlement.currency)} · '
-            '${formatActivityWhen(item.occurredAt, now())}',
-            style: RangaText.bodySmall,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${itemListTitle(item)} · '
+                '${formatMoney(settlement.amountMinor, settlement.currency)} · '
+                '${formatActivityWhen(item.occurredAt, now())}',
+                style: RangaText.bodySmall,
+              ),
+              if (isAutomatic || item.needsReview)
+                Text(
+                  [
+                    if (isAutomatic) 'Linked automatically',
+                    if (item.needsReview) 'To confirm',
+                  ].join(' · '),
+                  style: RangaText.caption,
+                ),
+            ],
           ),
         ),
         TextButton(onPressed: onUnlink, child: const Text('Unlink')),
@@ -1786,7 +1817,7 @@ class LinkTransactionScreen extends StatelessWidget {
     final navigator = Navigator.of(context);
     if (paid == left) {
       settle(paid);
-      _adoptCategory(candidate.transactionId);
+      adoptPlanCategory(ledger, plan, candidate.transactionId);
       ledger.repayLoanOfPlan(plan.id, candidate.transactionId);
       navigator.pop();
       return;
@@ -1826,25 +1857,9 @@ class LinkTransactionScreen extends StatelessWidget {
       case _LinkAs.different:
         settle(paid, different: true);
     }
-    _adoptCategory(candidate.transactionId);
+    adoptPlanCategory(ledger, plan, candidate.transactionId);
     ledger.repayLoanOfPlan(plan.id, candidate.transactionId);
     navigator.pop();
-  }
-
-  /// An uncategorised transaction takes the plan's category; one the person
-  /// already categorised keeps theirs.
-  void _adoptCategory(String transactionId) {
-    final category = plan.categoryId;
-    final current = ledger.activityItem(transactionId).categoryId;
-    if (category == null ||
-        (current != null && current != uncategorizedCategoryId(false))) {
-      return;
-    }
-    try {
-      ledger.changeCategory(transactionId: transactionId, categoryId: category);
-    } on LedgerException {
-      // A kind that can't take a category stays as it is.
-    }
   }
 
   @override

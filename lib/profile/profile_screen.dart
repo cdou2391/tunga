@@ -10,6 +10,7 @@ import '../payments/provider_messages.dart';
 import '../places/merchant_places.dart';
 import '../places/merchant_places_screen.dart';
 import '../places/place_reader.dart';
+import '../planned/planned_book.dart';
 import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
 import '../theme/ranga_theme.dart';
@@ -26,6 +27,7 @@ class ProfileScreen extends StatefulWidget {
     this.profileStore = const SecureProfileStore(),
     this.reportingCurrency,
     this.monthStart,
+    this.plans,
     this.places,
     this.placeReader,
   });
@@ -40,6 +42,9 @@ class ProfileScreen extends StatefulWidget {
 
   /// The day months start on, when it can be changed here.
   final MonthStartSetting? monthStart;
+
+  /// Planned payments, when linking them can be changed here.
+  final PlannedBook? plans;
 
   /// Merchant places and how they're read, when they can be changed here.
   final MerchantPlaces? places;
@@ -109,6 +114,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
     if (chosen != null) await reporting.set(chosen);
+  }
+
+  late bool _linksPlanned = widget.plans?.linksAutomatically ?? false;
+
+  void _setLinksPlanned(bool on) {
+    widget.plans!.setLinksAutomatically(on);
+    setState(() => _linksPlanned = on);
   }
 
   /// Only changes how money is grouped into months.
@@ -351,6 +363,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ],
                               ),
                               onTap: () => _chooseReportingCurrency(reporting),
+                            ),
+                          ],
+                          if (widget.plans != null) ...[
+                            Divider(color: RangaColors.border),
+                            SwitchListTile(
+                              minTileHeight: 56,
+                              secondary: _IconTile(Icons.link),
+                              title: const Text('Link planned payments'),
+                              subtitle: Text(
+                                'When a text matches exactly',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: RangaColors.secondaryText,
+                                    ),
+                              ),
+                              value: _linksPlanned,
+                              onChanged: _setLinksPlanned,
                             ),
                           ],
                           if (widget.monthStart case final setting?) ...[

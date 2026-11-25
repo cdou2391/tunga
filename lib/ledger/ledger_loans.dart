@@ -214,6 +214,7 @@ extension LedgerLoans on Ledger {
     required DateTime firstDueOn,
     Repeat repeat = Repeat.monthly,
     DateTime? endsOn,
+    String? sourceAccountId,
   }) => _inTransaction(() {
     final current = loan(loanId);
     final existing = loanPlan(loanId);
@@ -225,6 +226,7 @@ extension LedgerLoans on Ledger {
         amountMinor: amountMinor,
         endsOn: endsOn,
       );
+      plans.setSourceAccount(existing.id, sourceAccountId);
       return existing.id;
     }
     return plans.add(
@@ -235,6 +237,7 @@ extension LedgerLoans on Ledger {
       repeat: repeat,
       endsOn: endsOn,
       categoryId: loanRepaymentCategoryId,
+      sourceAccountId: sourceAccountId,
       kind: PlanKind.loanInstallment,
       loanId: loanId,
     );
@@ -529,6 +532,28 @@ extension LedgerLoans on Ledger {
         case final estimate?) {
       _split(transactionId, principalMinor: estimate, isEstimated: true);
     }
+  });
+
+  /// Stops counting [transactionId] as a loan's repayment: any principal goes
+  /// back on the loan, and the payment stays.
+  void unlinkLoanRepayment(String transactionId) => _inTransaction(() {
+    final row = _db.select(
+      'SELECT principal_transaction_id FROM loan_repayments '
+      'WHERE transaction_id = ?',
+      [transactionId],
+    ).firstOrNull;
+    if (row == null) return;
+    if (row['principal_transaction_id'] case final String principal
+        when _reversedSoFar(principal) == 0) {
+      reverse(
+        transactionId: principal,
+        idempotencyKey: 'loan-principal-unlink:$principal',
+        note: 'Not a repayment',
+      );
+    }
+    _db.execute('DELETE FROM loan_repayments WHERE transaction_id = ?', [
+      transactionId,
+    ]);
   });
 
   /// The principal part of [transactionId] worked out from [loanId]'s rate:
