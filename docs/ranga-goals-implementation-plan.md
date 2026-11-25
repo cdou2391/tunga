@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved; Milestone 1 released in 0.51.0 |
+| Status | Approved; Milestone 1 released in 0.51.0; Milestone 3 released in 0.53.0 |
 | Checked against | Ranga 0.50.1, commit `dc61dd8`, database version 27 |
 | Covers | Milestones 1 and 3 in full; integration contracts for Milestones 2 and 4 |
 
@@ -212,7 +212,7 @@ Linking a loan records, once:
 
 **Rules**
 - Only an active loan with a recorded balance above zero can be linked.
-- A loan can be in a goal once at a time.
+- A loan can be in one Debt Goal at a time, so a repayment never counts twice.
 - A baseline can't be edited.
 - Removing a loan keeps its baseline, the date, and its balance then.
 - Adding it back creates a new link with a new baseline.
@@ -220,7 +220,7 @@ Linking a loan records, once:
 
 ### 4.2 Progress
 
-For each linked loan, from its baseline date:
+For each linked loan, from its baseline date. A repayment made earlier that day but recorded after the baseline counts too, as the baseline doesn't include it.
 
 | Figure | Source |
 |---|---|
@@ -265,13 +265,13 @@ With no repayments recorded, the quality is Recorded. All of these are balances 
 | Active, balance above zero | Outstanding | No |
 | Recorded balance of zero | "Nothing left on record" | Not until confirmed |
 | Settlement confirmed, zero balance | "Settled, confirmed by you" | Yes |
-| Settlement confirmed, balance above zero | "Settled, confirmed by you", with the recorded balance | To be decided (section 14) |
+| Settlement confirmed, balance above zero | "Settled, confirmed by you", with the recorded balance | No, until the balance is corrected |
 | Closed, balance above zero, not confirmed | "Closed with RWF X on record" | No |
 | Incomplete balance | "Balance uncertain" | Not until confirmed |
 
 **Confirming settlement** records the date and the balance at that moment, and can be revoked. It doesn't change the loan, its status or the ledger, and it isn't counted as principal. A later repayment, or a change to the recorded balance, shows "Check this loan" without revoking it.
 
-A Debt Goal can be completed when it has at least one current link and every one is confirmed settled. Completing and reopening are explicit.
+A Debt Goal can be completed when it has at least one current link, and every one is confirmed settled with nothing left on record. Completing and reopening are explicit.
 
 Pausing and archiving work as for Savings Goals, with nothing to release. Archiving ends the loan links and keeps their baselines.
 
@@ -299,7 +299,7 @@ The optional extra amount is entered by the person. Ranga doesn't suggest one, s
 - With a missing or stale rate, the combined total and progress say "Unavailable"; each loan still shows.
 - Snowball ranks across currencies only with every rate. Otherwise it ranks within each currency.
 
-How old a rate may be before it's stale is to be decided (section 14).
+A rate more than 7 days old is stale.
 
 ### 4.7 Avalanche: deferred
 
@@ -307,7 +307,7 @@ Today a loan's rate is free text. Avalanche needs structured rates, an interest 
 
 ## 5. Data model
 
-IDs are UUIDv7, amounts are integer minor units, times are UTC text, and tables are `STRICT`, as elsewhere in Ranga. Milestone 1 is migration 28, in `schema_v28.dart`, with the SQL below. Milestone 3's SQL is a draft, tested only on simplified copies of the existing tables.
+IDs are UUIDv7, amounts are integer minor units, times are UTC text, and tables are `STRICT`, as elsewhere in Ranga. Milestone 1 is migration 28, in `schema_v28.dart`, with the SQL below. Milestone 3 is migration 30, in `schema_v30.dart`.
 
 ### 5.1 Milestone 1
 
@@ -414,7 +414,7 @@ Available balance isn't a database rule, because balances legitimately fall late
 
 ### 5.2 Milestone 3
 
-A separate, later migration. `goal_preferences` isn't needed: the strategy and extra amount are columns on `goals`, added the way earlier migrations add columns.
+Migration 30. `goal_preferences` isn't needed: the strategy and extra amount are columns on `goals`, added the way earlier migrations add columns.
 
 ```sql
 ALTER TABLE goals ADD COLUMN repayment_strategy TEXT
@@ -437,15 +437,32 @@ CREATE TABLE goal_loans (
   CHECK ((unlinked_at IS NULL) = (unlinked_outstanding_minor IS NULL))
 ) STRICT;
 
-CREATE UNIQUE INDEX ux_goal_loans_current ON goal_loans (goal_id, loan_id)
+CREATE UNIQUE INDEX ux_goal_loans_current ON goal_loans (loan_id)
   WHERE unlinked_at IS NULL;
-CREATE INDEX ix_goal_loans_loan ON goal_loans (loan_id);
+CREATE INDEX ix_goal_loans_goal ON goal_loans (goal_id);
+
+CREATE TRIGGER goal_loans_match BEFORE INSERT ON goal_loans
+WHEN NOT EXISTS (SELECT 1 FROM goals g
+                 WHERE g.id = NEW.goal_id AND g.type = 'DEBT')
+  OR NOT EXISTS (SELECT 1 FROM loans l
+                 WHERE l.id = NEW.loan_id
+                   AND l.currency = NEW.baseline_currency)
+BEGIN
+  SELECT RAISE(ABORT, 'goal and loan do not match');
+END;
 
 CREATE TRIGGER goal_loans_baseline_fixed
 BEFORE UPDATE OF id, goal_id, loan_id, baseline_minor, baseline_currency,
   baseline_at, baseline_quality ON goal_loans
 BEGIN
   SELECT RAISE(ABORT, 'a baseline is permanent');
+END;
+
+CREATE TRIGGER goal_loans_unlinked_once
+BEFORE UPDATE OF unlinked_at, unlinked_outstanding_minor ON goal_loans
+WHEN OLD.unlinked_at IS NOT NULL
+BEGIN
+  SELECT RAISE(ABORT, 'this loan was already removed');
 END;
 
 CREATE TRIGGER goal_loans_no_delete BEFORE DELETE ON goal_loans
@@ -461,11 +478,27 @@ CREATE TABLE loan_settlement_confirmations (
   revoked_at                 TEXT
 ) STRICT;
 
-CREATE UNIQUE INDEX ux_loan_settlement_current ON loan_settlement_confirmations (loan_id)
-  WHERE revoked_at IS NULL;
+CREATE UNIQUE INDEX ux_loan_settlement_current
+  ON loan_settlement_confirmations (loan_id) WHERE revoked_at IS NULL;
+
+CREATE TRIGGER loan_settlement_fixed
+BEFORE UPDATE ON loan_settlement_confirmations
+WHEN OLD.revoked_at IS NOT NULL OR NEW.id <> OLD.id
+  OR NEW.loan_id <> OLD.loan_id
+  OR NEW.recorded_outstanding_minor <> OLD.recorded_outstanding_minor
+  OR NEW.confirmed_at <> OLD.confirmed_at
+BEGIN
+  SELECT RAISE(ABORT, 'a confirmation is only revoked');
+END;
+
+CREATE TRIGGER loan_settlement_no_delete
+BEFORE DELETE ON loan_settlement_confirmations
+BEGIN
+  SELECT RAISE(ABORT, 'a confirmation is only revoked');
+END;
 ```
 
-`GoalBook` checks that the goal is a Debt Goal and that the extra amount and its currency are set together.
+`GoalBook` checks that the loan is active with a balance, and that the extra amount and its currency are set together. Adding a loan again revokes an earlier confirmation.
 
 ## 6. Migration, backup and release
 
@@ -672,6 +705,8 @@ Use made-up data only.
 - Loan figures depend on the splits people enter.
 - A use without a linked payment is what the person says. If the money was never spent, it can be reserved again and counted twice.
 - A payment made before the money was reserved can be linked.
+- A loan settled for less than its recorded balance can't be brought to zero by repayments, so its goal doesn't finish. The loan can be removed from the goal.
+- A loan's own screen shows its amounts when opened from a goal, even while amounts are hidden.
 
 **Dependencies:** Milestone 2 needs Milestone 1's reservations. Milestone 4 needs Milestones 1–3. Milestone 3 needs only the `goals` table from Milestone 1.
 
@@ -685,14 +720,9 @@ Use made-up data only.
 | 2 | Money used toward a goal counts: Progress = Backed + Used (section 3.1). |
 | 3 | The featured goal on Home is deferred. Milestone 1 doesn't change Home. |
 | 4 | Percentages may show while amounts are hidden. Every amount is hidden, including in chart labels and screen-reader text. |
-
-### To decide before Milestone 3
-
-| # | Decision |
-|---|---|
-| 5 | How old an exchange rate may be |
-| 6 | Whether a loan can be in several Debt Goals |
-| 7 | Whether confirming settlement finishes a loan that still has a recorded balance |
+| 5 | An exchange rate may be up to 7 days old. |
+| 6 | A loan is in one Debt Goal at a time. |
+| 7 | Confirming settlement doesn't finish a loan that still has a recorded balance, until the balance is corrected. |
 
 ### To decide in Milestone 2
 

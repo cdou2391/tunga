@@ -508,6 +508,8 @@ CREATE INDEX ix_planned_due ON planned_payments (status, due_on);
 
 **Goals** (schema version 28). `goals` holds what's being saved toward. `goal_allocation_events` holds each reservation, release, move, use and undo, and can't be updated or deleted; what's reserved is their sum. `goal_usage_links` points a use at a payment already posted, at most one current use per payment. Nothing here posts to the ledger. Backing, shortfalls and progress are worked out from recorded balances and never stored. See the [goals plan](./ranga-goals-implementation-plan.md).
 
+**Debt goals** (schema version 30). `goal_loans` links a loan to a debt goal, with what it owed then. That baseline never changes, a loan is in one goal at a time, and removing it keeps the row. `loan_settlement_confirmations` holds the person saying a loan is settled, which can be revoked. Neither changes a loan or posts anything; progress is worked out from the loan's repayments.
+
 Version 28 needs a full release, not a Shorebird patch: a version without it refuses the database, and refuses backups made from it. Older backups restore and upgrade.
 
 **Automatic links** (schema version 29). `planned_auto_links` marks a planned settlement Ranga made from a text by itself, and what else it changed (the transaction's category, or counting it on a loan), so unlinking can put that back. The settlement itself is an ordinary `planned_settlements` row, and nothing is posted. It needs a full release, for the same reasons as version 28.

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../accounts/accounts_screen.dart' show RangaBackButton;
 import '../app/home_screen.dart' show BalancePrivacyStore;
 import '../ledger/currency.dart';
 import '../theme/ranga_theme.dart';
@@ -66,6 +67,73 @@ ButtonStyle goalActionStyle() => IconButton.styleFrom(
   side: BorderSide(color: RangaColors.border),
 );
 
+/// Space after the last action, so it ends where the content does.
+const double _actionsEnd = RangaSpacing.gutter - 2;
+
+TextStyle get _titleStyle =>
+    RangaText.screenTitle.copyWith(fontSize: 20, height: 1.15);
+
+/// Whether a goal's name fits the title beside [actions] buttons, on two lines
+/// at most and without breaking a word. Otherwise it goes under it.
+bool goalTitleFits(BuildContext context, String name, int actions) {
+  final width =
+      MediaQuery.sizeOf(context).width -
+      (RangaSpacing.gutter - 2 + RangaSpacing.touchTarget) -
+      24 -
+      actions * RangaSpacing.touchTarget -
+      _actionsEnd;
+  final painter = TextPainter(
+    text: TextSpan(text: name, style: _titleStyle),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 2,
+  )..layout(maxWidth: width < 0 ? 0 : width);
+  final fits = !painter.didExceedMaxLines && painter.minIntrinsicWidth <= width;
+  painter.dispose();
+  return fits;
+}
+
+AppBar goalAppBar({required String title, required List<Widget> actions}) =>
+    AppBar(
+      leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
+      leading: const Padding(
+        padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
+        child: RangaBackButton(),
+      ),
+      titleSpacing: 12,
+      title: Text(
+        title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: _titleStyle,
+      ),
+      actions: [
+        ...actions,
+        const SizedBox(width: _actionsEnd),
+      ],
+    );
+
+enum GoalAction { pause, resume, complete, reopen, archive, restore }
+
+class GoalMenu extends StatelessWidget {
+  const GoalMenu({super.key, required this.actions, required this.onSelected});
+
+  final List<(GoalAction, String)> actions;
+  final ValueChanged<GoalAction> onSelected;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<GoalAction>(
+    tooltip: 'More',
+    style: goalActionStyle(),
+    icon: const Icon(Icons.more_vert, size: 20),
+    onSelected: onSelected,
+    itemBuilder: (_) => [
+      for (final (action, label) in actions)
+        PopupMenuItem(value: action, child: Text(label)),
+    ],
+  );
+}
+
 /// One amount, or `RWF 300,000 – 400,000` while it's uncertain.
 String moneyRange(MinorRange minor, String currency, {required bool isHidden}) {
   if (isHidden) return '$currency $hiddenAmount';
@@ -96,6 +164,22 @@ String? issueLabel(AccountFunding funding) => switch (funding.issue) {
   null => null,
 };
 
+class GoalStatusChip extends StatelessWidget {
+  const GoalStatusChip({super.key, required this.status});
+
+  final GoalStatus status;
+
+  @override
+  Widget build(BuildContext context) => StatusChip(
+    label: statusLabel(status),
+    icon: switch (status) {
+      GoalStatus.paused => Icons.pause,
+      GoalStatus.archived => Icons.inventory_2_outlined,
+      _ => Icons.check_circle_outline,
+    },
+  );
+}
+
 /// How a goal stands. Each says it in words, not by colour alone.
 class GoalChips extends StatelessWidget {
   const GoalChips({super.key, required this.progress});
@@ -114,15 +198,7 @@ class GoalChips extends StatelessWidget {
       spacing: RangaSpacing.base,
       runSpacing: RangaSpacing.base,
       children: [
-        if (status != GoalStatus.active)
-          StatusChip(
-            label: statusLabel(status),
-            icon: switch (status) {
-              GoalStatus.paused => Icons.pause,
-              GoalStatus.archived => Icons.inventory_2_outlined,
-              _ => Icons.check_circle_outline,
-            },
-          ),
+        if (status != GoalStatus.active) GoalStatusChip(status: status),
         if (progress.isTargetReached && status != GoalStatus.completed)
           const StatusChip(label: 'Target reached'),
         if (progress.isUnderfunded)
@@ -158,10 +234,32 @@ class GoalBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final target = progress.goal.targetMinor;
-    final least = (progress.progress.min / target).clamp(0.0, 1.0);
-    final most = (progress.progress.max / target).clamp(0.0, 1.0);
-    return Semantics(
+    return ShareBar(
       label: 'Progress ${percentLabel(progress)}',
+      least: (progress.progress.min / target).clamp(0.0, 1.0),
+      most: (progress.progress.max / target).clamp(0.0, 1.0),
+    );
+  }
+}
+
+/// A bar filled from the start, read out as [label]. What's between [least]
+/// and [most] is paler.
+class ShareBar extends StatelessWidget {
+  const ShareBar({
+    super.key,
+    required this.label,
+    required this.least,
+    required this.most,
+  });
+
+  final String label;
+  final double least;
+  final double most;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: label,
       excludeSemantics: true,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(3),
@@ -250,39 +348,77 @@ class GoalHero extends StatelessWidget {
   final String target;
 
   @override
+  Widget build(BuildContext context) => FigureHero(
+    icon: Icons.flag_outlined,
+    spoken: 'Progress',
+    amount: amount,
+    of: 'of $target',
+    percent: percentLabel(progress),
+    isPercentUnder: progress.isUncertain,
+    bar: GoalBar(progress: progress),
+  );
+}
+
+/// A large amount and what it's out of, beside an icon, with a percentage at
+/// the end and a bar under it. Large text, or [isPercentUnder], puts the
+/// percentage under the bar so the amount keeps its size.
+class FigureHero extends StatelessWidget {
+  const FigureHero({
+    super.key,
+    required this.icon,
+    required this.spoken,
+    required this.amount,
+    required this.of,
+    this.percent,
+    this.isPercentUnder = false,
+    this.bar,
+  });
+
+  final IconData icon;
+
+  /// What the amount is, to a screen reader.
+  final String spoken;
+  final String amount;
+  final String of;
+  final String? percent;
+  final bool isPercentUnder;
+  final Widget? bar;
+
+  @override
   Widget build(BuildContext context) {
     final isLarge = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    final isUnder = isLarge || progress.isUncertain;
+    final isUnder = isLarge || isPercentUnder;
     // The bar reads the percentage out.
-    final percent = ExcludeSemantics(
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: RangaSpacing.fine + 1,
-        ),
-        decoration: BoxDecoration(
-          color: RangaColors.iconTint,
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: Text(
-          percentLabel(progress),
-          style: RangaText.figure.copyWith(color: RangaColors.primary),
-        ),
-      ),
-    );
-    final of = 'of $target';
+    final percent = this.percent == null
+        ? null
+        : ExcludeSemantics(
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: RangaSpacing.fine + 1,
+              ),
+              decoration: BoxDecoration(
+                color: RangaColors.iconTint,
+                borderRadius: BorderRadius.circular(100),
+              ),
+              child: Text(
+                this.percent!,
+                style: RangaText.figure.copyWith(color: RangaColors.primary),
+              ),
+            ),
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
             if (!isLarge) ...[
-              const RowIcon(icon: Icons.flag_outlined, size: 56),
+              RowIcon(icon: icon, size: 56),
               const SizedBox(width: RangaSpacing.screen),
             ],
             Expanded(
               child: Semantics(
-                label: 'Progress, ${spokenAmount(amount)} ${spokenAmount(of)}',
+                label: '$spoken, ${spokenAmount(amount)} ${spokenAmount(of)}',
                 excludeSemantics: true,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -301,15 +437,17 @@ class GoalHero extends StatelessWidget {
                 ),
               ),
             ),
-            if (!isUnder) ...[
+            if (percent != null && !isUnder) ...[
               const SizedBox(width: RangaSpacing.base),
               percent,
             ],
           ],
         ),
-        const SizedBox(height: RangaSpacing.screen),
-        GoalBar(progress: progress),
-        if (isUnder) ...[
+        if (bar case final bar?) ...[
+          const SizedBox(height: RangaSpacing.screen),
+          bar,
+        ],
+        if (percent != null && isUnder) ...[
           const SizedBox(height: RangaSpacing.base + 2),
           Align(alignment: AlignmentDirectional.centerStart, child: percent),
         ],
@@ -368,8 +506,7 @@ class GoalFact extends StatelessWidget {
     final name = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // On a line of its own, it may wrap.
-        if (isStacked) Flexible(child: text) else text,
+        Flexible(child: text),
         if (about != null) ...[
           const SizedBox(width: 6),
           Icon(Icons.info_outline, size: 18, color: RangaColors.secondaryText),
@@ -391,13 +528,12 @@ class GoalFact extends StatelessWidget {
                       children: [name, amount],
                     ),
                   )
-                : Row(
-                    // The label keeps its width, so it never breaks a word.
-                    children: [
-                      name,
-                      const SizedBox(width: RangaSpacing.base),
-                      Expanded(child: amount),
-                    ],
+                // The value goes under its label when both don't fit.
+                : Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: RangaSpacing.base,
+                    children: [name, amount],
                   ),
           ),
         ],
@@ -413,6 +549,27 @@ class GoalFact extends StatelessWidget {
             ),
     );
   }
+}
+
+/// Facts under each other, between hairlines: an icon, a label, a value, and
+/// what it means.
+class GoalFacts extends StatelessWidget {
+  const GoalFacts(this.facts, {super.key});
+
+  final List<(IconData, String, String, String?)> facts;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Divider(color: RangaColors.border, height: 1),
+      for (final (index, (icon, label, value, about)) in facts.indexed) ...[
+        if (index > 0) const GoalDivider(),
+        GoalFact(icon: icon, label: label, value: value, about: about),
+      ],
+      Divider(color: RangaColors.border, height: 1),
+    ],
+  );
 }
 
 /// Hairline between rows with icons, starting where their text does.
@@ -433,11 +590,15 @@ class GoalLine extends StatelessWidget {
     required this.detail,
     required this.amount,
     this.icon,
+    this.leading,
     this.warning,
     this.trailing,
   });
 
   final IconData? icon;
+
+  /// In the icon's place.
+  final Widget? leading;
   final String title;
   final String detail;
   final String amount;
@@ -455,7 +616,10 @@ class GoalLine extends StatelessWidget {
             ? CrossAxisAlignment.start
             : CrossAxisAlignment.center,
         children: [
-          if (icon case final icon?) ...[
+          if (leading case final leading?) ...[
+            leading,
+            const SizedBox(width: 14),
+          ] else if (icon case final icon?) ...[
             RowIcon(icon: icon),
             const SizedBox(width: 14),
           ],
@@ -500,7 +664,13 @@ class GoalLine extends StatelessWidget {
                     ),
                     if (!isStacked) ...[
                       const SizedBox(width: RangaSpacing.base),
-                      figure,
+                      // A very long amount is smaller, rather than past the edge.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width * 0.42,
+                        ),
+                        child: FittedBox(fit: BoxFit.scaleDown, child: figure),
+                      ),
                     ],
                   ],
                 ),

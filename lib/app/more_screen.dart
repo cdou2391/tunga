@@ -117,7 +117,11 @@ class _MoreScreenState extends State<MoreScreen> {
         icon: Icons.flag_outlined,
         label: 'Goals',
         onTap: () => open(
-          GoalsScreen(ledger: ledger, privacyStore: widget.privacyStore),
+          GoalsScreen(
+            ledger: ledger,
+            payments: payments,
+            privacyStore: widget.privacyStore,
+          ),
         ),
       ),
       _MoreRow(

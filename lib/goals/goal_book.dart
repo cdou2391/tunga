@@ -1,12 +1,17 @@
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 
+import '../fx/rate_book.dart';
 import '../ledger/ledger_types.dart';
 import '../planned/due_dates.dart';
+import 'debt_calculations.dart';
+import 'debt_types.dart';
 import 'goal_calculations.dart';
 import 'goal_types.dart';
 
-/// Savings goals, and the money reserved for them.
+part 'debt_goals.dart';
+
+/// Savings goals and the money reserved for them, and debt goals.
 ///
 /// Reserving is only an intention. Nothing here posts to the ledger, changes a
 /// balance, or makes income, spending or a transfer: the balances are the
@@ -19,6 +24,10 @@ class GoalBook {
   GoalBook(
     this._db, {
     required this._accounts,
+    required this._loans,
+    required this._overdueLoans,
+    required this._rates,
+    required this._reportingCurrency,
     DateTime Function()? now,
     String Function()? newId,
   }) : _now = now ?? DateTime.now,
@@ -28,6 +37,14 @@ class GoalBook {
 
   /// Every tracked account, archived ones too, with its recorded balance.
   final List<TrackedAccount> Function() _accounts;
+
+  /// Every loan, closed ones too, with its recorded balance.
+  final List<Loan> Function() _loans;
+
+  /// Loans with an overdue installment.
+  final Set<String> Function() _overdueLoans;
+  final RateBook _rates;
+  final String Function() _reportingCurrency;
   final DateTime Function() _now;
   final String Function() _newId;
 
@@ -65,18 +82,26 @@ class GoalBook {
   }
 
   Goal goal(String id) {
-    final row = _db.select(
-      "SELECT * FROM goals WHERE id = ? AND type = 'SAVINGS'",
-      [id],
-    ).firstOrNull;
-    if (row == null) {
-      throw const GoalException(
-        GoalErrorCode.notFound,
-        'This goal no longer exists.',
-      );
-    }
+    final row = _row(id);
+    if (row['type'] != 'SAVINGS') throw _noGoal;
     return _goalFrom(row);
   }
+
+  static const _noGoal = GoalException(
+    GoalErrorCode.notFound,
+    'This goal no longer exists.',
+  );
+
+  /// A goal of either kind.
+  Row _row(String id) {
+    final row = _db.select('SELECT * FROM goals WHERE id = ?', [
+      id,
+    ]).firstOrNull;
+    if (row == null) throw _noGoal;
+    return row;
+  }
+
+  bool _isDebt(String id) => _row(id)['type'] == 'DEBT';
 
   /// What's happened to [goalId]'s money, newest first. A move is one entry,
   /// seen from the account it left.
@@ -122,6 +147,8 @@ class GoalBook {
   ];
 
   // ------------------------------------------------------------------ Goals
+
+  // Pausing, completing, archiving and back are for either kind of goal.
 
   String create({
     required String name,
@@ -213,10 +240,11 @@ class GoalBook {
   void resume(String id) =>
       _setStatus(id, GoalStatus.active, {GoalStatus.paused});
 
-  /// The person says it's done. It keeps what's reserved.
+  /// The person says it's done. It keeps what's reserved, or its loans.
   void complete(String id) => _inTransaction(() {
-    final progress = _progress(id);
-    if (!progress.isTargetReached) {
+    if (_isDebt(id)) {
+      _completeDebt(id);
+    } else if (!_progress(id).isTargetReached) {
       throw const GoalException(
         GoalErrorCode.targetNotReached,
         'The target isn\'t reached with money that\'s there.',
@@ -232,8 +260,9 @@ class GoalBook {
       _setStatus(id, GoalStatus.active, {GoalStatus.completed});
 
   /// Puts a goal away. With money still reserved, [releaseReserved] must say
-  /// to release it, and both happen together.
+  /// to release it, and both happen together. A debt goal's loans leave it.
   void archive(String id, {bool releaseReserved = false}) => _inTransaction(() {
+    if (_isDebt(id)) _archiveDebt(id);
     final reserved = _reserved()[id] ?? const <String, int>{};
     for (final MapEntry(key: account, value: minor) in reserved.entries) {
       if (minor <= 0) continue;
@@ -596,19 +625,24 @@ class GoalBook {
 
   Goal _requireStatus(String id, Set<GoalStatus> allowed) {
     final current = goal(id);
-    if (!allowed.contains(current.status)) {
-      throw GoalException(GoalErrorCode.wrongStatus, switch (current.status) {
-        GoalStatus.archived => 'Restore this goal first.',
-        GoalStatus.completed => 'Reopen this goal first.',
-        _ => 'This can\'t be done now.',
-      });
-    }
+    _checkStatus(current.status, allowed);
     return current;
+  }
+
+  void _checkStatus(GoalStatus status, Set<GoalStatus> allowed) {
+    if (allowed.contains(status)) return;
+    throw GoalException(GoalErrorCode.wrongStatus, switch (status) {
+      GoalStatus.archived => 'Restore this goal first.',
+      GoalStatus.completed => 'Reopen this goal first.',
+      _ => 'This can\'t be done now.',
+    });
   }
 
   void _setStatus(String id, GoalStatus status, Set<GoalStatus> from) =>
       _inTransaction(() {
-        final current = _requireStatus(id, from);
+        final row = _row(id);
+        final current = GoalStatus.fromWire(row['status'] as String);
+        _checkStatus(current, from);
         final at = _timestamp();
         _db.execute(
           'UPDATE goals SET status = ?, completed_at = ?, updated_at = ? '
@@ -618,14 +652,14 @@ class GoalBook {
             switch (status) {
               GoalStatus.completed => at,
               // Put away, it still says when it was completed.
-              GoalStatus.archived => current.completedAt?.toIso8601String(),
+              GoalStatus.archived => row['completed_at'],
               _ => null,
             },
             at,
             id,
           ],
         );
-        _audit(id, 'status', current.status.wire, status.wire, at);
+        _audit(id, 'status', current.wire, status.wire, at);
       });
 
   void _insert({

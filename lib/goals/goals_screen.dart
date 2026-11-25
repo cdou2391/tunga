@@ -4,29 +4,37 @@ import '../accounts/accounts_screen.dart' show RangaBackButton;
 import '../app/home_screen.dart'
     show BalancePrivacyStore, SecureBalancePrivacyStore;
 import '../ledger/ledger.dart';
+import '../payments/payment_orchestrator.dart';
 import '../planned/planned_payments_screen.dart' show PlanChip;
 import '../theme/ranga_theme.dart';
 import '../widgets/figure_parts.dart';
 import '../widgets/hidden_amount.dart';
 import '../widgets/motion.dart';
+import 'debt_detail_screen.dart';
+import 'debt_form_screen.dart';
+import 'debt_types.dart';
+import 'debt_widgets.dart';
 import 'goal_calculations.dart';
 import 'goal_detail_screen.dart';
 import 'goal_form_screen.dart';
+import 'goal_book.dart' show DebtGoals;
 import 'goal_types.dart';
 import 'goal_widgets.dart';
 
 enum _Show { active, completed, archived }
 
-/// Savings goals: what's reserved for each, and how far along it is.
+/// Savings and debt goals, and how far along each is.
 class GoalsScreen extends StatefulWidget {
   const GoalsScreen({
     super.key,
     required this.ledger,
+    this.payments,
     this.privacyStore = const SecureBalancePrivacyStore(),
     this.now = DateTime.now,
   });
 
   final Ledger ledger;
+  final PaymentOrchestrator? payments;
   final BalancePrivacyStore privacyStore;
   final DateTime Function() now;
 
@@ -37,6 +45,7 @@ class GoalsScreen extends StatefulWidget {
 class _GoalsScreenState extends State<GoalsScreen> with HidesAmounts {
   _Show _show = _Show.active;
   GoalsSnapshot _snapshot = const GoalsSnapshot(goals: [], funding: {});
+  List<DebtProgress> _debts = const [];
 
   @override
   BalancePrivacyStore get privacyStore => widget.privacyStore;
@@ -49,19 +58,59 @@ class _GoalsScreenState extends State<GoalsScreen> with HidesAmounts {
 
   void _load() {
     _snapshot = widget.ledger.goals.load();
+    _debts = widget.ledger.goals.loadDebts();
     if (_in(_show).isEmpty) _show = _Show.active;
   }
 
-  List<GoalProgress> _in(_Show show) => [
-    for (final progress in _snapshot.goals)
-      if (switch (progress.goal.status) {
-            GoalStatus.active || GoalStatus.paused => _Show.active,
-            GoalStatus.completed => _Show.completed,
-            GoalStatus.archived => _Show.archived,
-          } ==
-          show)
-        progress,
-  ];
+  bool get _isEmpty => _snapshot.goals.isEmpty && _debts.isEmpty;
+
+  /// The goals to show, oldest first: a [GoalProgress] or a [DebtProgress].
+  List<(DateTime, Widget)> _in(_Show show) {
+    bool isShown(GoalStatus status) =>
+        switch (status) {
+          GoalStatus.active || GoalStatus.paused => _Show.active,
+          GoalStatus.completed => _Show.completed,
+          GoalStatus.archived => _Show.archived,
+        } ==
+        show;
+    return [
+      for (final progress in _snapshot.goals)
+        if (isShown(progress.goal.status))
+          (
+            progress.goal.createdAt,
+            GoalRow(
+              progress: progress,
+              isHidden: isHidden,
+              onTap: () => _open(
+                GoalDetailScreen(
+                  ledger: widget.ledger,
+                  goalId: progress.goal.id,
+                  privacyStore: widget.privacyStore,
+                  now: widget.now,
+                ),
+              ),
+            ),
+          ),
+      for (final progress in _debts)
+        if (isShown(progress.goal.status))
+          (
+            progress.goal.createdAt,
+            DebtRow(
+              progress: progress,
+              isHidden: isHidden,
+              onTap: () => _open(
+                DebtDetailScreen(
+                  ledger: widget.ledger,
+                  goalId: progress.goal.id,
+                  payments: widget.payments,
+                  privacyStore: widget.privacyStore,
+                  now: widget.now,
+                ),
+              ),
+            ),
+          ),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+  }
 
   Future<void> _open(Widget screen) async {
     await Navigator.of(context)
@@ -71,13 +120,41 @@ class _GoalsScreenState extends State<GoalsScreen> with HidesAmounts {
     await readPrivacy();
   }
 
-  void _add() => _open(
-    GoalFormScreen(
-      ledger: widget.ledger,
-      privacyStore: widget.privacyStore,
-      now: widget.now,
-    ),
-  );
+  Future<void> _add() async {
+    final isDebt = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final (icon, label, isDebt) in [
+              (Icons.flag_outlined, 'Save money', false),
+              (debtIcon, 'Pay off loans', true),
+            ])
+              ListTile(
+                leading: Icon(icon),
+                title: Text(label),
+                onTap: () => Navigator.of(context).pop(isDebt),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (isDebt == null || !mounted) return;
+    await _open(
+      isDebt
+          ? DebtFormScreen(
+              ledger: widget.ledger,
+              privacyStore: widget.privacyStore,
+              now: widget.now,
+            )
+          : GoalFormScreen(
+              ledger: widget.ledger,
+              privacyStore: widget.privacyStore,
+              now: widget.now,
+            ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +180,7 @@ class _GoalsScreenState extends State<GoalsScreen> with HidesAmounts {
         titleSpacing: 12,
         title: Text('Goals', style: RangaText.screenTitle),
         actions: [
-          if (_snapshot.goals.isNotEmpty) ...[
+          if (!_isEmpty) ...[
             privacyButton,
             AddButton(tooltip: 'Add goal', onPressed: _add),
           ],
@@ -111,7 +188,7 @@ class _GoalsScreenState extends State<GoalsScreen> with HidesAmounts {
         ],
       ),
       body: SafeArea(
-        child: _snapshot.goals.isEmpty
+        child: _isEmpty
             ? Center(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(RangaSpacing.screen),
@@ -184,20 +261,9 @@ class _GoalsScreenState extends State<GoalsScreen> with HidesAmounts {
                       ),
                     )
                   else ...[
-                    for (final progress in shown) ...[
+                    for (final (_, row) in shown) ...[
                       Divider(color: RangaColors.border, height: 1),
-                      GoalRow(
-                        progress: progress,
-                        isHidden: isHidden,
-                        onTap: () => _open(
-                          GoalDetailScreen(
-                            ledger: widget.ledger,
-                            goalId: progress.goal.id,
-                            privacyStore: widget.privacyStore,
-                            now: widget.now,
-                          ),
-                        ),
-                      ),
+                      row,
                     ],
                     Divider(color: RangaColors.border, height: 1),
                   ],

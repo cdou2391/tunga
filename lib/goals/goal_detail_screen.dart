@@ -3,7 +3,6 @@ import 'package:uuid/uuid.dart';
 
 import '../accounts/account_labels.dart';
 import '../accounts/account_detail_screen.dart';
-import '../accounts/accounts_screen.dart' show RangaBackButton;
 import '../app/home_screen.dart'
     show BalancePrivacyStore, SecureBalancePrivacyStore;
 import '../ledger/ledger.dart';
@@ -20,11 +19,6 @@ const IconData _reserveIcon = Icons.layers_outlined;
 const IconData _useIcon = Icons.north_east;
 const IconData _moveIcon = Icons.swap_horiz;
 const IconData _releaseIcon = Icons.lock_open_outlined;
-
-/// Space after the last action, so it ends where the content does.
-const double _actionsEnd = RangaSpacing.gutter - 2;
-
-enum _Action { pause, resume, complete, reopen, archive, restore }
 
 /// One goal: how far along it is, where its money is, and what's happened.
 class GoalDetailScreen extends StatefulWidget {
@@ -124,21 +118,21 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
     _reload();
   }
 
-  Future<void> _do(_Action action) async {
+  Future<void> _do(GoalAction action) async {
     final goals = widget.ledger.goals;
     final id = widget.goalId;
     switch (action) {
-      case _Action.pause:
+      case GoalAction.pause:
         _try(() => goals.pause(id));
-      case _Action.resume:
+      case GoalAction.resume:
         _try(() => goals.resume(id));
-      case _Action.complete:
+      case GoalAction.complete:
         _try(() => goals.complete(id));
-      case _Action.reopen:
+      case GoalAction.reopen:
         _try(() => goals.reopen(id));
-      case _Action.restore:
+      case GoalAction.restore:
         _try(() => goals.restore(id));
-      case _Action.archive:
+      case GoalAction.archive:
         final reserved = _progress.reservedMinor;
         final confirmed = await showDialog<bool>(
           context: context,
@@ -249,30 +243,6 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
     };
   }
 
-  /// Whether the goal's name fits the title, on two lines at most and without
-  /// breaking a word. Otherwise it goes under it.
-  bool _titleFits(BuildContext context, String name, int actions) {
-    final width =
-        MediaQuery.sizeOf(context).width -
-        (RangaSpacing.gutter - 2 + RangaSpacing.touchTarget) -
-        24 -
-        actions * RangaSpacing.touchTarget -
-        _actionsEnd;
-    final painter = TextPainter(
-      text: TextSpan(text: name, style: _titleStyle),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 2,
-    )..layout(maxWidth: width < 0 ? 0 : width);
-    final fits =
-        !painter.didExceedMaxLines && painter.minIntrinsicWidth <= width;
-    painter.dispose();
-    return fits;
-  }
-
-  TextStyle get _titleStyle =>
-      RangaText.screenTitle.copyWith(fontSize: 20, height: 1.15);
-
   Widget _moneyButton(GoalMoney kind, IconData icon) => OutlinedButton.icon(
     onPressed: () => _money(kind),
     icon: Icon(icon, size: 20, color: RangaColors.primary),
@@ -289,18 +259,18 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
         goal.status == GoalStatus.active || goal.status == GoalStatus.paused;
     final hasReserved = progress.reservedMinor > 0;
     const sectionGap = SizedBox(height: RangaSpacing.screen + 12);
-    final actions = <(_Action, String)>[
-      if (goal.status == GoalStatus.active) (_Action.pause, 'Pause'),
-      if (goal.status == GoalStatus.paused) (_Action.resume, 'Resume'),
+    final actions = <(GoalAction, String)>[
+      if (goal.status == GoalStatus.active) (GoalAction.pause, 'Pause'),
+      if (goal.status == GoalStatus.paused) (GoalAction.resume, 'Resume'),
       if (canReserve && progress.isTargetReached)
-        (_Action.complete, 'Mark as completed'),
-      if (goal.status == GoalStatus.completed) (_Action.reopen, 'Reopen'),
+        (GoalAction.complete, 'Mark as completed'),
+      if (goal.status == GoalStatus.completed) (GoalAction.reopen, 'Reopen'),
       if (isArchived)
-        (_Action.restore, 'Restore')
+        (GoalAction.restore, 'Restore')
       else
-        (_Action.archive, 'Archive'),
+        (GoalAction.archive, 'Archive'),
     ];
-    final titleFits = _titleFits(context, goal.name, isArchived ? 2 : 3);
+    final titleFits = goalTitleFits(context, goal.name, isArchived ? 2 : 3);
     final isLarge = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     final facts = <(IconData, String, String, String?)>[
       (_reserveIcon, 'Reserved', money(progress.reservedMinor, currency), null),
@@ -322,21 +292,8 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
         if (!usage.isUndone) usage,
     ];
     return Scaffold(
-      appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
-        leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
-          child: RangaBackButton(),
-        ),
-        titleSpacing: 12,
-        title: titleFits
-            ? Text(
-                goal.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: _titleStyle,
-              )
-            : Text('Goal', style: _titleStyle),
+      appBar: goalAppBar(
+        title: titleFits ? goal.name : 'Goal',
         actions: [
           privacyButton,
           if (!isArchived)
@@ -353,17 +310,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
                 ),
               ),
             ),
-          PopupMenuButton<_Action>(
-            tooltip: 'More',
-            style: goalActionStyle(),
-            icon: const Icon(Icons.more_vert, size: 20),
-            onSelected: _do,
-            itemBuilder: (_) => [
-              for (final (action, label) in actions)
-                PopupMenuItem(value: action, child: Text(label)),
-            ],
-          ),
-          const SizedBox(width: _actionsEnd),
+          GoalMenu(actions: actions, onSelected: _do),
         ],
       ),
       body: SafeArea(
@@ -389,13 +336,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
               GoalChips(progress: progress),
             ],
             const SizedBox(height: RangaSpacing.screen + 4),
-            Divider(color: RangaColors.border, height: 1),
-            for (final (index, (icon, label, value, about))
-                in facts.indexed) ...[
-              if (index > 0) const GoalDivider(),
-              GoalFact(icon: icon, label: label, value: value, about: about),
-            ],
-            Divider(color: RangaColors.border, height: 1),
+            GoalFacts(facts),
             if (!isArchived) ...[
               const SizedBox(height: RangaSpacing.screen + 4),
               if (canReserve)

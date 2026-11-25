@@ -10,6 +10,8 @@ import '../widgets/motion.dart';
 import 'progress.dart';
 import 'trends.dart';
 import 'month_bounds.dart';
+import '../goals/debt_types.dart';
+import '../goals/debt_widgets.dart' show DebtRow;
 import '../goals/goal_types.dart';
 import '../goals/goals_screen.dart' show GoalRow;
 
@@ -738,12 +740,16 @@ class ProgressView extends StatelessWidget {
     required this.onPlan,
     this.months,
     this.goals = const [],
+    this.debts = const [],
   });
 
   final Progress progress;
 
   /// Goals being saved toward.
   final List<GoalProgress> goals;
+
+  /// Goals of paying off loans.
+  final List<DebtProgress> debts;
   final bool isHidden;
 
   /// The span chosen, to say when the records don't go back that far.
@@ -834,7 +840,7 @@ class ProgressView extends StatelessWidget {
       ]);
     }
 
-    if (goals.isNotEmpty) {
+    if (goals.isNotEmpty || debts.isNotEmpty) {
       children.addAll([
         const SizedBox(height: _gap),
         const _Heading('Goals'),
@@ -842,6 +848,10 @@ class ProgressView extends StatelessWidget {
         for (final goal in goals) ...[
           Divider(color: RangaColors.border, height: 1),
           GoalRow(progress: goal, isHidden: isHidden),
+        ],
+        for (final debt in debts) ...[
+          Divider(color: RangaColors.border, height: 1),
+          DebtRow(progress: debt, isHidden: isHidden),
         ],
       ]);
     }

@@ -132,7 +132,7 @@ void main() {
     final was = structure(old);
     old.close();
 
-    final db = open();
+    final db = open(version: 29);
     addTearDown(db.close);
     final after = everything(db);
     for (final MapEntry(key: table, value: before) in rows.entries) {

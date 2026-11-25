@@ -99,11 +99,20 @@ class Ledger {
   /// linking transactions posted on their own.
   late final PlannedBook plans = PlannedBook(_db, now: _now, newId: _newId);
 
-  /// Savings goals. They never post anything either: they only say what money
-  /// already in an account is for.
+  /// Savings and debt goals. They never post anything either: they only say
+  /// what money already in an account is for, and which loans to pay off.
   late final GoalBook goals = GoalBook(
     _db,
     accounts: () => accounts(includeArchived: true),
+    loans: () => loans(includeClosed: true),
+    overdueLoans: () {
+      final loanOf = {for (final plan in plans.plans()) plan.id: plan.loanId};
+      return {
+        for (final occurrence in plans.overdue()) ?loanOf[occurrence.planId],
+      };
+    },
+    rates: rates,
+    reportingCurrency: () => reportingCurrency,
     now: _now,
     newId: _newId,
   );

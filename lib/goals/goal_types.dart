@@ -46,6 +46,9 @@ enum GoalErrorCode {
   paymentNotEligible,
   paymentAlreadyCounted,
   cannotUndo,
+  loanRequired,
+  loanNotEligible,
+  loanInAnotherGoal,
 }
 
 /// Messages never hold an amount, so they can show while amounts are hidden.

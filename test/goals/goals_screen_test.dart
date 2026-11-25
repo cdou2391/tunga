@@ -163,6 +163,7 @@ void main() {
   testWidgets('a goal is added, and money reserved for it', (tester) async {
     await pump(tester, list());
     await tap(tester, find.text('Add a goal'));
+    await tap(tester, find.text('Save money'));
     await tap(tester, find.widgetWithText(FilledButton, 'Add goal'));
     expect(find.text('Fill this in.'), findsOneWidget);
 
