@@ -1,6 +1,6 @@
 # tunga — To spend / Safe to Spend Implementation Plan
 
-**Status:** Approved, with the audit in section 2A. Milestones 1–3 done on branch `to-spend`; in test build `test-tospend-1` only.  
+**Status:** Approved, with the audit in section 2A. Released in 0.58.0.  
 **Product location:** Insights → **To spend** (alongside Month, Trends and Progress, subject to verifying current navigation)  
 **Primary outcome:** Explain how much recorded money is left for **flexible spending** after protecting known obligations, backed Savings Goal allocations, the remaining portions of **Essential** budgets, and a configurable safety cushion.  
 **Upstream dependency:** Category Budgeting (including grouped budgets and budget↔Planned Payment links) is reported as implemented. Savings Goals, Debt Goals, Loans and Planned Payments already exist. Verify *current* repository behavior; this plan is not a claim that the live code has been audited.  
@@ -67,7 +67,7 @@ Checked against the code before Milestone 1. Where this differs from the rest of
 | 1 | Calculation (`loadToSpend`) and tests | Done: `lib/insights/to_spend.dart`, `lib/insights/safety_cushions.dart`, 22 tests |
 | 2 | Cushion setting and readiness states | Done: cushion dialog from the tab; every issue shown as a note with a link |
 | 3 | To spend tab | Done: Insights → To spend; in test build `test-tospend-1` |
-| 4 | Regression, performance, release | Checks done; waiting for sign-off to release as a Shorebird patch on 0.57.0 |
+| 4 | Regression, performance, release | Done: released in 0.58.0 (28 Nov 2026), a full release since the patch key is only in GitHub |
 
 ### Answers to section 15
 
