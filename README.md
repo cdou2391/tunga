@@ -97,6 +97,7 @@ flutter test integration_test -d <device-id>
 | `lib/notifications/` | Notifications: MoMo notices, new accounts and transactions to confirm |
 | `lib/planned/` | Planned payments: due dates, settling, suggestions from texts and reminders |
 | `lib/loans/` | Loans, their installments and repayments |
+| `lib/budgets/` | Budgets: limits by category or group, each month, against what was spent |
 | `lib/backup/` | Encrypted backups and restore |
 | `lib/onboarding/` | First-time setup |
 | `lib/profile/` | Profile, Read Messages, and About (opened from More) |
@@ -186,6 +187,15 @@ by text from the borrower (by the name in the text, or their saved
 beneficiary) after the loan was added is offered in **Notifications → To
 confirm**, never linked by itself. Installments are expected income. Debt
 goals and Progress cover only loans the person owes. Schema v31 adds this.
+
+**Budgets** (**More → Budgets**) set a monthly limit for one expense category
+or a group sharing one limit, Essential or Discretionary. A category is in one
+budget at a time. Spent is counted exactly as Insights counts it, in the
+months **Month starts on** gives, and a budget never stops a payment. Changes
+apply from the current month on, so earlier months keep their limits and
+categories; a limit can also be set for one month. Planned payments can be
+included in a budget so the future To spend protects them once. Schema v33
+adds this; see the [budgeting plan](docs/TUNGA-BUDGETING-PLAN.md).
 
 **Reminders.** Per plan, "Remind me" sets a phone notification at 9:00 Rwanda
 time on the day, or 1 or 3 days before. It shows no amount unless asked to.

@@ -55,7 +55,7 @@ Checked against the code before Milestone 1. Where this differs from sections 3�
 | 1 | Audit, rules, migration | Done: audit, schema v33 and its tests; a version 32 backup from the main app restored into the test build `test-budget-1` on a phone (26 Nov 2026) |
 | 2 | Calculation engine (`BudgetBook`) | Done: `lib/budgets/`, `ledger.budgets`, 36 tests (not released) |
 | 3 | Budgets UI (More → Budgets) | Done: list, detail, form, Activity drill-down by several categories; in test build `test-budget-2` |
-| 4 | Hardening and release | Not started |
+| 4 | Hardening and release | In progress: regression, performance, backup and database reads checked; waiting for sign-off to release |
 
 ### Answers to section 13
 
@@ -98,6 +98,18 @@ Dropped from sections 8 and 11: `budget_cycle_categories` snapshots, per-cycle k
 - "Edit future cycles" for the limit (`setAmount`) writes the old limit onto each earlier cycle that had none of its own, so they keep it.
 - A planned payment can be included only if it's a payment (not income, not a loan installment), active, in the budget's currency, and in one of its categories. If that stops being true, `essentialProtection()` lists it as unresolved and doesn't offset it.
 - The Fees category, Uncategorized and the loan categories can't be in a budget.
+
+### Milestone 4 checks (28 Nov 2026)
+
+- Full suite passes; analyze and format clean on the pinned Flutter 3.47.8.
+- Performance (`test/budgets/budget_performance_test.dart`): 10,950 payments over a year, 8 budgets. The list reads in about 105 ms, one budget in 67 ms, essential protection in 93 ms.
+- Backup (`test/budgets/budget_backup_test.dart`): budgets, their per-cycle categories and limits, and included plans survive a backup and restore onto another key. On a phone, a version 32 backup restored into `test-budget-1`.
+- Screens read the database on load and after changes, not in `build()`.
+- `test-budget-2` used on a phone with real data: no problems found.
+
+### Later
+
+- A Budgets section on Insights → Month (up to 3 budgets, over ones first, and a link to all). Discussed 28 Nov 2026 and left for later; section 9 still keeps Insights unchanged.
 
 ### To spend
 

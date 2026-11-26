@@ -5,6 +5,7 @@ import '../app/home_screen.dart'
 import '../goals/goal_widgets.dart' show HidesAmounts;
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
+import '../ledger/ledger_types.dart';
 import '../theme/tunga_theme.dart';
 import '../widgets/form_helpers.dart';
 import '../widgets/tunga_dropdown_field.dart';
@@ -45,6 +46,10 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> with HidesAmounts {
   bool _repeats = true;
   bool _filled = false;
   bool _saving = false;
+
+  /// The categories that can be chosen, read once.
+  late final List<LedgerCategory> _choices = widget.ledger.budgets
+      .budgetableCategories();
 
   /// Each category in another budget this cycle, and that budget's name.
   late final Map<String, String> _takenBy = {
@@ -169,7 +174,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> with HidesAmounts {
     final isEditing = _budget != null;
     // Hidden, the limit isn't filled in, so leaving it empty keeps it.
     final keepsLimit = isEditing && isHidden;
-    final categories = widget.ledger.budgets.budgetableCategories();
+    final categories = _choices;
     return MenuBackGuard(
       menus: [_currencyMenu],
       child: Scaffold(

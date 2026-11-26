@@ -51,6 +51,7 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen>
   late String _cycle = widget.cycle ?? widget.ledger.budgets.currentCycle;
   late Budget _budget;
   BudgetCycle? _spent;
+  Map<String, String> _planTitles = const {};
 
   @override
   BalancePrivacyStore get privacyStore => widget.privacyStore;
@@ -74,6 +75,10 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen>
       _budget = budgets.budget(_id, cycle: _cycle);
     }
     _spent = budgets.cycleOf(_id, _cycle);
+    _planTitles = {
+      for (final plan in widget.ledger.plans.plans(includeArchived: true))
+        if (_budget.planIds.contains(plan.id)) plan.id: plan.title,
+    };
   }
 
   bool get _isCurrent => _cycle == widget.ledger.budgets.currentCycle;
@@ -268,10 +273,6 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen>
       if (!_runsNow) ...[_Action.cycleLimit, _Action.restore],
     ];
     const sectionGap = SizedBox(height: TungaSpacing.screen + 8);
-    final planTitles = {
-      for (final plan in widget.ledger.plans.plans(includeArchived: true))
-        plan.id: plan.title,
-    };
     return Scaffold(
       appBar: AppBar(
         title: Text(_budget.name),
@@ -402,7 +403,7 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen>
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.event_repeat),
                   title: Text(
-                    planTitles[planId] ?? 'Planned payment',
+                    _planTitles[planId] ?? 'Planned payment',
                     style: TungaText.body,
                   ),
                   trailing: IconButton(
