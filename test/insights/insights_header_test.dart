@@ -82,6 +82,8 @@ void main() {
                           matching: find.byType(DecoratedBox),
                         )
                         .first
+                  : tab == InsightsTab.toSpend
+                  ? find.byType(ToSpendCyclePill)
                   : find.byType(SpanPill);
               final at = tester.getRect(selector);
               final tabs = tester.getRect(find.byType(InsightsTabs));

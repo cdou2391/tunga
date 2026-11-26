@@ -15,11 +15,12 @@ import '../goals/debt_widgets.dart' show DebtRow;
 import '../goals/goal_types.dart';
 import '../goals/goals_screen.dart' show GoalRow;
 
-/// The three views of Insights.
+/// The views of Insights.
 enum InsightsTab {
   month('Month'),
   trends('Trends'),
-  progress('Progress');
+  progress('Progress'),
+  toSpend('To spend');
 
   const InsightsTab(this.label);
 
@@ -62,7 +63,7 @@ String _short(DateTime month) => _months[namedMonth(month).month - 1];
 /// A month's full name, the same way.
 String _name(DateTime month) => _monthNames[namedMonth(month).month - 1];
 
-/// Month, Trends and Progress, as one segmented switch.
+/// Month, Trends, Progress and To spend, as one segmented switch.
 class InsightsTabs extends StatelessWidget {
   const InsightsTabs({
     super.key,

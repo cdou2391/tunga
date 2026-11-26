@@ -189,14 +189,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('NET WORTH'), findsOneWidget);
 
-      // Past the last tab, nothing happens.
       await tester.fling(find.text('NET WORTH'), const Offset(-300, 0), 1000);
       await tester.pumpAndSettle();
-      expect(find.text('NET WORTH'), findsOneWidget);
+      expect(find.text('HOW IT ADDS UP'), findsWidgets);
 
-      await tester.fling(find.text('NET WORTH'), const Offset(300, 0), 1000);
+      // Past the last tab, nothing happens.
+      await tester.fling(
+        find.text('HOW IT ADDS UP').first,
+        const Offset(-300, 0),
+        1000,
+      );
       await tester.pumpAndSettle();
-      expect(find.text('In and out'), findsOneWidget);
+      expect(find.text('HOW IT ADDS UP'), findsWidgets);
+
+      await tester.fling(
+        find.text('HOW IT ADDS UP').first,
+        const Offset(300, 0),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('NET WORTH'), findsOneWidget);
     });
 
     testWidgets('Trends and Progress cover 3, 6, 9 or 12 months', (

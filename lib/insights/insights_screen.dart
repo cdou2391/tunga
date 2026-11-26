@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../accounts/accounts_screen.dart';
 import '../app/home_screen.dart'
     show BalancePrivacyStore, SecureBalancePrivacyStore;
+import '../budgets/budgets_screen.dart';
+import '../goals/goals_screen.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
@@ -26,6 +29,8 @@ import 'month_bounds.dart';
 import 'pace_chart.dart';
 import 'progress.dart';
 import 'still_due.dart';
+import 'to_spend.dart';
+import 'to_spend_view.dart';
 import 'trends.dart';
 
 const List<String> _shortMonths = [
@@ -86,6 +91,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   /// data changes.
   Trends? _trends;
   Progress? _progress;
+  ToSpend? _toSpend;
 
   /// Goals being saved toward, read again whenever the data may have changed.
   List<GoalProgress>? _goals;
@@ -111,7 +117,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
     months: _progressSpan,
   );
 
-  /// The three tabs side by side, so a swipe drags the next one in under the
+  ToSpend get _toSpendData =>
+      _toSpend ??= loadToSpend(widget.ledger, widget.now());
+
+  /// The tabs side by side, so a swipe drags the next one in under the
   /// finger.
   final PageController _pages = PageController();
 
@@ -138,6 +147,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     InsightsTab.month => 'month-$_month',
     InsightsTab.trends => 'trends-$_trendSpan',
     InsightsTab.progress => 'progress-$_progressSpan',
+    InsightsTab.toSpend => 'to-spend',
   };
 
   /// Forgets everything worked out, after the data changed.
@@ -145,6 +155,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     _cache.clear();
     _trends = null;
     _progress = null;
+    _toSpend = null;
     _goals = null;
     _debts = null;
   }
@@ -317,6 +328,60 @@ class _InsightsScreenState extends State<InsightsScreen> {
     ),
   );
 
+  /// Where a To spend line leads.
+  Future<void> _openToSpend(ToSpendLink link, String currency) async {
+    switch (link) {
+      case ToSpendLink.accounts:
+        await _push(
+          AccountsScreen(ledger: widget.ledger, payments: widget.payments),
+        );
+      case ToSpendLink.goals:
+        await _push(
+          GoalsScreen(
+            ledger: widget.ledger,
+            payments: widget.payments,
+            privacyStore: widget.privacyStore,
+            now: widget.now,
+          ),
+        );
+      case ToSpendLink.planned:
+        _openPlanned();
+      case ToSpendLink.budgets:
+        await _push(
+          BudgetsScreen(
+            ledger: widget.ledger,
+            payments: widget.payments,
+            privacyStore: widget.privacyStore,
+            now: widget.now,
+          ),
+        );
+      case ToSpendLink.cushion:
+        await _setCushion(currency);
+    }
+    await _loadPrivacy();
+  }
+
+  Future<void> _setCushion(String currency) async {
+    final cushions = widget.ledger.cushions;
+    final current = cushions.of(currency);
+    final result = await showDialog<(int?,)>(
+      context: context,
+      builder: (context) => CushionDialog(
+        currency: currency,
+        initial: current == null || _isHidden
+            ? ''
+            : formatAmount(current, currency),
+        isSet: current != null,
+      ),
+    );
+    if (result == null || !mounted) return;
+    cushions.set(currency, result.$1);
+    setState(() {
+      _forget();
+      _load();
+    });
+  }
+
   String _money(Money money) => _amount(money.minor, money.currency);
 
   String _amount(int minor, String currency) =>
@@ -377,6 +442,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
           _progress = null;
         }),
       ),
+      InsightsTab.toSpend => ToSpendCyclePill(toSpend: _toSpendData),
     };
     return Scaffold(
       appBar: AppBar(
@@ -477,6 +543,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
             debts: _debts ?? const [],
           ),
           InsightsTab.month => _monthView(data),
+          InsightsTab.toSpend => ToSpendView(
+            toSpend: _toSpendData,
+            isHidden: _isHidden,
+            onOpen: _openToSpend,
+          ),
         },
       ),
     ],
@@ -1772,4 +1843,122 @@ class _CategoryBar extends StatelessWidget {
       child: onTap == null ? row : InkWell(onTap: onTap, child: row),
     );
   }
+}
+
+/// To spend's cycle: when it ends and how many days are left.
+class ToSpendCyclePill extends StatelessWidget {
+  const ToSpendCyclePill({super.key, required this.toSpend});
+
+  final ToSpend toSpend;
+
+  @override
+  Widget build(BuildContext context) {
+    final days = toSpend.daysLeft;
+    final label =
+        'To ${shortDay(lastDay(toSpend.bounds))} · '
+        '$days ${days == 1 ? 'day' : 'days'} left';
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: StadiumBorder(side: BorderSide(color: TungaColors.border)),
+      ),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: TungaSpacing.base),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TungaText.body.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks for the safety cushion in one currency. Gives a record holding the
+/// amount, zero included, or null in it to unset it; nothing when cancelled.
+class CushionDialog extends StatefulWidget {
+  const CushionDialog({
+    super.key,
+    required this.currency,
+    required this.initial,
+    required this.isSet,
+  });
+
+  final String currency;
+  final String initial;
+  final bool isSet;
+
+  @override
+  State<CushionDialog> createState() => _CushionDialogState();
+}
+
+class _CushionDialogState extends State<CushionDialog> {
+  final _key = GlobalKey<FormState>();
+  late final _amount = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('Safety cushion in ${widget.currency}'),
+    content: Form(
+      key: _key,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            "Kept out of what's safe to spend, for surprises. It holds no "
+            "money; it's only left out. Zero is fine.",
+            style: TungaText.bodySmall,
+          ),
+          const SizedBox(height: TungaSpacing.base),
+          TextFormField(
+            controller: _amount,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Cushion',
+              prefixText: '${widget.currency} ',
+            ),
+            validator: (value) {
+              final text = value?.trim() ?? '';
+              if (text.isEmpty) return 'Enter an amount, or 0.';
+              if (parseAmount(text, widget.currency) == null) {
+                return 'Enter a valid amount in ${widget.currency}.';
+              }
+              return null;
+            },
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      if (widget.isSet)
+        TextButton(
+          onPressed: () => Navigator.of(context).pop((null,)),
+          child: const Text('Remove'),
+        ),
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      TextButton(
+        onPressed: () {
+          if (!_key.currentState!.validate()) return;
+          Navigator.of(context)
+              .pop((parseAmount(_amount.text.trim(), widget.currency),));
+        },
+        child: const Text('Save'),
+      ),
+    ],
+  );
 }
