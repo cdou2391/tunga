@@ -1,6 +1,6 @@
 # tunga — Budgeting Implementation Plan
 
-**Status:** Approved, with the simplifications in section 2A. Milestone 1 done (schema v33, in test build `test-budget-1` only).  
+**Status:** Approved, with the simplifications in section 2A. Milestones 1 and 2 done; schema v33 in test build `test-budget-1` only.  
 **Scope:** Single-category **and grouped (multi-category)** budgets; integration contracts for the future **To spend** feature  
 **Recommended delivery:** Full app release if a database migration is required; not a Shorebird patch
 
@@ -53,7 +53,7 @@ Checked against the code before Milestone 1. Where this differs from sections 3�
 | Milestone | What | Status |
 |---|---|---|
 | 1 | Audit, rules, migration | Done: audit, schema v33 and its tests; a version 32 backup from the main app restored into the test build `test-budget-1` on a phone (26 Nov 2026) |
-| 2 | Calculation engine (`BudgetBook`) | Not started |
+| 2 | Calculation engine (`BudgetBook`) | Done: `lib/budgets/`, `ledger.budgets`, 36 tests (not released) |
 | 3 | Budgets UI (More → Budgets) | Not started |
 | 4 | Hardening and release | Not started |
 
@@ -89,6 +89,15 @@ What the database can't enforce, `BudgetBook` checks inside each write's transac
 - Membership changes apply from the current cycle or a later one; past cycles are read-only.
 
 Dropped from sections 8 and 11: `budget_cycle_categories` snapshots, per-cycle kind overrides, and membership edits for past cycles. Kind applies to the whole budget.
+
+### Milestone 2 decisions
+
+- Remaining is never below zero and never above the limit: when refunds in a cycle are bigger than its spending, spent is negative and remaining is the whole limit.
+- A budget's currency is set when it's made and doesn't change.
+- Stopping applies from the current cycle. A budget stopped in its first cycle, or before it started, is removed. Restoring in the cycle it stopped carries it on; restoring later makes a new budget like it from the current cycle, so the cycles in between stay without one.
+- "Edit future cycles" for the limit (`setAmount`) writes the old limit onto each earlier cycle that had none of its own, so they keep it.
+- A planned payment can be included only if it's a payment (not income, not a loan installment), active, in the budget's currency, and in one of its categories. If that stops being true, `essentialProtection()` lists it as unresolved and doesn't offset it.
+- The Fees category, Uncategorized and the loan categories can't be in a budget.
 
 ### To spend
 

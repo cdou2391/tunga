@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 
 import '../backup/backup.dart' as backup;
 import '../beneficiaries/beneficiary_book.dart';
+import '../budgets/budget_book.dart';
 import '../notifications/service_notice_book.dart';
 import '../places/merchant_places.dart';
 import '../planned/due_dates.dart';
@@ -107,6 +108,15 @@ class Ledger {
   /// Planned payments. They never post anything; they're settled only by
   /// linking transactions posted on their own.
   late final PlannedBook plans = PlannedBook(_db, now: _now, newId: _newId);
+
+  /// Spending limits by category. They never post anything: a budget is a
+  /// plan, and what was spent comes from this ledger.
+  late final BudgetBook budgets = BudgetBook(
+    _db,
+    this,
+    now: _now,
+    newId: _newId,
+  );
 
   /// Savings and debt goals. They never post anything either: they only say
   /// what money already in an account is for, and which loans to pay off.
