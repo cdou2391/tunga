@@ -97,17 +97,16 @@ void main() {
     expect(find.text('To 30 Nov · 10 days left'), findsOneWidget);
     expect(find.text('SAFE TO SPEND'), findsOneWidget);
     expect(find.text('RWF 370,000'), findsNWidgets(2));
-    expect(find.text('Until 30 Nov, from what tunga records.'), findsOneWidget);
     expect(find.text('About RWF 37,000 a day'), findsOneWidget);
-    expect(
-      find.text('Suggested average for the 10 days to 30 Nov'),
-      findsOneWidget,
-    );
+    expect(find.text('Provisional'), findsNothing);
+    expect(find.text('Set safety cushion'), findsNothing);
     expect(find.text('RWF 600,000'), findsOneWidget);
     expect(find.text('− RWF 150,000'), findsOneWidget);
     expect(find.text('− RWF 30,000'), findsNWidgets(1));
     expect(find.text('− RWF 50,000'), findsOneWidget);
-    expect(find.text('Housing'), findsOneWidget);
+    // No list of budgets, and no notes, on the tab.
+    expect(find.text('Housing'), findsNothing);
+    expect(find.text('WORTH KNOWING'), findsNothing);
   });
 
   testWidgets('without a cushion it says provisional, until one is set', (
@@ -116,15 +115,16 @@ void main() {
     setUpPlans(cushion: false);
     await open(tester);
 
-    expect(find.text('Provisional: no safety cushion set.'), findsOneWidget);
-    await tap(tester, find.text('Less safety cushion'));
+    expect(find.text('Provisional'), findsOneWidget);
+    expect(find.text('Not set'), findsOneWidget);
+    await tap(tester, find.text('Set safety cushion'));
     expect(find.text('Safety cushion in RWF'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField), '0');
     await tap(tester, find.text('Save'));
 
     expect(ledger.cushions.of('RWF'), 0);
-    expect(find.text('Until 30 Nov, from what tunga records.'), findsOneWidget);
-    expect(find.textContaining('Provisional'), findsNothing);
+    expect(find.text('Provisional'), findsNothing);
+    expect(find.text('Set safety cushion'), findsNothing);
   });
 
   testWidgets('more set aside than recorded shows what is short', (
@@ -140,10 +140,7 @@ void main() {
 
     expect(find.text('SHORT'), findsOneWidget);
     expect(find.text('RWF 100,000'), findsOneWidget);
-    expect(
-      find.text('Nothing to spread over the 10 days left'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('a day'), findsNothing);
   });
 
   testWidgets('hidden amounts stay hidden; days still show', (tester) async {
@@ -189,11 +186,7 @@ void main() {
     );
     await open(tester);
 
-    expect(
-      find.text("Needs an exchange rate, so it isn't shown."),
-      findsOneWidget,
-    );
-    expect(find.textContaining('no rate for that day'), findsOneWidget);
+    expect(find.text('Needs an exchange rate.'), findsOneWidget);
     // USD is worked out on its own.
     expect(find.text('USD 95.00'), findsWidgets);
   });

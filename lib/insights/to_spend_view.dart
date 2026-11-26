@@ -83,142 +83,93 @@ class _ToSpendViewState extends State<ToSpendView> {
 
   List<Widget> _currency(ToSpendFigures figures) {
     final currency = figures.currency;
-    final spendable = figures.spendableMinor;
     final shortfall = figures.shortfallMinor ?? 0;
-    final days = figures.daysLeft;
-    final dayWord = days == 1 ? 'day' : 'days';
     final String overline;
     final String amount;
-    final String caption;
+    String? caption;
     if (!figures.isAvailable) {
       overline = 'Safe to spend';
       amount = '—';
-      caption = 'Needs an exchange rate, so it isn\'t shown.';
+      caption = 'Needs an exchange rate.';
     } else if (shortfall > 0) {
       overline = 'Short';
       amount = _money(shortfall, currency);
-      caption = 'More is set aside than is recorded.';
     } else {
       overline = 'Safe to spend';
-      amount = _money(spendable!, currency);
-      caption = figures.isProvisional
-          ? 'Provisional: ${_provisionalReason(figures)}.'
-          : 'Until $_cycleEnd, from what tunga records.';
+      amount = _money(figures.spendableMinor!, currency);
+      if (figures.isProvisional) caption = 'Provisional';
     }
     return [
       GoalFigure(overline: overline, amount: amount, caption: caption),
-      if (figures.isAvailable) ...[
-        const SizedBox(height: TungaSpacing.screen),
-        _Guide(
-          title: shortfall > 0
-              ? 'Nothing to spread over the $days $dayWord left'
-              : 'About ${_money(figures.dailyMinor!, currency)} a day',
-          detail: shortfall > 0
-              ? 'Until $_cycleEnd'
-              : 'Suggested average for the $days $dayWord to $_cycleEnd',
+      if (figures.isAvailable && shortfall == 0) ...[
+        const SizedBox(height: TungaSpacing.base + 4),
+        Text(
+          'About ${_money(figures.dailyMinor!, currency)} a day',
+          semanticsLabel: spokenAmount(
+            'About ${_money(figures.dailyMinor!, currency)} a day',
+          ),
+          style: TungaText.body.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ],
+      if (figures.cushionMinor == null) ...[
+        const SizedBox(height: TungaSpacing.base),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            onPressed: () => widget.onOpen(ToSpendLink.cushion, currency),
+            icon: const Icon(Icons.add, size: 20),
+            label: const Text('Set safety cushion'),
+          ),
         ),
       ],
       const SizedBox(height: TungaSpacing.screen + 8),
       _Heading('How it adds up'),
       ..._breakdown(figures),
-      if (_notes(figures) case final notes when notes.isNotEmpty) ...[
-        const SizedBox(height: TungaSpacing.screen + 8),
-        _Heading('Worth knowing'),
-        ...notes,
-      ],
-      if (figures.essentials.isNotEmpty) ...[
-        const SizedBox(height: TungaSpacing.screen + 8),
-        _Heading('Essential budgets'),
-        for (final essential in figures.essentials) ...[
-          Divider(color: TungaColors.border, height: 1),
-          _Line(
-            title: essential.budget.name,
-            detail: essential.remainingMinor == null
-                ? 'Needs an exchange rate'
-                : [
-                    '${_money(essential.remainingMinor!, currency)} left',
-                    if (essential.linkedOutstandingMinor > 0)
-                      '${_money(essential.linkedOutstandingMinor, currency)} '
-                          'in planned payments',
-                  ].join(' · '),
-            amount: essential.extraMinor == null
-                ? '—'
-                : _money(essential.extraMinor!, currency),
-            onTap: () => widget.onOpen(ToSpendLink.budgets, currency),
-          ),
-        ],
-        Divider(color: TungaColors.border, height: 1),
-      ],
     ];
-  }
-
-  String _provisionalReason(ToSpendFigures figures) {
-    final cushion = figures.issues.contains(ToSpendIssue.missingCushion);
-    final essentials = figures.issues.contains(ToSpendIssue.noEssentialBudgets);
-    if (cushion && essentials) return 'no safety cushion or essential budget';
-    return cushion ? 'no safety cushion set' : 'no essential budget';
   }
 
   List<Widget> _breakdown(ToSpendFigures figures) {
     final currency = figures.currency;
-    final accounts = figures.accountCount;
-    final commitments = figures.commitments.length;
-    final next = figures.commitments.isEmpty
-        ? null
-        : figures.commitments
-              .where((occurrence) => occurrence.remainingMinor > 0)
-              .firstOrNull;
     final essential = figures.essentialMinor;
     final flexible = figures.flexibleMinor;
     final shortfall = figures.shortfallMinor ?? 0;
+    String less(int minor) => '− ${_money(minor, currency)}';
     return [
       Divider(color: TungaColors.border, height: 1),
       _Line(
         title: 'Recorded',
-        detail: accounts == 1 ? 'In 1 account' : 'In $accounts accounts',
         amount: _money(figures.recordedMinor, currency),
         onTap: () => widget.onOpen(ToSpendLink.accounts, currency),
       ),
       if (figures.goalsMinor > 0)
         _Line(
           title: 'Less goals',
-          detail: 'Reserved in these accounts',
-          amount: '− ${_money(figures.goalsMinor, currency)}',
+          amount: less(figures.goalsMinor),
           onTap: () => widget.onOpen(ToSpendLink.goals, currency),
         ),
       if (figures.overdueMinor > 0)
         _Line(
           title: 'Less overdue payments',
-          detail: 'Planned, still to pay',
-          amount: '− ${_money(figures.overdueMinor, currency)}',
+          amount: less(figures.overdueMinor),
           isWarning: true,
           onTap: () => widget.onOpen(ToSpendLink.planned, currency),
         ),
       _Line(
         title: 'Less planned payments',
-        detail: figures.dueMinor == 0
-            ? 'None due by $_cycleEnd'
-            : [
-                if (commitments == 1) '1 payment' else '$commitments payments',
-                if (next != null) 'next ${shortDay(next.dueOn)}',
-              ].join(' · '),
-        amount: '− ${_money(figures.dueMinor, currency)}',
+        amount: less(figures.dueMinor),
         onTap: () => widget.onOpen(ToSpendLink.planned, currency),
       ),
       _Line(
         title: 'Less essential budgets',
-        detail: figures.essentials.isEmpty
-            ? 'None yet'
-            : 'Beyond their planned payments',
-        amount: essential == null ? '—' : '− ${_money(essential, currency)}',
+        amount: essential == null ? '—' : less(essential),
         onTap: () => widget.onOpen(ToSpendLink.budgets, currency),
       ),
       _Line(
         title: 'Less safety cushion',
-        detail: figures.cushionMinor == null ? 'Not set' : 'Kept aside',
         amount: figures.cushionMinor == null
-            ? 'Set'
-            : '− ${_money(figures.cushionMinor!, currency)}',
+            ? 'Not set'
+            : less(figures.cushionMinor!),
         onTap: () => widget.onOpen(ToSpendLink.cushion, currency),
       ),
       Divider(color: TungaColors.text, height: 1),
@@ -227,71 +178,12 @@ class _ToSpendViewState extends State<ToSpendView> {
         amount: flexible == null
             ? '—'
             : shortfall > 0
-            ? '− ${_money(shortfall, currency)}'
+            ? less(shortfall)
             : _money(flexible, currency),
         isTotal: true,
         isWarning: shortfall > 0,
       ),
     ];
-  }
-
-  List<Widget> _notes(ToSpendFigures figures) {
-    final currency = figures.currency;
-    final notes = <Widget>[];
-    for (final issue in ToSpendIssue.values) {
-      if (!figures.issues.contains(issue)) continue;
-      final (text, action, link) = switch (issue) {
-        ToSpendIssue.missingCushion => (
-          'No safety cushion set. A cushion keeps some money aside for '
-              'surprises; zero is a choice too.',
-          'Set cushion',
-          ToSpendLink.cushion,
-        ),
-        ToSpendIssue.noEssentialBudgets => (
-          "No essential budgets in $currency, so spending you need, such as "
-              "food, isn't set aside.",
-          'Budgets',
-          ToSpendLink.budgets,
-        ),
-        ToSpendIssue.missingRates => (
-          'An essential budget has spending in another currency with no '
-              'rate for that day.',
-          'Budgets',
-          ToSpendLink.budgets,
-        ),
-        ToSpendIssue.possibleOverlap => (
-          'A planned payment in an essential budget no longer matches it, '
-              'so both are set aside in full.',
-          'Budgets',
-          ToSpendLink.budgets,
-        ),
-        ToSpendIssue.underfundedGoals => (
-          'Goals have more reserved in an account than it holds; only what '
-              'it holds is counted.',
-          'Goals',
-          ToSpendLink.goals,
-        ),
-        ToSpendIssue.goalsAndPlans => (
-          'A planned payment you mean to pay with goal money is set aside '
-              'twice here, so this may be on the low side.',
-          null,
-          null,
-        ),
-        ToSpendIssue.negativeBalance => (
-          'An account is below zero, which lowers this.',
-          'Accounts',
-          ToSpendLink.accounts,
-        ),
-      };
-      notes.add(
-        _Note(
-          text: text,
-          action: action,
-          onAction: link == null ? null : () => widget.onOpen(link, currency),
-        ),
-      );
-    }
-    return notes;
   }
 
   Widget _how() => Column(
@@ -321,12 +213,18 @@ class _ToSpendViewState extends State<ToSpendView> {
       if (_showsHow)
         Text(
           'Money recorded in your wallets, bank accounts, cash and prepaid '
-          'cards, less goal money they hold, planned payments due by '
+          'cards, less goal money reserved in them, planned payments due by '
           '$_cycleEnd (overdue ones too), what essential budgets still need '
-          'beyond their planned payments, and your safety cushion. Spending '
-          'already made is in the recorded balances, so it isn\'t taken off '
-          'twice. Expected income counts once it arrives. Each currency is '
-          'worked out on its own.\n\n'
+          'beyond the planned payments in them, and your safety cushion. '
+          'Spending already made is in the recorded balances, so it isn\'t '
+          'taken off twice. Expected income counts once it arrives. Each '
+          'currency is worked out on its own, and the daily amount is what\'s '
+          'safe to spend shared over the days left, today included.\n\n'
+          'It says provisional while no safety cushion or essential budget is '
+          'set. With no exchange rate for something an essential budget '
+          'counts, it shows no figure rather than one that\'s too high. A '
+          'planned payment you mean to pay with goal money is taken off twice, '
+          'so the figure may be on the low side.\n\n'
           "It's a guide from what tunga records, not a balance from your bank "
           'or provider, and it never stops a payment.',
           style: TungaText.bodySmall,
@@ -354,44 +252,18 @@ class _Heading extends StatelessWidget {
   );
 }
 
-/// The daily guide: an average, said as one.
-class _Guide extends StatelessWidget {
-  const _Guide({required this.title, required this.detail});
-
-  final String title;
-  final String detail;
-
-  @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          semanticsLabel: spokenAmount(title),
-          style: TungaText.body.copyWith(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 2),
-        Text(detail, style: TungaText.caption),
-      ],
-    ),
-  );
-}
-
 /// One line of the breakdown: what it is, and its amount, wrapping at large
 /// text rather than squeezing either.
 class _Line extends StatelessWidget {
   const _Line({
     required this.title,
     required this.amount,
-    this.detail,
     this.onTap,
     this.isTotal = false,
     this.isWarning = false,
   });
 
   final String title;
-  final String? detail;
   final String amount;
   final VoidCallback? onTap;
   final bool isTotal;
@@ -426,12 +298,6 @@ class _Line extends StatelessWidget {
                             color: color,
                           ),
                         ),
-                        if (detail case final detail?)
-                          Text(
-                            detail,
-                            semanticsLabel: spokenAmount(detail),
-                            style: TungaText.caption,
-                          ),
                       ],
                     ),
                   ),
@@ -457,50 +323,4 @@ class _Line extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Something worth knowing about the figure, in words, with an icon so it
-/// never relies on color.
-class _Note extends StatelessWidget {
-  const _Note({required this.text, this.action, this.onAction});
-
-  final String text;
-  final String? action;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: TungaSpacing.base),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child: Icon(
-            Icons.info_outline,
-            size: 20,
-            color: TungaColors.secondaryText,
-          ),
-        ),
-        const SizedBox(width: TungaSpacing.base + 4),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(text, style: TungaText.bodySmall),
-              if (action != null && onAction != null)
-                TextButton(
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    alignment: Alignment.centerLeft,
-                  ),
-                  onPressed: onAction,
-                  child: Text(action!),
-                ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
 }
