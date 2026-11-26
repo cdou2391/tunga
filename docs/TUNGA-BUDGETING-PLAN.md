@@ -1,6 +1,6 @@
 # tunga — Budgeting Implementation Plan
 
-**Status:** Approved, with the simplifications in section 2A. Milestones 1–3 done; in test builds only (`test-budget-2`).  
+**Status:** Approved, with the simplifications in section 2A. Released in 0.57.0.  
 **Scope:** Single-category **and grouped (multi-category)** budgets; integration contracts for the future **To spend** feature  
 **Recommended delivery:** Full app release if a database migration is required; not a Shorebird patch
 
@@ -55,7 +55,7 @@ Checked against the code before Milestone 1. Where this differs from sections 3�
 | 1 | Audit, rules, migration | Done: audit, schema v33 and its tests; a version 32 backup from the main app restored into the test build `test-budget-1` on a phone (26 Nov 2026) |
 | 2 | Calculation engine (`BudgetBook`) | Done: `lib/budgets/`, `ledger.budgets`, 36 tests (not released) |
 | 3 | Budgets UI (More → Budgets) | Done: list, detail, form, Activity drill-down by several categories; in test build `test-budget-2` |
-| 4 | Hardening and release | In progress: regression, performance, backup and database reads checked; waiting for sign-off to release |
+| 4 | Hardening and release | Done: released in 0.57.0 (28 Nov 2026) |
 
 ### Answers to section 13
 
