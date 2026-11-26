@@ -68,6 +68,7 @@ class ActivitiesScreen extends StatefulWidget {
     this.accountId,
     this.beneficiaryId,
     this.categoryId,
+    this.categoryIds,
     this.initialMonth,
     this.days,
     this.initialTypeFilter,
@@ -90,6 +91,9 @@ class ActivitiesScreen extends StatefulWidget {
 
   /// The category to show only transactions in.
   final String? categoryId;
+
+  /// Categories to show only transactions in, such as a budget's.
+  final Set<String>? categoryIds;
 
   /// The month the calendar starts on, instead of this one.
   final DateTime? initialMonth;
@@ -222,6 +226,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       accountId: _accountId,
       beneficiaryId: widget.beneficiaryId,
       categoryId: widget.categoryId,
+      categoryIds: widget.categoryIds,
       types: _showsFees ? null : _typeFilters[_typeFilter],
       withFeeOnly: _showsFees,
       from: _from,
@@ -287,6 +292,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
         accountId: _accountId,
         beneficiaryId: widget.beneficiaryId,
         categoryId: widget.categoryId,
+        categoryIds: widget.categoryIds,
         // The whole month shown, even when one of its days is chosen.
         from:
             widget.days?.from ??

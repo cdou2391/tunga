@@ -221,6 +221,33 @@ class BudgetBook {
     );
   }
 
+  /// The categories a budget can have: active expense categories that are
+  /// spending.
+  List<LedgerCategory> budgetableCategories() => [
+    for (final category in _ledger.categories(LedgerAccountKind.expense))
+      if (!_neverBudgeted.contains(category.id) &&
+          category.id != uncategorizedCategoryId(false))
+        category,
+  ];
+
+  /// Planned payments that can be included in budget [id]: active payments
+  /// in its currency and categories, not loan installments. Those already in
+  /// it are left out.
+  List<PlannedPayment> includablePlans(String id) {
+    final budget = this.budget(id);
+    return [
+      for (final plan in _ledger.plans.plans())
+        if (!plan.isIncome &&
+            plan.loanId == null &&
+            plan.kind != PlanKind.loanInstallment &&
+            plan.status != PlanStatus.archived &&
+            plan.currency == budget.currency &&
+            budget.categoryIds.contains(plan.categoryId) &&
+            !budget.planIds.contains(plan.id))
+          plan,
+    ];
+  }
+
   // ---------------------------------------------------------------- Writing
 
   /// Makes a budget from the current cycle, or a later [fromCycle], for

@@ -405,6 +405,7 @@ class Ledger {
     String? accountId,
     String? beneficiaryId,
     String? categoryId,
+    Set<String>? categoryIds,
     Set<TransactionType>? types,
     bool withFeeOnly = false,
     DateTime? from,
@@ -457,15 +458,21 @@ class Ledger {
       conditions.add('t.beneficiary_id = ?');
       parameters.add(beneficiaryId);
     }
-    if (categoryId != null) {
-      // Its own amount, not a fee, in that category: corrections included.
-      conditions.add('''
+    // [categoryId] and [categoryIds] together mean any of them.
+    final inCategories = {?categoryId, ...?categoryIds};
+    if (categoryId != null || categoryIds != null) {
+      // Its own amount, not a fee, in one of them: corrections included.
+      conditions.add(
+        inCategories.isEmpty
+            ? '0'
+            : '''
         EXISTS (SELECT 1 FROM ledger_entries ke
                 JOIN categories kc ON kc.ledger_account_id = ke.ledger_account_id
                 WHERE ke.transaction_id = t.id AND ke.line = 'PRINCIPAL'
-                  AND kc.id = ?)
-      ''');
-      parameters.add(categoryId);
+                  AND kc.id IN (${List.filled(inCategories.length, '?').join(', ')}))
+      ''',
+      );
+      parameters.addAll(inCategories);
     }
     if (types != null) {
       final marks = List.filled(types.length, '?').join(', ');

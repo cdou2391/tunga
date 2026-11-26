@@ -22,6 +22,7 @@ import '../theme/tunga_theme.dart';
 import '../updates/app_restart.dart';
 import '../updates/app_update_scope.dart';
 import '../updates/app_updates_screen.dart';
+import '../budgets/budgets_screen.dart';
 import 'home_screen.dart' show BalancePrivacyStore, SecureBalancePrivacyStore;
 
 /// The directory of secondary features, as flat rows under hairlines.
@@ -118,6 +119,17 @@ class _MoreScreenState extends State<MoreScreen> {
         label: 'Goals',
         onTap: () => open(
           GoalsScreen(
+            ledger: ledger,
+            payments: payments,
+            privacyStore: widget.privacyStore,
+          ),
+        ),
+      ),
+      _MoreRow(
+        icon: Icons.pie_chart_outline,
+        label: 'Budgets',
+        onTap: () => open(
+          BudgetsScreen(
             ledger: ledger,
             payments: payments,
             privacyStore: widget.privacyStore,
