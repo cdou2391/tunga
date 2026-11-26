@@ -33,7 +33,12 @@ class MerchantPlace {
     required this.longitude,
     required this.accuracyM,
     required this.recordedAt,
+    this.name,
   });
+
+  /// Such as "KG 7 Ave, Kimihurura", when place names are on and one was
+  /// found.
+  final String? name;
 
   final double latitude;
   final double longitude;
@@ -80,6 +85,14 @@ class MerchantPlaces {
   static const String _onKey = 'places.on';
   static const String _askAfterKey = 'places.ask_after';
   static const String _declinedKey = 'places.declined';
+  static const String _namesKey = 'places.names';
+
+  /// Lookups in one go of naming places; the rest wait for the next.
+  static const int namesAtOnce = 20;
+
+  /// A place this close to one already named takes that name, without a
+  /// lookup.
+  static const double sameNameM = 25;
 
   // ---------------------------------------------------------------- Settings
 
@@ -91,6 +104,13 @@ class MerchantPlaces {
     _set(_onKey, on ? '1' : '0');
     if (on) closeOffer();
   }
+
+  /// Whether places are named by the phone's map service, which is sent their
+  /// coordinates. Off unless the person turns it on.
+  bool get namesOn => _setting(_namesKey) == '1';
+
+  /// Turning it off stops lookups and keeps the names found.
+  void setNamesOn(bool on) => _set(_namesKey, on ? '1' : '0');
 
   /// The offer is answered and isn't made again.
   void closeOffer() => _set(_declinedKey, 'never');
@@ -206,6 +226,16 @@ class MerchantPlaces {
   int get count =>
       _db.select('SELECT count(*) AS n FROM merchant_places').first['n'] as int;
 
+  /// Places not yet looked up for a name.
+  int get unnamed =>
+      _db
+              .select(
+                'SELECT count(*) AS n FROM merchant_places '
+                'WHERE place_name IS NULL',
+              )
+              .first['n']
+          as int;
+
   /// Deletes every place, and the readings payments still hold.
   void forget() {
     _db.execute('DELETE FROM merchant_places');
@@ -220,7 +250,7 @@ class MerchantPlaces {
   List<PlacedMerchant> merchants() {
     final rows = _db.select('''
       SELECT p.merchant_code, p.latitude, p.longitude, p.accuracy_m,
-             p.recorded_at,
+             p.recorded_at, p.place_name,
              (SELECT b.display_name FROM beneficiary_destinations d
               JOIN beneficiaries b ON b.id = d.beneficiary_id
               WHERE d.kind = 'MERCHANT_CODE' AND d.identifier = p.merchant_code
@@ -240,6 +270,7 @@ class MerchantPlaces {
           longitude: row['longitude'] as double,
           accuracyM: row['accuracy_m'] as double,
           recordedAt: DateTime.parse(row['recorded_at'] as String),
+          name: _nameFrom(row['place_name']),
         ),
       );
     }
@@ -255,7 +286,7 @@ class MerchantPlaces {
     if (list.isEmpty) return null;
     final row = _db
         .select(
-          'SELECT latitude, longitude, accuracy_m, recorded_at '
+          'SELECT latitude, longitude, accuracy_m, recorded_at, place_name '
           'FROM merchant_places '
           'WHERE merchant_code IN (${List.filled(list.length, '?').join(', ')}) '
           'ORDER BY recorded_at DESC, id DESC LIMIT 1',
@@ -268,7 +299,90 @@ class MerchantPlaces {
       longitude: row['longitude'] as double,
       accuracyM: row['accuracy_m'] as double,
       recordedAt: DateTime.parse(row['recorded_at'] as String),
+      name: _nameFrom(row['place_name']),
     );
+  }
+
+  static String? _nameFrom(Object? value) =>
+      value is String && value.isNotEmpty ? value : null;
+
+  bool _naming = false;
+
+  /// Names places that have no name yet, newest first, with up to
+  /// [namesAtOnce] lookups. A place near one already named takes its name.
+  /// Stops when a lookup fails, such as with no connection, to try again
+  /// later. Does nothing while place names are off, or while already naming.
+  /// Gives how many places were named.
+  Future<int> nameMissing(PlaceReader reader) async {
+    if (_naming || !namesOn) return 0;
+    _naming = true;
+    var named = 0;
+    try {
+      var lookups = 0;
+      while (lookups < namesAtOnce && namesOn) {
+        final row = _db
+            .select(
+              'SELECT id, latitude, longitude FROM merchant_places '
+              'WHERE place_name IS NULL '
+              'ORDER BY recorded_at DESC, id DESC LIMIT 1',
+            )
+            .firstOrNull;
+        if (row == null) break;
+        final latitude = row['latitude'] as double;
+        final longitude = row['longitude'] as double;
+        var name = _nameNear(latitude, longitude);
+        if (name == null) {
+          lookups++;
+          try {
+            name = await reader.nameOf(latitude, longitude);
+          } catch (_) {
+            name = null;
+          }
+          if (name == null || !namesOn) break;
+        }
+        _db.execute(
+          'UPDATE merchant_places SET place_name = ? '
+          'WHERE id = ? AND place_name IS NULL',
+          [name, row['id']],
+        );
+        named++;
+      }
+    } finally {
+      _naming = false;
+    }
+    return named;
+  }
+
+  /// The name of a named place within [sameNameM] of here, if any.
+  String? _nameNear(double latitude, double longitude) {
+    final latitudeSpan = sameNameM / 111320;
+    final longitudeSpan =
+        sameNameM / (111320 * math.cos(latitude * math.pi / 180)).abs();
+    String? nearest;
+    var best = double.infinity;
+    for (final row in _db.select(
+      "SELECT latitude, longitude, place_name FROM merchant_places "
+      "WHERE place_name IS NOT NULL AND place_name != '' "
+      'AND latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?',
+      [
+        latitude - latitudeSpan,
+        latitude + latitudeSpan,
+        longitude - longitudeSpan,
+        longitude + longitudeSpan,
+      ],
+    )) {
+      final distance = distanceM(
+        latitude,
+        longitude,
+        row['latitude'] as double,
+        row['longitude'] as double,
+      );
+      if (distance <= sameNameM && distance < best) {
+        best = distance;
+        nearest = row['place_name'] as String;
+      }
+    }
+    return nearest;
   }
 
   /// Deletes one merchant's places, and the readings its payments still hold.

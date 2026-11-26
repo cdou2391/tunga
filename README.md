@@ -148,7 +148,10 @@ stays on the phone; no text or anything taken from one is sent anywhere.
   **Pay → Merchant** then suggests up to 3 merchants paid nearby; a tap fills in
   the code. **Profile → Saved places** lists each merchant and where it was
   paid, with coordinates to copy. Foreground location only, never in the background; places stay in
-  the encrypted database and its backups. See the
+  the encrypted database and its backups. **Profile → Place names**, off until
+  turned on behind a dialog, names each place once ("KG 7 Ave, Kimihurura")
+  with Android's `Geocoder`, which sends only the coordinates to the phone's map
+  service. See the
   [merchant places plan](docs/TUNGA-MERCHANT-PLACES-PLAN.md).
 - **Cards.** `BKCardalert` purchases are recorded on a tracked card by its last
   4 digits. Paid in another currency, the card's amount is how far its

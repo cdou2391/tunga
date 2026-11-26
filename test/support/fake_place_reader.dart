@@ -41,4 +41,23 @@ class FakePlaceReader implements PlaceReader {
     if (failure != null) throw failure;
     return place;
   }
+
+  /// Whether the phone can name places.
+  bool namer = true;
+
+  /// Names by coordinates, as "latitude,longitude"; a place not here has no
+  /// name. When [offline], every lookup fails.
+  Map<String, String> names = {};
+  bool offline = false;
+  final List<(double, double)> lookups = [];
+
+  @override
+  Future<bool> canName() async => namer;
+
+  @override
+  Future<String?> nameOf(double latitude, double longitude) async {
+    lookups.add((latitude, longitude));
+    if (offline) return null;
+    return names['$latitude,$longitude'] ?? '';
+  }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
@@ -314,9 +316,21 @@ class PaymentOrchestrator {
         _ledger.places.hold(id, place);
         if (get(id).status.isPosted) _ledger.places.keep(id);
       });
+      _namePlaces();
     } catch (_) {
       // No place for this payment; it changes nothing else.
     }
+  }
+
+  /// Names new places once the payment's work is done, when place names are
+  /// on. A lookup that fails waits for the next time.
+  void _namePlaces() {
+    final reader = placeReader;
+    if (reader == null || !_ledger.places.namesOn) return;
+    unawaited(
+      Future(() => _ledger.places.nameMissing(reader))
+          .then<void>((_) {}, onError: (Object _) {}),
+    );
   }
 
   /// Whether the last attempt certainly didn't move any money.
@@ -854,6 +868,7 @@ class PaymentOrchestrator {
       note: intent.note,
     );
     _ledger.places.keep(intent.id);
+    _namePlaces();
     _settlePlanned(intent);
   }
 

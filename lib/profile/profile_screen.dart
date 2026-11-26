@@ -444,10 +444,64 @@ class _PlacesSettingsState extends State<_PlacesSettings> {
   PlaceAccess? _access;
   bool _busy = false;
 
+  /// Whether the phone has a map service to name places; null until known.
+  bool? _canName;
+
   @override
   void initState() {
     super.initState();
     _loadAccess();
+    _loadCanName();
+  }
+
+  Future<void> _loadCanName() async {
+    bool? canName;
+    try {
+      canName = await widget.reader.canName();
+    } on Exception {
+      canName = false;
+    }
+    if (mounted) setState(() => _canName = canName);
+  }
+
+  Future<void> _changeNames(bool on) async {
+    final places = widget.places;
+    if (!on) {
+      setState(() => places.setNamesOn(false));
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Look up place names?'),
+        content: const Text(
+          "To name a place, tunga sends its coordinates to your phone's map "
+          'service, usually Google. Nothing else is sent: no amounts, '
+          'merchants or payments. The names stay on your phone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Turn on'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      places.setNamesOn(true);
+      _busy = true;
+    });
+    await places.nameMissing(widget.reader);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (places.namesOn && places.unnamed > 0) {
+      _tell("Couldn't name every place now. tunga tries again later.");
+    }
   }
 
   Future<void> _loadAccess() async {
@@ -519,7 +573,8 @@ class _PlacesSettingsState extends State<_PlacesSettings> {
   Future<void> _view() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => MerchantPlacesScreen(places: widget.places),
+        builder: (_) =>
+            MerchantPlacesScreen(places: widget.places, reader: widget.reader),
       ),
     );
     if (mounted) setState(() {});
@@ -551,6 +606,26 @@ class _PlacesSettingsState extends State<_PlacesSettings> {
             value: isOn,
             onChanged: _busy ? null : _change,
           ),
+          if (isOn || count > 0) ...[
+            Divider(color: TungaColors.border),
+            SwitchListTile(
+              minTileHeight: 56,
+              secondary: _IconTile(Icons.signpost_outlined),
+              title: const Text('Place names'),
+              subtitle: Text(
+                places.namesOn
+                    ? "From your phone's map service"
+                    : _canName == false
+                    ? 'Not available on this phone'
+                    : 'Show street and area names',
+                style: secondary,
+              ),
+              value: places.namesOn,
+              onChanged: _busy || (_canName != true && !places.namesOn)
+                  ? null
+                  : _changeNames,
+            ),
+          ],
           if (count > 0) ...[
             Divider(color: TungaColors.border),
             ListTile(

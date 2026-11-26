@@ -225,7 +225,10 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                           child: DetailRow(
                             icon: Icons.place_outlined,
                             label: 'Location',
-                            value: _coordinates(place),
+                            value: [
+                              ?place.name,
+                              _coordinates(place),
+                            ].join('\n'),
                           ),
                         ),
                       ),

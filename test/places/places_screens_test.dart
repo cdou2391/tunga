@@ -337,6 +337,103 @@ void main() {
       expect(find.text('Copied.'), findsOneWidget);
     });
 
+    testWidgets('place names are asked for, then shown', (tester) async {
+      paidHere('000123');
+      reader.current = PlaceAccess.precise;
+      reader.names = {'-1.95,30.06': 'KG 7 Ave, Kimihurura'};
+      await pumpProfile(tester);
+      expect(find.text('Show street and area names'), findsOneWidget);
+
+      await tap(tester, find.text('Place names'));
+      expect(find.text('Look up place names?'), findsOneWidget);
+      await tap(tester, find.text('Cancel'));
+      expect(ledger.places.namesOn, isFalse);
+      expect(reader.lookups, isEmpty);
+
+      await tap(tester, find.text('Place names'));
+      await tap(tester, find.text('Turn on'));
+      expect(ledger.places.namesOn, isTrue);
+      expect(find.text("From your phone's map service"), findsOneWidget);
+
+      await tap(tester, find.text('Saved places'));
+      expect(find.textContaining('KG 7 Ave, Kimihurura'), findsOneWidget);
+      await tap(tester, find.text('000123'));
+      expect(find.text('KG 7 Ave, Kimihurura'), findsOneWidget);
+      expect(find.textContaining('-1.95000, 30.06000'), findsOneWidget);
+    });
+
+    testWidgets('offline, place names say they wait', (tester) async {
+      paidHere('000123');
+      reader.offline = true;
+      await pumpProfile(tester);
+
+      await tap(tester, find.text('Place names'));
+      await tap(tester, find.text('Turn on'));
+
+      expect(ledger.places.namesOn, isTrue);
+      expect(
+        find.text("Couldn't name every place now. tunga tries again later."),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('without a map service, place names can\'t be turned on', (
+      tester,
+    ) async {
+      ledger.places.setOn(true);
+      reader.namer = false;
+      await pumpProfile(tester);
+
+      expect(find.text('Not available on this phone'), findsOneWidget);
+      await tap(tester, find.text('Place names'));
+      expect(find.text('Look up place names?'), findsNothing);
+    });
+
+    testWidgets('place names fit a narrow phone at large text', (tester) async {
+      paidHere('000123');
+      ledger.places.setNamesOn(true);
+      database.db.execute(
+        "UPDATE merchant_places SET place_name = 'KG 7 Ave, Kimihurura'",
+      );
+      tester.view.physicalSize = const Size(320, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTungaTheme(),
+          home: MediaQuery.withClampedTextScaling(
+            minScaleFactor: 2,
+            maxScaleFactor: 2,
+            child: ProfileScreen(
+              appLock: unlockedAppLock(),
+              appTheme: AppTheme(store: FakeAppThemeStore()),
+              messages: FakeMessageSource(),
+              profileStore: FakeProfileStore(),
+              places: ledger.places,
+              placeReader: reader,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.ensureVisible(find.text('Saved places'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Saved places'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('000123'));
+      await tester.pumpAndSettle();
+      expect(find.text('KG 7 Ave, Kimihurura'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('place names wait until places are on', (tester) async {
+      await pumpProfile(tester);
+
+      expect(find.text('Place names'), findsNothing);
+    });
+
     testWidgets('a merchant can be forgotten from the list', (tester) async {
       paidHere('000123');
       paidHere('000456');

@@ -3,6 +3,8 @@ package tech.corecrest.tunga
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.Address
+import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
@@ -15,11 +17,16 @@ import androidx.core.location.LocationManagerCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
+import java.util.Locale
+import java.util.concurrent.Executors
 
 /**
  * Reads where the phone is, once, while tunga is open: for merchant places.
  * Only the foreground location permission is used; tunga never reads it in the
  * background.
+ *
+ * It also names a place with Android's Geocoder, which sends the coordinates to
+ * the phone's map service: only when the person has turned on place names.
  */
 internal class PlaceReader(
     private val activity: FlutterFragmentActivity,
@@ -29,6 +36,7 @@ internal class PlaceReader(
     private val handler = Handler(Looper.getMainLooper())
     private var waitingForAccess: MethodChannel.Result? = null
     private var closed = false
+    private val naming = Executors.newSingleThreadExecutor()
 
     init {
         channel.setMethodCallHandler { call, result ->
@@ -42,6 +50,16 @@ internal class PlaceReader(
                         result.error("invalid", "Say how old and how long.", null)
                     } else {
                         read(maxAgeMs, timeoutMs, result)
+                    }
+                }
+                "canName" -> result.success(Geocoder.isPresent())
+                "name" -> {
+                    val latitude = call.argument<Number>("latitude")?.toDouble()
+                    val longitude = call.argument<Number>("longitude")?.toDouble()
+                    if (latitude == null || longitude == null) {
+                        result.error("invalid", "Say where.", null)
+                    } else {
+                        name(latitude, longitude, result)
                     }
                 }
                 else -> result.notImplemented()
@@ -156,6 +174,67 @@ internal class PlaceReader(
         }
     }
 
+    /**
+     * The address parts for a place: an empty map when there's none, null when
+     * the lookup failed, such as with no connection, so it can be tried again.
+     */
+    private fun name(latitude: Double, longitude: Double, result: MethodChannel.Result) {
+        if (closed || !Geocoder.isPresent()) {
+            result.success(null)
+            return
+        }
+        var answered = false
+        fun answer(value: Map<String, String>?) = handler.post {
+            if (!answered) {
+                answered = true
+                result.success(value)
+            }
+        }
+        handler.postDelayed({ answer(null) }, NAME_TIMEOUT_MS)
+        val geocoder = Geocoder(activity, Locale.getDefault())
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                geocoder.getFromLocation(
+                    latitude,
+                    longitude,
+                    1,
+                    object : Geocoder.GeocodeListener {
+                        override fun onGeocode(addresses: MutableList<Address>) {
+                            answer(addresses.firstOrNull()?.parts() ?: emptyMap())
+                        }
+
+                        override fun onError(errorMessage: String?) {
+                            answer(null)
+                        }
+                    },
+                )
+            } else {
+                naming.execute {
+                    val parts = try {
+                        @Suppress("DEPRECATION")
+                        geocoder.getFromLocation(latitude, longitude, 1)
+                            ?.firstOrNull()?.parts() ?: emptyMap()
+                    } catch (_: Exception) {
+                        null
+                    }
+                    answer(parts)
+                }
+            }
+        } catch (_: Exception) {
+            answer(null)
+        }
+    }
+
+    private fun Address.parts(): Map<String, String> = buildMap {
+        featureName?.let { put("feature", it) }
+        subThoroughfare?.let { put("number", it) }
+        thoroughfare?.let { put("street", it) }
+        subLocality?.let { put("area", it) }
+        locality?.let { put("town", it) }
+        subAdminArea?.let { put("district", it) }
+        adminArea?.let { put("province", it) }
+    }
+
     private fun ageMs(location: Location): Long =
         (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000
 
@@ -171,9 +250,11 @@ internal class PlaceReader(
         handler.removeCallbacksAndMessages(null)
         waitingForAccess?.success(access())
         waitingForAccess = null
+        naming.shutdown()
     }
 
     private companion object {
         const val REQUEST = 4104
+        const val NAME_TIMEOUT_MS = 15_000L
     }
 }

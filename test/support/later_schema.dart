@@ -10,6 +10,8 @@ const Map<String, Set<String>> columnsAddedLater = {
   },
   // Version 31: lent loans.
   'loans': {'direction', 'beneficiary_id'},
+  // Version 32: place names.
+  'merchant_places': {'place_name'},
 };
 
 /// Built-in rows later migrations add, by table, as their IDs.
@@ -23,7 +25,11 @@ const Map<String, Set<String>> rowsAddedLater = {
 };
 
 /// Tables whose definition later migrations change.
-const Set<String> tablesChangedLater = {'table goals', 'table loans'};
+const Set<String> tablesChangedLater = {
+  'table goals',
+  'table loans',
+  'table merchant_places',
+};
 
 /// Every row of every table, by table, leaving out what later migrations
 /// add.

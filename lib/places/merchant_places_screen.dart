@@ -4,18 +4,35 @@ import 'package:flutter/services.dart';
 import '../accounts/account_labels.dart';
 import '../theme/tunga_theme.dart';
 import 'merchant_places.dart';
+import 'place_reader.dart';
 
 /// The merchants tunga has places for, and where each was paid.
 class MerchantPlacesScreen extends StatefulWidget {
-  const MerchantPlacesScreen({super.key, required this.places});
+  const MerchantPlacesScreen({super.key, required this.places, this.reader});
 
   final MerchantPlaces places;
+
+  /// Names places not named yet, when place names are on.
+  final PlaceReader? reader;
 
   @override
   State<MerchantPlacesScreen> createState() => _MerchantPlacesScreenState();
 }
 
 class _MerchantPlacesScreenState extends State<MerchantPlacesScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _nameMissing();
+  }
+
+  Future<void> _nameMissing() async {
+    final reader = widget.reader;
+    if (reader == null || !widget.places.namesOn) return;
+    final named = await widget.places.nameMissing(reader);
+    if (named > 0 && mounted) setState(() {});
+  }
+
   void _tell(String message) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));
@@ -103,6 +120,7 @@ class _MerchantTile extends StatelessWidget {
         ?.copyWith(color: TungaColors.secondaryText);
     final count = merchant.places.length;
     final name = merchant.name;
+    final placeName = merchant.places.first.name;
     return ExpansionTile(
       shape: const Border(),
       collapsedShape: const Border(),
@@ -110,6 +128,7 @@ class _MerchantTile extends StatelessWidget {
       subtitle: Text(
         [
           if (name != null) merchant.code,
+          ?placeName,
           count == 1 ? '1 place' : '$count places',
           'last ${formatDate(merchant.places.first.recordedAt)}',
         ].join(' · '),
@@ -119,10 +138,13 @@ class _MerchantTile extends StatelessWidget {
         for (final place in merchant.places)
           ListTile(
             dense: true,
-            title: Text(coordinatesOf(place)),
+            title: Text(place.name ?? coordinatesOf(place)),
             subtitle: Text(
-              '${formatDateTime(place.recordedAt)} · '
-              '±${place.accuracyM.round()} m',
+              [
+                if (place.name != null) coordinatesOf(place),
+                '${formatDateTime(place.recordedAt)} · '
+                    '±${place.accuracyM.round()} m',
+              ].join('\n'),
               style: secondary,
             ),
             trailing: IconButton(

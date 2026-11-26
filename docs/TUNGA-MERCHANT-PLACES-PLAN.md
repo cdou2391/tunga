@@ -12,6 +12,7 @@ open. tunga never follows the person's location in the background.
 | 1 | Recording places: opt-in, permission, data and backup | Done (not yet released) |
 | 2 | Nearby merchants on Pay | Done (not yet released) |
 | 3 | QA, privacy policy, docs and release | In progress |
+| 4 | Place names (optional) | Done (not yet released) |
 | Later | Notifications at a merchant (background location) | Not planned |
 
 Statuses: Not started, In progress, Done, Blocked. Tick tasks as they land; note
@@ -22,7 +23,8 @@ the commit or release beside the ones that need it.
 1. A location is read only while tunga is open and the person is paying a
    merchant or has Pay open. Never in the background, never from a text.
 2. Places never leave the phone, except inside the person's own encrypted
-   backup.
+   backup, and, only if the person turns on place names, as bare coordinates
+   to the phone's map service to look up a name (phase 4).
 3. Only a payment that went through keeps its place. A failed, cancelled or
    expired payment keeps nothing; if it's later found to have gone through, its
    place is kept then. A payment reversed after posting loses its place.
@@ -47,6 +49,9 @@ the commit or release beside the ones that need it.
 | A suggestion fills in the merchant code only, never an amount. | Your call (16 Nov 2026). Amounts vary at shops, and the person types what they're paying. | Agreed |
 | Payments tunga only learns about from texts (MoMo outside tunga, BK card purchases) get no place. | Locating them means background location. | Proposed |
 | Turning on location needs a full release and a new APK. Phase 2 can follow as a patch. | A patch can't add a permission or native code. | Proposed |
+| Place names come from Android's `Geocoder`, behind their own opt-in ("Place names" in Profile) with a dialog saying the coordinates go to the phone's map service, usually Google. | Your call (26 Nov 2026), over public Nominatim (1 request a second for the whole app) and keyed free tiers (a key in the APK, attribution). Free, no key; works where the phone has a map service. | Agreed |
+| Each place is looked up once, newest first, up to 20 lookups at a time. A place within 25 m of a named one takes its name with no lookup. Nothing found is stored as empty and not asked again; a failed lookup (no connection) stops and is tried on the next payment or on opening Saved places. | Few requests, and only coordinates: no code, amount or payment goes with them. | Agreed |
+| A name is "place or street, area", such as "KG 7 Ave, Kimihurura". Plus codes and bare house numbers are dropped. Names show in Saved places and on a merchant's beneficiary page, not on Pay's nearby chips. | Near-by chips are where the person already is. | Agreed |
 
 ## How it fits what tunga has
 
@@ -133,6 +138,24 @@ the commit or release beside the ones that need it.
       only.
 - [ ] One full release for both phases (both are built), with a new APK.
 
+## Phase 4 — Place names
+
+- [x] Schema v32: `merchant_places.place_name` (null not looked up, empty
+      nothing found).
+- [x] Native: `canName` (`Geocoder.isPresent()`) and `name` on the places
+      channel; the listener call on Android 13+, a background thread before.
+- [x] Profile → Place names switch, shown once places are on or saved, with the
+      consent dialog; "Not available on this phone" without a map service.
+- [x] Names looked up after a place is kept, when turned on, and on opening
+      Saved places.
+- [x] Tests: labels, once each, reuse nearby, nothing found, offline, the
+      batch limit, the switch and dialog, Saved places and the beneficiary page.
+- [ ] Privacy policy: publish the place names paragraph below.
+- [ ] Play data safety: check whether coordinates sent through Android's
+      `Geocoder` count as location shared; update the form if so.
+- [ ] Device checks: a phone with Google Play services, one without, offline.
+- [ ] Full release (native code and schema).
+
 ## Privacy policy text (draft)
 
 To add to the policy as "Merchant places (optional)":
@@ -142,8 +165,13 @@ To add to the policy as "Merchant places (optional)":
 > through. When you open Pay, tunga reads your location once to suggest
 > merchants you've paid nearby. tunga never reads your location in the
 > background or when you're not paying. Places are stored encrypted on your
-> phone and in your own backups, and are never sent anywhere. Turn it off or
-> choose Forget places in Profile at any time.
+> phone and in your own backups. Turn it off or choose Forget places in
+> Profile at any time.
+>
+> If you also turn on Place names, tunga sends each place's coordinates, and
+> nothing else, to your phone's map service (usually Google, through Android)
+> to look up a street or area name. Each place is looked up once, and the name
+> is kept on your phone. Without Place names, places are never sent anywhere.
 
 ## Open items
 

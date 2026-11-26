@@ -273,6 +273,22 @@ void main() {
       expect(find.text('Location copied'), findsOneWidget);
     });
 
+    testWidgets('a named place shows its name over the coordinates', (
+      tester,
+    ) async {
+      final id = addShop();
+      placeAt('123456', -1.95, 30.06, '2026-11-03T09:00:00.000Z');
+      database.db.execute(
+        "UPDATE merchant_places SET place_name = 'KG 7 Ave, Kimihurura'",
+      );
+      await pump(tester, id);
+
+      expect(
+        find.text('KG 7 Ave, Kimihurura\n-1.95000, 30.06000'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('without a place, there is no location', (tester) async {
       await pump(tester, addShop());
 
