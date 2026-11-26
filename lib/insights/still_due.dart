@@ -100,7 +100,7 @@ class CurrentDue {
   final ConsolidatedTotal owed;
 
   /// Recorded balances of [spendableTypes] accounts, in the same currency.
-  /// Recorded in Ranga, not checked with the bank or provider.
+  /// Recorded in tunga, not checked with the bank or provider.
   final ConsolidatedTotal recorded;
 
   /// Whether both totals are whole, so they can be compared.

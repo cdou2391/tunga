@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/categories/category_keys.dart';
-import 'package:ranga/data/database/schema_v26.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
+import 'package:tunga/categories/category_keys.dart';
+import 'package:tunga/data/database/schema_v26.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
 
 import '../support/test_database.dart';
 

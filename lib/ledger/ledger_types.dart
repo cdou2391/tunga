@@ -281,7 +281,7 @@ class ActivityItem {
   final String id;
 
   /// The sender ID of the provider's message that recorded or confirmed it,
-  /// such as M-Money or BKeBANK, when Ranga knows.
+  /// such as M-Money or BKeBANK, when tunga knows.
   final String? messageSender;
 
   /// Recorded from a provider's message that matched none of the person's
@@ -436,14 +436,14 @@ class SmsImportSummary {
   /// Newly recorded, or that settled a payment.
   final int recorded;
 
-  /// Already in Ranga.
+  /// Already in tunga.
   final int already;
 
-  /// Not about an account Ranga tracks, or not read.
+  /// Not about an account tunga tracks, or not read.
   final int notRead;
 }
 
-/// The sender ID that writes each kind of provider message Ranga reads.
+/// The sender ID that writes each kind of provider message tunga reads.
 String? senderIdFor(String? source) => switch (source) {
   'mtn' => 'M-Money',
   'bank alert' => 'BK BANK',
@@ -451,7 +451,7 @@ String? senderIdFor(String? source) => switch (source) {
   _ => null,
 };
 
-/// An account texts were about that Ranga didn't track when they came.
+/// An account texts were about that tunga didn't track when they came.
 class AccountAlert {
   const AccountAlert({
     required this.key,
@@ -538,7 +538,7 @@ class Loan {
   final String? repaidFromProvider;
   final String? note;
 
-  /// When interest started counting for the first repayment Ranga records:
+  /// When interest started counting for the first repayment tunga records:
   /// the day it was received, or the last repayment before it was added.
   final DateTime? interestFrom;
 }
@@ -566,7 +566,7 @@ class LoanRepayment {
   final int? principalMinor;
   final int? balanceAfterMinor;
 
-  /// Whether Ranga worked the split out from the rate, rather than the
+  /// Whether tunga worked the split out from the rate, rather than the
   /// lender's figure.
   final bool isEstimated;
 
@@ -578,7 +578,7 @@ class LoanRepayment {
 }
 
 /// Money received by text from a lender, such as a MoMo loan payout, that
-/// isn't a loan in Ranga yet.
+/// isn't a loan in tunga yet.
 class LoanPayout {
   const LoanPayout({
     required this.transactionId,

@@ -1,4 +1,4 @@
-import 'package:ranga/ledger/ledger_types.dart';
+import 'package:tunga/ledger/ledger_types.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 

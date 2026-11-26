@@ -282,7 +282,7 @@ class RailRegistry {
     }
     throw PaymentException(
       PaymentErrorCode.noEligibleRail,
-      firstReason ?? 'ranga can\'t make this payment yet.',
+      firstReason ?? 'tunga can\'t make this payment yet.',
     );
   }
 

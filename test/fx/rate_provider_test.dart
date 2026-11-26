@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/fx/rate_book.dart';
-import 'package:ranga/fx/rate_provider.dart';
-import 'package:ranga/fx/reporting_currency.dart';
-import 'package:ranga/ledger/currency.dart';
+import 'package:tunga/fx/rate_book.dart';
+import 'package:tunga/fx/rate_provider.dart';
+import 'package:tunga/fx/reporting_currency.dart';
+import 'package:tunga/ledger/currency.dart';
 
 import '../support/test_database.dart';
 

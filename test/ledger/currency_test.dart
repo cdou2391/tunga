@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/ledger/currency.dart';
+import 'package:tunga/ledger/currency.dart';
 
 void main() {
   group('formatMoney', () {

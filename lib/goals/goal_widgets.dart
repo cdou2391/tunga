@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../accounts/accounts_screen.dart' show RangaBackButton;
+import '../accounts/accounts_screen.dart' show TungaBackButton;
 import '../app/home_screen.dart' show BalancePrivacyStore;
 import '../ledger/currency.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/detail_rows.dart';
 import '../widgets/hidden_amount.dart';
 import '../widgets/motion.dart';
@@ -62,25 +62,25 @@ mixin HidesAmounts<T extends StatefulWidget> on State<T> {
 
 /// A round, outlined action at the end of a screen's title.
 ButtonStyle goalActionStyle() => IconButton.styleFrom(
-  fixedSize: const Size.square(RangaSpacing.tapTarget),
-  foregroundColor: RangaColors.text,
-  side: BorderSide(color: RangaColors.border),
+  fixedSize: const Size.square(TungaSpacing.tapTarget),
+  foregroundColor: TungaColors.text,
+  side: BorderSide(color: TungaColors.border),
 );
 
 /// Space after the last action, so it ends where the content does.
-const double _actionsEnd = RangaSpacing.gutter - 2;
+const double _actionsEnd = TungaSpacing.gutter - 2;
 
 TextStyle get _titleStyle =>
-    RangaText.screenTitle.copyWith(fontSize: 20, height: 1.15);
+    TungaText.screenTitle.copyWith(fontSize: 20, height: 1.15);
 
 /// Whether a goal's name fits the title beside [actions] buttons, on two lines
 /// at most and without breaking a word. Otherwise it goes under it.
 bool goalTitleFits(BuildContext context, String name, int actions) {
   final width =
       MediaQuery.sizeOf(context).width -
-      (RangaSpacing.gutter - 2 + RangaSpacing.touchTarget) -
+      (TungaSpacing.gutter - 2 + TungaSpacing.touchTarget) -
       24 -
-      actions * RangaSpacing.touchTarget -
+      actions * TungaSpacing.touchTarget -
       _actionsEnd;
   final painter = TextPainter(
     text: TextSpan(text: name, style: _titleStyle),
@@ -95,10 +95,10 @@ bool goalTitleFits(BuildContext context, String name, int actions) {
 
 AppBar goalAppBar({required String title, required List<Widget> actions}) =>
     AppBar(
-      leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
+      leadingWidth: TungaSpacing.gutter - 2 + TungaSpacing.touchTarget,
       leading: const Padding(
-        padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
-        child: RangaBackButton(),
+        padding: EdgeInsets.only(left: TungaSpacing.gutter - 2),
+        child: TungaBackButton(),
       ),
       titleSpacing: 12,
       title: Text(
@@ -195,8 +195,8 @@ class GoalChips extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = progress.goal.status;
     return Wrap(
-      spacing: RangaSpacing.base,
-      runSpacing: RangaSpacing.base,
+      spacing: TungaSpacing.base,
+      runSpacing: TungaSpacing.base,
       children: [
         if (status != GoalStatus.active) GoalStatusChip(status: status),
         if (progress.isTargetReached && status != GoalStatus.completed)
@@ -269,13 +269,13 @@ class ShareBar extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                ColoredBox(color: RangaColors.raised),
+                ColoredBox(color: TungaColors.raised),
                 for (final (share, alpha) in [(most, 0.35), (least, 1.0)])
                   FractionallySizedBox(
                     alignment: AlignmentDirectional.centerStart,
                     widthFactor: share * t,
                     child: ColoredBox(
-                      color: RangaColors.primary.withValues(alpha: alpha),
+                      color: TungaColors.primary.withValues(alpha: alpha),
                     ),
                   ),
               ],
@@ -308,7 +308,7 @@ class GoalFigure extends StatelessWidget {
         Text(
           overline.toUpperCase(),
           semanticsLabel: overline,
-          style: RangaText.overline,
+          style: TungaText.overline,
         ),
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -316,15 +316,15 @@ class GoalFigure extends StatelessWidget {
           child: Text(
             amount,
             semanticsLabel: spokenAmount(amount),
-            style: RangaText.hero.copyWith(fontSize: 34),
+            style: TungaText.hero.copyWith(fontSize: 34),
           ),
         ),
         if (caption case final text?) ...[
-          const SizedBox(height: RangaSpacing.fine),
+          const SizedBox(height: TungaSpacing.fine),
           Text(
             text,
             semanticsLabel: spokenAmount(text),
-            style: RangaText.bodySmall,
+            style: TungaText.bodySmall,
           ),
         ],
       ],
@@ -395,15 +395,15 @@ class FigureHero extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(
                 horizontal: 12,
-                vertical: RangaSpacing.fine + 1,
+                vertical: TungaSpacing.fine + 1,
               ),
               decoration: BoxDecoration(
-                color: RangaColors.iconTint,
+                color: TungaColors.iconTint,
                 borderRadius: BorderRadius.circular(100),
               ),
               child: Text(
                 this.percent!,
-                style: RangaText.figure.copyWith(color: RangaColors.primary),
+                style: TungaText.figure.copyWith(color: TungaColors.primary),
               ),
             ),
           );
@@ -414,7 +414,7 @@ class FigureHero extends StatelessWidget {
           children: [
             if (!isLarge) ...[
               RowIcon(icon: icon, size: 56),
-              const SizedBox(width: RangaSpacing.screen),
+              const SizedBox(width: TungaSpacing.screen),
             ],
             Expanded(
               child: Semantics(
@@ -428,27 +428,27 @@ class FigureHero extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         amount,
-                        style: RangaText.hero.copyWith(fontSize: 32),
+                        style: TungaText.hero.copyWith(fontSize: 32),
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(of, style: RangaText.bodySmall),
+                    Text(of, style: TungaText.bodySmall),
                   ],
                 ),
               ),
             ),
             if (percent != null && !isUnder) ...[
-              const SizedBox(width: RangaSpacing.base),
+              const SizedBox(width: TungaSpacing.base),
               percent,
             ],
           ],
         ),
         if (bar case final bar?) ...[
-          const SizedBox(height: RangaSpacing.screen),
+          const SizedBox(height: TungaSpacing.screen),
           bar,
         ],
         if (percent != null && isUnder) ...[
-          const SizedBox(height: RangaSpacing.base + 2),
+          const SizedBox(height: TungaSpacing.base + 2),
           Align(alignment: AlignmentDirectional.centerStart, child: percent),
         ],
       ],
@@ -494,12 +494,12 @@ class GoalFact extends StatelessWidget {
       value,
       semanticsLabel: spokenAmount(value),
       textAlign: isStacked ? TextAlign.start : TextAlign.end,
-      style: RangaText.body.copyWith(fontWeight: FontWeight.w600),
+      style: TungaText.body.copyWith(fontWeight: FontWeight.w600),
     );
     final text = Text(
       label,
-      style: RangaText.body.copyWith(
-        color: RangaColors.secondaryText,
+      style: TungaText.body.copyWith(
+        color: TungaColors.secondaryText,
         fontWeight: FontWeight.w400,
       ),
     );
@@ -509,7 +509,7 @@ class GoalFact extends StatelessWidget {
         Flexible(child: text),
         if (about != null) ...[
           const SizedBox(width: 6),
-          Icon(Icons.info_outline, size: 18, color: RangaColors.secondaryText),
+          Icon(Icons.info_outline, size: 18, color: TungaColors.secondaryText),
         ],
       ],
     );
@@ -532,7 +532,7 @@ class GoalFact extends StatelessWidget {
                 : Wrap(
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: RangaSpacing.base,
+                    spacing: TungaSpacing.base,
                     children: [name, amount],
                   ),
           ),
@@ -562,12 +562,12 @@ class GoalFacts extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Divider(color: RangaColors.border, height: 1),
+      Divider(color: TungaColors.border, height: 1),
       for (final (index, (icon, label, value, about)) in facts.indexed) ...[
         if (index > 0) const GoalDivider(),
         GoalFact(icon: icon, label: label, value: value, about: about),
       ],
-      Divider(color: RangaColors.border, height: 1),
+      Divider(color: TungaColors.border, height: 1),
     ],
   );
 }
@@ -578,7 +578,7 @@ class GoalDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Divider(color: RangaColors.border, height: 1, indent: 50);
+      Divider(color: TungaColors.border, height: 1, indent: 50);
 }
 
 /// A title over a line of detail, with an amount at its end, or under it at
@@ -608,7 +608,7 @@ class GoalLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isStacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-    final figure = Text(amount, style: RangaText.figure);
+    final figure = Text(amount, style: TungaText.figure);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
@@ -640,22 +640,22 @@ class GoalLine extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(title, style: RangaText.body),
+                          Text(title, style: TungaText.body),
                           if (detail.isNotEmpty) ...[
                             const SizedBox(height: 2),
-                            Text(detail, style: RangaText.caption),
+                            Text(detail, style: TungaText.caption),
                           ],
                           if (warning case final text?) ...[
                             const SizedBox(height: 2),
                             Text(
                               text,
-                              style: RangaText.caption.copyWith(
-                                color: RangaColors.warningText,
+                              style: TungaText.caption.copyWith(
+                                color: TungaColors.warningText,
                               ),
                             ),
                           ],
                           if (isStacked) ...[
-                            const SizedBox(height: RangaSpacing.fine),
+                            const SizedBox(height: TungaSpacing.fine),
                             // Smaller rather than split in two.
                             FittedBox(fit: BoxFit.scaleDown, child: figure),
                           ],
@@ -663,7 +663,7 @@ class GoalLine extends StatelessWidget {
                       ),
                     ),
                     if (!isStacked) ...[
-                      const SizedBox(width: RangaSpacing.base),
+                      const SizedBox(width: TungaSpacing.base),
                       // A very long amount is smaller, rather than past the edge.
                       ConstrainedBox(
                         constraints: BoxConstraints(

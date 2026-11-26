@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/beneficiaries/beneficiary_types.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/loans/loans_screen.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/payments/rails/ussd_rail.dart';
-import 'package:ranga/payments/send_money_screen.dart';
-import 'package:ranga/planned/due_dates.dart';
-import 'package:ranga/planned/planned_types.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/beneficiaries/beneficiary_types.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/loans/loans_screen.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/payments/rails/ussd_rail.dart';
+import 'package:tunga/payments/send_money_screen.dart';
+import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/planned/planned_types.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/test_database.dart';
 
@@ -186,7 +186,7 @@ void main() {
         'successfully completed 2026-11-14 12:32:13. Financial transaction '
         'id: $id.';
 
-    test('repay the one MoMo loan Ranga tracks', () {
+    test('repay the one MoMo loan tunga tracks', () {
       final id = moMoLoan();
 
       payments.receiveMessage(unnamed());
@@ -257,7 +257,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        MaterialApp(theme: buildRangaTheme(), home: screen),
+        MaterialApp(theme: buildTungaTheme(), home: screen),
       );
       await tester.pumpAndSettle();
     }
@@ -285,7 +285,7 @@ void main() {
       expect(find.text('NEXT PAYMENT'), findsOneWidget);
       expect(find.text('25 Nov'), findsOneWidget);
       expect(find.text('In 11 days'), findsOneWidget);
-      // Without a way to pay through Ranga, installments are recorded.
+      // Without a way to pay through tunga, installments are recorded.
       expect(find.text('Pay'), findsNothing);
       expect(find.text('Record'), findsWidgets);
 

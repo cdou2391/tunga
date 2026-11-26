@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/beneficiaries/beneficiary_detail_screen.dart';
-import 'package:ranga/beneficiaries/beneficiary_types.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/payments/payment_status.dart';
-import 'package:ranga/payments/rails/ussd_rail.dart';
-import 'package:ranga/payments/send_channel.dart';
-import 'package:ranga/payments/send_money_screen.dart';
-import 'package:ranga/profile/user_profile.dart';
-import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/widgets/provider_logo.dart';
-import 'package:ranga/transactions/activity_labels.dart';
+import 'package:tunga/beneficiaries/beneficiary_detail_screen.dart';
+import 'package:tunga/beneficiaries/beneficiary_types.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/payments/payment_status.dart';
+import 'package:tunga/payments/rails/ussd_rail.dart';
+import 'package:tunga/payments/send_channel.dart';
+import 'package:tunga/payments/send_money_screen.dart';
+import 'package:tunga/profile/user_profile.dart';
+import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/widgets/provider_logo.dart';
+import 'package:tunga/transactions/activity_labels.dart';
 
 import '../support/fake_profile_store.dart';
 import '../support/test_database.dart';
@@ -68,7 +68,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         home: MediaQuery.withClampedTextScaling(
           minScaleFactor: textScale,
           maxScaleFactor: textScale,
@@ -972,7 +972,7 @@ void main() {
       expect(find.text('RWF 5,020'), findsOneWidget);
       expect(find.text('Not known'), findsNothing);
       await tester.scrollUntilVisible(
-        find.text('ranga never sees your PIN.'),
+        find.text('tunga never sees your PIN.'),
         100,
         scrollable: find.byType(Scrollable).last,
       );
@@ -1045,7 +1045,7 @@ void main() {
               .ancestor(of: find.text(label), matching: find.byType(Material))
               .first,
         );
-        return (chip.shape! as StadiumBorder).side.color == RangaColors.primary;
+        return (chip.shape! as StadiumBorder).side.color == TungaColors.primary;
       }
 
       testWidgets('are text only, and start with none chosen', (tester) async {

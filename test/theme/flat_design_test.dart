@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 void main() {
-  final theme = buildRangaTheme();
+  final theme = buildTungaTheme();
 
   test('the background and the elements are the same white', () {
-    expect(RangaColors.surface, RangaColors.background);
-    expect(theme.scaffoldBackgroundColor, RangaColors.background);
-    expect(theme.cardTheme.color, RangaColors.background);
-    expect(theme.dialogTheme.backgroundColor, RangaColors.background);
-    expect(theme.bottomSheetTheme.backgroundColor, RangaColors.background);
+    expect(TungaColors.surface, TungaColors.background);
+    expect(theme.scaffoldBackgroundColor, TungaColors.background);
+    expect(theme.cardTheme.color, TungaColors.background);
+    expect(theme.dialogTheme.backgroundColor, TungaColors.background);
+    expect(theme.bottomSheetTheme.backgroundColor, TungaColors.background);
   });
 
   test('nothing has a shadow', () {

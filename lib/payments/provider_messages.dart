@@ -11,7 +11,7 @@ import 'sms_history.dart';
 
 /// Providers' messages, as they show in the phone's notifications.
 abstract class ProviderMessages {
-  /// Whether the person has given Ranga notification access.
+  /// Whether the person has given tunga notification access.
   Future<bool> isEnabled();
 
   /// Opens the phone's notification access settings.
@@ -20,11 +20,11 @@ abstract class ProviderMessages {
   /// The providers' messages showing in the notifications right now.
   Future<List<String>> active();
 
-  /// Providers' messages as they arrive, while Ranga is running.
+  /// Providers' messages as they arrive, while tunga is running.
   Stream<String> get incoming;
 }
 
-/// Whether Ranga may read texts from the SMS inbox.
+/// Whether tunga may read texts from the SMS inbox.
 enum SmsAccess {
   granted,
   denied,
@@ -72,11 +72,11 @@ abstract interface class SmsInbox {
   /// Shows Android's permission dialog, unless access is already allowed.
   Future<SmsAccess> requestSmsAccess();
 
-  /// Opens Ranga's page in the phone's settings, where blocked access can be
+  /// Opens tunga's page in the phone's settings, where blocked access can be
   /// allowed.
   Future<void> openAppSettings();
 
-  /// Texts not yet acknowledged, including any that arrived while Ranga was
+  /// Texts not yet acknowledged, including any that arrived while tunga was
   /// closed, oldest first.
   Future<List<SmsText>> unreadSms();
 
@@ -98,7 +98,7 @@ abstract class ProviderServiceMessages {
 }
 
 /// The Android side only passes on what looks like a provider's message, from
-/// the phone's SMS app. Nothing else in any notification reaches Ranga.
+/// the phone's SMS app. Nothing else in any notification reaches tunga.
 class AndroidProviderMessages
     implements
         ProviderMessages,
@@ -108,7 +108,7 @@ class AndroidProviderMessages
   const AndroidProviderMessages();
 
   static const MethodChannel _channel = MethodChannel(
-    'tech.corecrest.ranga/messages',
+    'tech.corecrest.tunga/messages',
   );
 
   static final StreamController<String> _incoming =
@@ -214,7 +214,7 @@ class AndroidProviderMessages
 }
 
 /// Routes transactions to [payments] and service notices to their own inbox,
-/// both live and when the person returns to Ranga.
+/// both live and when the person returns to tunga.
 class MessageWatcher with WidgetsBindingObserver {
   MessageWatcher(
     this.messages,
@@ -277,7 +277,7 @@ class MessageWatcher with WidgetsBindingObserver {
         // Older Android builds may not have the service-notice channel yet.
       }
     }
-    // Texts from the inbox, and any heard while Ranga was closed. Recording is
+    // Texts from the inbox, and any heard while tunga was closed. Recording is
     // idempotent, so one also seen as a notification counts once.
     if (messages case final SmsInbox inbox) {
       try {

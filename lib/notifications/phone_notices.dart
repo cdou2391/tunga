@@ -3,13 +3,13 @@ import 'package:flutter/services.dart';
 import '../payments/account_finder.dart';
 
 /// Phone notifications for what texts bring: accounts found and MoMo notices.
-/// Android shows notices itself, even while Ranga is closed; none show while
-/// Ranga is on screen.
+/// Android shows notices itself, even while tunga is closed; none show while
+/// tunga is on screen.
 abstract class PhoneNotices {
   Future<bool> isEnabled();
   Future<void> setEnabled(bool enabled);
 
-  /// Tells the person about an account a text was about that Ranga doesn't
+  /// Tells the person about an account a text was about that tunga doesn't
   /// track.
   Future<void> accountFound(FoundAccount found);
 }
@@ -23,7 +23,7 @@ class AndroidPhoneNotices implements PhoneNotices {
   const AndroidPhoneNotices();
 
   static const MethodChannel _channel = MethodChannel(
-    'tech.corecrest.ranga/reminders',
+    'tech.corecrest.tunga/reminders',
   );
 
   @override

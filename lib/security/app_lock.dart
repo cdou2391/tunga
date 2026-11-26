@@ -40,7 +40,7 @@ class LocalDeviceAuth implements DeviceAuth {
   Future<DeviceAuthResult> authenticate() async {
     try {
       if (!await _auth.isDeviceSupported()) return DeviceAuthResult.notSetUp;
-      return await _auth.authenticate(localizedReason: 'Unlock ranga')
+      return await _auth.authenticate(localizedReason: 'Unlock tunga')
           ? DeviceAuthResult.passed
           : DeviceAuthResult.refused;
     } on Exception {
@@ -61,7 +61,7 @@ abstract class AppLockStore {
 class SecureAppLockStore implements AppLockStore {
   const SecureAppLockStore({this._storage = const FlutterSecureStorage()});
 
-  static const String _key = 'ranga_fingerprint_lock_v1';
+  static const String _key = 'tunga_fingerprint_lock_v1';
 
   final FlutterSecureStorage _storage;
 

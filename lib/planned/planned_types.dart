@@ -273,7 +273,7 @@ class PlanSuggestion {
   final int amountMinor;
 }
 
-/// A settlement Ranga made by itself, and what else it changed.
+/// A settlement tunga made by itself, and what else it changed.
 class AutoLink {
   const AutoLink({
     required this.planId,

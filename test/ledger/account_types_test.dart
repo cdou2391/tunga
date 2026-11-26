@@ -2,11 +2,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:ranga/data/database/app_database.dart';
-import 'package:ranga/data/database/migrations.dart';
-import 'package:ranga/data/database/schema_v1.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
+import 'package:tunga/data/database/app_database.dart';
+import 'package:tunga/data/database/migrations.dart';
+import 'package:tunga/data/database/schema_v1.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
 
 import '../support/legacy_data.dart';
 import '../support/test_database.dart';
@@ -146,7 +146,7 @@ void main() {
     late String path;
 
     setUp(() {
-      directory = Directory.systemTemp.createTempSync('ranga_upgrade_');
+      directory = Directory.systemTemp.createTempSync('tunga_upgrade_');
       path = p.join(directory.path, 'test.db');
     });
 

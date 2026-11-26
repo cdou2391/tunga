@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/insights/money_figures.dart';
-import 'package:ranga/beneficiaries/beneficiary_types.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/payments/payment_status.dart';
+import 'package:tunga/insights/money_figures.dart';
+import 'package:tunga/beneficiaries/beneficiary_types.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/payments/payment_status.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../support/test_database.dart';
@@ -811,7 +811,7 @@ void main() {
       expect(posted(intent.id).occurredAt, DateTime.utc(2026, 11, 5, 10));
     });
 
-    test('shows the provider reference with the ranga reference', () async {
+    test('shows the provider reference with the tunga reference', () async {
       await payments.send(intent.id);
       api.update = const ProviderUpdate(
         ProviderState.completed,

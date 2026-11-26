@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../accounts/account_labels.dart';
 import '../ledger/currency.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 
 /// Makes Android's back button close an open menu before leaving the screen, so
 /// it can't discard a form by accident.
@@ -76,7 +76,7 @@ class DateField extends StatelessWidget {
       value: formatDate(value),
       excludeSemantics: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+        borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
         onTap: () => _pick(context),
         child: InputDecorator(
           decoration: InputDecoration(

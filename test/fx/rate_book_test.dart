@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/fx/consolidated_total.dart';
-import 'package:ranga/fx/rate_book.dart';
-import 'package:ranga/ledger/currency.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
+import 'package:tunga/fx/consolidated_total.dart';
+import 'package:tunga/fx/rate_book.dart';
+import 'package:tunga/ledger/currency.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
 
 import '../support/test_database.dart';
 

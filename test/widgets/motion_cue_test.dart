@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/app/splash_gate.dart';
-import 'package:ranga/widgets/motion.dart';
+import 'package:tunga/app/splash_gate.dart';
+import 'package:tunga/widgets/motion.dart';
 
 void main() {
   Widget figure() => MaterialApp(

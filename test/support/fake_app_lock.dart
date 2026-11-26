@@ -1,4 +1,4 @@
-import 'package:ranga/security/app_lock.dart';
+import 'package:tunga/security/app_lock.dart';
 
 class FakeDeviceAuth implements DeviceAuth {
   bool fingerprint = true;

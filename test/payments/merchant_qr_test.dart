@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/beneficiaries/beneficiary_types.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/payments/merchant_qr.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/payments/rails/ussd_rail.dart';
-import 'package:ranga/payments/send_money_screen.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/beneficiaries/beneficiary_types.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/payments/merchant_qr.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/payments/rails/ussd_rail.dart';
+import 'package:tunga/payments/send_money_screen.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/test_database.dart';
 
@@ -35,7 +35,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Android scanner channel', () {
-    const channel = MethodChannel('tech.corecrest.ranga/scanner');
+    const channel = MethodChannel('tech.corecrest.tunga/scanner');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
@@ -137,7 +137,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildRangaTheme(),
+          theme: buildTungaTheme(),
           home: SendMoneyScreen(
             ledger: ledger,
             payments: payments,
@@ -205,7 +205,7 @@ void main() {
       (ScanProblem.cameraDenied, 'Allow the camera to scan.'),
       (
         ScanProblem.cameraBlocked,
-        "Allow the camera for Ranga in your phone's settings.",
+        "Allow the camera for tunga in your phone's settings.",
       ),
       (ScanProblem.unavailable, "Couldn't open the scanner."),
     ]) {
@@ -225,7 +225,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildRangaTheme(),
+          theme: buildTungaTheme(),
           home: SendMoneyScreen(
             ledger: ledger,
             payments: payments,

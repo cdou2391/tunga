@@ -6,7 +6,7 @@ import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/send_money_screen.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/provider_logo.dart';
 import '../transactions/activities_screen.dart';
 import '../transactions/activity_labels.dart';
@@ -17,7 +17,7 @@ import '../transactions/transfer_screen.dart';
 import 'account_form_screen.dart';
 import 'account_labels.dart';
 import 'account_period.dart';
-import 'accounts_screen.dart' show RangaBackButton;
+import 'accounts_screen.dart' show TungaBackButton;
 
 /// One account: its balance, history, and management actions.
 class AccountDetailScreen extends StatefulWidget {
@@ -191,13 +191,13 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     final flow = MoneyFlow.of(_activity, _period, widget.now());
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
+        leadingWidth: TungaSpacing.gutter - 2 + TungaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
-          child: RangaBackButton(),
+          padding: EdgeInsets.only(left: TungaSpacing.gutter - 2),
+          child: TungaBackButton(),
         ),
         titleSpacing: 12,
-        title: Text(account.name, style: RangaText.screenTitle),
+        title: Text(account.name, style: TungaText.screenTitle),
         actions: [
           if (!archived && !account.type.isLiability)
             IconButton(
@@ -207,17 +207,17 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
               isSelected: account.isFavorite,
               icon: Icon(
                 account.isFavorite ? Icons.star : Icons.star_border,
-                color: account.isFavorite ? RangaColors.primary : null,
+                color: account.isFavorite ? TungaColors.primary : null,
               ),
               onPressed: _toggleFavorite,
             ),
           if (!archived)
             PopupMenuButton<VoidCallback>(
               tooltip: 'More actions',
-              color: RangaColors.surface,
+              color: TungaColors.surface,
               surfaceTintColor: Colors.transparent,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+                borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
               ),
               onSelected: (action) => action(),
               itemBuilder: (_) => [
@@ -227,36 +227,36 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                 ),
               ],
             ),
-          const SizedBox(width: RangaSpacing.base),
+          const SizedBox(width: TungaSpacing.base),
         ],
       ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.gutter,
-            RangaSpacing.base,
-            RangaSpacing.gutter,
-            RangaSpacing.screen,
+            TungaSpacing.gutter,
+            TungaSpacing.base,
+            TungaSpacing.gutter,
+            TungaSpacing.screen,
           ),
           children: [
             if (archived) ...[
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: RangaColors.warningSurface,
-                  borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+                  color: TungaColors.warningSurface,
+                  borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
                 ),
                 child: Text(
                   'Archived',
                   style: text.bodyMedium?.copyWith(
-                    color: RangaColors.warningText,
+                    color: TungaColors.warningText,
                   ),
                 ),
               ),
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: TungaSpacing.screen),
             ],
             _BalanceCard(account: account),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -266,28 +266,28 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                       label: Text(period.label),
                       showCheckmark: false,
                       selected: period == _period,
-                      selectedColor: RangaColors.raised,
+                      selectedColor: TungaColors.raised,
                       backgroundColor: Colors.transparent,
                       side: BorderSide(
                         color: period == _period
-                            ? RangaColors.primary
-                            : RangaColors.border,
+                            ? TungaColors.primary
+                            : TungaColors.border,
                       ),
                       shape: const StadiumBorder(),
-                      labelStyle: RangaText.chip.copyWith(
+                      labelStyle: TungaText.chip.copyWith(
                         color: period == _period
-                            ? RangaColors.text
-                            : RangaColors.softText,
+                            ? TungaColors.text
+                            : TungaColors.softText,
                       ),
                       onSelected: (_) => setState(() => _period = period),
                     ),
-                    const SizedBox(width: RangaSpacing.base),
+                    const SizedBox(width: TungaSpacing.base),
                   ],
                 ],
               ),
             ),
-            const SizedBox(height: RangaSpacing.screen),
-            Divider(color: RangaColors.border),
+            const SizedBox(height: TungaSpacing.screen),
+            Divider(color: TungaColors.border),
             const SizedBox(height: 14),
             IntrinsicHeight(
               child: Row(
@@ -296,23 +296,23 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                     child: _FlowCard(
                       title: 'In',
                       amount: formatMoney(flow.inMinor, account.currency),
-                      color: RangaColors.positive,
+                      color: TungaColors.positive,
                     ),
                   ),
-                  VerticalDivider(width: 33, color: RangaColors.border),
+                  VerticalDivider(width: 33, color: TungaColors.border),
                   Expanded(
                     child: _FlowCard(
                       title: 'Out',
                       amount: formatMoney(flow.outMinor, account.currency),
-                      color: RangaColors.text,
+                      color: TungaColors.text,
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 14),
-            Divider(color: RangaColors.border),
-            const SizedBox(height: RangaSpacing.screen),
+            Divider(color: TungaColors.border),
+            const SizedBox(height: TungaSpacing.screen),
             _ActionTiles(
               tiles: [
                 if (!archived) ...[
@@ -366,13 +366,13 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
               ],
             ),
             if (archived) ...[
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
               OutlinedButton(
                 onPressed: _unarchive,
                 child: const Text('Unarchive account'),
               ),
             ],
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             Row(
               children: [
                 Expanded(
@@ -380,7 +380,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                     header: true,
                     child: Text(
                       'Recent activity',
-                      style: RangaText.sectionTitle,
+                      style: TungaText.sectionTitle,
                     ),
                   ),
                 ),
@@ -388,8 +388,8 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                   TextButton.icon(
                     iconAlignment: IconAlignment.end,
                     style: TextButton.styleFrom(
-                      foregroundColor: RangaColors.secondaryText,
-                      textStyle: RangaText.bodySmall,
+                      foregroundColor: TungaColors.secondaryText,
+                      textStyle: TungaText.bodySmall,
                     ),
                     icon: const Icon(Icons.chevron_right, size: 20),
                     label: const Text('See all'),
@@ -403,19 +403,19 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                   ),
               ],
             ),
-            const SizedBox(height: RangaSpacing.fine),
+            const SizedBox(height: TungaSpacing.fine),
             if (_activity.isEmpty)
               Text(
                 'Nothing has been recorded on this account yet.',
                 style: text.bodyMedium?.copyWith(
-                  color: RangaColors.secondaryText,
+                  color: TungaColors.secondaryText,
                 ),
               )
             else
               Column(
                 children: [
                   for (final item in _activity.take(5)) ...[
-                    Divider(color: RangaColors.border),
+                    Divider(color: TungaColors.border),
                     ActivityTile(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       icon: item.type.icon,
@@ -443,11 +443,11 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                       ),
                     ),
                   ],
-                  Divider(color: RangaColors.border),
+                  Divider(color: TungaColors.border),
                 ],
               ),
-            const SizedBox(height: RangaSpacing.screen),
-            Text(_paymentNote, style: RangaText.caption),
+            const SizedBox(height: TungaSpacing.screen),
+            Text(_paymentNote, style: TungaText.caption),
           ],
         ),
       ),
@@ -479,17 +479,17 @@ class _BalanceCard extends StatelessWidget {
               _IconTile(icon: account.type.icon),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(accountSubtitle(account), style: RangaText.bodySmall),
+              child: Text(accountSubtitle(account), style: TungaText.bodySmall),
             ),
           ],
         ),
-        const SizedBox(height: RangaSpacing.base + 4),
+        const SizedBox(height: TungaSpacing.base + 4),
         // A balance needs no label, but what's owed does.
         if (account.type.isLiability)
           Text(
             'AMOUNT OWED',
             semanticsLabel: 'Amount owed',
-            style: RangaText.overline,
+            style: TungaText.overline,
           ),
         Semantics(
           label: balance,
@@ -504,19 +504,19 @@ class _BalanceCard extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 8, right: 6),
                   child: Text(
                     account.currency,
-                    style: RangaText.currencyPrefix,
+                    style: TungaText.currencyPrefix,
                   ),
                 ),
                 Text(
                   formatAmount(account.balanceMinor, account.currency),
-                  style: RangaText.hero,
+                  style: TungaText.hero,
                 ),
               ],
             ),
           ),
         ),
         if (account.availableCreditMinor != null) ...[
-          const SizedBox(height: RangaSpacing.base + 4),
+          const SizedBox(height: TungaSpacing.base + 4),
           _CreditLimit(account: account),
         ],
       ],
@@ -547,24 +547,24 @@ class _CreditLimit extends StatelessWidget {
           child: LinearProgressIndicator(
             value: used,
             minHeight: 6,
-            backgroundColor: RangaColors.raised,
-            color: over ? RangaColors.warningText : RangaColors.primary,
+            backgroundColor: TungaColors.raised,
+            color: over ? TungaColors.warningText : TungaColors.primary,
           ),
         ),
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
-          spacing: RangaSpacing.base,
+          spacing: TungaSpacing.base,
           children: [
             Text(
               left,
-              style: RangaText.body.copyWith(
-                color: over ? RangaColors.warningText : RangaColors.text,
+              style: TungaText.body.copyWith(
+                color: over ? TungaColors.warningText : TungaColors.text,
               ),
             ),
             Text(
               'of ${formatMoney(limit, account.currency)}',
-              style: RangaText.bodySmall,
+              style: TungaText.bodySmall,
             ),
           ],
         ),
@@ -584,10 +584,10 @@ class _IconTile extends StatelessWidget {
       width: _logoSize,
       height: _logoSize,
       decoration: BoxDecoration(
-        color: RangaColors.iconTint,
-        borderRadius: BorderRadius.circular(RangaSpacing.base),
+        color: TungaColors.iconTint,
+        borderRadius: BorderRadius.circular(TungaSpacing.base),
       ),
-      child: Icon(icon, size: 18, color: RangaColors.primary),
+      child: Icon(icon, size: 18, color: TungaColors.primary),
     );
   }
 }
@@ -609,12 +609,12 @@ class _FlowCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: RangaText.caption),
+        Text(title, style: TungaText.caption),
         const SizedBox(height: 2),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(amount, style: RangaText.figure.copyWith(color: color)),
+          child: Text(amount, style: TungaText.figure.copyWith(color: color)),
         ),
       ],
     );
@@ -636,7 +636,7 @@ class _ActionTiles extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final (index, tile) in tiles.indexed) ...[
-            if (index > 0) const SizedBox(height: RangaSpacing.base),
+            if (index > 0) const SizedBox(height: TungaSpacing.base),
             tile,
           ],
         ],
@@ -649,7 +649,7 @@ class _ActionTiles extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final (index, tile) in tiles.indexed) ...[
-            if (index > 0) const SizedBox(width: RangaSpacing.base),
+            if (index > 0) const SizedBox(width: TungaSpacing.base),
             Expanded(child: tile),
           ],
         ],
@@ -676,22 +676,22 @@ class _ActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isStacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-    final radius = BorderRadius.circular(RangaSpacing.cardRadius);
+    final radius = BorderRadius.circular(TungaSpacing.cardRadius);
     final tile = Container(
       width: 52,
       height: 52,
       decoration: BoxDecoration(
-        color: RangaColors.iconTint,
-        border: Border.all(color: RangaColors.border),
+        color: TungaColors.iconTint,
+        border: Border.all(color: TungaColors.border),
         borderRadius: radius,
       ),
-      child: Icon(icon, size: 22, color: RangaColors.primary),
+      child: Icon(icon, size: 22, color: TungaColors.primary),
     );
     final labelText = Text(
       label,
       textAlign: TextAlign.center,
       maxLines: isStacked ? null : 1,
-      style: RangaText.caption.copyWith(color: RangaColors.softText),
+      style: TungaText.caption.copyWith(color: TungaColors.softText),
     );
     return Semantics(
       button: true,
@@ -711,7 +711,7 @@ class _ActionTile extends StatelessWidget {
             : Column(
                 children: [
                   tile,
-                  const SizedBox(height: RangaSpacing.base),
+                  const SizedBox(height: TungaSpacing.base),
                   Flexible(
                     child: FittedBox(fit: BoxFit.scaleDown, child: labelText),
                   ),

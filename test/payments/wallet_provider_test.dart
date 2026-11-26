@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/beneficiaries/beneficiary_types.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/payments/payment_status.dart';
-import 'package:ranga/payments/rails/ussd_rail.dart';
+import 'package:tunga/beneficiaries/beneficiary_types.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/payments/payment_status.dart';
+import 'package:tunga/payments/rails/ussd_rail.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../support/test_database.dart';

@@ -4,10 +4,10 @@ import 'package:flutter/services.dart';
 import '../accounts/account_labels.dart';
 import '../contacts/contact_picker.dart';
 import '../ledger/ledger.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/form_helpers.dart';
 import '../widgets/provider_logo.dart';
-import '../widgets/ranga_dropdown_field.dart';
+import '../widgets/tunga_dropdown_field.dart';
 import 'beneficiary_types.dart';
 
 /// Adds a beneficiary, or edits or archives an existing one.
@@ -217,7 +217,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.screen);
+    const gap = SizedBox(height: TungaSpacing.screen);
     return MenuBackGuard(
       menus: [_typeMenu, _providerMenu, _kindMenu],
       child: Scaffold(
@@ -236,7 +236,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
           child: Form(
             key: _formKey,
             child: ListView(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: const EdgeInsets.all(TungaSpacing.screen),
               children: [
                 if (!_isEditing) ...[
                   Align(
@@ -247,7 +247,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
                       label: const Text('From contacts'),
                     ),
                   ),
-                  const SizedBox(height: RangaSpacing.base),
+                  const SizedBox(height: TungaSpacing.base),
                 ],
                 TextFormField(
                   controller: _name,
@@ -259,7 +259,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
                       : null,
                 ),
                 gap,
-                RangaDropdownField<PartyType>(
+                TungaDropdownField<PartyType>(
                   label: 'Type',
                   menuController: _typeMenu,
                   value: _partyType,
@@ -288,7 +288,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
                     labelText: 'Note (optional)',
                   ),
                 ),
-                const SizedBox(height: RangaSpacing.screen * 1.5),
+                const SizedBox(height: TungaSpacing.screen * 1.5),
                 FilledButton(
                   onPressed: _saving ? null : _save,
                   child: Text(_isEditing ? 'Save changes' : 'Add beneficiary'),
@@ -359,9 +359,9 @@ mixin _DestinationEditing<T extends StatefulWidget> on State<T> {
   }
 
   List<Widget> _destinationFields() {
-    const gap = SizedBox(height: RangaSpacing.screen);
+    const gap = SizedBox(height: TungaSpacing.screen);
     return [
-      RangaDropdownField<String>(
+      TungaDropdownField<String>(
         label: 'Provider',
         menuController: _providerMenu,
         value: _provider,
@@ -379,7 +379,7 @@ mixin _DestinationEditing<T extends StatefulWidget> on State<T> {
         },
       ),
       gap,
-      RangaDropdownField<DestinationKind>(
+      TungaDropdownField<DestinationKind>(
         label: 'Pay to',
         menuController: _kindMenu,
         value: _kind,
@@ -600,7 +600,7 @@ class _BeneficiaryDestinationScreenState
           child: Form(
             key: _formKey,
             child: ListView(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: const EdgeInsets.all(TungaSpacing.screen),
               children: [
                 if (!isEditing) ...[
                   Align(
@@ -611,10 +611,10 @@ class _BeneficiaryDestinationScreenState
                       label: const Text('From contacts'),
                     ),
                   ),
-                  const SizedBox(height: RangaSpacing.base),
+                  const SizedBox(height: TungaSpacing.base),
                 ],
                 ..._destinationFields(),
-                const SizedBox(height: RangaSpacing.screen * 1.5),
+                const SizedBox(height: TungaSpacing.screen * 1.5),
                 FilledButton(onPressed: _save, child: const Text('Save')),
               ],
             ),

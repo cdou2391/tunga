@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'app/ranga_app.dart';
+import 'app/tunga_app.dart';
 import 'fx/rate_provider.dart';
 import 'fx/reporting_currency.dart';
 import 'insights/month_start_setting.dart';
@@ -18,7 +18,7 @@ Future<void> main() async {
   final monthStart = MonthStartSetting(store: const SecureMonthStartStore());
   await monthStart.load();
   runApp(
-    RangaApp(
+    TungaApp(
       appTheme: appTheme,
       reportingCurrency: reportingCurrency,
       monthStart: monthStart,

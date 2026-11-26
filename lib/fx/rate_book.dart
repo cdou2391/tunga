@@ -96,7 +96,7 @@ class RateBook {
   CachedRate? asOf(String base, String quote, DateTime at) =>
       _newest(base, quote, at.toUtc().toIso8601String());
 
-  /// The oldest rate Ranga has from [base] to [quote], worked out the same
+  /// The oldest rate tunga has from [base] to [quote], worked out the same
   /// ways as [latest]: the nearest there is to a day before rates were first
   /// fetched.
   CachedRate? earliest(String base, String quote) =>

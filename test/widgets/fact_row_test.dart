@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/widgets/figure_parts.dart';
+import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/widgets/figure_parts.dart';
 
 void main() {
   testWidgets('values line up at the right edge, whatever the label', (
@@ -12,7 +12,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         home: const Scaffold(
           body: Column(
             children: [

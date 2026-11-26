@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../accounts/accounts_found.dart';
-import '../accounts/accounts_screen.dart' show RangaBackButton;
+import '../accounts/accounts_screen.dart' show TungaBackButton;
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
@@ -14,7 +14,7 @@ import '../planned/due_dates.dart';
 import '../planned/planned_labels.dart';
 import '../planned/planned_payments_screen.dart';
 import '../planned/planned_types.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../transactions/activity_labels.dart';
 import '../transactions/activity_summary.dart';
 import '../transactions/activity_tile.dart';
@@ -60,7 +60,7 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
   _Show _show = _Show.all;
   List<ActivityItem> _toConfirm = const [];
 
-  /// Accounts texts were about that Ranga doesn't track yet.
+  /// Accounts texts were about that tunga doesn't track yet.
   List<FoundAccount> _newAccounts = const [];
 
   /// Planned payments due today or overdue.
@@ -113,7 +113,7 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
     _reload();
   }
 
-  /// Opens the accounts found, from all the texts on the phone when Ranga can
+  /// Opens the accounts found, from all the texts on the phone when tunga can
   /// read them, or from the texts that came.
   Future<void> _reviewAccounts() async {
     final history = SmsHistoryScope.maybeOf(context);
@@ -258,13 +258,13 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
+        leadingWidth: TungaSpacing.gutter - 2 + TungaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
-          child: RangaBackButton(),
+          padding: EdgeInsets.only(left: TungaSpacing.gutter - 2),
+          child: TungaBackButton(),
         ),
         titleSpacing: 12,
-        title: Text('Notifications', style: RangaText.screenTitle),
+        title: Text('Notifications', style: TungaText.screenTitle),
       ),
       body: SafeArea(
         child: ListenableBuilder(
@@ -295,16 +295,16 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
             final now = widget.now();
             return ListView(
               padding: const EdgeInsets.fromLTRB(
-                RangaSpacing.gutter,
-                RangaSpacing.base,
-                RangaSpacing.gutter,
-                RangaSpacing.screen,
+                TungaSpacing.gutter,
+                TungaSpacing.base,
+                TungaSpacing.gutter,
+                TungaSpacing.screen,
               ),
               children: [
                 if (hasConfirming) ...[
                   Wrap(
-                    spacing: RangaSpacing.base,
-                    runSpacing: RangaSpacing.base,
+                    spacing: TungaSpacing.base,
+                    runSpacing: TungaSpacing.base,
                     children: [
                       for (final (show, label) in [
                         (_Show.all, 'All'),
@@ -325,21 +325,21 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: RangaSpacing.screen),
+                  const SizedBox(height: TungaSpacing.screen),
                 ],
                 if (showsAccounts) ...[
                   _Heading('New accounts', action: ('Review', _reviewAccounts)),
                   for (final account in _newAccounts) ...[
-                    Divider(color: RangaColors.border),
+                    Divider(color: TungaColors.border),
                     _NewAccountRow(account: account, onTap: _reviewAccounts),
                   ],
-                  const SizedBox(height: RangaSpacing.screen + 8),
+                  const SizedBox(height: TungaSpacing.screen + 8),
                 ],
                 if (showsDue && ledger != null) ...[
                   const _Heading('Due'),
                   for (final occurrence in _due)
                     if (_plans[occurrence.planId] case final plan?) ...[
-                      Divider(color: RangaColors.border),
+                      Divider(color: TungaColors.border),
                       _DueRow(
                         plan: plan,
                         occurrence: occurrence,
@@ -376,7 +376,7 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                             : null,
                       ),
                     ],
-                  const SizedBox(height: RangaSpacing.screen + 8),
+                  const SizedBox(height: TungaSpacing.screen + 8),
                 ],
                 if (showsConfirming) ...[
                   _Heading(
@@ -389,7 +389,7 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                     const _Nothing('Nothing to confirm.')
                   else ...[
                     for (final item in _toConfirm) ...[
-                      Divider(color: RangaColors.border),
+                      Divider(color: TungaColors.border),
                       _ConfirmRow(
                         item: item,
                         now: now,
@@ -400,7 +400,7 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                     ],
                     for (final suggestion in _suggestions)
                       if (_plans[suggestion.planId] case final plan?) ...[
-                        Divider(color: RangaColors.border),
+                        Divider(color: TungaColors.border),
                         _SuggestionRow(
                           item: ledger!.activityItem(suggestion.transactionId),
                           question: plan.isIncome
@@ -417,7 +417,7 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                         ),
                       ],
                     for (final payout in _payouts) ...[
-                      Divider(color: RangaColors.border),
+                      Divider(color: TungaColors.border),
                       _SuggestionRow(
                         item: ledger!.activityItem(payout.transactionId),
                         question: 'Loan from ${payout.lender}?',
@@ -431,7 +431,7 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                       ),
                     ],
                   ],
-                  const SizedBox(height: RangaSpacing.screen + 8),
+                  const SizedBox(height: TungaSpacing.screen + 8),
                 ],
                 if (showsNotes) ...[
                   _Heading(
@@ -444,7 +444,7 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                     const _Nothing('No MoMo notices.')
                   else
                     for (final notice in notes) ...[
-                      Divider(color: RangaColors.border),
+                      Divider(color: TungaColors.border),
                       _NoticeRow(
                         notice: notice,
                         onTap: () {
@@ -483,7 +483,7 @@ class _Heading extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: Text(title, style: RangaText.sectionTitle),
+          child: Text(title, style: TungaText.sectionTitle),
         ),
         if (action case (final label, final onPressed))
           TextButton(onPressed: onPressed, child: Text(label)),
@@ -499,8 +499,8 @@ class _Nothing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: RangaSpacing.screen),
-    child: Text(text, style: RangaText.bodySmall),
+    padding: const EdgeInsets.symmetric(vertical: TungaSpacing.screen),
+    child: Text(text, style: TungaText.bodySmall),
   );
 }
 
@@ -538,18 +538,18 @@ class _ConfirmRow extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             TextButton(onPressed: onNotMine, child: const Text('Not mine')),
-            const SizedBox(width: RangaSpacing.base),
+            const SizedBox(width: TungaSpacing.base),
             OutlinedButton(
               onPressed: onMine,
               style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, RangaSpacing.tapTarget),
+                minimumSize: const Size(0, TungaSpacing.tapTarget),
                 shape: const StadiumBorder(),
               ),
               child: const Text('It\'s mine'),
             ),
           ],
         ),
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
       ],
     );
   }
@@ -575,14 +575,14 @@ class _NoticeRow extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: RangaColors.raised,
+                color: TungaColors.raised,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: RangaColors.border),
+                border: Border.all(color: TungaColors.border),
               ),
               child: Icon(
                 Icons.campaign_outlined,
                 size: 20,
-                color: RangaColors.softText,
+                color: TungaColors.softText,
               ),
             ),
             const SizedBox(width: 12),
@@ -592,16 +592,16 @@ class _NoticeRow extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(notice.sender, style: RangaText.body),
+                      Text(notice.sender, style: TungaText.body),
                       if (!notice.isRead) ...[
-                        const SizedBox(width: RangaSpacing.base),
+                        const SizedBox(width: TungaSpacing.base),
                         Semantics(
                           label: 'Unread',
                           child: Container(
                             width: 8,
                             height: 8,
                             decoration: BoxDecoration(
-                              color: RangaColors.primary,
+                              color: TungaColors.primary,
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -612,14 +612,14 @@ class _NoticeRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     _receivedLabel(context, notice.receivedAt),
-                    style: RangaText.caption,
+                    style: TungaText.caption,
                   ),
                   const SizedBox(height: 4),
                   Text(
                     notice.body,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: RangaText.bodySmall,
+                    style: TungaText.bodySmall,
                   ),
                 ],
               ),
@@ -649,10 +649,10 @@ class _ShowChip extends StatelessWidget {
       button: true,
       selected: isSelected,
       child: Material(
-        color: isSelected ? RangaColors.raised : Colors.transparent,
+        color: isSelected ? TungaColors.raised : Colors.transparent,
         shape: StadiumBorder(
           side: BorderSide(
-            color: isSelected ? RangaColors.primary : RangaColors.border,
+            color: isSelected ? TungaColors.primary : TungaColors.border,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -660,7 +660,7 @@ class _ShowChip extends StatelessWidget {
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(
-              minHeight: RangaSpacing.touchTarget,
+              minHeight: TungaSpacing.touchTarget,
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -668,8 +668,8 @@ class _ShowChip extends StatelessWidget {
                 widthFactor: 1,
                 child: Text(
                   label,
-                  style: RangaText.chip.copyWith(
-                    color: isSelected ? RangaColors.text : RangaColors.softText,
+                  style: TungaText.chip.copyWith(
+                    color: isSelected ? TungaColors.text : TungaColors.softText,
                   ),
                 ),
               ),
@@ -698,18 +698,18 @@ class _NoticeDetails extends StatelessWidget {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(RangaSpacing.screen),
+          padding: const EdgeInsets.all(TungaSpacing.screen),
           children: [
             Text(
               notice.sender,
               style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
             ),
-            const SizedBox(height: RangaSpacing.base),
+            const SizedBox(height: TungaSpacing.base),
             Text(
               'Received ${_receivedLabel(context, notice.receivedAt)}',
-              style: text.bodySmall?.copyWith(color: RangaColors.secondaryText),
+              style: text.bodySmall?.copyWith(color: TungaColors.secondaryText),
             ),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             SelectableText(
               notice.body,
               style: text.bodyLarge?.copyWith(height: 1.5),
@@ -733,15 +733,15 @@ class _NoNotifications extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(
-          color: RangaColors.border.withValues(
-            alpha: RangaColors.border.a * opacity,
+          color: TungaColors.border.withValues(
+            alpha: TungaColors.border.a * opacity,
           ),
         ),
       ),
     );
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(RangaSpacing.gutter),
+        padding: const EdgeInsets.all(TungaSpacing.gutter),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -758,14 +758,14 @@ class _NoNotifications extends StatelessWidget {
                       width: 64,
                       height: 64,
                       decoration: BoxDecoration(
-                        color: RangaColors.raised,
+                        color: TungaColors.raised,
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: RangaColors.border),
+                        border: Border.all(color: TungaColors.border),
                       ),
                       child: Icon(
                         Icons.notifications_outlined,
                         size: 26,
-                        color: RangaColors.primary,
+                        color: TungaColors.primary,
                       ),
                     ),
                     // The small ring at the tile's corner.
@@ -777,7 +777,7 @@ class _NoNotifications extends StatelessWidget {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: RangaColors.primary,
+                            color: TungaColors.primary,
                             width: 1.5,
                           ),
                         ),
@@ -791,7 +791,7 @@ class _NoNotifications extends StatelessWidget {
             Text(
               'No notifications yet',
               textAlign: TextAlign.center,
-              style: RangaText.sectionTitle.copyWith(fontSize: 21),
+              style: TungaText.sectionTitle.copyWith(fontSize: 21),
             ),
           ],
         ),
@@ -800,7 +800,7 @@ class _NoNotifications extends StatelessWidget {
   }
 }
 
-/// An account texts came about that Ranga doesn't track: its logo, name and
+/// An account texts came about that tunga doesn't track: its logo, name and
 /// latest balance.
 class _NewAccountRow extends StatelessWidget {
   const _NewAccountRow({required this.account, required this.onTap});
@@ -823,19 +823,19 @@ class _NewAccountRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(account.suggestedName, style: RangaText.body),
+                  Text(account.suggestedName, style: TungaText.body),
                   const SizedBox(height: 4),
                   Text(
                     balance == null
                         ? 'New in your texts'
                         : 'New in your texts · '
                               '${formatMoney(balance, account.currency)}',
-                    style: RangaText.bodySmall,
+                    style: TungaText.bodySmall,
                   ),
                 ],
               ),
             ),
-            Icon(Icons.chevron_right, color: RangaColors.softText),
+            Icon(Icons.chevron_right, color: TungaColors.softText),
           ],
         ),
       ),
@@ -873,18 +873,18 @@ class _DueRow extends StatelessWidget {
             child: Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: RangaSpacing.base,
+              spacing: TungaSpacing.base,
               children: [
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(plan.title, style: RangaText.body),
+                    Text(plan.title, style: TungaText.body),
                     const SizedBox(height: 2),
                     Text(
                       occurrenceLabel(occurrence, today),
-                      style: RangaText.bodySmall.copyWith(
+                      style: TungaText.bodySmall.copyWith(
                         color: occurrence.status == OccurrenceStatus.overdue
-                            ? RangaColors.warningText
+                            ? TungaColors.warningText
                             : null,
                       ),
                     ),
@@ -892,7 +892,7 @@ class _DueRow extends StatelessWidget {
                 ),
                 Text(
                   formatMoney(occurrence.remainingMinor, occurrence.currency),
-                  style: RangaText.body.copyWith(fontWeight: FontWeight.w600),
+                  style: TungaText.body.copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -903,11 +903,11 @@ class _DueRow extends StatelessWidget {
           children: [
             TextButton(onPressed: onRecord, child: const Text('Record')),
             if (onPay case final pay?) ...[
-              const SizedBox(width: RangaSpacing.base),
+              const SizedBox(width: TungaSpacing.base),
               OutlinedButton(
                 onPressed: pay,
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, RangaSpacing.tapTarget),
+                  minimumSize: const Size(0, TungaSpacing.tapTarget),
                   shape: const StadiumBorder(),
                 ),
                 child: const Text('Pay'),
@@ -915,7 +915,7 @@ class _DueRow extends StatelessWidget {
             ],
           ],
         ),
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
       ],
     );
   }
@@ -958,23 +958,23 @@ class _SuggestionRow extends StatelessWidget {
           isPositive: itemIsPositive(item),
           onTap: onOpen,
         ),
-        Text(question, style: RangaText.bodySmall),
+        Text(question, style: TungaText.bodySmall),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             TextButton(onPressed: onDismiss, child: Text(dismissLabel)),
-            const SizedBox(width: RangaSpacing.base),
+            const SizedBox(width: TungaSpacing.base),
             OutlinedButton(
               onPressed: onConfirm,
               style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, RangaSpacing.tapTarget),
+                minimumSize: const Size(0, TungaSpacing.tapTarget),
                 shape: const StadiumBorder(),
               ),
               child: Text(confirmLabel),
             ),
           ],
         ),
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
       ],
     );
   }

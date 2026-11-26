@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../accounts/accounts_screen.dart' show RangaBackButton;
+import '../accounts/accounts_screen.dart' show TungaBackButton;
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import 'beneficiary_detail_screen.dart';
 import 'beneficiary_form_screen.dart';
 import 'beneficiary_types.dart';
@@ -99,26 +99,26 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
   @override
   Widget build(BuildContext context) {
     final title = widget.isPicking ? 'Choose beneficiary' : 'Beneficiaries';
-    final sectionStyle = RangaText.sectionTitle;
+    final sectionStyle = TungaText.sectionTitle;
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
+        leadingWidth: TungaSpacing.gutter - 2 + TungaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
-          child: RangaBackButton(),
+          padding: EdgeInsets.only(left: TungaSpacing.gutter - 2),
+          child: TungaBackButton(),
         ),
         titleSpacing: 12,
-        title: Text(title, style: RangaText.screenTitle),
+        title: Text(title, style: TungaText.screenTitle),
       ),
       body: SafeArea(
         child: !_hasAny
             ? _EmptyState(onAdd: _openForm)
             : ListView(
                 padding: const EdgeInsets.fromLTRB(
-                  RangaSpacing.gutter,
-                  RangaSpacing.base,
-                  RangaSpacing.gutter,
-                  RangaSpacing.screen,
+                  TungaSpacing.gutter,
+                  TungaSpacing.base,
+                  TungaSpacing.gutter,
+                  TungaSpacing.screen,
                 ),
                 children: [
                   TextField(
@@ -126,25 +126,25 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
                       hintText: 'Search',
-                      fillColor: RangaColors.card,
+                      fillColor: TungaColors.card,
                       prefixIcon: Icon(
                         Icons.search,
-                        color: RangaColors.secondaryText,
+                        color: TungaColors.secondaryText,
                       ),
                     ),
                     onChanged: (_) => _reload(),
                   ),
                   if (_recent.isNotEmpty) ...[
-                    const SizedBox(height: RangaSpacing.screen + 4),
+                    const SizedBox(height: TungaSpacing.screen + 4),
                     Text(
                       'RECENT',
                       semanticsLabel: 'Recent',
-                      style: RangaText.overline,
+                      style: TungaText.overline,
                     ),
-                    const SizedBox(height: RangaSpacing.base + 4),
+                    const SizedBox(height: TungaSpacing.base + 4),
                     _RecentRow(beneficiaries: _recent, onTap: _tap),
                   ],
-                  const SizedBox(height: RangaSpacing.screen + 4),
+                  const SizedBox(height: TungaSpacing.screen + 4),
                   // Wraps onto two lines rather than overflowing at large text.
                   Wrap(
                     alignment: WrapAlignment.spaceBetween,
@@ -157,11 +157,11 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
                       TextButton.icon(
                         onPressed: _openForm,
                         style: TextButton.styleFrom(
-                          foregroundColor: RangaColors.primary,
-                          textStyle: RangaText.body,
-                          minimumSize: const Size(0, RangaSpacing.tapTarget),
+                          foregroundColor: TungaColors.primary,
+                          textStyle: TungaText.body,
+                          minimumSize: const Size(0, TungaSpacing.tapTarget),
                           padding: const EdgeInsets.only(
-                            left: RangaSpacing.base,
+                            left: TungaSpacing.base,
                           ),
                         ),
                         icon: const Icon(Icons.add, size: 20),
@@ -169,28 +169,28 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: RangaSpacing.fine),
+                  const SizedBox(height: TungaSpacing.fine),
                   if (_active.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(
-                        vertical: RangaSpacing.base,
+                        vertical: TungaSpacing.base,
                       ),
                       child: Text(
                         _search.text.trim().isEmpty
                             ? 'All of your beneficiaries are archived.'
                             : 'No beneficiaries match your search.',
-                        style: RangaText.bodySmall,
+                        style: TungaText.bodySmall,
                       ),
                     )
                   else
                     _BeneficiaryCard(beneficiaries: _active, onTap: _tap),
                   if (!widget.isPicking && _archived.isNotEmpty) ...[
-                    const SizedBox(height: RangaSpacing.base),
+                    const SizedBox(height: TungaSpacing.base),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton(
                         style: TextButton.styleFrom(
-                          foregroundColor: RangaColors.secondaryText,
+                          foregroundColor: TungaColors.secondaryText,
                         ),
                         onPressed: () =>
                             setState(() => _showArchived = !_showArchived),
@@ -224,18 +224,18 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(RangaSpacing.screen),
+        padding: const EdgeInsets.all(TungaSpacing.screen),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.people_outline, size: 48, color: RangaColors.primary),
-            const SizedBox(height: RangaSpacing.screen),
+            Icon(Icons.people_outline, size: 48, color: TungaColors.primary),
+            const SizedBox(height: TungaSpacing.screen),
             Text(
               'No beneficiaries yet',
               style: Theme.of(context).textTheme.titleLarge,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             FilledButton(
               onPressed: onAdd,
               child: const Text('Add your first beneficiary'),
@@ -271,12 +271,12 @@ class _RecentRow extends StatelessWidget {
                   '${beneficiary.destinationLabel}',
               excludeSemantics: true,
               child: InkWell(
-                borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+                borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
                 onTap: () => onTap(beneficiary),
                 child: SizedBox(
                   width: width,
                   child: Padding(
-                    padding: const EdgeInsets.all(RangaSpacing.fine),
+                    padding: const EdgeInsets.all(TungaSpacing.fine),
                     child: Column(
                       children: [
                         Container(
@@ -284,13 +284,13 @@ class _RecentRow extends StatelessWidget {
                           height: 52,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: RangaColors.raised,
+                            color: TungaColors.raised,
                             shape: BoxShape.circle,
-                            border: Border.all(color: RangaColors.border),
+                            border: Border.all(color: TungaColors.border),
                           ),
                           child: Text(
                             initialsOf(beneficiary.displayName),
-                            style: RangaText.initials,
+                            style: TungaText.initials,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -299,8 +299,8 @@ class _RecentRow extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
-                          style: RangaText.caption.copyWith(
-                            color: RangaColors.softText,
+                          style: TungaText.caption.copyWith(
+                            color: TungaColors.softText,
                           ),
                         ),
                       ],
@@ -331,7 +331,7 @@ class _BeneficiaryCard extends StatelessWidget {
     return Column(
       children: [
         for (final beneficiary in beneficiaries) ...[
-          Divider(color: RangaColors.border),
+          Divider(color: TungaColors.border),
           InkWell(
             onTap: onTap == null ? null : () => onTap!(beneficiary),
             child: ConstrainedBox(
@@ -344,10 +344,10 @@ class _BeneficiaryCard extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: RangaColors.iconTint,
-                        border: Border.all(color: RangaColors.border),
+                        color: TungaColors.iconTint,
+                        border: Border.all(color: TungaColors.border),
                         borderRadius: BorderRadius.circular(
-                          RangaSpacing.smallRadius,
+                          TungaSpacing.smallRadius,
                         ),
                       ),
                       child: Icon(
@@ -355,7 +355,7 @@ class _BeneficiaryCard extends StatelessWidget {
                             ? Icons.storefront_outlined
                             : Icons.person_outline,
                         size: 20,
-                        color: RangaColors.softText,
+                        color: TungaColors.softText,
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -365,11 +365,11 @@ class _BeneficiaryCard extends StatelessWidget {
                         children: [
                           Text(
                             beneficiary.displayName,
-                            style: RangaText.body.copyWith(fontSize: 16),
+                            style: TungaText.body.copyWith(fontSize: 16),
                           ),
                           Text(
                             beneficiary.summaryLabel,
-                            style: RangaText.bodySmall,
+                            style: TungaText.bodySmall,
                           ),
                         ],
                       ),
@@ -378,7 +378,7 @@ class _BeneficiaryCard extends StatelessWidget {
                       Icon(
                         Icons.chevron_right,
                         size: 20,
-                        color: RangaColors.tertiaryText,
+                        color: TungaColors.tertiaryText,
                       )
                     else
                       TextButton(

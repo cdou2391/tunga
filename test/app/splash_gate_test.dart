@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/app/splash_animation.dart';
-import 'package:ranga/app/splash_gate.dart';
-import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/widgets/ranga_wordmark.dart';
+import 'package:tunga/app/splash_animation.dart';
+import 'package:tunga/app/splash_gate.dart';
+import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/widgets/tunga_wordmark.dart';
 
 void main() {
   Future<void> pump(
@@ -102,29 +102,29 @@ void main() {
       tester,
     ) async {
       await show(tester);
-      expect(find.byType(RangaSplashAnimation), findsOneWidget);
+      expect(find.byType(TungaSplashAnimation), findsOneWidget);
       // Nothing written yet, and no dots while it plays.
-      expect(find.byType(RangaWordmark), findsNothing);
+      expect(find.byType(TungaWordmark), findsNothing);
       expect(dots, findsNothing);
 
       await tester.pump(const Duration(milliseconds: 900));
-      expect(find.byType(RangaWordmark), findsOneWidget);
+      expect(find.byType(TungaWordmark), findsOneWidget);
       expect(dots, findsNothing);
 
       await tester.pump(splashAnimationLength);
       await tester.pump();
       // At its end, the wordmark stays and the dots wait with it.
-      expect(find.byType(RangaWordmark), findsOneWidget);
+      expect(find.byType(TungaWordmark), findsOneWidget);
       expect(dots, findsNWidgets(3));
     });
 
     testWidgets('in the dark theme, the wordmark stays still', (tester) async {
-      RangaColors.use(darkPalette);
-      addTearDown(() => RangaColors.use(lightPalette));
+      TungaColors.use(darkPalette);
+      addTearDown(() => TungaColors.use(lightPalette));
       await show(tester);
 
-      expect(find.byType(RangaSplashAnimation), findsNothing);
-      expect(find.byType(RangaWordmark), findsOneWidget);
+      expect(find.byType(TungaSplashAnimation), findsNothing);
+      expect(find.byType(TungaWordmark), findsOneWidget);
     });
 
     testWidgets('with animations off, the wordmark stays still', (
@@ -132,8 +132,8 @@ void main() {
     ) async {
       await show(tester, reduceMotion: true);
 
-      expect(find.byType(RangaSplashAnimation), findsNothing);
-      expect(find.byType(RangaWordmark), findsOneWidget);
+      expect(find.byType(TungaSplashAnimation), findsNothing);
+      expect(find.byType(TungaWordmark), findsOneWidget);
     });
   });
 }

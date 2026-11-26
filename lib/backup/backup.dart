@@ -9,7 +9,7 @@ const int backupMinPasswordLength = 8;
 
 /// Why a backup can't be restored.
 enum BackupError {
-  /// The password is wrong, or the file isn't a Ranga backup.
+  /// The password is wrong, or the file isn't a tunga backup.
   cantOpen,
 
   /// The backup was made by a newer version of the app.
@@ -126,7 +126,7 @@ Set<String> _schemaOf(Database db) => {
         '${(row['sql'] as String).replaceAll(RegExp(r'\s+'), ' ').trim()}',
 };
 
-/// What Ranga's own migrations make at [version].
+/// What tunga's own migrations make at [version].
 Set<String> _expectedSchema(int version) {
   final db = sqlite3.openInMemory();
   try {

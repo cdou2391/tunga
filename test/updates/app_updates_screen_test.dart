@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/updates/app_updates_screen.dart';
+import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/updates/app_updates_screen.dart';
 import 'package:shorebird_code_push/shorebird_code_push.dart';
 
 import '../support/fake_updater.dart';
@@ -17,14 +17,14 @@ void main() {
         final updater = FakeUpdater()
           ..status = UpdateStatus.outdated
           ..updateGate = Completer<void>();
-        RangaColors.use(dark ? steelBlueDarkPalette : steelBlueLightPalette);
-        addTearDown(() => RangaColors.use(lightPalette));
+        TungaColors.use(dark ? steelBlueDarkPalette : steelBlueLightPalette);
+        addTearDown(() => TungaColors.use(lightPalette));
         tester.view.physicalSize = const Size(360, 780);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         await tester.pumpWidget(
           MaterialApp(
-            theme: buildRangaTheme(),
+            theme: buildTungaTheme(),
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context)
                   .copyWith(textScaler: TextScaler.linear(scale)),
@@ -90,7 +90,7 @@ void main() {
     final updater = FakeUpdater()..checkError = Exception('private diagnostic');
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         home: AppUpdatesScreen(
           updater: updater,
           readVersion: () async => '0.24.9+64',

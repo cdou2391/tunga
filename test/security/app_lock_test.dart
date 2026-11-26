@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/profile/profile_screen.dart';
-import 'package:ranga/security/app_lock.dart';
-import 'package:ranga/security/app_lock_gate.dart';
-import 'package:ranga/security/screen_privacy.dart';
-import 'package:ranga/theme/app_theme.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/profile/profile_screen.dart';
+import 'package:tunga/security/app_lock.dart';
+import 'package:tunga/security/app_lock_gate.dart';
+import 'package:tunga/security/screen_privacy.dart';
+import 'package:tunga/theme/app_theme.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/fake_app_lock.dart';
 import '../support/fake_app_theme.dart';
@@ -201,7 +201,7 @@ void main() {
     Future<void> pumpGate(WidgetTester tester, AppLock appLock) async {
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildRangaTheme(),
+          theme: buildTungaTheme(),
           builder: (context, child) =>
               AppLockGate(lock: appLock, screen: screen, child: child!),
           home: const Scaffold(body: Text('Secret')),
@@ -240,14 +240,14 @@ void main() {
       auth.result = DeviceAuthResult.refused;
       await pumpGate(tester, lock());
 
-      expect(find.text('ranga is locked'), findsOneWidget);
+      expect(find.text('tunga is locked'), findsOneWidget);
       expect(find.text('Secret'), findsNothing);
 
       auth.result = DeviceAuthResult.passed;
       await tester.tap(find.text('Unlock'));
       await tester.pumpAndSettle();
 
-      expect(find.text('ranga is locked'), findsNothing);
+      expect(find.text('tunga is locked'), findsNothing);
       expect(find.text('Secret'), findsOneWidget);
     });
 
@@ -266,7 +266,7 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
 
-      expect(find.text('ranga is locked'), findsOneWidget);
+      expect(find.text('tunga is locked'), findsOneWidget);
       expect(find.text('Secret'), findsNothing);
     });
 
@@ -274,7 +274,7 @@ void main() {
       await appLock.load();
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildRangaTheme(),
+          theme: buildTungaTheme(),
           home: ProfileScreen(
             appLock: appLock,
             appTheme: AppTheme(store: FakeAppThemeStore()),

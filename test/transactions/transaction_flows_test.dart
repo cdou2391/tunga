@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/accounts/account_detail_screen.dart';
-import 'package:ranga/fx/exchange_rate.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/transactions/activities_screen.dart';
-import 'package:ranga/transactions/add_transaction_screen.dart';
-import 'package:ranga/transactions/transaction_detail_screen.dart';
-import 'package:ranga/transactions/transfer_screen.dart';
-import 'package:ranga/widgets/ranga_dropdown_field.dart';
+import 'package:tunga/accounts/account_detail_screen.dart';
+import 'package:tunga/fx/exchange_rate.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/transactions/activities_screen.dart';
+import 'package:tunga/transactions/add_transaction_screen.dart';
+import 'package:tunga/transactions/transaction_detail_screen.dart';
+import 'package:tunga/transactions/transfer_screen.dart';
+import 'package:tunga/widgets/tunga_dropdown_field.dart';
 
 import '../support/test_database.dart';
 
@@ -56,7 +56,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(textScale)),
@@ -71,7 +71,7 @@ void main() {
   Finder field(String label) => find.widgetWithText(TextFormField, label);
 
   Finder dropdown(String label) => find.byWidgetPredicate(
-    (widget) => widget is RangaDropdownField && widget.label == label,
+    (widget) => widget is TungaDropdownField && widget.label == label,
   );
 
   Future<void> choose(WidgetTester tester, String label, String option) async {
@@ -158,13 +158,13 @@ void main() {
       );
       await pump(tester, screen());
       await choose(tester, 'Category', 'Trips');
-      final categoryField = tester.widget<RangaDropdownField<String>>(
+      final categoryField = tester.widget<TungaDropdownField<String>>(
         dropdown('Category'),
       );
       expect(categoryField.icons![id], Icons.flight_outlined);
       ledger.archiveCategory(id);
       await pump(tester, screen());
-      final refreshed = tester.widget<RangaDropdownField<String>>(
+      final refreshed = tester.widget<TungaDropdownField<String>>(
         dropdown('Category'),
       );
       expect(refreshed.entries.containsKey(id), isFalse);
@@ -574,10 +574,10 @@ void main() {
       expect(ledger.balanceOf(wallet), 95000);
     });
 
-    testWidgets('shows the ranga reference on every receipt', (tester) async {
+    testWidgets('shows the tunga reference on every receipt', (tester) async {
       await pump(tester, screen());
 
-      expect(find.text('ranga reference'), findsOneWidget);
+      expect(find.text('tunga reference'), findsOneWidget);
       expect(find.text(ledger.activityItem(expense).reference), findsOneWidget);
       expect(find.text('Provider reference'), findsNothing);
     });
@@ -651,7 +651,7 @@ void main() {
       expect(ledger.correctionsOf(id), hasLength(1));
     });
 
-    testWidgets('never shows data ranga does not save', (tester) async {
+    testWidgets('never shows data tunga does not save', (tester) async {
       await pump(tester, screen());
 
       for (final label in [
@@ -709,8 +709,8 @@ void main() {
       testWidgets(
         'receipt remains readable in dark mode at text scale $scale',
         (tester) async {
-          RangaColors.use(darkPalette);
-          addTearDown(() => RangaColors.use(lightPalette));
+          TungaColors.use(darkPalette);
+          addTearDown(() => TungaColors.use(lightPalette));
           ledger.updateEvidence(
             expense,
             TransactionEvidence.confirmedByMessage,
@@ -914,14 +914,14 @@ void main() {
       expect(find.text('RWF 0'), findsOneWidget);
       expect(
         tester.widget<Text>(find.text('RWF 0')).style?.color,
-        RangaColors.positive,
+        TungaColors.positive,
       );
       expect(
         find.byWidgetPredicate(
           (widget) =>
               widget is Text &&
               widget.data == 'RWF 5,000' &&
-              widget.style?.color == RangaColors.text,
+              widget.style?.color == TungaColors.text,
         ),
         findsOneWidget,
       );

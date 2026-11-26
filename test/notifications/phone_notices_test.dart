@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/notifications/phone_notices.dart';
-import 'package:ranga/payments/account_finder.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/planned/phone_reminders.dart';
-import 'package:ranga/profile/message_settings_screen.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/notifications/phone_notices.dart';
+import 'package:tunga/payments/account_finder.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/planned/phone_reminders.dart';
+import 'package:tunga/profile/message_settings_screen.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/fake_message_source.dart';
 import '../support/test_database.dart';
@@ -115,7 +115,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildRangaTheme(),
+          theme: buildTungaTheme(),
           home: MessageSettingsScreen(
             messages: FakeMessageSource(),
             phoneNotices: notices,
@@ -155,7 +155,7 @@ void main() {
 
       expect(notices.enabled, isFalse);
       expect(tester.widget<SwitchListTile>(tile()).value, isFalse);
-      expect(find.text('Notifications are off for Ranga'), findsOneWidget);
+      expect(find.text('Notifications are off for tunga'), findsOneWidget);
     });
   });
 }

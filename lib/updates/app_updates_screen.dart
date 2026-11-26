@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shorebird_code_push/shorebird_code_push.dart';
 
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import 'app_updates.dart';
 import 'app_restart.dart';
 import 'restart_update_button.dart';
@@ -76,19 +76,19 @@ class _AppUpdatesScreenState extends State<AppUpdatesScreen> {
             AppUpdateState.restartRequired => 'Ready to restart',
             AppUpdateState.retry => 'Update in progress',
             AppUpdateState.unavailable => 'Updates unavailable',
-            AppUpdateState.failed => 'Couldn’t update Ranga',
+            AppUpdateState.failed => 'Couldn’t update tunga',
           };
           final message = switch (state) {
             AppUpdateState.checking =>
-              'Looking for the latest improvements for this version of Ranga.',
-            AppUpdateState.downloading => 'Keep Ranga open while the update downloads. This may take a moment.',
+              'Looking for the latest improvements for this version of tunga.',
+            AppUpdateState.downloading => 'Keep tunga open while the update downloads. This may take a moment.',
             AppUpdateState.upToDate =>
               'No new update was found for your installed version.',
             AppUpdateState.restartRequired =>
-              'An update is ready. Restart Ranga to apply it.',
+              'An update is ready. Restart tunga to apply it.',
             AppUpdateState.retry =>
               'An update is still being prepared. Check again shortly.',
-            AppUpdateState.unavailable => 'This installation does not support in-app updates. Use an official Ranga release.',
+            AppUpdateState.unavailable => 'This installation does not support in-app updates. Use an official tunga release.',
             AppUpdateState.failed => _updates.error!,
           };
           final icon = switch (state) {
@@ -99,11 +99,11 @@ class _AppUpdatesScreenState extends State<AppUpdatesScreen> {
             _ => Icons.system_update_alt,
           };
           return ListView(
-            padding: const EdgeInsets.all(RangaSpacing.screen),
+            padding: const EdgeInsets.all(TungaSpacing.screen),
             children: [
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(RangaSpacing.screen),
+                  padding: const EdgeInsets.all(TungaSpacing.screen),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -111,10 +111,10 @@ class _AppUpdatesScreenState extends State<AppUpdatesScreen> {
                         icon,
                         size: 48,
                         color: state == AppUpdateState.failed
-                            ? RangaColors.error
-                            : RangaColors.primary,
+                            ? TungaColors.error
+                            : TungaColors.primary,
                       ),
-                      const SizedBox(height: RangaSpacing.screen),
+                      const SizedBox(height: TungaSpacing.screen),
                       Semantics(
                         liveRegion: true,
                         child: Text(
@@ -123,17 +123,17 @@ class _AppUpdatesScreenState extends State<AppUpdatesScreen> {
                           textAlign: TextAlign.center,
                         ),
                       ),
-                      const SizedBox(height: RangaSpacing.base),
+                      const SizedBox(height: TungaSpacing.base),
                       Text(message, textAlign: TextAlign.center),
                       if (_updates.busy) ...[
-                        const SizedBox(height: RangaSpacing.screen),
+                        const SizedBox(height: TungaSpacing.screen),
                         const LinearProgressIndicator(),
                       ],
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: TungaSpacing.screen),
               if (_version != null)
                 Text(
                   'Installed version $_version',
@@ -142,18 +142,18 @@ class _AppUpdatesScreenState extends State<AppUpdatesScreen> {
               if (_updates.currentPatch case final patch?)
                 Text('Patch $patch installed', textAlign: TextAlign.center),
               if (ready) ...[
-                const SizedBox(height: RangaSpacing.screen),
+                const SizedBox(height: TungaSpacing.screen),
                 RestartUpdateButton(
                   updates: _updates,
                   restarter: widget.restarter,
                 ),
-                const SizedBox(height: RangaSpacing.base),
+                const SizedBox(height: TungaSpacing.base),
                 const Text(
                   'Your accounts and transactions will stay in place. '
-                  'Ranga restarts only when you confirm.',
+                  'tunga restarts only when you confirm.',
                 ),
               ],
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: TungaSpacing.screen),
               FilledButton.icon(
                 onPressed: _updates.busy ? null : _updates.check,
                 icon: const Icon(Icons.refresh),

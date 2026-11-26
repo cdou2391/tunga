@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:ranga/places/place_reader.dart';
+import 'package:tunga/places/place_reader.dart';
 
 /// Gives a set place, and answers permission requests as told.
 class FakePlaceReader implements PlaceReader {

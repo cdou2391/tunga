@@ -7,7 +7,7 @@ import '../ledger/ledger_types.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/send_money_screen.dart';
 import '../places/merchant_places.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/person_avatar.dart';
 import '../transactions/activities_screen.dart';
 import '../transactions/activity_labels.dart';
@@ -109,7 +109,7 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
     final payments = widget.payments;
     final buttonPadding = ButtonStyle(
       padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: RangaSpacing.base),
+        EdgeInsets.symmetric(horizontal: TungaSpacing.base),
       ),
     );
     final send = FilledButton.icon(
@@ -135,7 +135,7 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
       onPressed: () => _push(
         BeneficiaryFormScreen(ledger: widget.ledger, beneficiary: _beneficiary),
       ),
-      icon: Icon(Icons.edit_outlined, color: RangaColors.primary),
+      icon: Icon(Icons.edit_outlined, color: TungaColors.primary),
       label: const Text('Edit beneficiary'),
     );
     if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
@@ -144,7 +144,7 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           send,
-          const SizedBox(height: RangaSpacing.base),
+          const SizedBox(height: TungaSpacing.base),
           edit,
         ],
       );
@@ -152,7 +152,7 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
     return Row(
       children: [
         Expanded(child: send),
-        const SizedBox(width: RangaSpacing.base),
+        const SizedBox(width: TungaSpacing.base),
         Expanded(child: edit),
       ],
     );
@@ -170,7 +170,7 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
         leading: Center(
           child: BackButton(
             style: IconButton.styleFrom(
-              backgroundColor: RangaColors.darkEvergreen,
+              backgroundColor: TungaColors.darkEvergreen,
               foregroundColor: Colors.white,
             ),
           ),
@@ -184,10 +184,10 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.screen,
-            RangaSpacing.base,
-            RangaSpacing.screen,
-            RangaSpacing.base,
+            TungaSpacing.screen,
+            TungaSpacing.base,
+            TungaSpacing.screen,
+            TungaSpacing.base,
           ),
           child: _bottomActions(),
         ),
@@ -195,16 +195,16 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.all(RangaSpacing.screen),
+          padding: const EdgeInsets.all(TungaSpacing.screen),
           children: [
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(RangaSpacing.screen),
+                padding: const EdgeInsets.all(TungaSpacing.screen),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _Header(beneficiary: beneficiary),
-                    const SizedBox(height: RangaSpacing.base),
+                    const SizedBox(height: TungaSpacing.base),
                     if (nickname != null)
                       DetailRow(
                         icon: Icons.person_outline,
@@ -233,7 +233,7 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -258,7 +258,7 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                   ),
               ],
             ),
-            const SizedBox(height: RangaSpacing.fine),
+            const SizedBox(height: TungaSpacing.fine),
             Card(
               clipBehavior: Clip.antiAlias,
               child: Column(
@@ -287,7 +287,7 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             // Wraps onto two lines rather than overflowing at large text.
             Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -314,12 +314,12 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                   ),
               ],
             ),
-            const SizedBox(height: RangaSpacing.base),
+            const SizedBox(height: TungaSpacing.base),
             if (_activity.isEmpty)
               Text(
                 'No payments recorded yet.',
                 style: text.bodyMedium?.copyWith(
-                  color: RangaColors.secondaryText,
+                  color: TungaColors.secondaryText,
                 ),
               )
             else
@@ -354,10 +354,10 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                 ),
               ),
             if (note != null) ...[
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: TungaSpacing.screen),
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(RangaSpacing.screen),
+                  padding: const EdgeInsets.all(TungaSpacing.screen),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -376,7 +376,7 @@ class _BeneficiaryDetailScreenState extends State<BeneficiaryDetailScreen> {
                             Text(
                               note,
                               style: text.bodyMedium?.copyWith(
-                                color: RangaColors.secondaryText,
+                                color: TungaColors.secondaryText,
                               ),
                             ),
                           ],
@@ -415,7 +415,7 @@ class _Header extends StatelessWidget {
         ),
         Text(
           beneficiary.partyType.label,
-          style: text.bodyMedium?.copyWith(color: RangaColors.secondaryText),
+          style: text.bodyMedium?.copyWith(color: TungaColors.secondaryText),
         ),
       ],
     );
@@ -427,16 +427,16 @@ class _Header extends StatelessWidget {
           child: Row(
             children: [
               PersonAvatar(name: beneficiary.displayName, radius: 28),
-              const VerticalDivider(width: RangaSpacing.screen * 1.5),
+              const VerticalDivider(width: TungaSpacing.screen * 1.5),
               Expanded(child: identity),
               if (!isLargeText) ...[
-                const SizedBox(width: RangaSpacing.base),
+                const SizedBox(width: TungaSpacing.base),
                 Center(child: chip),
               ],
             ],
           ),
         ),
-        if (isLargeText) ...[const SizedBox(height: RangaSpacing.base), chip],
+        if (isLargeText) ...[const SizedBox(height: TungaSpacing.base), chip],
       ],
     );
   }

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/app/ranga_app.dart';
-import 'package:ranga/app/ranga_nav_bar.dart';
-import 'package:ranga/data/database/app_database.dart';
-import 'package:ranga/onboarding/onboarding_screen.dart';
-import 'package:ranga/theme/app_theme.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/app/tunga_app.dart';
+import 'package:tunga/app/tunga_nav_bar.dart';
+import 'package:tunga/data/database/app_database.dart';
+import 'package:tunga/onboarding/onboarding_screen.dart';
+import 'package:tunga/theme/app_theme.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'support/fake_app_lock.dart';
@@ -26,7 +26,7 @@ void main() {
     addTearDown(database.dispose);
 
     await tester.pumpWidget(
-      RangaApp(
+      TungaApp(
         openDatabase: () async => database.db,
         appLock: unlockedAppLock(),
         onboardingStore: _SetupDone(),
@@ -43,7 +43,7 @@ void main() {
   ) async {
     final database = TestDatabase();
     addTearDown(database.dispose);
-    addTearDown(() => RangaColors.use(lightPalette));
+    addTearDown(() => TungaColors.use(lightPalette));
     final store = FakeAppThemeStore();
     final appTheme = AppTheme(store: store);
     tester.view.physicalSize = const Size(360, 1000);
@@ -51,7 +51,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      RangaApp(
+      TungaApp(
         openDatabase: () async => database.db,
         appLock: unlockedAppLock(),
         onboardingStore: _SetupDone(),
@@ -63,7 +63,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
-        of: find.byType(RangaNavBar),
+        of: find.byType(TungaNavBar),
         matching: find.text('More'),
       ),
     );
@@ -109,12 +109,12 @@ void main() {
   testWidgets('every tab opens in dark mode without a problem', (tester) async {
     final database = TestDatabase();
     addTearDown(database.dispose);
-    addTearDown(() => RangaColors.use(lightPalette));
+    addTearDown(() => TungaColors.use(lightPalette));
     final appTheme = AppTheme(store: FakeAppThemeStore()..dark = true);
     await appTheme.load();
 
     await tester.pumpWidget(
-      RangaApp(
+      TungaApp(
         openDatabase: () async => database.db,
         appLock: unlockedAppLock(),
         onboardingStore: _SetupDone(),
@@ -126,7 +126,7 @@ void main() {
     for (final label in ['Pay', 'Insights', 'Activity', 'More', 'Home']) {
       await tester.tap(
         find.descendant(
-          of: find.byType(RangaNavBar),
+          of: find.byType(TungaNavBar),
           matching: find.text(label),
         ),
       );
@@ -139,7 +139,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      RangaApp(
+      TungaApp(
         appLock: unlockedAppLock(),
         openDatabase: () =>
             Future<Database>.error(const DatabaseKeyException('missing key')),
@@ -147,14 +147,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ranga can\'t open your data'), findsOneWidget);
+    expect(find.text('tunga can\'t open your data'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
     expect(find.byType(TextButton), findsNothing);
   });
 
   testWidgets('newer data asks the person to update', (tester) async {
     await tester.pumpWidget(
-      RangaApp(
+      TungaApp(
         appLock: unlockedAppLock(),
         openDatabase: () =>
             Future<Database>.error(const DatabaseOpenException('newer')),

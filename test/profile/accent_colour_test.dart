@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/profile/profile_screen.dart';
-import 'package:ranga/theme/app_theme.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/profile/profile_screen.dart';
+import 'package:tunga/theme/app_theme.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/fake_app_lock.dart';
 import '../support/fake_app_theme.dart';
@@ -17,7 +17,7 @@ void main() {
         final store = FakeAppThemeStore()..dark = dark;
         final appTheme = AppTheme(store: store);
         addTearDown(appTheme.dispose);
-        addTearDown(() => RangaColors.use(lightPalette));
+        addTearDown(() => TungaColors.use(lightPalette));
         await appTheme.load();
         tester.view.physicalSize = const Size(360, 780);
         tester.view.devicePixelRatio = 1;
@@ -26,7 +26,7 @@ void main() {
           ListenableBuilder(
             listenable: appTheme,
             builder: (context, _) => MaterialApp(
-              theme: buildRangaTheme(),
+              theme: buildTungaTheme(),
               themeAnimationDuration: Duration.zero,
               builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context)

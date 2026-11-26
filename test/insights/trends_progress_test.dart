@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/beneficiaries/beneficiary_types.dart';
-import 'package:ranga/insights/insights_screen.dart';
-import 'package:ranga/insights/progress.dart';
-import 'package:ranga/insights/trends.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/planned/due_dates.dart';
-import 'package:ranga/planned/plan_form_screen.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/beneficiaries/beneficiary_types.dart';
+import 'package:tunga/insights/insights_screen.dart';
+import 'package:tunga/insights/progress.dart';
+import 'package:tunga/insights/trends.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/planned/plan_form_screen.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../app/app_shell_test.dart' show FakePrivacyStore;
 import '../support/test_database.dart';
@@ -273,7 +273,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildRangaTheme(),
+          theme: buildTungaTheme(),
           home: InsightsScreen(
             ledger: ledger,
             privacyStore: FakePrivacyStore(),
@@ -347,7 +347,7 @@ void main() {
         addTearDown(tester.view.reset);
         await tester.pumpWidget(
           MaterialApp(
-            theme: buildRangaTheme(),
+            theme: buildTungaTheme(),
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context)
                   .copyWith(textScaler: const TextScaler.linear(2)),
@@ -404,7 +404,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildRangaTheme(),
+          theme: buildTungaTheme(),
           home: InsightsScreen(
             ledger: ledger,
             privacyStore: FakePrivacyStore(),

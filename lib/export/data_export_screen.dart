@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../insights/month_bounds.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../accounts/account_labels.dart';
-import '../widgets/ranga_dropdown_field.dart';
+import '../widgets/tunga_dropdown_field.dart';
 import 'csv_destination.dart';
 import 'transaction_csv.dart';
 
@@ -179,7 +179,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
         return;
       }
       final filename =
-          'ranga-transactions-${now.toUtc().toIso8601String().replaceAll(RegExp(r'[^0-9]'), '')}.csv';
+          'tunga-transactions-${now.toUtc().toIso8601String().replaceAll(RegExp(r'[^0-9]'), '')}.csv';
       if (share) {
         await widget.destination.share(filename, csv.bytes);
       } else {
@@ -217,17 +217,17 @@ class _DataExportScreenState extends State<DataExportScreen> {
       appBar: AppBar(title: const Text('Data export')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(RangaSpacing.screen),
+          padding: const EdgeInsets.all(TungaSpacing.screen),
           children: [
             Text(
               'Export transactions as CSV',
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            const SizedBox(height: RangaSpacing.base),
+            const SizedBox(height: TungaSpacing.base),
             const Text(
               'Open your records in a spreadsheet. Only posted transactions are included; pending and failed payment attempts are excluded.',
             ),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             if (_accounts.isEmpty)
               const Text('Add an account before exporting transactions.')
             else ...[
@@ -245,10 +245,10 @@ class _DataExportScreenState extends State<DataExportScreen> {
                   onTap: _busy ? null : _chooseAccounts,
                 ),
               ),
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: TungaSpacing.screen),
               IgnorePointer(
                 ignoring: _busy,
-                child: RangaDropdownField<_Period>(
+                child: TungaDropdownField<_Period>(
                   label: 'Period',
                   value: _period,
                   entries: const {
@@ -283,7 +283,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
                   onTap: _busy ? null : () => _chooseDate(start: false),
                 ),
               ],
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Include opening balances'),
@@ -293,25 +293,25 @@ class _DataExportScreenState extends State<DataExportScreen> {
                     : (value) =>
                           setState(() => _openingBalances = value ?? false),
               ),
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
               const Text(
                 'Each row shows one account entry. Transfers can have two rows, and fees have their own rows. Amounts keep the account’s currency; negative amounts mean money out or increased debt.',
               ),
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
               const Text(
                 'CSV files aren’t encrypted. Anyone you share the file with can read its contents.',
               ),
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: TungaSpacing.screen),
               if (_busy) ...[
                 const LinearProgressIndicator(),
-                const SizedBox(height: RangaSpacing.base),
+                const SizedBox(height: TungaSpacing.base),
               ],
               FilledButton.icon(
                 onPressed: canExport ? () => _export(share: false) : null,
                 icon: const Icon(Icons.save_alt),
                 label: const Text('Save CSV'),
               ),
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
               OutlinedButton.icon(
                 onPressed: canExport ? () => _export(share: true) : null,
                 icon: const Icon(Icons.share_outlined),

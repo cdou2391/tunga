@@ -1,6 +1,6 @@
 # Insights plan
 
-The Insights tab is a placeholder today. This plan sets out what it shows, how each figure is worked out, and in what order it's built. It includes the reviews of 17 November 2026. Every statement about how the app works today was checked against the code. Where a figure can't be worked out reliably from the data Ranga stores, the plan says so.
+The Insights tab is a placeholder today. This plan sets out what it shows, how each figure is worked out, and in what order it's built. It includes the reviews of 17 November 2026. Every statement about how the app works today was checked against the code. Where a figure can't be worked out reliably from the data tunga stores, the plan says so.
 
 Goal: within a few seconds, show what came in, what went out, what's still due, and what changed.
 
@@ -317,7 +317,7 @@ One scrolling screen. A `‹ November 2026 ›` month switcher sits at the top, 
 5. **Fees.** The total, how many transactions were charged, and the average per charged transaction.
 6. **More.** Rows that open their own screens as each release lands: Income and spending, Top payees, Net worth, Loans.
 
-Design: flat and plain, the same as the rest of Ranga. Bars, not pies. Colour is never the only signal. Each chart has a spoken summary. The eye hides every amount, including chart labels and spoken text. Works at large text, on small phones, and in dark mode.
+Design: flat and plain, the same as the rest of tunga. Bars, not pies. Colour is never the only signal. Each chart has a spoken summary. The eye hides every amount, including chart labels and spoken text. Works at large text, on small phones, and in dark mode.
 
 Labels: **estimated** for worked-out loan splits, **recorded** for balances, and **unavailable** with a reason (a missing rate, not enough history). A section with nothing to show is hidden. A 0 means a real zero.
 
@@ -374,5 +374,5 @@ Labels: **estimated** for worked-out loan splits, **recorded** for balances, and
 ## Review notes not taken
 
 - **"Statistically meaningful" changes.** A few months of one person's spending can't support statistics. Fixed thresholds stand in for it.
-- **External transfers classed by purpose.** Ranga has none: money to someone else is always a payment with a category.
+- **External transfers classed by purpose.** tunga has none: money to someone else is always a payment with a category.
 - **Interest as Spent.** It's left out of the top-line figures on purpose. It's often estimated, and Spent shouldn't move when a split is corrected. Interest shows in the loan details, labelled confirmed or estimated.

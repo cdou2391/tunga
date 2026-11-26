@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/updates/app_updates.dart';
+import 'package:tunga/updates/app_updates.dart';
 import 'package:shorebird_code_push/shorebird_code_push.dart';
 
 import '../support/fake_updater.dart';

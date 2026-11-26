@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 
 const List<String> _dayNames = [
   'Sun',
@@ -93,25 +93,25 @@ class MonthCalendar extends StatelessWidget {
             IconButton(
               tooltip: 'Previous month',
               icon: const Icon(Icons.chevron_left, size: 20),
-              color: RangaColors.secondaryText,
+              color: TungaColors.secondaryText,
               onPressed: onPrevious,
             ),
             Expanded(
               child: Text(
                 formatMonth(month),
                 textAlign: TextAlign.center,
-                style: RangaText.sectionTitle.copyWith(fontSize: 16),
+                style: TungaText.sectionTitle.copyWith(fontSize: 16),
               ),
             ),
             IconButton(
               tooltip: 'Next month',
               icon: const Icon(Icons.chevron_right, size: 20),
-              color: RangaColors.secondaryText,
+              color: TungaColors.secondaryText,
               onPressed: onNext,
             ),
           ],
         ),
-        const SizedBox(height: RangaSpacing.fine),
+        const SizedBox(height: TungaSpacing.fine),
         Row(
           children: [
             for (final name in _dayNames)
@@ -123,9 +123,9 @@ class MonthCalendar extends StatelessWidget {
                       name.toUpperCase(),
                       semanticsLabel: name,
                       maxLines: 1,
-                      style: RangaText.overline.copyWith(
+                      style: TungaText.overline.copyWith(
                         fontSize: 10,
-                        color: RangaColors.tertiaryText,
+                        color: TungaColors.tertiaryText,
                       ),
                     ),
                   ),
@@ -133,7 +133,7 @@ class MonthCalendar extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
         for (final week in _weeks())
           Row(
             children: [
@@ -182,10 +182,10 @@ class _Day extends StatelessWidget {
     final isToday = _key(day) == _key(today);
     final isFuture = !canChooseFuture && _key(day) > _key(today);
     final numberColor = isFuture
-        ? RangaColors.tertiaryText
+        ? TungaColors.tertiaryText
         : isToday && !isSelected
-        ? RangaColors.primary
-        : RangaColors.text;
+        ? TungaColors.primary
+        : TungaColors.text;
     return Semantics(
       button: true,
       enabled: !isFuture,
@@ -199,7 +199,7 @@ class _Day extends StatelessWidget {
         onTap: isFuture ? null : () => onTap(day),
         customBorder: const CircleBorder(),
         child: SizedBox(
-          height: RangaSpacing.tapTarget,
+          height: TungaSpacing.tapTarget,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -212,8 +212,8 @@ class _Day extends StatelessWidget {
                   decoration: isSelected
                       ? BoxDecoration(
                           shape: BoxShape.circle,
-                          color: RangaColors.raised,
-                          border: Border.all(color: RangaColors.primary),
+                          color: TungaColors.raised,
+                          border: Border.all(color: TungaColors.primary),
                         )
                       : null,
                   child: FittedBox(
@@ -221,7 +221,7 @@ class _Day extends StatelessWidget {
                     child: Text(
                       '${day.day}',
                       maxLines: 1,
-                      style: RangaText.body.copyWith(
+                      style: TungaText.body.copyWith(
                         color: numberColor,
                         fontWeight: isFuture
                             ? FontWeight.w400

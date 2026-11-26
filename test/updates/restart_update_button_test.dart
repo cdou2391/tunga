@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/updates/app_restart.dart';
-import 'package:ranga/updates/app_updates.dart';
-import 'package:ranga/updates/restart_update_button.dart';
+import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/updates/app_restart.dart';
+import 'package:tunga/updates/app_updates.dart';
+import 'package:tunga/updates/restart_update_button.dart';
 import 'package:shorebird_code_push/shorebird_code_push.dart';
 
 import '../support/fake_app_restarter.dart';
@@ -23,7 +23,7 @@ void main() {
     final restarter = FakeAppRestarter();
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: const TextScaler.linear(2)),
@@ -96,7 +96,7 @@ void main() {
   });
 
   test('Android restart uses only the dedicated platform command', () async {
-    const channel = MethodChannel('tech.corecrest.ranga/updates');
+    const channel = MethodChannel('tech.corecrest.tunga/updates');
     final calls = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async => calls.add(call));

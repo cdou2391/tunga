@@ -8,16 +8,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/app/app_shell.dart';
-import 'package:ranga/app/ranga_nav_bar.dart';
-import 'package:ranga/beneficiaries/beneficiary_types.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/planned/due_dates.dart';
-import 'package:ranga/theme/app_theme.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/app/app_shell.dart';
+import 'package:tunga/app/tunga_nav_bar.dart';
+import 'package:tunga/beneficiaries/beneficiary_types.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/theme/app_theme.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../test/app/app_shell_test.dart' show FakePrivacyStore;
 import '../test/support/fake_app_lock.dart';
@@ -46,10 +46,13 @@ void main() {
     await tester.runAsync(() async {
       await _font('Inter', 'assets/fonts/Inter-Variable.ttf');
       await _font('Space Grotesk', 'assets/fonts/SpaceGrotesk-Variable.ttf');
+      final materialFonts = '$flutterRoot/bin/cache/artifacts/material_fonts';
+      final originalFont = '$materialFonts/materialicons-regular.otf';
       await _font(
         'MaterialIcons',
-        '$flutterRoot/bin/cache/artifacts/material_fonts/'
-            'materialicons-regular.otf',
+        File(originalFont).existsSync()
+            ? originalFont
+            : '$materialFonts/MaterialIcons-Regular.otf',
       );
     });
 
@@ -219,7 +222,7 @@ void main() {
         key: boundary,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: buildRangaTheme(),
+          theme: buildTungaTheme(),
           home: AppShell(
             ledger: ledger,
             payments: payments,
@@ -253,7 +256,7 @@ void main() {
     Future<void> tab(String label) async {
       await tester.tap(
         find.descendant(
-          of: find.byType(RangaNavBar),
+          of: find.byType(TungaNavBar),
           matching: find.text(label),
         ),
       );

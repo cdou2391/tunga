@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/profile/about_screen.dart';
-import 'package:ranga/profile/web_links.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/profile/about_screen.dart';
+import 'package:tunga/profile/web_links.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 class _Links implements WebLinks {
   _Links({this.opens = true});
@@ -21,7 +21,7 @@ void main() {
   Future<void> pump(WidgetTester tester, WebLinks links) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         home: AboutScreen(version: '1.0.0', links: links),
       ),
     );
@@ -54,7 +54,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining('corecrest.tech/ranga/privacy-policy'),
+      find.textContaining('corecrest.tech/tunga/privacy-policy'),
       findsOne,
     );
   });

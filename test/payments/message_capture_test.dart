@@ -1,17 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/beneficiaries/beneficiary_types.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/fx/exchange_rate.dart';
-import 'package:ranga/ledger/currency.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/payments/account_finder.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/payments/payment_status.dart';
-import 'package:ranga/payments/provider_messages.dart';
-import 'package:ranga/payments/rails/mtn_messages.dart';
-import 'package:ranga/payments/rails/ussd_rail.dart';
-import 'package:ranga/transactions/activity_labels.dart';
+import 'package:tunga/beneficiaries/beneficiary_types.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/fx/exchange_rate.dart';
+import 'package:tunga/ledger/currency.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/payments/account_finder.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/payments/payment_status.dart';
+import 'package:tunga/payments/provider_messages.dart';
+import 'package:tunga/payments/rails/mtn_messages.dart';
+import 'package:tunga/payments/rails/ussd_rail.dart';
+import 'package:tunga/transactions/activity_labels.dart';
 
 import '../support/fake_message_source.dart';
 import '../support/test_database.dart';
@@ -350,7 +350,7 @@ void main() {
       expect(ledger.balanceOf(wallet), 60000);
     });
 
-    test('with no wallet in ranga, nothing happens', () {
+    test('with no wallet in tunga, nothing happens', () {
       final bank = addBank();
 
       expect(
@@ -448,7 +448,7 @@ void main() {
       expect(ledger.netWorth()['RWF'], before - 20);
     });
 
-    test('with only the wallet in ranga, it\'s money received', () {
+    test('with only the wallet in tunga, it\'s money received', () {
       final wallet = addWallet();
 
       expect(payments.receiveMessage(bankToMoMo()), MessageResult.needsPerson);
@@ -457,7 +457,7 @@ void main() {
       expect(ledger.balanceOf(wallet), 60000);
     });
 
-    test('with only the bank in ranga, it\'s money sent', () {
+    test('with only the bank in tunga, it\'s money sent', () {
       final bank = addBank();
 
       payments.receiveMessage(bankToMoMo());
@@ -486,7 +486,7 @@ void main() {
     });
   });
 
-  group('from your MoMo to your bank, outside ranga', () {
+  group('from your MoMo to your bank, outside tunga', () {
     test('the bank\'s message, then MTN\'s, make one transfer', () {
       final wallet = addWallet();
       final bank = addBank();
@@ -514,7 +514,7 @@ void main() {
     });
   });
 
-  group('a merchant paid outside ranga', () {
+  group('a merchant paid outside tunga', () {
     const paid =
         'TxId:50000000002*S*Your payment of 4,800 RWF to TEST SHOP Limited '
         '1234567 was completed at 2026-11-06 15:37:47.  Balance: 27,390 RWF. '
@@ -627,12 +627,12 @@ void main() {
       expect(payments.get(waiting.id).status.isPosted, isFalse);
     });
 
-    test('with no wallet in ranga, nothing happens', () {
+    test('with no wallet in tunga, nothing happens', () {
       expect(payments.receiveMessage(request()), MessageResult.needsPerson);
     });
   });
 
-  group('airtime bought outside ranga', () {
+  group('airtime bought outside tunga', () {
     const bought =
         '*162*TxId:70000000002*S*Your payment of 1000 RWF to Airtime with token '
         ' and ET Id: 70000000002 was completed at 2026-11-06 15:38:52. Fee 0 '
@@ -683,7 +683,7 @@ void main() {
     });
   });
 
-  group('money sent outside ranga', () {
+  group('money sent outside tunga', () {
     test('comes off the wallet with its fee, and who it went to', () {
       final wallet = addWallet();
 
@@ -694,7 +694,7 @@ void main() {
     });
   });
 
-  group('alongside a payment in ranga', () {
+  group('alongside a payment in tunga', () {
     Future<PaymentIntent> pay(String wallet, {String? number}) async {
       final intent = payments.create(
         PaymentRequest(
@@ -817,7 +817,7 @@ void main() {
     });
   });
 
-  group('a text about an account Ranga doesn\'t track', () {
+  group('a text about an account tunga doesn\'t track', () {
     // Made up, in BK's format.
     String alert(String ref, String verb, String amount, String balance) =>
         'Dear TEST PERSON, your account ********9012 has been $verb '
@@ -845,7 +845,7 @@ void main() {
       expect(found.isTrusted, isTrue);
     });
 
-    test('accounts Ranga tracks aren\'t offered', () {
+    test('accounts tunga tracks aren\'t offered', () {
       addWallet();
       addBank();
       payments.receiveMessage(receivedFromSomeone());

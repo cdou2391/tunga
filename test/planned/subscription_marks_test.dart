@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/planned/due_dates.dart';
-import 'package:ranga/planned/planned_payments_screen.dart';
-import 'package:ranga/planned/subscription_marks.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/planned/planned_payments_screen.dart';
+import 'package:tunga/planned/subscription_marks.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/test_database.dart';
 
@@ -71,7 +71,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildRangaTheme(),
+          theme: buildTungaTheme(),
           home: PlannedPaymentsScreen(ledger: ledger, now: () => now),
         ),
       );

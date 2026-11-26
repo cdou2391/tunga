@@ -1,6 +1,6 @@
 part of 'goal_book.dart';
 
-/// Debt goals: paying off loans already in Ranga.
+/// Debt goals: paying off loans already in tunga.
 ///
 /// A goal only links loans and remembers what each owed. It never changes a
 /// loan, its balance or its repayments, and starts no payment.

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/detail_rows.dart';
 import '../widgets/provider_logo.dart';
 import 'beneficiary_types.dart';
@@ -23,7 +23,7 @@ Future<Beneficiary?> chooseDestination(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: const EdgeInsets.all(TungaSpacing.screen),
               child: Text(
                 'Pay ${beneficiary.displayName}',
                 style: Theme.of(context).textTheme.titleMedium

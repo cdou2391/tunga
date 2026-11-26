@@ -1,4 +1,4 @@
-/// Accounts that texts arriving since were about, which Ranga doesn't track,
+/// Accounts that texts arriving since were about, which tunga doesn't track,
 /// such as `bk:6359`: each one's currency, how its balance has followed on
 /// from text to text, and the latest balance given.
 const List<String> schemaV17 = [

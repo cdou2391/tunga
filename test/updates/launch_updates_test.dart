@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/app/ranga_app.dart';
-import 'package:ranga/app/ranga_nav_bar.dart';
-import 'package:ranga/onboarding/onboarding_screen.dart';
-import 'package:ranga/theme/app_theme.dart';
-import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/updates/app_updates.dart';
+import 'package:tunga/app/tunga_app.dart';
+import 'package:tunga/app/tunga_nav_bar.dart';
+import 'package:tunga/onboarding/onboarding_screen.dart';
+import 'package:tunga/theme/app_theme.dart';
+import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/updates/app_updates.dart';
 import 'package:shorebird_code_push/shorebird_code_push.dart';
 
 import '../support/fake_app_lock.dart';
@@ -34,9 +34,9 @@ void main() {
     addTearDown(updates.dispose);
     final theme = AppTheme(store: FakeAppThemeStore());
     addTearDown(theme.dispose);
-    addTearDown(() => RangaColors.use(lightPalette));
+    addTearDown(() => TungaColors.use(lightPalette));
     await tester.pumpWidget(
-      RangaApp(
+      TungaApp(
         openDatabase: () async => database.db,
         appLock: unlockedAppLock(),
         onboardingStore: _Done(),
@@ -50,7 +50,7 @@ void main() {
     expect(backend.checks, 1);
     await tester.tap(
       find.descendant(
-        of: find.byType(RangaNavBar),
+        of: find.byType(TungaNavBar),
         matching: find.text('More'),
       ),
     );
@@ -77,7 +77,7 @@ void main() {
     addTearDown(updates.dispose);
     final restarter = FakeAppRestarter();
     await tester.pumpWidget(
-      RangaApp(
+      TungaApp(
         openDatabase: () async => database.db,
         appLock: unlockedAppLock(),
         onboardingStore: _Done(),

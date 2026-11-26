@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/insights/still_due.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/planned/due_dates.dart';
-import 'package:ranga/planned/phone_reminders.dart';
-import 'package:ranga/planned/plan_form_screen.dart';
-import 'package:ranga/planned/planned_labels.dart';
-import 'package:ranga/planned/planned_payments_screen.dart';
-import 'package:ranga/planned/planned_types.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/insights/still_due.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/planned/phone_reminders.dart';
+import 'package:tunga/planned/plan_form_screen.dart';
+import 'package:tunga/planned/planned_labels.dart';
+import 'package:tunga/planned/planned_payments_screen.dart';
+import 'package:tunga/planned/planned_types.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/test_database.dart';
 
@@ -176,7 +176,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        MaterialApp(theme: buildRangaTheme(), home: screen),
+        MaterialApp(theme: buildTungaTheme(), home: screen),
       );
       await tester.pumpAndSettle();
     }

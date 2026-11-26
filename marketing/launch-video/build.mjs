@@ -22,7 +22,7 @@ const VO = [
 const CAPTIONS = [
   [0.45, 2.85, "Mobile money, the bank, cash."],
   [2.9, 4.7, "It’s hard to keep track."],
-  [5.15, 5.95, "Meet Ranga."],
+  [5.15, 5.95, "Meet tunga."],
   [5.95, 8.6, "All your money, finally in one place."],
   [9.15, 10.75, "It reads your payment messages,"],
   [10.75, 12.75, "and records them for you."],
@@ -30,7 +30,7 @@ const CAPTIONS = [
   [16.35, 19.05, "See what’s due, and catch what’s late."],
   [19.55, 21.85, "Know what’s left on every loan."],
   [22.35, 26.6, "It stays on your phone, encrypted, with no account and no cloud."],
-  // 27.0 "Get Ranga on Google Play." is shown by the end card itself.
+  // 27.0 "Get tunga on Google Play." is shown by the end card itself.
 ];
 
 // ---------- Geometry per format ----------
@@ -331,7 +331,7 @@ function html(fmt) {
       ${cards}
       ${sms}
 
-      <div id="logo"><img id="logo-icon" src="assets/brand/ranga-icon.svg" alt=""><img id="logo-word" src="assets/brand/ranga-wordmark.svg" alt=""></div>
+      <div id="logo"><img id="logo-icon" src="assets/brand/tunga-icon.svg" alt=""><img id="logo-word" src="assets/brand/tunga-wordmark.svg" alt=""></div>
 
       <div id="phone"><div id="screen"><div id="screens">${screens}</div></div></div>
 
@@ -380,8 +380,8 @@ function html(fmt) {
       <div class="pills"><div class="pill" id="pill0">Encrypted</div><div class="pill" id="pill1">No account</div><div class="pill" id="pill2">No cloud</div></div>
 
       <!-- End card -->
-      <img id="end-icon" src="assets/brand/ranga-icon.svg" alt="">
-      <img id="end-word" src="assets/brand/ranga-wordmark.svg" alt="">
+      <img id="end-icon" src="assets/brand/tunga-icon.svg" alt="">
+      <img id="end-word" src="assets/brand/tunga-wordmark.svg" alt="">
       <div id="end-tag">All your money,${E.tagW ? "<br>" : " "}finally in one place.</div>
       <div id="end-btn"><span>Get it on Google Play</span></div>
 
@@ -530,7 +530,7 @@ for (const fmt of Object.keys(FORMATS)) {
   fs.mkdirSync(dir, { recursive: true });
   copyDir(path.join(here, "shared", "assets"), path.join(dir, "assets"));
   fs.writeFileSync(path.join(dir, "index.html"), html(fmt));
-  fs.writeFileSync(path.join(dir, "meta.json"), JSON.stringify({ id: `ranga-launch-${fmt}`, name: `Ranga launch (${fmt})` }, null, 2));
+  fs.writeFileSync(path.join(dir, "meta.json"), JSON.stringify({ id: `tunga-launch-${fmt}`, name: `tunga launch (${fmt})` }, null, 2));
   fs.writeFileSync(path.join(dir, "hyperframes.json"), JSON.stringify({ paths: { assets: "assets" }, media: { autoProxy: true } }, null, 2));
   console.log("wrote", fmt);
 }

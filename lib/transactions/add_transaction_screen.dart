@@ -11,9 +11,9 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../planned/planned_types.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/form_helpers.dart';
-import '../widgets/ranga_dropdown_field.dart';
+import '../widgets/tunga_dropdown_field.dart';
 
 enum _Kind {
   payment('Payment'),
@@ -248,7 +248,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.screen);
+    const gap = SizedBox(height: TungaSpacing.screen);
     final categories = widget.ledger.categories(_kind.categoryKind);
     if (_categoryId != null && !categories.any((c) => c.id == _categoryId)) {
       _categoryId = null;
@@ -261,7 +261,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           child: Form(
             key: _formKey,
             child: ListView(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: const EdgeInsets.all(TungaSpacing.screen),
               children: [
                 SegmentedButton<_Kind>(
                   showSelectedIcon: false,
@@ -277,7 +277,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 ),
                 gap,
                 if (_kind == _Kind.payment && _isForeign) ...[
-                  RangaDropdownField<String>(
+                  TungaDropdownField<String>(
                     label: 'Paid in',
                     menuController: _originalMenu,
                     value: _originalCurrency,
@@ -319,7 +319,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     onChanged: (value) => setState(() => _isForeign = value),
                   ),
                 gap,
-                RangaDropdownField<String>(
+                TungaDropdownField<String>(
                   label: 'Account',
                   menuController: _accountMenu,
                   value: _accountId,
@@ -336,7 +336,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 ),
                 gap,
                 // The list changes with the kind, so the field starts afresh.
-                RangaDropdownField<String>(
+                TungaDropdownField<String>(
                   key: ValueKey(_kind),
                   label: 'Category',
                   menuController: _categoryMenu,
@@ -404,7 +404,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     labelText: 'Description (optional)',
                   ),
                 ),
-                const SizedBox(height: RangaSpacing.screen * 1.5),
+                const SizedBox(height: TungaSpacing.screen * 1.5),
                 FilledButton(
                   onPressed: _saving ? null : _save,
                   child: const Text('Save transaction'),

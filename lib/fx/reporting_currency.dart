@@ -15,7 +15,7 @@ class SecureReportingCurrencyStore implements ReportingCurrencyStore {
     this._storage = const FlutterSecureStorage(),
   });
 
-  static const String _key = 'ranga_reporting_currency_v1';
+  static const String _key = 'tunga_reporting_currency_v1';
 
   final FlutterSecureStorage _storage;
 

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/widgets/person_avatar.dart';
+import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/widgets/person_avatar.dart';
 
 double _contrast(Color a, Color b) {
   final lighter = a.computeLuminance() > b.computeLuminance() ? a : b;
@@ -34,8 +34,8 @@ void main() {
 
   test('dark mode has its own colors for the same person', () {
     final light = personColorsOf('Annette');
-    RangaColors.use(darkPalette);
-    addTearDown(() => RangaColors.use(lightPalette));
+    TungaColors.use(darkPalette);
+    addTearDown(() => TungaColors.use(lightPalette));
 
     final dark = personColorsOf('Annette');
     expect(dark.background, isNot(light.background));

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import 'web_links.dart';
 
-/// A short introduction to what Ranga does and how it keeps records.
+/// A short introduction to what tunga does and how it keeps records.
 class AboutScreen extends StatelessWidget {
   const AboutScreen({
     super.key,
@@ -26,7 +26,7 @@ class AboutScreen extends StatelessWidget {
       messenger.showSnackBar(
         const SnackBar(
           content: Text(
-            'Couldn’t open it. It’s at corecrest.tech/ranga/privacy-policy',
+            'Couldn’t open it. It’s at corecrest.tech/tunga/privacy-policy',
           ),
         ),
       );
@@ -48,15 +48,15 @@ class AboutScreen extends StatelessWidget {
     (
       'Clear records',
       'Find your transactions and payment details in Activities. With SMS access, '
-          'Ranga reads texts from the MTN MoMo and Bank of Kigali senders you choose '
+          'tunga reads texts from the MTN MoMo and Bank of Kigali senders you choose '
           'to record transactions, confirm payments and keep balances up to date. '
           'Anything it can\'t check waits in Notifications for you to confirm.',
     ),
     (
       'Privacy on your phone',
-      'Your financial records, and everything Ranga reads from your texts, stay '
+      'Your financial records, and everything tunga reads from your texts, stay '
           'encrypted on your phone. Turn on fingerprint access in Profile to protect '
-          'access to Ranga. Reminders are set on your phone; nothing is sent anywhere. '
+          'access to tunga. Reminders are set on your phone; nothing is sent anywhere. '
           'Picking a contact uses only that name and number. Merchant places, if '
           'you turn them on, are read only while you pay and stay on your phone. '
           "QR codes are scanned on your phone; the camera picture isn't kept.",
@@ -82,7 +82,7 @@ class AboutScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'About Ranga',
+          'About tunga',
           style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
         ),
       ),
@@ -90,28 +90,28 @@ class AboutScreen extends StatelessWidget {
         child: DefaultTextStyle.merge(
           style: text.bodyLarge?.copyWith(height: 1.5),
           child: ListView(
-            padding: const EdgeInsets.all(RangaSpacing.screen),
+            padding: const EdgeInsets.all(TungaSpacing.screen),
             children: [
-              Text('Ranga', style: text.headlineLarge),
+              Text('tunga', style: text.headlineLarge),
               if (version != null) ...[
-                const SizedBox(height: RangaSpacing.fine),
+                const SizedBox(height: TungaSpacing.fine),
                 Text(
                   'Version $version',
                   style: text.bodySmall?.copyWith(
-                    color: RangaColors.secondaryText,
+                    color: TungaColors.secondaryText,
                   ),
                 ),
               ],
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: TungaSpacing.screen),
               const Text(
-                'Ranga brings everyday payments and your financial records '
+                'tunga brings everyday payments and your financial records '
                 'together in one place. Send money, pay merchants, buy airtime, '
                 'and keep a clear view of your accounts and transactions — '
                 'built for everyday use in Rwanda.',
               ),
-              const SizedBox(height: RangaSpacing.screen * 2),
+              const SizedBox(height: TungaSpacing.screen * 2),
               heading('What you can do'),
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: TungaSpacing.screen),
               for (final feature in _features)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -125,16 +125,16 @@ class AboutScreen extends StatelessWidget {
                   ),
                 ),
               for (final (title, body) in _sections) ...[
-                const SizedBox(height: RangaSpacing.screen * 2),
+                const SizedBox(height: TungaSpacing.screen * 2),
                 heading(title),
-                const SizedBox(height: RangaSpacing.screen),
+                const SizedBox(height: TungaSpacing.screen),
                 Text(body),
               ],
-              const SizedBox(height: RangaSpacing.screen * 2),
+              const SizedBox(height: TungaSpacing.screen * 2),
               Text(
                 'Built for Rwanda.',
                 style: text.bodyMedium?.copyWith(
-                  color: RangaColors.secondaryText,
+                  color: TungaColors.secondaryText,
                 ),
               ),
               Align(
@@ -149,7 +149,7 @@ class AboutScreen extends StatelessWidget {
                 child: TextButton(
                   onPressed: () => showLicensePage(
                     context: context,
-                    applicationName: 'ranga',
+                    applicationName: 'tunga',
                     applicationVersion: version,
                   ),
                   child: const Text('Open-source licences'),

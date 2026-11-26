@@ -1,4 +1,4 @@
-/// The exact SMS sender IDs supported by Ranga's notification filters.
+/// The exact SMS sender IDs supported by tunga's notification filters.
 enum MessageSender {
   mMoney('M-Money', 'MTN MoMo transactions'),
   bk('BKeBANK', 'Bank of Kigali transactions'),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../beneficiaries/beneficiary_types.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 
 /// A soft background, and a darker color for what's drawn on it.
 class PersonColors {
@@ -38,7 +38,7 @@ PersonColors personColorsOf(String name) {
   for (final unit in name.trim().toLowerCase().codeUnits) {
     hash = (hash * 31 + unit) & 0x7fffffff;
   }
-  final palette = RangaColors.isDark ? darkPersonPalette : lightPersonPalette;
+  final palette = TungaColors.isDark ? darkPersonPalette : lightPersonPalette;
   return palette[hash % palette.length];
 }
 

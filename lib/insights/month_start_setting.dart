@@ -13,7 +13,7 @@ abstract class MonthStartStore {
 class SecureMonthStartStore implements MonthStartStore {
   const SecureMonthStartStore({this._storage = const FlutterSecureStorage()});
 
-  static const String _key = 'ranga_month_start_v1';
+  static const String _key = 'tunga_month_start_v1';
 
   final FlutterSecureStorage _storage;
 

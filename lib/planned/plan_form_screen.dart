@@ -8,9 +8,9 @@ import '../categories/category_keys.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/form_helpers.dart';
-import '../widgets/ranga_dropdown_field.dart';
+import '../widgets/tunga_dropdown_field.dart';
 import 'due_dates.dart';
 import 'phone_reminders.dart';
 import 'planned_labels.dart';
@@ -173,7 +173,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
     setState(() => _remind = _off);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text('Notifications are off for Ranga'),
+        content: const Text('Notifications are off for tunga'),
         action: SnackBarAction(
           label: 'Settings',
           onPressed: widget.phoneReminders.openSettings,
@@ -248,7 +248,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.screen);
+    const gap = SizedBox(height: TungaSpacing.screen);
     final categories = widget.ledger.categories(
       _isIncome ? LedgerAccountKind.income : LedgerAccountKind.expense,
     );
@@ -263,7 +263,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
           child: Form(
             key: _formKey,
             child: ListView(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: const EdgeInsets.all(TungaSpacing.screen),
               children: [
                 if (!_isEditing) ...[
                   SegmentedButton<PlanDirection>(
@@ -303,7 +303,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
                 ),
                 if (!_isEditing) ...[
                   gap,
-                  RangaDropdownField<String>(
+                  TungaDropdownField<String>(
                     label: 'Currency',
                     menuController: _currencyMenu,
                     value: _currency,
@@ -367,7 +367,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
                     ),
                 ],
                 gap,
-                RangaDropdownField<String>(
+                TungaDropdownField<String>(
                   label: 'Category',
                   menuController: _categoryMenu,
                   value: categories.any((c) => c.id == _categoryId)
@@ -390,7 +390,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
                   gap,
                   InkWell(
                     borderRadius: BorderRadius.circular(
-                      RangaSpacing.cardRadius,
+                      TungaSpacing.cardRadius,
                     ),
                     onTap: _chooseBeneficiary,
                     child: InputDecorator(
@@ -410,7 +410,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
                         _beneficiary?.displayName ?? 'Choose a beneficiary',
                         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                           color: _beneficiary == null
-                              ? RangaColors.secondaryText
+                              ? TungaColors.secondaryText
                               : null,
                         ),
                       ),
@@ -419,7 +419,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
                 ],
                 gap,
                 if (!_isEditing || _accounts.isNotEmpty)
-                  RangaDropdownField<String>(
+                  TungaDropdownField<String>(
                     label: _isIncome
                         ? 'Into (optional)'
                         : 'Pay from (optional)',
@@ -444,7 +444,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
                     }),
                   ),
                 gap,
-                RangaDropdownField<String>(
+                TungaDropdownField<String>(
                   label: 'Remind me',
                   menuController: _remindMenu,
                   value: _remind,
@@ -471,7 +471,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
                     labelText: 'Note (optional)',
                   ),
                 ),
-                const SizedBox(height: RangaSpacing.screen * 1.5),
+                const SizedBox(height: TungaSpacing.screen * 1.5),
                 FilledButton(
                   onPressed: _saving ? null : _save,
                   child: Text(_isEditing ? 'Save changes' : 'Add $noun'),

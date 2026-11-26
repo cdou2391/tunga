@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:ranga/data/database/app_database.dart';
+import 'package:tunga/data/database/app_database.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 const String testKey =
@@ -9,7 +9,7 @@ const String testKey =
 
 /// A real encrypted database in a temporary folder, removed by [dispose].
 class TestDatabase {
-  TestDatabase() : directory = Directory.systemTemp.createTempSync('ranga_') {
+  TestDatabase() : directory = Directory.systemTemp.createTempSync('tunga_') {
     db = openAppDatabase(path: path, keyHex: testKey);
   }
 

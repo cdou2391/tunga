@@ -2,17 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/beneficiaries/beneficiary_types.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/payments/payment_status.dart';
-import 'package:ranga/payments/payment_status_screen.dart';
-import 'package:ranga/payments/provider_messages.dart';
-import 'package:ranga/payments/rails/mtn_messages.dart';
-import 'package:ranga/payments/rails/ussd_rail.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/beneficiaries/beneficiary_types.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/payments/payment_status.dart';
+import 'package:tunga/payments/payment_status_screen.dart';
+import 'package:tunga/payments/provider_messages.dart';
+import 'package:tunga/payments/rails/mtn_messages.dart';
+import 'package:tunga/payments/rails/ussd_rail.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/test_database.dart';
 
@@ -884,7 +884,7 @@ void main() {
         });
         await tester.pumpWidget(
           MaterialApp(
-            theme: buildRangaTheme(),
+            theme: buildTungaTheme(),
             home: PaymentStatusScreen(
               payments: payments,
               intentId: intent!.id,
@@ -941,7 +941,7 @@ void main() {
         expect(find.text(question), findsOneWidget);
       });
 
-      testWidgets('a message ranga can\'t read yet just asks', (tester) async {
+      testWidgets('a message tunga can\'t read yet just asks', (tester) async {
         await open(tester, number: '250728123456');
 
         expect(loader, findsNothing);
@@ -1060,7 +1060,7 @@ void main() {
       final intent = await tester.runAsync(pay);
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildRangaTheme(),
+          theme: buildTungaTheme(),
           home: PaymentStatusScreen(payments: payments, intentId: intent!.id),
         ),
       );

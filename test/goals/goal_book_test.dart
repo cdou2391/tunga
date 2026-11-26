@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/goals/goal_book.dart';
-import 'package:ranga/goals/goal_calculations.dart';
-import 'package:ranga/goals/goal_types.dart';
-import 'package:ranga/insights/insights_data.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
+import 'package:tunga/goals/goal_book.dart';
+import 'package:tunga/goals/goal_calculations.dart';
+import 'package:tunga/goals/goal_types.dart';
+import 'package:tunga/insights/insights_data.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../support/test_database.dart';

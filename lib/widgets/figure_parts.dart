@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../ledger/currency.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import 'motion.dart';
 
 /// A screen's main figure: an optional overline, the amount large with its
@@ -31,7 +31,7 @@ class HeroFigure extends StatelessWidget {
           Text(
             label.toUpperCase(),
             semanticsLabel: label,
-            style: RangaText.overline,
+            style: TungaText.overline,
           ),
         Semantics(
           label: formatMoney(minor, currency),
@@ -44,13 +44,13 @@ class HeroFigure extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 8, right: 6),
-                  child: Text(currency, style: RangaText.currencyPrefix),
+                  child: Text(currency, style: TungaText.currencyPrefix),
                 ),
                 CountUp(
                   value: minor,
                   format: (shown) => Text(
                     formatAmount(shown, currency),
-                    style: RangaText.hero,
+                    style: TungaText.hero,
                   ),
                 ),
               ],
@@ -58,8 +58,8 @@ class HeroFigure extends StatelessWidget {
           ),
         ),
         if (under != null) ...[
-          const SizedBox(height: RangaSpacing.base),
-          Text(under, style: RangaText.bodySmall),
+          const SizedBox(height: TungaSpacing.base),
+          Text(under, style: TungaText.bodySmall),
         ],
       ],
     );
@@ -70,7 +70,7 @@ class HeroFigure extends StatelessWidget {
 /// which is already lighter than its ground.
 Color cardFill(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
-    ? RangaColors.card
+    ? TungaColors.card
     : Colors.white;
 
 /// A white card with a border and round corners.
@@ -79,7 +79,7 @@ class FigureCard extends StatelessWidget {
     super.key,
     required this.child,
     this.onTap,
-    this.padding = const EdgeInsets.all(RangaSpacing.screen + 4),
+    this.padding = const EdgeInsets.all(TungaSpacing.screen + 4),
   });
 
   final Widget child;
@@ -91,8 +91,8 @@ class FigureCard extends StatelessWidget {
     return Material(
       color: cardFill(context),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
-        side: BorderSide(color: RangaColors.border),
+        borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
+        side: BorderSide(color: TungaColors.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -114,26 +114,26 @@ class SectionHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: RangaSpacing.base),
+      padding: const EdgeInsets.only(bottom: TungaSpacing.base),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: RangaSpacing.base,
+        spacing: TungaSpacing.base,
         children: [
           Semantics(
             header: true,
-            child: Text(title, style: RangaText.sectionTitle),
+            child: Text(title, style: TungaText.sectionTitle),
           ),
           if (action case (final label, final onTap))
             TextButton(
               onPressed: onTap,
               style: TextButton.styleFrom(
                 padding: EdgeInsets.zero,
-                minimumSize: const Size(0, RangaSpacing.tapTarget),
+                minimumSize: const Size(0, TungaSpacing.tapTarget),
               ),
               child: Text(label),
             ),
-          if (trailing case final text?) Text(text, style: RangaText.bodySmall),
+          if (trailing case final text?) Text(text, style: TungaText.bodySmall),
         ],
       ),
     );
@@ -150,20 +150,20 @@ class OverlineHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: RangaSpacing.base + 4),
+      padding: const EdgeInsets.only(bottom: TungaSpacing.base + 4),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
-        spacing: RangaSpacing.base,
+        spacing: TungaSpacing.base,
         children: [
           Semantics(
             header: true,
             child: Text(
               title.toUpperCase(),
               semanticsLabel: title,
-              style: RangaText.overline,
+              style: TungaText.overline,
             ),
           ),
-          if (trailing case final text?) Text(text, style: RangaText.overline),
+          if (trailing case final text?) Text(text, style: TungaText.overline),
         ],
       ),
     );
@@ -181,12 +181,12 @@ class FactRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final labelText = Text(
       label,
-      style: RangaText.body.copyWith(
-        color: RangaColors.secondaryText,
+      style: TungaText.body.copyWith(
+        color: TungaColors.secondaryText,
         fontWeight: FontWeight.w400,
       ),
     );
-    final valueStyle = RangaText.body.copyWith(fontWeight: FontWeight.w600);
+    final valueStyle = TungaText.body.copyWith(fontWeight: FontWeight.w600);
     // At large text, the value goes under its label so neither breaks a word.
     if (MediaQuery.textScalerOf(context).scale(1) > 1.5) {
       return Padding(
@@ -195,7 +195,7 @@ class FactRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             labelText,
-            const SizedBox(height: RangaSpacing.fine),
+            const SizedBox(height: TungaSpacing.fine),
             Text(value, style: valueStyle),
           ],
         ),
@@ -209,7 +209,7 @@ class FactRow extends StatelessWidget {
         // its label's length; a loose label would push its value along.
         children: [
           Expanded(child: labelText),
-          const SizedBox(width: RangaSpacing.base),
+          const SizedBox(width: TungaSpacing.base),
           Expanded(
             child: Text(value, textAlign: TextAlign.end, style: valueStyle),
           ),
@@ -231,11 +231,11 @@ class IconTile extends StatelessWidget {
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        color: RangaColors.raised,
+        color: TungaColors.raised,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: RangaColors.border),
+        border: Border.all(color: TungaColors.border),
       ),
-      child: Icon(icon, size: 20, color: RangaColors.softText),
+      child: Icon(icon, size: 20, color: TungaColors.softText),
     );
   }
 }
@@ -253,9 +253,9 @@ class AddButton extends StatelessWidget {
       tooltip: tooltip,
       onPressed: onPressed,
       style: IconButton.styleFrom(
-        backgroundColor: RangaColors.primaryFill,
-        foregroundColor: RangaColors.onPrimaryFill,
-        fixedSize: const Size.square(RangaSpacing.tapTarget),
+        backgroundColor: TungaColors.primaryFill,
+        foregroundColor: TungaColors.onPrimaryFill,
+        fixedSize: const Size.square(TungaSpacing.tapTarget),
       ),
       icon: const Icon(Icons.add),
     );

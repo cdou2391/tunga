@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/insights/still_due.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/planned/due_dates.dart';
-import 'package:ranga/planned/planned_types.dart';
+import 'package:tunga/insights/still_due.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/planned/planned_types.dart';
 
 import '../support/test_database.dart';
 

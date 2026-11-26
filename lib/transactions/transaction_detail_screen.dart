@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../accounts/account_labels.dart';
-import '../accounts/accounts_screen.dart' show RangaBackButton;
+import '../accounts/accounts_screen.dart' show TungaBackButton;
 import '../beneficiaries/beneficiary_types.dart';
 import '../categories/category_icons.dart';
 import '../fx/exchange_rate.dart';
@@ -10,7 +10,7 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../planned/planned_labels.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/form_helpers.dart';
 import 'activity_labels.dart';
 import 'activity_tile.dart';
@@ -129,7 +129,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                 children: [
                   Icon(
                     categoryIcon(category.id, iconKey: category.iconKey),
-                    color: RangaColors.primary,
+                    color: TungaColors.primary,
                   ),
                   const SizedBox(width: 12),
                   Flexible(child: Text(category.name)),
@@ -245,27 +245,27 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     ];
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
+        leadingWidth: TungaSpacing.gutter - 2 + TungaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
-          child: RangaBackButton(),
+          padding: EdgeInsets.only(left: TungaSpacing.gutter - 2),
+          child: TungaBackButton(),
         ),
         titleSpacing: 12,
-        title: Text('${item.type.label} details', style: RangaText.screenTitle),
+        title: Text('${item.type.label} details', style: TungaText.screenTitle),
         actions: [
           if (menuActions.isNotEmpty)
             PopupMenuButton<VoidCallback>(
               tooltip: 'More actions',
               icon: const Icon(Icons.more_horiz),
               style: IconButton.styleFrom(
-                fixedSize: const Size.square(RangaSpacing.tapTarget),
-                foregroundColor: RangaColors.text,
-                side: BorderSide(color: RangaColors.border),
+                fixedSize: const Size.square(TungaSpacing.tapTarget),
+                foregroundColor: TungaColors.text,
+                side: BorderSide(color: TungaColors.border),
               ),
-              color: RangaColors.raised,
+              color: TungaColors.raised,
               surfaceTintColor: Colors.transparent,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(RangaSpacing.tileRadius),
+                borderRadius: BorderRadius.circular(TungaSpacing.tileRadius),
               ),
               onSelected: (action) => action(),
               itemBuilder: (_) => [
@@ -273,30 +273,30 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                   PopupMenuItem(value: action, child: Text(label)),
               ],
             ),
-          const SizedBox(width: RangaSpacing.gutter),
+          const SizedBox(width: TungaSpacing.gutter),
         ],
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.gutter,
-            RangaSpacing.base,
-            RangaSpacing.gutter,
-            RangaSpacing.base,
+            TungaSpacing.gutter,
+            TungaSpacing.base,
+            TungaSpacing.gutter,
+            TungaSpacing.base,
           ),
           child: OutlinedButton.icon(
             onPressed: _editDetails,
             style: OutlinedButton.styleFrom(
-              foregroundColor: RangaColors.text,
-              side: BorderSide(color: RangaColors.border),
+              foregroundColor: TungaColors.text,
+              side: BorderSide(color: TungaColors.border),
               minimumSize: const Size.fromHeight(52),
               shape: const StadiumBorder(),
-              textStyle: RangaText.body.copyWith(fontWeight: FontWeight.w600),
+              textStyle: TungaText.body.copyWith(fontWeight: FontWeight.w600),
             ),
             icon: Icon(
               Icons.edit_outlined,
               size: 20,
-              color: RangaColors.primary,
+              color: TungaColors.primary,
             ),
             label: const Text('Edit'),
           ),
@@ -306,28 +306,28 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         bottom: false,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.gutter,
-            RangaSpacing.base,
-            RangaSpacing.gutter,
-            RangaSpacing.screen,
+            TungaSpacing.gutter,
+            TungaSpacing.base,
+            TungaSpacing.gutter,
+            TungaSpacing.screen,
           ),
           children: [
             if (item.needsReview) ...[
               _ReviewPrompt(onMine: _confirmMine, onNotMine: _rejectNotMine),
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: TungaSpacing.screen),
             ],
             // Paper on the ground: a notched outline and dashed rules.
             CustomPaint(
               painter: _ReceiptPainter(
-                surface: RangaColors.card,
-                border: RangaColors.border,
+                surface: TungaColors.card,
+                border: TungaColors.border,
               ),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  RangaSpacing.gutter,
-                  RangaSpacing.screen + 12,
-                  RangaSpacing.gutter,
-                  RangaSpacing.screen + 12,
+                  TungaSpacing.gutter,
+                  TungaSpacing.screen + 12,
+                  TungaSpacing.gutter,
+                  TungaSpacing.screen + 12,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -400,13 +400,13 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                       const _ReceiptRule(),
                       _AmountLine('Amount', formatMoney(principal, currency)),
                       _AmountLine('Fee', formatMoney(fee, currency)),
-                      const SizedBox(height: RangaSpacing.base),
+                      const SizedBox(height: TungaSpacing.base),
                       _AmountLine('Total', itemAmount(item), isTotal: true),
                     ],
                     const _ReceiptRule(),
                     // References last, like the foot of a till receipt.
                     _ReceiptDetailRow(
-                      label: 'ranga reference',
+                      label: 'tunga reference',
                       value: item.reference,
                       isCode: true,
                     ),
@@ -421,14 +421,14 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               ),
             ),
             if (_corrections.isNotEmpty) ...[
-              const SizedBox(height: RangaSpacing.screen + 4),
+              const SizedBox(height: TungaSpacing.screen + 4),
               Semantics(
                 header: true,
-                child: Text('Corrections', style: RangaText.sectionTitle),
+                child: Text('Corrections', style: TungaText.sectionTitle),
               ),
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
               for (final correction in _corrections) ...[
-                Divider(color: RangaColors.border),
+                Divider(color: TungaColors.border),
                 ActivityTile(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   icon: correction.type.icon,
@@ -448,7 +448,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
 }
 
 /// The top of the receipt, centred: what it was, the amount, and how sure
-/// ranga is that it happened.
+/// tunga is that it happened.
 class _ReceiptHeader extends StatelessWidget {
   const _ReceiptHeader({
     required this.item,
@@ -469,21 +469,21 @@ class _ReceiptHeader extends StatelessWidget {
           width: 52,
           height: 52,
           decoration: BoxDecoration(
-            color: RangaColors.iconTint,
-            border: Border.all(color: RangaColors.border),
-            borderRadius: BorderRadius.circular(RangaSpacing.tileRadius),
+            color: TungaColors.iconTint,
+            border: Border.all(color: TungaColors.border),
+            borderRadius: BorderRadius.circular(TungaSpacing.tileRadius),
           ),
-          child: Icon(itemIcon(item), size: 24, color: RangaColors.primary),
+          child: Icon(itemIcon(item), size: 24, color: TungaColors.primary),
         ),
         const SizedBox(height: 14),
         Text(
           title,
           textAlign: TextAlign.center,
-          style: RangaText.sectionTitle.copyWith(fontSize: 19),
+          style: TungaText.sectionTitle.copyWith(fontSize: 19),
         ),
         const SizedBox(height: 2),
-        Text(subtitle, textAlign: TextAlign.center, style: RangaText.bodySmall),
-        const SizedBox(height: RangaSpacing.screen),
+        Text(subtitle, textAlign: TextAlign.center, style: TungaText.bodySmall),
+        const SizedBox(height: TungaSpacing.screen),
         Semantics(
           label: amount,
           excludeSemantics: true,
@@ -492,11 +492,11 @@ class _ReceiptHeader extends StatelessWidget {
             child: Text(
               amount,
               maxLines: 1,
-              style: RangaText.amount.copyWith(
+              style: TungaText.amount.copyWith(
                 fontSize: 38,
                 color: itemIsPositive(item)
-                    ? RangaColors.positive
-                    : RangaColors.text,
+                    ? TungaColors.positive
+                    : TungaColors.text,
               ),
             ),
           ),
@@ -506,7 +506,7 @@ class _ReceiptHeader extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(100),
-            border: Border.all(color: RangaColors.border),
+            border: Border.all(color: TungaColors.border),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -514,13 +514,13 @@ class _ReceiptHeader extends StatelessWidget {
               Icon(
                 Icons.check_circle_outline,
                 size: 16,
-                color: RangaColors.primary,
+                color: TungaColors.primary,
               ),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
                   evidenceLabel(item),
-                  style: RangaText.chip.copyWith(color: RangaColors.softText),
+                  style: TungaText.chip.copyWith(color: TungaColors.softText),
                 ),
               ),
             ],
@@ -537,11 +537,11 @@ class _ReceiptRule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: RangaSpacing.screen),
+    padding: const EdgeInsets.symmetric(vertical: TungaSpacing.screen),
     child: SizedBox(
       height: 1,
       width: double.infinity,
-      child: CustomPaint(painter: _ReceiptDividerPainter(RangaColors.border)),
+      child: CustomPaint(painter: _ReceiptDividerPainter(TungaColors.border)),
     ),
   );
 }
@@ -562,10 +562,10 @@ class _ReceiptDetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final labelText = Text(label, style: RangaText.bodySmall);
+    final labelText = Text(label, style: TungaText.bodySmall);
     final valueStyle = isCode
-        ? RangaText.figure.copyWith(fontSize: 13, color: RangaColors.softText)
-        : RangaText.body.copyWith(fontWeight: FontWeight.w500);
+        ? TungaText.figure.copyWith(fontSize: 13, color: TungaColors.softText)
+        : TungaText.body.copyWith(fontWeight: FontWeight.w500);
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
@@ -583,7 +583,7 @@ class _ReceiptDetailRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(child: labelText),
-                  const SizedBox(width: RangaSpacing.base),
+                  const SizedBox(width: TungaSpacing.base),
                   ConstrainedBox(
                     constraints: BoxConstraints(
                       maxWidth: constraints.maxWidth * 0.6,
@@ -634,7 +634,7 @@ class _ReceiptPainter extends CustomPainter {
   final Color surface;
   final Color border;
 
-  static const double _corner = RangaSpacing.cardRadius;
+  static const double _corner = TungaSpacing.cardRadius;
   static const double _notchRadius = 4;
   static const double _notchSpacing = 18;
   static const double _centerNotchRadius = 12;
@@ -731,12 +731,12 @@ class _AmountLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = isTotal
-        ? RangaText.figure.copyWith(
+        ? TungaText.figure.copyWith(
             fontSize: 17,
             fontWeight: FontWeight.w600,
-            color: RangaColors.text,
+            color: TungaColors.text,
           )
-        : RangaText.figure.copyWith(color: RangaColors.secondaryText);
+        : TungaText.figure.copyWith(color: TungaColors.secondaryText);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
@@ -745,11 +745,11 @@ class _AmountLine extends StatelessWidget {
             child: Text(
               label,
               style: isTotal
-                  ? RangaText.body.copyWith(fontWeight: FontWeight.w600)
-                  : RangaText.bodySmall,
+                  ? TungaText.body.copyWith(fontWeight: FontWeight.w600)
+                  : TungaText.bodySmall,
             ),
           ),
-          const SizedBox(width: RangaSpacing.base),
+          const SizedBox(width: TungaSpacing.base),
           Expanded(
             child: Text(value, textAlign: TextAlign.end, style: style),
           ),
@@ -817,7 +817,7 @@ class _EditDetailsDialogState extends State<_EditDetailsDialog> {
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(labelText: 'Description'),
           ),
-          const SizedBox(height: RangaSpacing.screen),
+          const SizedBox(height: TungaSpacing.screen),
           DateField(
             label: 'Date',
             value: _date,
@@ -952,23 +952,23 @@ class _ReviewPrompt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(RangaSpacing.screen),
+      padding: const EdgeInsets.all(TungaSpacing.screen),
       decoration: BoxDecoration(
-        color: RangaColors.card,
-        borderRadius: BorderRadius.circular(RangaSpacing.tileRadius),
-        border: Border.all(color: RangaColors.warningText),
+        color: TungaColors.card,
+        borderRadius: BorderRadius.circular(TungaSpacing.tileRadius),
+        border: Border.all(color: TungaColors.warningText),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(
             header: true,
-            child: Text('Is this yours?', style: RangaText.sectionTitle),
+            child: Text('Is this yours?', style: TungaText.sectionTitle),
           ),
           const SizedBox(height: 4),
           Text(
             'From a message that matched none of your payments.',
-            style: RangaText.bodySmall,
+            style: TungaText.bodySmall,
           ),
           const SizedBox(height: 12),
           Row(
@@ -977,18 +977,18 @@ class _ReviewPrompt extends StatelessWidget {
                 child: OutlinedButton(
                   onPressed: onNotMine,
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(RangaSpacing.tapTarget),
+                    minimumSize: const Size.fromHeight(TungaSpacing.tapTarget),
                     shape: const StadiumBorder(),
                   ),
                   child: const Text('Not mine'),
                 ),
               ),
-              const SizedBox(width: RangaSpacing.base),
+              const SizedBox(width: TungaSpacing.base),
               Expanded(
                 child: FilledButton(
                   onPressed: onMine,
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(RangaSpacing.tapTarget),
+                    minimumSize: const Size.fromHeight(TungaSpacing.tapTarget),
                     shape: const StadiumBorder(),
                   ),
                   child: const Text('It\'s mine'),

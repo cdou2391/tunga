@@ -30,7 +30,7 @@ abstract class RateProvider {
 }
 
 /// ExchangeRate-API's free open endpoint: daily rates against the US dollar
-/// for every currency Ranga supports, RWF and KES included, with no key.
+/// for every currency tunga supports, RWF and KES included, with no key.
 /// Only currency codes are sent; nothing about the person or their money.
 class OpenExchangeRateProvider implements RateProvider {
   const OpenExchangeRateProvider();

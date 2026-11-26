@@ -1,4 +1,4 @@
-import 'package:ranga/profile/user_profile.dart';
+import 'package:tunga/profile/user_profile.dart';
 
 class FakeProfileStore implements ProfileStore {
   UserProfile? profile;

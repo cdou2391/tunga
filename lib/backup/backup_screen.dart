@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../accounts/accounts_screen.dart' show RangaBackButton;
+import '../accounts/accounts_screen.dart' show TungaBackButton;
 import '../data/database/database_key.dart';
 import '../ledger/ledger.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../updates/app_restart.dart';
 import 'backup.dart';
 import 'backup_files.dart';
@@ -62,7 +62,7 @@ class _BackupScreenState extends State<BackupScreen> {
   bool _restartRequested = false;
 
   static const _pendingRestoreMessage =
-      'The restore may still be pending. Close and reopen ranga before trying again.';
+      'The restore may still be pending. Close and reopen tunga before trying again.';
 
   Future<bool> _discard({required bool committed}) async {
     try {
@@ -94,7 +94,7 @@ class _BackupScreenState extends State<BackupScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Undo the last restore?'),
         content: const Text(
-          'Your data goes back to how it was before it. ranga will restart.',
+          'Your data goes back to how it was before it. tunga will restart.',
         ),
         actions: [
           TextButton(
@@ -169,7 +169,7 @@ class _BackupScreenState extends State<BackupScreen> {
           .replaceAll(RegExp(r'[^0-9]'), '')
           .substring(0, 12);
       final saved = await widget.files.save(
-        'ranga-backup-$stamp.ranga',
+        'tunga-backup-$stamp.tunga',
         await file.readAsBytes(),
       );
       if (saved) _say('Backup saved');
@@ -207,7 +207,7 @@ class _BackupScreenState extends State<BackupScreen> {
           title: const Text('Replace your data?'),
           content: const Text(
             'Everything on this phone is replaced by the backup. '
-            'ranga will restart.',
+            'tunga will restart.',
           ),
           actions: [
             TextButton(
@@ -229,9 +229,9 @@ class _BackupScreenState extends State<BackupScreen> {
       _restartRequested = true;
     } on BackupException catch (error) {
       failure = switch (error.error) {
-        BackupError.cantOpen => 'Wrong password, or not a ranga backup.',
+        BackupError.cantOpen => 'Wrong password, or not a tunga backup.',
         BackupError.newerVersion =>
-          'This backup is from a newer ranga. Update the app first.',
+          'This backup is from a newer tunga. Update the app first.',
       };
     } on Exception {
       failure = 'Couldn’t restore the backup. Your data hasn’t changed.';
@@ -257,65 +257,65 @@ class _BackupScreenState extends State<BackupScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
+        leadingWidth: TungaSpacing.gutter - 2 + TungaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
-          child: RangaBackButton(),
+          padding: EdgeInsets.only(left: TungaSpacing.gutter - 2),
+          child: TungaBackButton(),
         ),
         titleSpacing: 12,
-        title: Text('Backup', style: RangaText.screenTitle),
+        title: Text('Backup', style: TungaText.screenTitle),
       ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.gutter,
-            RangaSpacing.base,
-            RangaSpacing.gutter,
-            RangaSpacing.screen,
+            TungaSpacing.gutter,
+            TungaSpacing.base,
+            TungaSpacing.gutter,
+            TungaSpacing.screen,
           ),
           children: [
             Semantics(
               header: true,
-              child: Text('Back up', style: RangaText.sectionTitle),
+              child: Text('Back up', style: TungaText.sectionTitle),
             ),
-            const SizedBox(height: RangaSpacing.fine),
+            const SizedBox(height: TungaSpacing.fine),
             Text(
               'An encrypted copy of all your accounts and activity.',
-              style: RangaText.bodySmall,
+              style: TungaText.bodySmall,
             ),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             FilledButton.icon(
               onPressed: _busy || _restartRequested ? null : _backUp,
               icon: const Icon(Icons.lock_outline),
               label: const Text('Save backup'),
             ),
-            const SizedBox(height: RangaSpacing.screen + 4),
-            Divider(color: RangaColors.border),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen + 4),
+            Divider(color: TungaColors.border),
+            const SizedBox(height: TungaSpacing.screen),
             Semantics(
               header: true,
-              child: Text('Restore', style: RangaText.sectionTitle),
+              child: Text('Restore', style: TungaText.sectionTitle),
             ),
-            const SizedBox(height: RangaSpacing.fine),
+            const SizedBox(height: TungaSpacing.fine),
             Text(
               'Replaces everything on this phone with a backup.',
-              style: RangaText.bodySmall,
+              style: TungaText.bodySmall,
             ),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             OutlinedButton.icon(
               onPressed: _busy || _restartRequested ? null : _restore,
               icon: const Icon(Icons.restore),
               label: const Text('Restore from backup'),
             ),
             if (_canUndo) ...[
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
               TextButton(
                 onPressed: _busy || _restartRequested ? null : _undo,
                 child: const Text('Undo last restore'),
               ),
             ],
             if (_busy) ...[
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: TungaSpacing.screen),
               const LinearProgressIndicator(),
             ],
           ],
@@ -396,7 +396,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
               },
             ),
             if (widget.isNew) ...[
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
               TextFormField(
                 controller: _confirm,
                 obscureText: _hidden,
@@ -410,10 +410,10 @@ class _PasswordDialogState extends State<_PasswordDialog> {
                 validator: (value) =>
                     value == _password.text ? null : 'Passwords don’t match.',
               ),
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
               Text(
                 'You’ll need it to restore. It can’t be recovered.',
-                style: RangaText.bodySmall,
+                style: TungaText.bodySmall,
               ),
             ],
           ],

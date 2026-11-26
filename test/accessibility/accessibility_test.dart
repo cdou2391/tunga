@@ -2,20 +2,20 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/accounts/accounts_screen.dart';
-import 'package:ranga/app/app_shell.dart';
-import 'package:ranga/app/home_screen.dart';
-import 'package:ranga/app/ranga_nav_bar.dart';
-import 'package:ranga/categories/categories_screen.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/onboarding/onboarding_screen.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/security/app_lock.dart';
-import 'package:ranga/theme/app_theme.dart';
-import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/widgets/hidden_amount.dart';
+import 'package:tunga/accounts/accounts_screen.dart';
+import 'package:tunga/app/app_shell.dart';
+import 'package:tunga/app/home_screen.dart';
+import 'package:tunga/app/tunga_nav_bar.dart';
+import 'package:tunga/categories/categories_screen.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/onboarding/onboarding_screen.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/security/app_lock.dart';
+import 'package:tunga/theme/app_theme.dart';
+import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/widgets/hidden_amount.dart';
 
 import '../support/fake_app_lock.dart';
 import '../support/fake_app_theme.dart';
@@ -82,11 +82,11 @@ void main() {
         });
 
         test('$name: text fields can be seen', () {
-          RangaColors.use(paletteFor(isDark: isDark, accent: accent));
-          addTearDown(() => RangaColors.use(lightPalette));
-          for (final surface in [RangaColors.background, RangaColors.card]) {
+          TungaColors.use(paletteFor(isDark: isDark, accent: accent));
+          addTearDown(() => TungaColors.use(lightPalette));
+          for (final surface in [TungaColors.background, TungaColors.card]) {
             expect(
-              _contrast(RangaColors.fieldBorder, surface),
+              _contrast(TungaColors.fieldBorder, surface),
               greaterThanOrEqualTo(3),
             );
           }
@@ -115,7 +115,7 @@ void main() {
     tearDown(() => database.dispose());
 
     Widget app(Widget home) => MaterialApp(
-      theme: buildRangaTheme(),
+      theme: buildTungaTheme(),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(disableAnimations: true),
         child: child!,
@@ -146,7 +146,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
-          of: find.byType(RangaNavBar),
+          of: find.byType(TungaNavBar),
           matching: find.text('Pay'),
         ),
       );

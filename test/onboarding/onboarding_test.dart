@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/onboarding/onboarding_screen.dart';
-import 'package:ranga/payments/message_senders.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/payments/provider_messages.dart';
-import 'package:ranga/payments/sms_history.dart';
-import 'package:ranga/security/app_lock.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/onboarding/onboarding_screen.dart';
+import 'package:tunga/payments/message_senders.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/payments/provider_messages.dart';
+import 'package:tunga/payments/sms_history.dart';
+import 'package:tunga/security/app_lock.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/fake_app_lock.dart';
 import '../support/fake_message_source.dart';
@@ -67,7 +67,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         home: MediaQuery.withClampedTextScaling(
           minScaleFactor: textScale,
           maxScaleFactor: textScale,
@@ -106,13 +106,13 @@ void main() {
   Future<void> pastIntro(WidgetTester tester) async {
     await tap(tester, 'Get started');
     await tap(tester, 'Next');
-    await tap(tester, 'Set up Ranga');
+    await tap(tester, 'Set up tunga');
   }
 
-  const sendersTitle = 'Choose who\nRanga can read.';
+  const sendersTitle = 'Choose who\nTunga can read.';
   const lockTitle = 'Lock it to you.';
 
-  testWidgets('the first open shows what Ranga does, a page at a time', (
+  testWidgets('the first open shows what tunga does, a page at a time', (
     tester,
   ) async {
     await pump(tester);
@@ -439,7 +439,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await tap(tester, 'Next');
     expect(tester.takeException(), isNull);
-    await tap(tester, 'Set up Ranga');
+    await tap(tester, 'Set up tunga');
     expect(find.text(sendersTitle), findsOneWidget);
     expect(tester.takeException(), isNull);
 

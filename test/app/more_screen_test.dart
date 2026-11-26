@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/app/more_screen.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/profile/about_screen.dart';
-import 'package:ranga/theme/app_theme.dart';
-import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/updates/app_update_scope.dart';
-import 'package:ranga/updates/app_updates.dart';
-import 'package:ranga/updates/app_updates_screen.dart';
+import 'package:tunga/app/more_screen.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/profile/about_screen.dart';
+import 'package:tunga/theme/app_theme.dart';
+import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/updates/app_update_scope.dart';
+import 'package:tunga/updates/app_updates.dart';
+import 'package:tunga/updates/app_updates_screen.dart';
 
 import '../support/fake_app_lock.dart';
 import '../support/fake_app_restarter.dart';
@@ -41,7 +41,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         builder: (context, child) => MediaQuery.withClampedTextScaling(
           minScaleFactor: textScale,
           maxScaleFactor: textScale,
@@ -89,14 +89,14 @@ void main() {
 
     double top(String text) => tester.getTopLeft(find.text(text)).dy;
     expect(top('Backup'), lessThan(top('Check for updates')));
-    expect(top('Check for updates'), lessThan(top('About Ranga')));
-    expect(top('About Ranga'), lessThan(top('Version 1.2.3')));
+    expect(top('Check for updates'), lessThan(top('About tunga')));
+    expect(top('About tunga'), lessThan(top('Version 1.2.3')));
   });
 
   testWidgets('About opens with the version', (tester) async {
     await pump(tester);
 
-    await open(tester, 'About Ranga');
+    await open(tester, 'About tunga');
 
     expect(find.byType(AboutScreen), findsOneWidget);
     expect(find.text('Version 1.2.3'), findsOneWidget);
@@ -107,7 +107,7 @@ void main() {
   ) async {
     await pump(tester, readVersion: () async => throw Exception('no version'));
 
-    await open(tester, 'About Ranga');
+    await open(tester, 'About tunga');
 
     expect(find.byType(AboutScreen), findsOneWidget);
     expect(find.textContaining('Version'), findsNothing);
@@ -124,8 +124,8 @@ void main() {
 
   for (final scale in [1.0, 2.0]) {
     testWidgets('fits a compact phone at text scale $scale', (tester) async {
-      RangaColors.use(darkPalette);
-      addTearDown(() => RangaColors.use(lightPalette));
+      TungaColors.use(darkPalette);
+      addTearDown(() => TungaColors.use(lightPalette));
       await pump(tester, textScale: scale);
 
       await tester.scrollUntilVisible(

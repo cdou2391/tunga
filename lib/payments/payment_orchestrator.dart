@@ -33,7 +33,7 @@ enum MessageResult {
   /// It settled one payment.
   applied,
 
-  /// It's about money that moved without a payment in Ranga, and updated an
+  /// It's about money that moved without a payment in tunga, and updated an
   /// account.
   recorded,
 }
@@ -66,7 +66,7 @@ class PaymentOrchestrator {
   final DateTime Function() _now;
   final String Function() _newId;
 
-  /// Told the first time a text is about an account Ranga doesn't track.
+  /// Told the first time a text is about an account tunga doesn't track.
   final void Function(FoundAccount found)? onNewAccount;
 
   /// Reads where a merchant payment is dialled, when places are on.
@@ -521,7 +521,7 @@ class PaymentOrchestrator {
   /// Applies a provider's message. It settles a payment only if it matches
   /// exactly one on amount, destination, and time. If it could be several, the
   /// person decides. If it's none, it updates the account it's about, in case
-  /// the money moved outside Ranga.
+  /// the money moved outside tunga.
   MessageResult receiveMessage(String message) {
     final result = _receive(message);
     // The same text seen twice, as a notification and an SMS, moves the
@@ -529,14 +529,14 @@ class PaymentOrchestrator {
     if (result != MessageResult.duplicate) {
       final movement = readMoneyMovement(message);
       BalanceChain(_ledger).follow(movement);
-      // A text about an account Ranga doesn't track offers to add it.
+      // A text about an account tunga doesn't track offers to add it.
       if (noteNewAccount(_ledger, movement, at: _now()) case final found?) {
         onNewAccount?.call(found);
       }
       if (result == MessageResult.recorded && movement != null) {
         final id = _ledger.transactionIdForKey('message:${movement.reference}');
         if (id != null) BeneficiaryMatcher(_db, now: _now).link(id);
-        // MoMo's loan repayment repays the loan Ranga tracks for it.
+        // MoMo's loan repayment repays the loan tunga tracks for it.
         if (id != null && movement.isLoanRepayment) {
           final loanId = _ledger.loanForText(
             'MTN MoMo',
@@ -1007,7 +1007,7 @@ class PaymentOrchestrator {
         )) {
       throw const PaymentException(
         PaymentErrorCode.sourceNotEligible,
-        'ranga can\'t make payments from this account.',
+        'tunga can\'t make payments from this account.',
       );
     }
     return (rows.first['provider'] as String, rows.first['currency'] as String);

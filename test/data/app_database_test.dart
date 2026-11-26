@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:ranga/data/database/app_database.dart';
-import 'package:ranga/data/database/database_key.dart';
-import 'package:ranga/data/database/migrations.dart';
+import 'package:tunga/data/database/app_database.dart';
+import 'package:tunga/data/database/database_key.dart';
+import 'package:tunga/data/database/migrations.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../support/test_database.dart';
@@ -17,7 +17,7 @@ void main() {
   late String path;
 
   setUp(() {
-    directory = Directory.systemTemp.createTempSync('ranga_db_');
+    directory = Directory.systemTemp.createTempSync('tunga_db_');
     path = p.join(directory.path, 'test.db');
   });
 

@@ -143,7 +143,7 @@ class SmsHistoryImport {
       ? movement.balanceMinor! + movement.amount + movement.fee
       : movement.balanceMinor! - movement.amount + movement.fee;
 
-  /// When a text's stated balance isn't what Ranga has, money moved without a
+  /// When a text's stated balance isn't what tunga has, money moved without a
   /// text. Once the next text with a balance agrees, so it isn't just one text
   /// out of order, the difference is recorded where it first showed.
   void _followBalance(
@@ -230,7 +230,7 @@ class SmsHistoryController extends ChangeNotifier {
     }
   }
 
-  /// The accounts the last six months of texts are about that Ranga doesn't
+  /// The accounts the last six months of texts are about that tunga doesn't
   /// track yet, and the person hasn't turned down.
   Future<List<FoundAccount>> findAccounts() async {
     final inbox = _inbox;
@@ -315,7 +315,7 @@ class _Part {
   final DateTime at;
 }
 
-/// A difference between Ranga's balance and a text's, and when it showed.
+/// A difference between tunga's balance and a text's, and when it showed.
 class _Gap {
   const _Gap(this.offset, this.at);
 

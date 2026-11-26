@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/accounts/account_detail_screen.dart';
-import 'package:ranga/accounts/account_form_screen.dart';
-import 'package:ranga/ledger/currency.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/accounts/account_detail_screen.dart';
+import 'package:tunga/accounts/account_form_screen.dart';
+import 'package:tunga/ledger/currency.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/test_database.dart';
 
@@ -82,7 +82,7 @@ void main() {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(theme: buildRangaTheme(), home: home));
+    await tester.pumpWidget(MaterialApp(theme: buildTungaTheme(), home: home));
     await tester.pumpAndSettle();
   }
 

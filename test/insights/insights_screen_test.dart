@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/insights/insights_screen.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/planned/due_dates.dart';
-import 'package:ranga/planned/planned_payments_screen.dart';
-import 'package:ranga/planned/planned_types.dart';
-import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/transactions/activities_screen.dart';
+import 'package:tunga/insights/insights_screen.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/planned/planned_payments_screen.dart';
+import 'package:tunga/planned/planned_types.dart';
+import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/transactions/activities_screen.dart';
 
 import '../app/app_shell_test.dart' show FakePrivacyStore;
 import '../support/test_database.dart';
@@ -117,7 +117,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(scale)),
@@ -169,7 +169,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         home: ActivitiesScreen(
           ledger: ledger,
           showsCalendar: true,
@@ -422,8 +422,8 @@ void main() {
 
   for (final dark in [false, true]) {
     testWidgets('fits a small phone at large text, dark=$dark', (tester) async {
-      RangaColors.use(dark ? darkPalette : lightPalette);
-      addTearDown(() => RangaColors.use(lightPalette));
+      TungaColors.use(dark ? darkPalette : lightPalette);
+      addTearDown(() => TungaColors.use(lightPalette));
       fixture();
       await pump(tester, size: const Size(320, 640), scale: 2);
 

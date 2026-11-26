@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import 'app_lock.dart';
 import 'screen_privacy.dart';
 
@@ -81,7 +81,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
           children: [
             Offstage(offstage: isCovered, child: child),
             if (!lock.isLoaded)
-              ColoredBox(color: RangaColors.background)
+              ColoredBox(color: TungaColors.background)
             else if (lock.isLocked)
               _LockScreen(onUnlock: lock.unlock),
           ],
@@ -102,18 +102,18 @@ class _LockScreen extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(RangaSpacing.screen),
+            padding: const EdgeInsets.all(TungaSpacing.screen),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.fingerprint, size: 64, color: RangaColors.primary),
-                const SizedBox(height: RangaSpacing.screen),
+                Icon(Icons.fingerprint, size: 64, color: TungaColors.primary),
+                const SizedBox(height: TungaSpacing.screen),
                 Text(
-                  'ranga is locked',
+                  'tunga is locked',
                   style: Theme.of(context).textTheme.titleLarge,
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: RangaSpacing.screen),
+                const SizedBox(height: TungaSpacing.screen),
                 FilledButton(onPressed: onUnlock, child: const Text('Unlock')),
               ],
             ),

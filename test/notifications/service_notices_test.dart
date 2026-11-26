@@ -2,14 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/data/database/app_database.dart';
-import 'package:ranga/data/database/migrations.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/notifications/service_notice_book.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/payments/provider_messages.dart';
+import 'package:tunga/data/database/app_database.dart';
+import 'package:tunga/data/database/migrations.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/notifications/service_notice_book.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/payments/provider_messages.dart';
 
 import '../support/test_database.dart';
 
@@ -156,7 +156,7 @@ void main() {
   });
 
   test('upgrading v7 keeps financial records and adds an empty inbox', () {
-    final directory = Directory.systemTemp.createTempSync('ranga_notices_');
+    final directory = Directory.systemTemp.createTempSync('tunga_notices_');
     addTearDown(() => directory.deleteSync(recursive: true));
     final path = '${directory.path}/old.db';
     final old = openAppDatabase(

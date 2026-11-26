@@ -5,9 +5,9 @@ import '../app/home_screen.dart'
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../planned/due_dates.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/form_helpers.dart';
-import '../widgets/ranga_dropdown_field.dart';
+import '../widgets/tunga_dropdown_field.dart';
 import 'goal_types.dart';
 import 'goal_widgets.dart';
 
@@ -105,7 +105,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> with HidesAmounts {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.screen);
+    const gap = SizedBox(height: TungaSpacing.screen);
     final isEditing = widget.goal != null;
     // Hidden, the target isn't filled in, so leaving it empty keeps it. A new
     // currency needs a new amount.
@@ -120,7 +120,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> with HidesAmounts {
           child: Form(
             key: _formKey,
             child: ListView(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: const EdgeInsets.all(TungaSpacing.screen),
               children: [
                 TextFormField(
                   controller: _name,
@@ -132,7 +132,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> with HidesAmounts {
                 ),
                 if (!_currencyFixed) ...[
                   gap,
-                  RangaDropdownField<String>(
+                  TungaDropdownField<String>(
                     label: 'Currency',
                     menuController: _currencyMenu,
                     value: _currency,
@@ -173,7 +173,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> with HidesAmounts {
                     onChanged: (value) =>
                         setState(() => _targetOn = dayOf(value)),
                   ),
-                const SizedBox(height: RangaSpacing.screen * 1.5),
+                const SizedBox(height: TungaSpacing.screen * 1.5),
                 FilledButton(
                   onPressed: _saving ? null : _save,
                   child: Text(isEditing ? 'Save changes' : 'Add goal'),

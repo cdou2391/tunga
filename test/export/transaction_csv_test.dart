@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/export/transaction_csv.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
+import 'package:tunga/export/transaction_csv.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
 
 import '../support/test_database.dart';
 
@@ -70,7 +70,7 @@ void main() {
       expect(rows.map((r) => r['Amount']), ['-12.34', '-0.56']);
       expect(rows.map((r) => r['Entry']), ['Principal', 'Fee']);
       expect(rows.last['Category'], 'Fees');
-      expect(rows.first['Ranga reference'], ledger.activityItem(id).reference);
+      expect(rows.first['tunga reference'], ledger.activityItem(id).reference);
       expect(rows.first['Destination'], '001234');
       expect(rows.first['Date and time (UTC)'], when.toUtc().toIso8601String());
       expect(rows.first['Evidence'], 'USER_RECORDED');

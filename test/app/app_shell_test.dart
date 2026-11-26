@@ -1,25 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/widgets/motion.dart';
-import 'package:ranga/app/app_shell.dart';
-import 'package:ranga/app/ranga_nav_bar.dart';
-import 'package:ranga/app/home_screen.dart';
-import 'package:ranga/app/more_screen.dart';
-import 'package:ranga/beneficiaries/beneficiary_types.dart';
-import 'package:ranga/export/data_export_screen.dart';
-import 'package:ranga/insights/insights_screen.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/notifications/service_notice_book.dart';
-import 'package:ranga/notifications/service_notices_screen.dart';
-import 'package:ranga/payments/merchant_qr.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/planned/due_dates.dart';
-import 'package:ranga/theme/app_theme.dart';
-import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/transactions/activity_tile.dart';
-import 'package:ranga/transactions/add_transaction_screen.dart';
+import 'package:tunga/widgets/motion.dart';
+import 'package:tunga/app/app_shell.dart';
+import 'package:tunga/app/tunga_nav_bar.dart';
+import 'package:tunga/app/home_screen.dart';
+import 'package:tunga/app/more_screen.dart';
+import 'package:tunga/beneficiaries/beneficiary_types.dart';
+import 'package:tunga/export/data_export_screen.dart';
+import 'package:tunga/insights/insights_screen.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/notifications/service_notice_book.dart';
+import 'package:tunga/notifications/service_notices_screen.dart';
+import 'package:tunga/payments/merchant_qr.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/theme/app_theme.dart';
+import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/transactions/activity_tile.dart';
+import 'package:tunga/transactions/add_transaction_screen.dart';
 
 import '../support/fake_app_lock.dart';
 import '../support/fake_app_theme.dart';
@@ -59,7 +59,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         home: MediaQuery.withClampedTextScaling(
           minScaleFactor: textScale,
           maxScaleFactor: textScale,
@@ -83,7 +83,7 @@ void main() {
 
   Future<void> openTab(WidgetTester tester, String label) async {
     await tester.tap(
-      find.descendant(of: find.byType(RangaNavBar), matching: find.text(label)),
+      find.descendant(of: find.byType(TungaNavBar), matching: find.text(label)),
     );
     await tester.pumpAndSettle();
   }
@@ -102,7 +102,7 @@ void main() {
     await pump(tester);
 
     expect(
-      tester.widget<RangaNavBar>(find.byType(RangaNavBar)).items,
+      tester.widget<TungaNavBar>(find.byType(TungaNavBar)).items,
       hasLength(5),
     );
     final labels = ['Home', 'Insights', 'Pay', 'Activity', 'More'];
@@ -111,7 +111,7 @@ void main() {
         tester
             .getCenter(
               find.descendant(
-                of: find.byType(RangaNavBar),
+                of: find.byType(TungaNavBar),
                 matching: find.text(label),
               ),
             )
@@ -119,14 +119,14 @@ void main() {
     ];
     expect(positions, orderedEquals([...positions]..sort()));
 
-    final bar = tester.widget<RangaNavBar>(find.byType(RangaNavBar));
+    final bar = tester.widget<TungaNavBar>(find.byType(TungaNavBar));
     expect(bar.selectedIndex, 0);
     expect(find.text('NET WORTH'), findsOneWidget);
   });
 
   group('the Pay button in the bar', () {
     Finder inBar(String label) => find.descendant(
-      of: find.byType(RangaNavBar),
+      of: find.byType(TungaNavBar),
       matching: find.text(label),
     );
 
@@ -153,17 +153,17 @@ void main() {
       tester,
     ) async {
       await pump(tester);
-      expect(pill(tester).color, RangaColors.primaryFill);
+      expect(pill(tester).color, TungaColors.primaryFill);
 
       await openTab(tester, 'Pay');
 
       expect(pill(tester).color, Colors.transparent);
       final shape = pill(tester).shape! as RoundedRectangleBorder;
-      expect(shape.side.color, RangaColors.primary);
+      expect(shape.side.color, TungaColors.primary);
 
       await openTab(tester, 'Activity');
 
-      expect(pill(tester).color, RangaColors.primaryFill);
+      expect(pill(tester).color, TungaColors.primaryFill);
     });
 
     testWidgets('the open tab is in primary text, and the others aren\'t', (
@@ -173,13 +173,13 @@ void main() {
       Color? tabColor(String label) =>
           tester.widget<Text>(inBar(label)).style?.color;
 
-      expect(tabColor('Home'), RangaColors.text);
-      expect(tabColor('Insights'), RangaColors.secondaryText);
+      expect(tabColor('Home'), TungaColors.text);
+      expect(tabColor('Insights'), TungaColors.secondaryText);
 
       await openTab(tester, 'Activity');
 
-      expect(tabColor('Home'), RangaColors.secondaryText);
-      expect(tabColor('Activity'), RangaColors.text);
+      expect(tabColor('Home'), TungaColors.secondaryText);
+      expect(tabColor('Activity'), TungaColors.text);
     });
   });
 
@@ -230,7 +230,7 @@ void main() {
   }
 
   int selectedTab(WidgetTester tester) =>
-      tester.widget<RangaNavBar>(find.byType(RangaNavBar)).selectedIndex;
+      tester.widget<TungaNavBar>(find.byType(TungaNavBar)).selectedIndex;
 
   testWidgets('Home shows net worth, assets and liabilities', (tester) async {
     addWallet('MoMo');
@@ -364,7 +364,7 @@ void main() {
     await tester.tap(find.text('Card'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(RangaNavBar), findsNothing);
+    expect(find.byType(TungaNavBar), findsNothing);
     expect(find.text('Card'), findsWidgets);
   });
 
@@ -461,7 +461,7 @@ void main() {
       await tester.tap(find.text('Salary'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(RangaNavBar), findsNothing);
+      expect(find.byType(TungaNavBar), findsNothing);
       expect(find.text('Salary'), findsWidgets);
     });
 
@@ -513,7 +513,7 @@ void main() {
 
     await tester.tap(find.text('MoMo'));
     await tester.pumpAndSettle();
-    expect(find.byType(RangaNavBar), findsNothing);
+    expect(find.byType(TungaNavBar), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
@@ -532,7 +532,7 @@ void main() {
 
     await tester.tap(find.text('Add account'));
     await tester.pumpAndSettle();
-    expect(find.byType(RangaNavBar), findsNothing);
+    expect(find.byType(TungaNavBar), findsNothing);
   });
 
   testWidgets('Home shows a new account straight away', (tester) async {
@@ -645,7 +645,7 @@ void main() {
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(RangaNavBar), findsNothing);
+    expect(find.byType(TungaNavBar), findsNothing);
   });
 
   testWidgets('Home\'s Send and Pay open that kind of payment', (tester) async {
@@ -774,7 +774,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Fingerprint'), findsOneWidget);
-    expect(find.byType(RangaNavBar), findsNothing);
+    expect(find.byType(TungaNavBar), findsNothing);
   });
 
   testWidgets('Insights shows this month from the ledger', (tester) async {
@@ -818,7 +818,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Add your first account'), findsOneWidget);
-    expect(find.byType(RangaNavBar), findsNothing);
+    expect(find.byType(TungaNavBar), findsNothing);
   });
 
   testWidgets('More opens category management', (tester) async {
@@ -831,7 +831,7 @@ void main() {
     await tester.tap(find.text('Income'));
     await tester.pumpAndSettle();
     expect(find.text('Salary'), findsOneWidget);
-    expect(find.byType(RangaNavBar), findsNothing);
+    expect(find.byType(TungaNavBar), findsNothing);
   });
 
   testWidgets('a tab keeps its search when another tab opens', (tester) async {
@@ -911,7 +911,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    final bar = tester.widget<RangaNavBar>(find.byType(RangaNavBar));
+    final bar = tester.widget<TungaNavBar>(find.byType(TungaNavBar));
     expect(bar.selectedIndex, 0);
     expect(find.text('NET WORTH'), findsOneWidget);
   });

@@ -5,9 +5,9 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../ledger/wallet_funding.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/provider_logo.dart';
-import '../widgets/ranga_dropdown_field.dart';
+import '../widgets/tunga_dropdown_field.dart';
 import 'account_labels.dart';
 
 /// Adds a new account, or edits an existing account's details.
@@ -154,7 +154,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.screen);
+    const gap = SizedBox(height: TungaSpacing.screen);
     return PopScope<Object?>(
       canPop: false,
       onPopInvokedWithResult: _handleBack,
@@ -166,18 +166,18 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
           child: Form(
             key: _formKey,
             child: ListView(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: const EdgeInsets.all(TungaSpacing.screen),
               children: [
                 if (_isEditing)
                   InputDecorator(
                     decoration: InputDecoration(
                       labelText: 'Account type',
-                      prefixIcon: Icon(_type.icon, color: RangaColors.primary),
+                      prefixIcon: Icon(_type.icon, color: TungaColors.primary),
                     ),
                     child: Text('${_type.label} · $_currency'),
                   )
                 else
-                  RangaDropdownField<TrackedAccountType>(
+                  TungaDropdownField<TrackedAccountType>(
                     label: 'Account type',
                     menuController: _typeMenu,
                     value: _type,
@@ -214,7 +214,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                 if (_type.hasInstitution) ...[
                   gap,
                   if (_usesProviderList)
-                    RangaDropdownField<String>(
+                    TungaDropdownField<String>(
                       label: 'Provider',
                       menuController: _providerMenu,
                       value: _provider,
@@ -262,7 +262,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                 ],
                 if (!_isEditing) ...[
                   gap,
-                  RangaDropdownField<String>(
+                  TungaDropdownField<String>(
                     label: 'Currency',
                     menuController: _currencyMenu,
                     value: _currency,
@@ -334,7 +334,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                   onChanged: (value) =>
                       setState(() => _countsInNetWorth = value),
                 ),
-                const SizedBox(height: RangaSpacing.screen),
+                const SizedBox(height: TungaSpacing.screen),
                 FilledButton(
                   onPressed: _saving ? null : _save,
                   child: Text(_isEditing ? 'Save changes' : 'Add account'),

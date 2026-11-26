@@ -2,11 +2,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:ranga/backup/backup.dart';
-import 'package:ranga/data/database/app_database.dart';
-import 'package:ranga/data/database/migrations.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
+import 'package:tunga/backup/backup.dart';
+import 'package:tunga/data/database/app_database.dart';
+import 'package:tunga/data/database/migrations.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../support/test_database.dart';
@@ -36,8 +36,8 @@ void main() {
       openingBalanceMinor: 1000,
       creditLimitMinor: 50000,
     );
-    other = Directory.systemTemp.createTempSync('ranga_restore_');
-    backupPath = p.join(other.path, 'backup.ranga');
+    other = Directory.systemTemp.createTempSync('tunga_restore_');
+    backupPath = p.join(other.path, 'backup.tunga');
   });
 
   tearDown(() {
@@ -56,7 +56,7 @@ void main() {
   }
 
   String originalData() {
-    final path = p.join(other.path, 'ranga.db');
+    final path = p.join(other.path, 'tunga.db');
     final db = openAppDatabase(path: path, keyHex: _otherKey);
     Ledger(db).createAccount(
       name: 'Original',
@@ -94,7 +94,7 @@ void main() {
   String originalDataWithWal() {
     final seedPath = p.join(other.path, 'wal-seed.db');
     final db = openAppDatabase(path: seedPath, keyHex: _otherKey);
-    final path = p.join(other.path, 'ranga.db');
+    final path = p.join(other.path, 'tunga.db');
     try {
       db.execute('PRAGMA wal_autocheckpoint = 0');
       db.select('PRAGMA wal_checkpoint(TRUNCATE)');
@@ -328,7 +328,7 @@ void main() {
     writeBackup(source.db, backupPath, _password);
 
     // A phone that already has its own data.
-    final livePath = p.join(other.path, 'ranga.db');
+    final livePath = p.join(other.path, 'tunga.db');
     final live = openAppDatabase(path: livePath, keyHex: _otherKey);
     Ledger(live).createAccount(
       name: 'Old',
@@ -435,7 +435,7 @@ void main() {
     writeBackup(old, backupPath, _password);
     old.close();
 
-    final livePath = p.join(other.path, 'ranga.db');
+    final livePath = p.join(other.path, 'tunga.db');
     expect(
       stageRestore(
         backupPath: backupPath,
@@ -452,7 +452,7 @@ void main() {
     expect(restored.userVersion, appMigrations.length);
   });
 
-  test('a backup with anything Ranga didn\'t make is refused', () {
+  test('a backup with anything tunga didn\'t make is refused', () {
     writeBackup(source.db, backupPath, _password);
     // Someone adds a trigger that would run inside the app.
     final tampered = sqlite3.open(backupPath);
@@ -483,7 +483,7 @@ void main() {
 
   test('a restore can be undone, bringing back what it replaced', () {
     writeBackup(source.db, backupPath, _password);
-    final livePath = p.join(other.path, 'ranga.db');
+    final livePath = p.join(other.path, 'tunga.db');
     final live = openAppDatabase(path: livePath, keyHex: _otherKey);
     Ledger(live).createAccount(
       name: 'Old',
@@ -510,12 +510,12 @@ void main() {
   });
 
   test('with no restore, there\'s nothing to undo', () {
-    final livePath = p.join(other.path, 'ranga.db');
+    final livePath = p.join(other.path, 'tunga.db');
     expect(stageUndoRestore(livePath: livePath, keyHex: _otherKey), isFalse);
   });
 
   test('nothing happens without a staged restore', () {
-    final livePath = p.join(other.path, 'ranga.db');
+    final livePath = p.join(other.path, 'tunga.db');
     expect(applyStagedRestore(livePath, keyHex: _otherKey), isFalse);
   });
 

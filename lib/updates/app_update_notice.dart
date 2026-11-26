@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import 'app_update_scope.dart';
 import 'app_updates.dart';
 import 'restart_update_button.dart';
@@ -27,10 +27,10 @@ class _AppUpdateNoticeState extends State<AppUpdateNotice> {
           return const SizedBox.shrink();
         }
         return Padding(
-          padding: const EdgeInsets.only(bottom: RangaSpacing.screen),
+          padding: const EdgeInsets.only(bottom: TungaSpacing.screen),
           child: Card(
             child: Padding(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: const EdgeInsets.all(TungaSpacing.screen),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -38,11 +38,11 @@ class _AppUpdateNoticeState extends State<AppUpdateNotice> {
                     'Update ready',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  const SizedBox(height: RangaSpacing.base),
+                  const SizedBox(height: TungaSpacing.base),
                   const Text(
                     'Restart whenever you’re ready to use the latest improvements.',
                   ),
-                  const SizedBox(height: RangaSpacing.base),
+                  const SizedBox(height: TungaSpacing.base),
                   RestartUpdateButton(
                     updates: scope.updates,
                     restarter: scope.restarter,

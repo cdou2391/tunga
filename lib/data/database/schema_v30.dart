@@ -1,4 +1,4 @@
-/// Debt goals: paying off loans already in Ranga. A goal links loans, and keeps
+/// Debt goals: paying off loans already in tunga. A goal links loans, and keeps
 /// what each owed when it was linked, for good. A loan is in one goal at a
 /// time, so a repayment never counts twice. The person can also say a loan is
 /// settled. Nothing here posts to the ledger or changes a loan.

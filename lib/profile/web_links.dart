@@ -1,9 +1,9 @@
 import 'package:flutter/services.dart';
 
-/// Where Ranga's privacy policy is published.
+/// Where tunga's privacy policy is published.
 const String privacyPolicyUrl = 'https://corecrest.tech/ranga/privacy-policy';
 
-/// Opens one of Ranga's own pages in the browser.
+/// Opens one of tunga's own pages in the browser.
 abstract class WebLinks {
   /// Whether the page opened.
   Future<bool> open(String url);
@@ -15,7 +15,7 @@ class AndroidWebLinks implements WebLinks {
   const AndroidWebLinks();
 
   static const MethodChannel _channel = MethodChannel(
-    'tech.corecrest.ranga/links',
+    'tech.corecrest.tunga/links',
   );
 
   @override

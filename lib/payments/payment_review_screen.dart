@@ -8,7 +8,7 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../places/place_reader.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/person_avatar.dart';
 import '../widgets/detail_rows.dart';
 import '../widgets/provider_logo.dart';
@@ -140,9 +140,9 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
     final preview = widget.preview;
     final source = widget.source;
     final labelStyle = text.labelLarge?.copyWith(
-      color: RangaColors.secondaryText,
+      color: TungaColors.secondaryText,
     );
-    const gap = SizedBox(height: RangaSpacing.base);
+    const gap = SizedBox(height: TungaSpacing.base);
     final amount = formatMoney(request.amountMinor, preview.currency);
     final fee = preview.feeMinor;
     return Scaffold(
@@ -151,7 +151,7 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
         leading: Center(
           child: BackButton(
             style: IconButton.styleFrom(
-              backgroundColor: RangaColors.darkEvergreen,
+              backgroundColor: TungaColors.darkEvergreen,
               foregroundColor: Colors.white,
             ),
           ),
@@ -165,10 +165,10 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.screen,
-            RangaSpacing.base,
-            RangaSpacing.screen,
-            RangaSpacing.base,
+            TungaSpacing.screen,
+            TungaSpacing.base,
+            TungaSpacing.screen,
+            TungaSpacing.base,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -182,8 +182,8 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
               OutlinedButton(
                 onPressed: _sending ? null : () => Navigator.of(context).pop(),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: RangaColors.primary,
-                  side: BorderSide(color: RangaColors.primary),
+                  foregroundColor: TungaColors.primary,
+                  side: BorderSide(color: TungaColors.primary),
                 ),
                 child: const Text('Edit details'),
               ),
@@ -195,10 +195,10 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
         bottom: false,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.screen,
-            RangaSpacing.fine,
-            RangaSpacing.screen,
-            RangaSpacing.base,
+            TungaSpacing.screen,
+            TungaSpacing.fine,
+            TungaSpacing.screen,
+            TungaSpacing.base,
           ),
           children: [
             _RecipientCard(request: request, provider: preview.provider),
@@ -228,7 +228,7 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
             ),
             gap,
             Text('From account', style: labelStyle),
-            const SizedBox(height: RangaSpacing.fine),
+            const SizedBox(height: TungaSpacing.fine),
             _IconCard(
               icon: source.type.icon,
               isDark: true,
@@ -240,7 +240,7 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
             ),
             gap,
             Text('Payment method', style: labelStyle),
-            const SizedBox(height: RangaSpacing.fine),
+            const SizedBox(height: TungaSpacing.fine),
             _IconCard(
               icon: Icons.smartphone_outlined,
               title: preview.method,
@@ -274,17 +274,17 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
                     .iconKey,
               ),
             ),
-            const SizedBox(height: RangaSpacing.base + 4),
+            const SizedBox(height: TungaSpacing.base + 4),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.info_outline, size: 20, color: RangaColors.primary),
-                const SizedBox(width: RangaSpacing.base),
+                Icon(Icons.info_outline, size: 20, color: TungaColors.primary),
+                const SizedBox(width: TungaSpacing.base),
                 Expanded(
                   child: Text(
-                    'ranga never sees your PIN.',
+                    'tunga never sees your PIN.',
                     style: text.bodySmall?.copyWith(
-                      color: RangaColors.secondaryText,
+                      color: TungaColors.secondaryText,
                     ),
                   ),
                 ),
@@ -327,16 +327,16 @@ class _RecipientCard extends StatelessWidget {
               name == null
                   ? CircleAvatar(
                       radius: 24,
-                      backgroundColor: RangaColors.iconTint,
+                      backgroundColor: TungaColors.iconTint,
                       child: Icon(
                         kind == DestinationKind.merchantCode
                             ? Icons.storefront_outlined
                             : Icons.phone_outlined,
-                        color: RangaColors.primary,
+                        color: TungaColors.primary,
                       ),
                     )
                   : PersonAvatar(name: name),
-              const VerticalDivider(width: RangaSpacing.screen * 1.5),
+              const VerticalDivider(width: TungaSpacing.screen * 1.5),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -353,7 +353,7 @@ class _RecipientCard extends StatelessWidget {
                           ? destinationProvider
                           : '$destinationProvider • $destination',
                       style: text.bodySmall?.copyWith(
-                        color: RangaColors.secondaryText,
+                        color: TungaColors.secondaryText,
                       ),
                     ),
                   ],
@@ -400,9 +400,9 @@ class _IconCard extends StatelessWidget {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: RangaColors.darkEvergreen,
+                      color: TungaColors.darkEvergreen,
                       borderRadius: BorderRadius.circular(
-                        RangaSpacing.smallRadius,
+                        TungaSpacing.smallRadius,
                       ),
                     ),
                     child: Icon(icon, color: Colors.white),
@@ -428,7 +428,7 @@ class _IconCard extends StatelessWidget {
                         detail,
                         maxLines: 1,
                         style: text.bodySmall?.copyWith(
-                          color: RangaColors.secondaryText,
+                          color: TungaColors.secondaryText,
                         ),
                       ),
                     ),
@@ -458,7 +458,7 @@ class _ValueRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final color = isTotal ? RangaColors.primary : RangaColors.text;
+    final color = isTotal ? TungaColors.primary : TungaColors.text;
     final valueText = Text(
       value,
       style: (isTotal ? text.titleMedium : text.bodyMedium)?.copyWith(
@@ -469,26 +469,26 @@ class _ValueRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: 12,
-        vertical: RangaSpacing.base + 2,
+        vertical: TungaSpacing.base + 2,
       ),
       decoration: BoxDecoration(
-        color: isTotal ? RangaColors.iconTint : RangaColors.surface,
-        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+        color: isTotal ? TungaColors.iconTint : TungaColors.surface,
+        borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
         border: Border.all(
-          color: isTotal ? RangaColors.stackBack : RangaColors.border,
+          color: isTotal ? TungaColors.stackBack : TungaColors.border,
         ),
       ),
       // Wraps onto two lines rather than breaking a word at large text.
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: RangaSpacing.base,
+        spacing: TungaSpacing.base,
         children: [
           Text(
             label,
             style: text.bodyMedium?.copyWith(
               fontWeight: FontWeight.w600,
-              color: isTotal ? RangaColors.primary : RangaColors.secondaryText,
+              color: isTotal ? TungaColors.primary : TungaColors.secondaryText,
             ),
           ),
           if (icon == null)
@@ -497,8 +497,8 @@ class _ValueRow extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 20, color: RangaColors.primary),
-                const SizedBox(width: RangaSpacing.fine),
+                Icon(icon, size: 20, color: TungaColors.primary),
+                const SizedBox(width: TungaSpacing.fine),
                 Flexible(child: valueText),
               ],
             ),

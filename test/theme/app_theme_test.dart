@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:ranga/theme/app_theme.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/theme/app_theme.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/fake_app_theme.dart';
 
@@ -22,14 +22,14 @@ bool _isNeutral(Color color) {
 }
 
 void main() {
-  tearDown(() => RangaColors.use(lightPalette));
+  tearDown(() => TungaColors.use(lightPalette));
 
   test('it starts light', () async {
     final theme = AppTheme(store: FakeAppThemeStore());
     await theme.load();
 
     expect(theme.isDark, isFalse);
-    expect(RangaColors.background, lightPalette.background);
+    expect(TungaColors.background, lightPalette.background);
   });
 
   test('the saved choice applies when it loads', () async {
@@ -37,7 +37,7 @@ void main() {
     await theme.load();
 
     expect(theme.isDark, isTrue);
-    expect(RangaColors.background, darkPalette.background);
+    expect(TungaColors.background, darkPalette.background);
   });
 
   test('a storage problem leaves it light', () async {
@@ -80,7 +80,7 @@ void main() {
         expect(theme.isDark, dark);
         expect(theme.accent, AppAccent.steelBlue);
         expect(
-          RangaColors.primary,
+          TungaColors.primary,
           paletteFor(isDark: dark, accent: AppAccent.steelBlue).primary,
         );
         await theme.setDark(!dark);
@@ -105,7 +105,7 @@ void main() {
       await reopened.load();
       expect(reopened.accent, AppAccent.steelBlue);
       await reopened.setAccent(AppAccent.green);
-      expect(RangaColors.primary, lightPalette.primary);
+      expect(TungaColors.primary, lightPalette.primary);
     },
   );
 
@@ -142,7 +142,7 @@ void main() {
   test(
     'secure preferences preserve existing dark mode and default missing accent',
     () async {
-      FlutterSecureStorage.setMockInitialValues({'ranga_dark_mode_v1': 'yes'});
+      FlutterSecureStorage.setMockInitialValues({'tunga_dark_mode_v1': 'yes'});
       final theme = AppTheme();
       await theme.load();
       expect(theme.isDark, isTrue);
@@ -152,7 +152,7 @@ void main() {
       await reopened.load();
       expect(reopened.accent, AppAccent.steelBlue);
       expect(reopened.isDark, isTrue);
-      FlutterSecureStorage.setMockInitialValues({'ranga_accent_v1': 'unknown'});
+      FlutterSecureStorage.setMockInitialValues({'tunga_accent_v1': 'unknown'});
       await reopened.load();
       expect(reopened.accent, AppAccent.green);
     },
@@ -167,8 +167,8 @@ void main() {
   });
 
   test('dark theme\'s surfaces have no green from the seed color', () {
-    RangaColors.use(darkPalette);
-    final scheme = buildRangaTheme().colorScheme;
+    TungaColors.use(darkPalette);
+    final scheme = buildTungaTheme().colorScheme;
 
     expect(scheme.brightness, Brightness.dark);
     for (final color in [
@@ -219,11 +219,11 @@ void main() {
   });
 
   test('dark mode is flat and uses one background too', () {
-    RangaColors.use(darkPalette);
-    final theme = buildRangaTheme();
+    TungaColors.use(darkPalette);
+    final theme = buildTungaTheme();
 
-    expect(RangaColors.surface, RangaColors.background);
-    expect(theme.scaffoldBackgroundColor, RangaColors.background);
+    expect(TungaColors.surface, TungaColors.background);
+    expect(theme.scaffoldBackgroundColor, TungaColors.background);
     expect(theme.cardTheme.elevation, 0);
     expect(theme.dialogTheme.elevation, 0);
     expect(theme.bottomSheetTheme.modalElevation, 0);
@@ -232,22 +232,22 @@ void main() {
   test(
     'steel blue updates decoration and navigation, with readable selection',
     () {
-      RangaColors.use(steelBlueDarkPalette);
+      TungaColors.use(steelBlueDarkPalette);
       expect(
-        RangaColors.heroShapeLight.b,
-        greaterThan(RangaColors.heroShapeLight.g),
+        TungaColors.heroShapeLight.b,
+        greaterThan(TungaColors.heroShapeLight.g),
       );
       expect(
-        RangaColors.heroShapeDark.b,
-        greaterThan(RangaColors.heroShapeDark.g),
+        TungaColors.heroShapeDark.b,
+        greaterThan(TungaColors.heroShapeDark.g),
       );
       expect(
-        _contrast(RangaColors.mainActionSelected, RangaColors.mainActionInk),
+        _contrast(TungaColors.mainActionSelected, TungaColors.mainActionInk),
         greaterThanOrEqualTo(4.5),
       );
-      expect(RangaColors.positive, darkPalette.positive);
-      expect(RangaColors.error, darkPalette.error);
-      final scheme = buildRangaTheme().colorScheme;
+      expect(TungaColors.positive, darkPalette.positive);
+      expect(TungaColors.error, darkPalette.error);
+      final scheme = buildTungaTheme().colorScheme;
       expect(_isNeutral(scheme.surface), isTrue);
       expect(_isNeutral(scheme.surfaceContainerHighest), isTrue);
     },

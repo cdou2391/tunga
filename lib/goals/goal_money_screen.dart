@@ -8,10 +8,10 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../planned/due_dates.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/form_helpers.dart';
 import '../widgets/hidden_amount.dart';
-import '../widgets/ranga_dropdown_field.dart';
+import '../widgets/tunga_dropdown_field.dart';
 import 'goal_calculations.dart';
 import 'goal_types.dart';
 import 'goal_widgets.dart';
@@ -193,7 +193,7 @@ class _GoalMoneyScreenState extends State<GoalMoneyScreen> with HidesAmounts {
     required String? value,
     required MenuController menu,
     required ValueChanged<String?> onSelected,
-  }) => RangaDropdownField<String>(
+  }) => TungaDropdownField<String>(
     label: label,
     menuController: menu,
     value: value,
@@ -210,17 +210,17 @@ class _GoalMoneyScreenState extends State<GoalMoneyScreen> with HidesAmounts {
   );
 
   Widget _line(String text) => Padding(
-    padding: const EdgeInsets.only(top: RangaSpacing.base),
+    padding: const EdgeInsets.only(top: TungaSpacing.base),
     child: Text(
       text,
       semanticsLabel: spokenAmount(text),
-      style: RangaText.bodySmall,
+      style: TungaText.bodySmall,
     ),
   );
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.screen);
+    const gap = SizedBox(height: TungaSpacing.screen);
     final currency = _progress.goal.currency;
     final from = _from;
     final to = _to;
@@ -234,14 +234,14 @@ class _GoalMoneyScreenState extends State<GoalMoneyScreen> with HidesAmounts {
           child: Form(
             key: _formKey,
             child: ListView(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: const EdgeInsets.all(TungaSpacing.screen),
               children: [
                 if (from.isEmpty)
                   Text(
                     _kind == GoalMoney.reserve
                         ? 'No account in $currency can hold this goal.'
                         : 'Nothing is reserved.',
-                    style: RangaText.bodySmall,
+                    style: TungaText.bodySmall,
                   )
                 else ...[
                   _accountField(
@@ -262,7 +262,7 @@ class _GoalMoneyScreenState extends State<GoalMoneyScreen> with HidesAmounts {
                     if (to.isEmpty)
                       Text(
                         'No other account in $currency can hold this goal.',
-                        style: RangaText.bodySmall,
+                        style: TungaText.bodySmall,
                       )
                     else
                       _accountField(
@@ -303,7 +303,7 @@ class _GoalMoneyScreenState extends State<GoalMoneyScreen> with HidesAmounts {
                   ),
                   _line(_kind.note),
                 ],
-                const SizedBox(height: RangaSpacing.screen * 1.5),
+                const SizedBox(height: TungaSpacing.screen * 1.5),
                 FilledButton(
                   onPressed: _saving || isBlocked ? null : _save,
                   child: Text(_kind.action),
@@ -360,16 +360,16 @@ class _GoalPaymentPickerState extends State<GoalPaymentPicker>
       body: SafeArea(
         child: _payments.isEmpty
             ? Padding(
-                padding: const EdgeInsets.all(RangaSpacing.screen),
-                child: Text('No payments to link.', style: RangaText.bodySmall),
+                padding: const EdgeInsets.all(TungaSpacing.screen),
+                child: Text('No payments to link.', style: TungaText.bodySmall),
               )
             : ListView.separated(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: RangaSpacing.gutter,
+                  horizontal: TungaSpacing.gutter,
                 ),
                 itemCount: _payments.length,
                 separatorBuilder: (_, _) =>
-                    Divider(color: RangaColors.border, height: 1),
+                    Divider(color: TungaColors.border, height: 1),
                 itemBuilder: (context, index) {
                   final payment = _payments[index];
                   return MergeSemantics(

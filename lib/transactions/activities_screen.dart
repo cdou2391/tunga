@@ -13,8 +13,8 @@ import '../payments/payment_orchestrator.dart';
 import '../payments/payment_rail.dart';
 import '../payments/payment_status.dart';
 import '../payments/payment_status_screen.dart';
-import '../theme/ranga_theme.dart';
-import '../widgets/ranga_dropdown_field.dart';
+import '../theme/tunga_theme.dart';
+import '../widgets/tunga_dropdown_field.dart';
 import 'activity_labels.dart';
 import 'activity_summary.dart';
 import 'activity_tile.dart';
@@ -339,13 +339,13 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: RangaColors.surface,
+      backgroundColor: TungaColors.surface,
       builder: (context) => StatefulBuilder(
         builder: (context, setSheetState) {
           final text = Theme.of(context).textTheme;
           return SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: const EdgeInsets.all(TungaSpacing.screen),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -356,8 +356,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: RangaSpacing.screen),
-                  RangaDropdownField<String>(
+                  const SizedBox(height: TungaSpacing.screen),
+                  TungaDropdownField<String>(
                     label: 'Account',
                     value: _accountFilter,
                     entries: {
@@ -370,12 +370,12 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                       setSheetState(() {});
                     },
                   ),
-                  const SizedBox(height: RangaSpacing.screen),
+                  const SizedBox(height: TungaSpacing.screen),
                   Text('Status', style: text.labelLarge),
-                  const SizedBox(height: RangaSpacing.base),
+                  const SizedBox(height: TungaSpacing.base),
                   Wrap(
-                    spacing: RangaSpacing.base,
-                    runSpacing: RangaSpacing.base,
+                    spacing: TungaSpacing.base,
+                    runSpacing: TungaSpacing.base,
                     children: [
                       for (final status in _StatusFilter.values)
                         _FilterChip(
@@ -390,12 +390,12 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                     ],
                   ),
                   if (!widget.showsCalendar) ...[
-                    const SizedBox(height: RangaSpacing.screen),
+                    const SizedBox(height: TungaSpacing.screen),
                     Text('Period', style: text.labelLarge),
-                    const SizedBox(height: RangaSpacing.base),
+                    const SizedBox(height: TungaSpacing.base),
                     Wrap(
-                      spacing: RangaSpacing.base,
-                      runSpacing: RangaSpacing.base,
+                      spacing: TungaSpacing.base,
+                      runSpacing: TungaSpacing.base,
                       children: [
                         for (final period in AccountPeriod.values)
                           _FilterChip(
@@ -410,7 +410,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                       ],
                     ),
                   ],
-                  const SizedBox(height: RangaSpacing.screen),
+                  const SizedBox(height: TungaSpacing.screen),
                   FilledButton(
                     onPressed: () => Navigator.of(context).pop(),
                     child: const Text('Done'),
@@ -512,9 +512,9 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
 
   /// A round outlined button in the header.
   ButtonStyle get _headerButton => IconButton.styleFrom(
-    fixedSize: const Size.square(RangaSpacing.tapTarget),
-    foregroundColor: RangaColors.text,
-    side: BorderSide(color: RangaColors.border),
+    fixedSize: const Size.square(TungaSpacing.tapTarget),
+    foregroundColor: TungaColors.text,
+    side: BorderSide(color: TungaColors.border),
   );
 
   @override
@@ -524,8 +524,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     final entries = _entries();
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: RangaSpacing.gutter,
-        title: Text(widget.title, style: RangaText.screenTitle),
+        titleSpacing: TungaSpacing.gutter,
+        title: Text(widget.title, style: TungaText.screenTitle),
         actions: [
           IconButton(
             tooltip: _isSearching ? 'Close search' : 'Search',
@@ -533,19 +533,19 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
             style: _headerButton,
             onPressed: _toggleSearch,
           ),
-          const SizedBox(width: RangaSpacing.base),
+          const SizedBox(width: TungaSpacing.base),
           IconButton(
             style: _headerButton,
             tooltip: 'Filters',
             icon: Badge(
               isLabelVisible: _hasFilters,
-              backgroundColor: RangaColors.primaryFill,
+              backgroundColor: TungaColors.primaryFill,
               smallSize: 8,
               child: const Icon(Icons.tune, size: 20),
             ),
             onPressed: _openFilters,
           ),
-          const SizedBox(width: RangaSpacing.gutter),
+          const SizedBox(width: TungaSpacing.gutter),
         ],
       ),
       body: SafeArea(
@@ -553,10 +553,10 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
         child: ListView(
           // Clear of the floating bar, with rows scrolling under it.
           padding: EdgeInsets.fromLTRB(
-            RangaSpacing.gutter,
-            RangaSpacing.fine,
-            RangaSpacing.gutter,
-            MediaQuery.paddingOf(context).bottom + RangaSpacing.base,
+            TungaSpacing.gutter,
+            TungaSpacing.fine,
+            TungaSpacing.gutter,
+            MediaQuery.paddingOf(context).bottom + TungaSpacing.base,
           ),
           children: staggered([
             if (_isSearching) ...[
@@ -570,7 +570,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                 ),
                 onChanged: (_) => _reload(),
               ),
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
             ],
             if (_usesCalendar) ...[
               MonthCalendar(
@@ -581,7 +581,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                 onNext: _isThisMonth ? null : () => _moveMonth(1),
                 onDayTap: _tapDay,
               ),
-              const SizedBox(height: RangaSpacing.base + 4),
+              const SizedBox(height: TungaSpacing.base + 4),
             ],
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -596,12 +596,12 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                         _reload();
                       },
                     ),
-                    const SizedBox(width: RangaSpacing.base),
+                    const SizedBox(width: TungaSpacing.base),
                   ],
                 ],
               ),
             ),
-            const SizedBox(height: RangaSpacing.base + 4),
+            const SizedBox(height: TungaSpacing.base + 4),
             _SummaryCard(
               periodLabel: _usesCalendar && !_isThisMonth
                   ? formatMonth(_month)
@@ -612,14 +612,14 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
             ),
             if (entries.isEmpty)
               Padding(
-                padding: const EdgeInsets.all(RangaSpacing.screen * 2),
+                padding: const EdgeInsets.all(TungaSpacing.screen * 2),
                 child: Text(
                   _usesCalendar
                       ? 'No transactions.'
                       : 'No transactions match these filters.',
                   textAlign: TextAlign.center,
                   style: text.bodyMedium?.copyWith(
-                    color: RangaColors.secondaryText,
+                    color: TungaColors.secondaryText,
                   ),
                 ),
               )
@@ -628,28 +628,28 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                 if (entries.any(
                   (entry) => ActivityDay.of(entry.occurredAt, now) == day,
                 )) ...[
-                  const SizedBox(height: RangaSpacing.screen + 4),
+                  const SizedBox(height: TungaSpacing.screen + 4),
                   // The calendar already says which earlier day this is.
                   if (!(_usesCalendar &&
                       _selectedDay != null &&
                       day == ActivityDay.earlier))
                     Padding(
-                      padding: const EdgeInsets.only(bottom: RangaSpacing.base),
+                      padding: const EdgeInsets.only(bottom: TungaSpacing.base),
                       child: Text(
                         day.label.toUpperCase(),
                         semanticsLabel: day.label,
-                        style: RangaText.overline,
+                        style: TungaText.overline,
                       ),
                     ),
                   // Flat rows, each under a hairline.
                   for (final entry in entries)
                     if (ActivityDay.of(entry.occurredAt, now) == day) ...[
-                      Divider(color: RangaColors.border),
+                      Divider(color: TungaColors.border),
                       entry.build(),
                     ],
                 ],
             if (_hasMore) ...[
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
               TextButton(onPressed: _loadMore, child: const Text('Load more')),
             ],
           ]),
@@ -677,10 +677,10 @@ class _FilterChip extends StatelessWidget {
       button: true,
       selected: isSelected,
       child: Material(
-        color: isSelected ? RangaColors.raised : Colors.transparent,
+        color: isSelected ? TungaColors.raised : Colors.transparent,
         shape: StadiumBorder(
           side: BorderSide(
-            color: isSelected ? RangaColors.primary : RangaColors.border,
+            color: isSelected ? TungaColors.primary : TungaColors.border,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -688,7 +688,7 @@ class _FilterChip extends StatelessWidget {
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(
-              minHeight: RangaSpacing.tapTarget - 4,
+              minHeight: TungaSpacing.tapTarget - 4,
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -696,8 +696,8 @@ class _FilterChip extends StatelessWidget {
                 widthFactor: 1,
                 child: Text(
                   label,
-                  style: RangaText.chip.copyWith(
-                    color: isSelected ? RangaColors.text : RangaColors.softText,
+                  style: TungaText.chip.copyWith(
+                    color: isSelected ? TungaColors.text : TungaColors.softText,
                   ),
                 ),
               ),
@@ -769,27 +769,27 @@ class _SummaryCard extends StatelessWidget {
     final out = _Total(
       label: 'Spent $_period',
       value: _figure(_out, [converted?.spent, converted?.loanPayments]),
-      color: RangaColors.text,
+      color: TungaColors.text,
     );
     final incoming = _Total(
       label: 'Received $_period',
       value: _figure(_in, [converted?.received, converted?.borrowed]),
-      color: RangaColors.positive,
+      color: TungaColors.positive,
     );
     // Side by side can't hold a whole amount at large text, so stack them.
     final isStacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return Padding(
-      padding: const EdgeInsets.only(top: RangaSpacing.screen),
+      padding: const EdgeInsets.only(top: TungaSpacing.screen),
       child: Column(
         children: [
-          Divider(color: RangaColors.border),
+          Divider(color: TungaColors.border),
           const SizedBox(height: 14),
           if (isStacked)
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 out,
-                const SizedBox(height: RangaSpacing.base),
+                const SizedBox(height: TungaSpacing.base),
                 incoming,
               ],
             )
@@ -798,7 +798,7 @@ class _SummaryCard extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(child: out),
-                  VerticalDivider(width: 33, color: RangaColors.border),
+                  VerticalDivider(width: 33, color: TungaColors.border),
                   Expanded(child: incoming),
                 ],
               ),
@@ -824,10 +824,10 @@ class _Total extends StatelessWidget {
         // Shrinks a little so both totals' labels stay on one line.
         FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(label, maxLines: 1, style: RangaText.caption),
+          child: Text(label, maxLines: 1, style: TungaText.caption),
         ),
         const SizedBox(height: 2),
-        Text(value, style: RangaText.figure.copyWith(color: color)),
+        Text(value, style: TungaText.figure.copyWith(color: color)),
       ],
     );
   }

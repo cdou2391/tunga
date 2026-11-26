@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/accounts/account_detail_screen.dart';
-import 'package:ranga/accounts/accounts_screen.dart';
-import 'package:ranga/accounts/account_labels.dart';
-import 'package:ranga/ledger/currency.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/widgets/provider_logo.dart';
-import 'package:ranga/widgets/ranga_dropdown_field.dart';
+import 'package:tunga/accounts/account_detail_screen.dart';
+import 'package:tunga/accounts/accounts_screen.dart';
+import 'package:tunga/accounts/account_labels.dart';
+import 'package:tunga/ledger/currency.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/widgets/provider_logo.dart';
+import 'package:tunga/widgets/tunga_dropdown_field.dart';
 
 import '../support/test_database.dart';
 
@@ -28,7 +28,7 @@ void main() {
   Future<void> pumpScreen(WidgetTester tester, {double textScale = 1}) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         home: MediaQuery(
           data: MediaQueryData(
             size: const Size(360, 780),
@@ -73,7 +73,7 @@ void main() {
   }
 
   Finder dropdownField(String label) => find.byWidgetPredicate(
-    (widget) => widget is RangaDropdownField && widget.label == label,
+    (widget) => widget is TungaDropdownField && widget.label == label,
   );
 
   Future<void> choose(WidgetTester tester, String field, String option) async {
@@ -201,7 +201,7 @@ void main() {
           isA<RoundedRectangleBorder>().having(
             (shape) => shape.borderRadius,
             'borderRadius',
-            BorderRadius.circular(RangaSpacing.cardRadius),
+            BorderRadius.circular(TungaSpacing.cardRadius),
           ),
         ),
       );
@@ -264,7 +264,7 @@ void main() {
             .inputDecorationTheme,
       );
       expect(applied.filled, isTrue);
-      expect(applied.fillColor, RangaColors.surface);
+      expect(applied.fillColor, TungaColors.surface);
     });
 
     testWidgets('the type menu lists each type with its icon', (tester) async {
@@ -363,7 +363,7 @@ void main() {
         addTearDown(tester.view.reset);
         await tester.pumpWidget(
           MaterialApp(
-            theme: buildRangaTheme(),
+            theme: buildTungaTheme(),
             home: AccountDetailScreen(
               ledger: ledger,
               accountId: id,
@@ -438,7 +438,7 @@ void main() {
         addTearDown(tester.view.reset);
         await tester.pumpWidget(
           MaterialApp(
-            theme: buildRangaTheme(),
+            theme: buildTungaTheme(),
             home: MediaQuery.withClampedTextScaling(
               minScaleFactor: 2,
               maxScaleFactor: 2,
@@ -470,7 +470,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildRangaTheme(),
+          theme: buildTungaTheme(),
           home: AccountDetailScreen(ledger: ledger, accountId: id),
         ),
       );
@@ -710,7 +710,7 @@ void main() {
           .widgetList<Material>(
             find.ancestor(of: find.text(name), matching: find.byType(Material)),
           )
-          .any((m) => m.color == RangaColors.card);
+          .any((m) => m.color == TungaColors.card);
 
       expect(isRaised('Alpha'), isTrue);
       expect(isRaised('Beta'), isFalse);
@@ -808,7 +808,7 @@ void main() {
           .widgetList<Material>(
             find.ancestor(of: find.text(name), matching: find.byType(Material)),
           )
-          .any((m) => m.color == RangaColors.card);
+          .any((m) => m.color == TungaColors.card);
       expect(isRaised('Alpha'), isTrue);
       expect(isRaised('Beta'), isFalse);
       expect(
@@ -869,8 +869,8 @@ void main() {
         'all currency totals stay readable in dark mode at scale $scale',
         (tester) async {
           await useCompactPhone(tester);
-          RangaColors.use(darkPalette);
-          addTearDown(() => RangaColors.use(lightPalette));
+          TungaColors.use(darkPalette);
+          addTearDown(() => TungaColors.use(lightPalette));
           for (final currency in supportedCurrencies) {
             ledger.createAccount(
               name: '${currency.code} cash',

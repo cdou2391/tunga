@@ -4,10 +4,10 @@
          background, so that the app's splash screen follows without a jump. -->
     <style name="LaunchTheme" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
-        <item name="android:windowSplashScreenBackground">@color/ranga_canvas</item>
+        <item name="android:windowSplashScreenBackground">@color/tunga_canvas</item>
         <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     </style>
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">@color/ranga_canvas</item>
+        <item name="android:windowBackground">@color/tunga_canvas</item>
     </style>
 </resources>

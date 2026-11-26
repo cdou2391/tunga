@@ -6,12 +6,12 @@ abstract class ScreenPrivacy {
   Future<void> setHidden(bool hidden);
 }
 
-/// Android's FLAG_SECURE on Ranga's window.
+/// Android's FLAG_SECURE on tunga's window.
 class AndroidScreenPrivacy implements ScreenPrivacy {
   const AndroidScreenPrivacy();
 
   static const MethodChannel _channel = MethodChannel(
-    'tech.corecrest.ranga/screen',
+    'tech.corecrest.tunga/screen',
   );
 
   @override

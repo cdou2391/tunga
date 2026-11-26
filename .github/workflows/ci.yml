@@ -113,8 +113,8 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           mkdir dist
-          cp build/app/outputs/flutter-apk/app-release.apk "dist/ranga-$VERSION.apk"
-          cp build/app/outputs/bundle/release/app-release.aab "dist/ranga-$VERSION.aab"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/tunga-$VERSION.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "dist/tunga-$VERSION.aab"
           (cd dist && sha256sum * > SHA256SUMS.txt)
 
       - name: Create the GitHub release
@@ -128,5 +128,5 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/* \
             --verify-tag \
             --generate-notes \
-            --title "Ranga $VERSION" \
+            --title "tunga $VERSION" \
             $prerelease

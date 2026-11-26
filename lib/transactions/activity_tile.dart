@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../accounts/amount_row.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/hidden_amount.dart';
 
 /// One line of history: an icon tile, what it was, when and how it stands,
@@ -43,11 +43,11 @@ class ActivityTile extends StatelessWidget {
   /// A confirmed status gets a check in green; one the person recorded gets a
   /// pen; one that needs attention gets a clock. No pill behind any of them.
   (IconData, Color) _statusLook(String status) {
-    if (isWarning) return (Icons.schedule, RangaColors.warningText);
+    if (isWarning) return (Icons.schedule, TungaColors.warningText);
     if (status.startsWith('Confirmed')) {
-      return (Icons.check, RangaColors.positive);
+      return (Icons.check, TungaColors.positive);
     }
-    return (Icons.edit_outlined, RangaColors.secondaryText);
+    return (Icons.edit_outlined, TungaColors.secondaryText);
   }
 
   @override
@@ -69,13 +69,13 @@ class ActivityTile extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: RangaColors.iconTint,
-                        border: Border.all(color: RangaColors.border),
+                        color: TungaColors.iconTint,
+                        border: Border.all(color: TungaColors.border),
                         borderRadius: BorderRadius.circular(
-                          RangaSpacing.smallRadius,
+                          TungaSpacing.smallRadius,
                         ),
                       ),
-                      child: Icon(icon, size: 20, color: RangaColors.softText),
+                      child: Icon(icon, size: 20, color: TungaColors.softText),
                     ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -86,14 +86,14 @@ class ActivityTile extends StatelessWidget {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: RangaText.body,
+                        style: TungaText.body,
                       ),
                       const SizedBox(height: 2),
                       Wrap(
-                        spacing: RangaSpacing.base,
+                        spacing: TungaSpacing.base,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text(subtitle, style: RangaText.caption),
+                          Text(subtitle, style: TungaText.caption),
                           if (status != null)
                             Row(
                               mainAxisSize: MainAxisSize.min,
@@ -107,7 +107,7 @@ class ActivityTile extends StatelessWidget {
                                 Flexible(
                                   child: Text(
                                     status,
-                                    style: RangaText.caption.copyWith(
+                                    style: TungaText.caption.copyWith(
                                       color: _statusLook(status).$2,
                                     ),
                                   ),
@@ -125,8 +125,8 @@ class ActivityTile extends StatelessWidget {
               amount,
               semanticsLabel: spokenAmount(amount),
               textAlign: TextAlign.end,
-              style: RangaText.figure.copyWith(
-                color: isPositive ? RangaColors.positive : RangaColors.text,
+              style: TungaText.figure.copyWith(
+                color: isPositive ? TungaColors.positive : TungaColors.text,
               ),
             ),
           ),

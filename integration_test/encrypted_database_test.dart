@@ -5,10 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:ranga/data/database/app_database.dart';
-import 'package:ranga/data/database/database_key.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
+import 'package:tunga/data/database/app_database.dart';
+import 'package:tunga/data/database/database_key.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
 
 /// Runs on a real Android device, where SQLCipher and the Keystore are the real
 /// ones. It only touches its own test files and key, and removes them.
@@ -88,6 +88,6 @@ void main() {
       loadDatabaseKey(databaseExists: true),
       throwsA(isA<DatabaseKeyException>()),
     );
-    expect(await storage.read(key: 'ranga_database_key_v1'), isNull);
+    expect(await storage.read(key: 'tunga_database_key_v1'), isNull);
   });
 }

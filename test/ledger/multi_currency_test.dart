@@ -2,12 +2,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:ranga/data/database/app_database.dart';
-import 'package:ranga/data/database/migrations.dart';
-import 'package:ranga/fx/exchange_rate.dart';
-import 'package:ranga/ledger/currency.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
+import 'package:tunga/data/database/app_database.dart';
+import 'package:tunga/data/database/migrations.dart';
+import 'package:tunga/fx/exchange_rate.dart';
+import 'package:tunga/ledger/currency.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
 
 import '../support/legacy_data.dart';
 import '../support/test_database.dart';
@@ -305,7 +305,7 @@ void main() {
   });
 
   test('upgrading keeps RWF accounts and transactions exactly', () {
-    final directory = Directory.systemTemp.createTempSync('ranga_currency_');
+    final directory = Directory.systemTemp.createTempSync('tunga_currency_');
     addTearDown(() => directory.deleteSync(recursive: true));
     final path = p.join(directory.path, 'test.db');
     final old = openAppDatabase(

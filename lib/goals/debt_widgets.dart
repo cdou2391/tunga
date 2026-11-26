@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/detail_rows.dart';
 import '../widgets/hidden_amount.dart';
 import 'debt_types.dart';
@@ -120,8 +120,8 @@ class DebtChips extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = progress.goal.status;
     return Wrap(
-      spacing: RangaSpacing.base,
-      runSpacing: RangaSpacing.base,
+      spacing: TungaSpacing.base,
+      runSpacing: TungaSpacing.base,
       children: [
         if (status != GoalStatus.active) GoalStatusChip(status: status),
         if (progress.isFinished && status != GoalStatus.completed)
@@ -243,13 +243,13 @@ class DebtRow extends StatelessWidget {
               children: [
                 Wrap(
                   alignment: WrapAlignment.spaceBetween,
-                  spacing: RangaSpacing.base,
+                  spacing: TungaSpacing.base,
                   children: [
-                    Text(progress.goal.name, style: RangaText.body),
+                    Text(progress.goal.name, style: TungaText.body),
                     if (percent != null)
                       // The bar reads the percentage out.
                       ExcludeSemantics(
-                        child: Text(percent, style: RangaText.figure),
+                        child: Text(percent, style: TungaText.figure),
                       ),
                   ],
                 ),
@@ -257,14 +257,14 @@ class DebtRow extends StatelessWidget {
                 Text(
                   caption,
                   semanticsLabel: spokenAmount(caption),
-                  style: RangaText.caption,
+                  style: TungaText.caption,
                 ),
                 if (total != null && percent != null) ...[
-                  const SizedBox(height: RangaSpacing.base + 2),
+                  const SizedBox(height: TungaSpacing.base + 2),
                   DebtBar(figures: total),
                 ],
                 if (DebtChips.hasAny(progress)) ...[
-                  const SizedBox(height: RangaSpacing.base + 2),
+                  const SizedBox(height: TungaSpacing.base + 2),
                   DebtChips(progress: progress),
                 ],
               ],

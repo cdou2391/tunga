@@ -27,7 +27,7 @@ class ScanException implements Exception {
 /// Scans one QR code with the camera.
 abstract interface class QrScanner {
   /// What the code says, or null if the person backed out. With [context],
-  /// it scans inside Ranga's own screen; without, in the scanner's own.
+  /// it scans inside tunga's own screen; without, in the scanner's own.
   Future<String?> scan([BuildContext? context]);
 }
 
@@ -36,10 +36,10 @@ abstract interface class QrScanner {
 class AndroidQrScanner implements QrScanner {
   const AndroidQrScanner({this.camera = androidQrCamera});
 
-  /// The camera inside Ranga's scan screen.
+  /// The camera inside tunga's scan screen.
   final QrCameraBuilder camera;
 
-  static const _channel = MethodChannel('tech.corecrest.ranga/scanner');
+  static const _channel = MethodChannel('tech.corecrest.tunga/scanner');
 
   @override
   Future<String?> scan([BuildContext? context]) async {

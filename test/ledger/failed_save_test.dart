@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/loans/loans_screen.dart';
-import 'package:ranga/planned/due_dates.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/loans/loans_screen.dart';
+import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../support/test_database.dart';
@@ -153,7 +153,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         home: LoanDetailScreen(ledger: ledger, loanId: loan, now: () => now),
       ),
     );

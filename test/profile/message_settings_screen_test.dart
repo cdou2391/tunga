@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/payments/message_senders.dart';
-import 'package:ranga/payments/provider_messages.dart';
-import 'package:ranga/profile/message_settings_screen.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/payments/message_senders.dart';
+import 'package:tunga/payments/provider_messages.dart';
+import 'package:tunga/profile/message_settings_screen.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/fake_message_source.dart';
 
@@ -18,7 +18,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(scale)),
@@ -133,8 +133,8 @@ void main() {
   for (final dark in [false, true]) {
     for (final scale in [1.0, 2.0]) {
       testWidgets('sender settings fit dark=$dark text=$scale', (tester) async {
-        RangaColors.use(dark ? steelBlueDarkPalette : steelBlueLightPalette);
-        addTearDown(() => RangaColors.use(lightPalette));
+        TungaColors.use(dark ? steelBlueDarkPalette : steelBlueLightPalette);
+        addTearDown(() => TungaColors.use(lightPalette));
         final source = FakeMessageSource();
         await pump(tester, source, scale: scale);
         for (final sender in MessageSender.values) {

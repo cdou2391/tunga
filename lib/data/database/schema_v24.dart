@@ -1,4 +1,4 @@
-/// Merchant places: where the person paid a merchant in Ranga, so Pay can
+/// Merchant places: where the person paid a merchant in tunga, so Pay can
 /// suggest the merchant they're standing at. A payment holds the reading taken
 /// when it was dialled until it's posted; only then does it become a place.
 /// Settings that belong with the data, such as whether places are recorded,

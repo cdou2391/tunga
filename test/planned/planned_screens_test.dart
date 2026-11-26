@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/beneficiaries/beneficiary_types.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/payments/payment_status.dart';
-import 'package:ranga/payments/rails/ussd_rail.dart';
-import 'package:ranga/planned/due_dates.dart';
-import 'package:ranga/planned/planned_payments_screen.dart';
-import 'package:ranga/planned/planned_types.dart';
-import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/transactions/activity_tile.dart';
-import 'package:ranga/transactions/transaction_detail_screen.dart';
+import 'package:tunga/beneficiaries/beneficiary_types.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/payments/payment_status.dart';
+import 'package:tunga/payments/rails/ussd_rail.dart';
+import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/planned/planned_payments_screen.dart';
+import 'package:tunga/planned/planned_types.dart';
+import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/transactions/activity_tile.dart';
+import 'package:tunga/transactions/transaction_detail_screen.dart';
 
 import '../support/test_database.dart';
 
@@ -67,7 +67,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         home:
             screen ??
             PlannedPaymentsScreen(
@@ -117,7 +117,7 @@ void main() {
     expect(plan.schedule.startsOn, day(2026, 11, 13));
   });
 
-  testWidgets('a plan can be in any currency Ranga supports', (tester) async {
+  testWidgets('a plan can be in any currency tunga supports', (tester) async {
     await pump(tester);
 
     await tap(tester, find.text('Add a planned payment'));
@@ -331,7 +331,7 @@ void main() {
     ]) {
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildRangaTheme(),
+          theme: buildTungaTheme(),
           home: MediaQuery.withClampedTextScaling(
             minScaleFactor: 2,
             maxScaleFactor: 2,
@@ -490,7 +490,7 @@ void main() {
 
       await press(tester, find.byTooltip('Next week'));
       expect(find.text('15 – 21 Nov'), findsOneWidget);
-      expect(markOn(tester, 20), RangaColors.primary);
+      expect(markOn(tester, 20), TungaColors.primary);
       expect(
         find.bySemanticsLabel('Fri 20 November, planned payment'),
         findsOneWidget,
@@ -511,8 +511,8 @@ void main() {
       await press(tester, find.text('Month'));
       expect(find.text('November 2026'), findsOneWidget);
       expect(find.byKey(const ValueKey('day-mark')), findsNWidgets(2));
-      expect(markOn(tester, 20), RangaColors.primary);
-      expect(markOn(tester, 30), RangaColors.primary);
+      expect(markOn(tester, 20), TungaColors.primary);
+      expect(markOn(tester, 30), TungaColors.primary);
 
       await press(tester, find.byTooltip('Next month'));
       expect(find.text('December 2026'), findsOneWidget);
@@ -522,7 +522,7 @@ void main() {
       await press(tester, find.byTooltip('Previous month'));
       expect(find.text('October 2026'), findsOneWidget);
       expect(find.byKey(const ValueKey('day-mark')), findsOneWidget);
-      expect(markOn(tester, 31), RangaColors.warningText);
+      expect(markOn(tester, 31), TungaColors.warningText);
 
       // Back to a week: the month's first, as today isn't in it.
       await press(tester, find.text('Week'));

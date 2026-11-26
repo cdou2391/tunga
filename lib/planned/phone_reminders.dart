@@ -89,7 +89,7 @@ List<PhoneReminder> phoneRemindersFor(PlannedBook plans, {int days = 400}) {
   return reminders;
 }
 
-/// Whether Ranga may show notifications.
+/// Whether tunga may show notifications.
 enum NotificationAccess { granted, denied, blocked }
 
 /// The phone's own notifications for planned payments.
@@ -101,7 +101,7 @@ abstract class PhoneReminders {
   /// Asks for permission to notify, where Android asks for it.
   Future<NotificationAccess> requestAccess();
 
-  /// Opens Ranga's notification settings.
+  /// Opens tunga's notification settings.
   Future<void> openSettings();
 }
 
@@ -111,7 +111,7 @@ class AndroidPhoneReminders implements PhoneReminders {
   const AndroidPhoneReminders();
 
   static const MethodChannel _channel = MethodChannel(
-    'tech.corecrest.ranga/reminders',
+    'tech.corecrest.tunga/reminders',
   );
 
   @override

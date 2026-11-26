@@ -1,4 +1,4 @@
-# Ranga launch video: script
+# tunga launch video: script
 
 30 seconds · 16:9 (Google Play, YouTube, landing page) and 9:16 (WhatsApp Status, Reels, TikTok). Both cuts tell the same story with the same voice track.
 
@@ -7,13 +7,13 @@
 | # | Starts | Max length | Line | On screen |
 |---|---|---|---|---|
 | 1 | 0:00.5 | 4.1 s | Mobile money, the bank, cash. It's hard to keep track. | Balances scattered, payment SMS piling up |
-| 2 | 0:05.2 | 3.3 s | Meet Ranga: all your money, finally in one place. | Logo, then Home with net worth |
+| 2 | 0:05.2 | 3.3 s | Meet tunga: all your money, finally in one place. | Logo, then Home with net worth |
 | 3 | 0:09.2 | 3.5 s | It reads your payment messages, and records them for you. | Activity; an SMS becomes a recorded payment |
 | 4 | 0:13.2 | 2.4 s | Send money, or scan a code to pay. | Pay; QR scan, "Paid RWF 8,000" |
 | 5 | 0:16.4 | 2.5 s | See what's due, and catch what's late. | Month calendar dots, overdue banner |
 | 6 | 0:19.6 | 2.1 s | Know what's left on every loan. | Loans; 25% repaid |
 | 7 | 0:22.4 | 4.1 s | It stays on your phone, encrypted, with no account and no cloud. | Lock on a phone, three pills |
-| 8 | 0:27.0 | 2.0 s | Get Ranga on Google Play. | End card |
+| 8 | 0:27.0 | 2.0 s | Get tunga on Google Play. | End card |
 
 The scratch track uses Microsoft's Kenyan English neural voice (en-KE Chilemba). Replace it with a human recording before you publish.
 
@@ -36,8 +36,8 @@ Needs Node and FFmpeg on PATH.
 
 ```bash
 node build.mjs
-cd landscape && npx hyperframes check && npx hyperframes render --quality delivery -o ../out/ranga-launch-16x9.mp4
-cd vertical && npx hyperframes check && npx hyperframes render --quality delivery -o ../out/ranga-launch-9x16.mp4
+cd landscape && npx hyperframes check && npx hyperframes render --quality delivery -o ../out/tunga-launch-16x9.mp4
+cd vertical && npx hyperframes check && npx hyperframes render --quality delivery -o ../out/tunga-launch-9x16.mp4
 ```
 
 The files in `out/` also had the poster frame (8.6 s) baked in as frame 0 and were normalised to -14 LUFS with FFmpeg.

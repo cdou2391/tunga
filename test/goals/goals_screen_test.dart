@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/accounts/account_detail_screen.dart';
-import 'package:ranga/app/app_shell.dart';
-import 'package:ranga/goals/goal_detail_screen.dart';
-import 'package:ranga/goals/goal_form_screen.dart';
-import 'package:ranga/goals/goal_money_screen.dart';
-import 'package:ranga/goals/goal_types.dart';
-import 'package:ranga/goals/goals_screen.dart';
-import 'package:ranga/insights/insights_screen.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/theme/app_theme.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/accounts/account_detail_screen.dart';
+import 'package:tunga/app/app_shell.dart';
+import 'package:tunga/goals/goal_detail_screen.dart';
+import 'package:tunga/goals/goal_form_screen.dart';
+import 'package:tunga/goals/goal_money_screen.dart';
+import 'package:tunga/goals/goal_types.dart';
+import 'package:tunga/goals/goals_screen.dart';
+import 'package:tunga/insights/insights_screen.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/theme/app_theme.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../app/app_shell_test.dart' show FakePrivacyStore;
 import '../support/fake_app_lock.dart';
@@ -90,7 +90,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: theme ?? buildRangaTheme(),
+        theme: theme ?? buildTungaTheme(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(scale)),
@@ -519,7 +519,7 @@ void main() {
       addTearDown(tester.view.reset);
       privacy.hidden = false;
       await tester.pumpWidget(
-        MaterialApp(theme: buildRangaTheme(), home: detail(id)),
+        MaterialApp(theme: buildTungaTheme(), home: detail(id)),
       );
       expect(find.textContaining('RWF 312'), findsNothing);
       expect(find.textContaining('••••'), findsWidgets);
@@ -640,7 +640,7 @@ void main() {
       pay(100000);
     });
 
-    tearDown(() => RangaColors.use(lightPalette));
+    tearDown(() => TungaColors.use(lightPalette));
 
     for (final scale in [1.0, 2.0]) {
       for (final dark in [false, true]) {
@@ -648,7 +648,7 @@ void main() {
           tester,
         ) async {
           final semantics = tester.ensureSemantics();
-          if (dark) RangaColors.use(darkPalette);
+          if (dark) TungaColors.use(darkPalette);
           for (final screen in <Widget>[
             list(),
             detail(id),
@@ -672,7 +672,7 @@ void main() {
               screen,
               size: const Size(320, 640),
               scale: scale,
-              theme: buildRangaTheme(),
+              theme: buildTungaTheme(),
             );
             expect(tester.takeException(), isNull, reason: '$screen');
             await expectLater(

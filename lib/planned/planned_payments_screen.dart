@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/motion.dart';
-import '../accounts/accounts_screen.dart' show RangaBackButton;
+import '../accounts/accounts_screen.dart' show TungaBackButton;
 import '../beneficiaries/beneficiary_types.dart';
 import '../categories/category_icons.dart';
 import '../ledger/currency.dart';
@@ -12,7 +12,7 @@ import '../ledger/ledger_types.dart';
 import '../loans/loans_screen.dart';
 import '../payments/payment_orchestrator.dart';
 import '../payments/send_money_screen.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../transactions/activity_labels.dart';
 import '../transactions/activity_summary.dart';
 import '../transactions/activity_tile.dart';
@@ -150,14 +150,14 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
     for (final occurrence in _inView) {
       final day = occurrence.dueOn;
       final colour = switch (occurrence.status) {
-        OccurrenceStatus.overdue => RangaColors.warningText,
-        final status when status.isOpen => RangaColors.primary,
-        _ => RangaColors.tertiaryText,
+        OccurrenceStatus.overdue => TungaColors.warningText,
+        final status when status.isOpen => TungaColors.primary,
+        _ => TungaColors.tertiaryText,
       };
       final before = marks[day];
       if (before == null ||
-          before == RangaColors.tertiaryText ||
-          colour == RangaColors.warningText) {
+          before == TungaColors.tertiaryText ||
+          colour == TungaColors.warningText) {
         marks[day] = colour;
       }
     }
@@ -199,21 +199,21 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
     };
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
+        leadingWidth: TungaSpacing.gutter - 2 + TungaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
-          child: RangaBackButton(),
+          padding: EdgeInsets.only(left: TungaSpacing.gutter - 2),
+          child: TungaBackButton(),
         ),
         titleSpacing: 12,
         title: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text('Planned payments', style: RangaText.screenTitle),
+          child: Text('Planned payments', style: TungaText.screenTitle),
         ),
         actions: [
           if (!isEmpty)
             AddButton(tooltip: 'Add planned payment', onPressed: _add),
-          const SizedBox(width: RangaSpacing.gutter - 4),
+          const SizedBox(width: TungaSpacing.gutter - 4),
         ],
       ),
       body: SafeArea(
@@ -221,10 +221,10 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
             ? _Empty(onAdd: _add)
             : ListView(
                 padding: const EdgeInsets.fromLTRB(
-                  RangaSpacing.gutter,
-                  RangaSpacing.base,
-                  RangaSpacing.gutter,
-                  RangaSpacing.screen,
+                  TungaSpacing.gutter,
+                  TungaSpacing.base,
+                  TungaSpacing.gutter,
+                  TungaSpacing.screen,
                 ),
                 children: staggered([
                   if (_overdue.any((o) => !o.isIncome)) ...[
@@ -236,7 +236,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                       today: today,
                       onReview: _reviewOverdue,
                     ),
-                    const SizedBox(height: RangaSpacing.screen),
+                    const SizedBox(height: TungaSpacing.screen),
                   ],
                   PlannedCalendar(
                     anchor: _anchor,
@@ -248,9 +248,9 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                     onToggle: _toggle,
                     onDayTap: _tapDay,
                   ),
-                  const SizedBox(height: RangaSpacing.base),
-                  Divider(color: RangaColors.border, height: 1),
-                  const SizedBox(height: RangaSpacing.screen),
+                  const SizedBox(height: TungaSpacing.base),
+                  Divider(color: TungaColors.border, height: 1),
+                  const SizedBox(height: TungaSpacing.screen),
                   if (_day case final day?)
                     ..._dayList(day, today)
                   else ...[
@@ -259,10 +259,10 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                       today: today,
                       ledger: widget.ledger,
                     ),
-                    const SizedBox(height: RangaSpacing.screen + 8),
+                    const SizedBox(height: TungaSpacing.screen + 8),
                     Wrap(
-                      spacing: RangaSpacing.base,
-                      runSpacing: RangaSpacing.base,
+                      spacing: TungaSpacing.base,
+                      runSpacing: TungaSpacing.base,
                       children: [
                         for (final (show, label, count) in [
                           (_Show.upcoming, 'Upcoming', 0),
@@ -280,10 +280,10 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                           ),
                       ],
                     ),
-                    const SizedBox(height: RangaSpacing.screen + 12),
+                    const SizedBox(height: TungaSpacing.screen + 12),
                     if (_show == _Show.archived)
                       for (final plan in _archived) ...[
-                        Divider(color: RangaColors.border, height: 1),
+                        Divider(color: TungaColors.border, height: 1),
                         _PlanRow(
                           plan: plan,
                           subtitle: [
@@ -299,20 +299,20 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                     else if (occurrences.isEmpty)
                       Padding(
                         padding: const EdgeInsets.symmetric(
-                          vertical: RangaSpacing.screen,
+                          vertical: TungaSpacing.screen,
                         ),
                         child: Text(switch (_show) {
                           _Show.upcoming => 'Nothing coming up.',
                           _Show.done => 'Nothing done yet.',
                           _ => '',
-                        }, style: RangaText.bodySmall),
+                        }, style: TungaText.bodySmall),
                       )
                     else if (_show == _Show.upcoming)
                       for (final (index, group) in _byDay(
                         occurrences,
                       ).indexed) ...[
                         if (index > 0)
-                          const SizedBox(height: RangaSpacing.screen + 8),
+                          const SizedBox(height: TungaSpacing.screen + 8),
                         _DayHeading(
                           day: group.first.dueOn,
                           today: today,
@@ -321,7 +321,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                         for (final (position, occurrence) in group.indexed)
                           if (_plans[occurrence.planId] case final plan?) ...[
                             if (position > 0)
-                              Divider(color: RangaColors.border, height: 1),
+                              Divider(color: TungaColors.border, height: 1),
                             _PlanRow(
                               plan: plan,
                               subtitle: _planLabel(
@@ -339,7 +339,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                     else
                       for (final occurrence in occurrences)
                         if (_plans[occurrence.planId] case final plan?) ...[
-                          Divider(color: RangaColors.border, height: 1),
+                          Divider(color: TungaColors.border, height: 1),
                           _PlanRow(
                             plan: plan,
                             subtitle: [
@@ -348,7 +348,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                                 style:
                                     occurrence.status ==
                                         OccurrenceStatus.overdue
-                                    ? TextStyle(color: RangaColors.warningText)
+                                    ? TextStyle(color: TungaColors.warningText)
                                     : null,
                               ),
                             ],
@@ -380,12 +380,12 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
       ),
       if (due.isEmpty)
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: RangaSpacing.base),
-          child: Text('Nothing due.', style: RangaText.bodySmall),
+          padding: const EdgeInsets.symmetric(vertical: TungaSpacing.base),
+          child: Text('Nothing due.', style: TungaText.bodySmall),
         ),
       for (final (position, occurrence) in due.indexed)
         if (_plans[occurrence.planId] case final plan?) ...[
-          if (position > 0) Divider(color: RangaColors.border, height: 1),
+          if (position > 0) Divider(color: TungaColors.border, height: 1),
           _PlanRow(
             plan: plan,
             // The heading has the date; say only what became of it.
@@ -397,7 +397,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                     TextSpan(
                       text: occurrenceLabel(occurrence, today),
                       style: occurrence.status == OccurrenceStatus.overdue
-                          ? TextStyle(color: RangaColors.warningText)
+                          ? TextStyle(color: TungaColors.warningText)
                           : null,
                     ),
                   ],
@@ -408,7 +408,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
             onTap: () => _open(plan.id),
           ),
         ],
-      const SizedBox(height: RangaSpacing.base),
+      const SizedBox(height: TungaSpacing.base),
       Align(
         alignment: Alignment.centerLeft,
         child: TextButton(
@@ -510,14 +510,14 @@ class _DayHeading extends StatelessWidget {
       _ => null,
     };
     return Padding(
-      padding: const EdgeInsets.only(bottom: RangaSpacing.fine),
+      padding: const EdgeInsets.only(bottom: TungaSpacing.fine),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: RangaSpacing.base,
+            spacing: TungaSpacing.base,
             children: [
               Semantics(
                 header: true,
@@ -533,13 +533,13 @@ class _DayHeading extends StatelessWidget {
                         TextSpan(
                           text: ' · $soon',
                           style: TextStyle(
-                            color: RangaColors.primary,
+                            color: TungaColors.primary,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
                     ],
                   ),
-                  style: RangaText.body.copyWith(
+                  style: TungaText.body.copyWith(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                   ),
@@ -548,14 +548,14 @@ class _DayHeading extends StatelessWidget {
               if (total case final text?)
                 Text(
                   text,
-                  style: RangaText.bodySmall.copyWith(
-                    color: RangaColors.secondaryText,
+                  style: TungaText.bodySmall.copyWith(
+                    color: TungaColors.secondaryText,
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: RangaSpacing.base),
-          Divider(color: RangaColors.border, height: 1),
+          const SizedBox(height: TungaSpacing.base),
+          Divider(color: TungaColors.border, height: 1),
         ],
       ),
     );
@@ -580,11 +580,11 @@ class _OverdueBanner extends StatelessWidget {
         .map((occurrence) => occurrence.dueOn)
         .reduce((a, b) => a.isBefore(b) ? a : b);
     final count = overdue.length;
-    final colour = RangaColors.warningText;
+    final colour = TungaColors.warningText;
     // At large text only the arrow says it opens.
     final roomy = MediaQuery.textScalerOf(context).scale(1) <= 1.5;
     return Material(
-      color: RangaColors.warningSurface,
+      color: TungaColors.warningSurface,
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -603,7 +603,7 @@ class _OverdueBanner extends StatelessWidget {
                 ),
                 child: Text(
                   '!',
-                  style: RangaText.body.copyWith(
+                  style: TungaText.body.copyWith(
                     color: colour,
                     fontWeight: FontWeight.w700,
                   ),
@@ -618,7 +618,7 @@ class _OverdueBanner extends StatelessWidget {
                       count == 1
                           ? '1 payment overdue'
                           : '$count payments overdue',
-                      style: RangaText.body.copyWith(
+                      style: TungaText.body.copyWith(
                         color: colour,
                         fontWeight: FontWeight.w600,
                       ),
@@ -627,7 +627,7 @@ class _OverdueBanner extends StatelessWidget {
                     Text(
                       '${count == 1 ? 'Due' : 'Oldest due'} '
                       '${dayLabel(oldest, today: today)}',
-                      style: RangaText.bodySmall.copyWith(
+                      style: TungaText.bodySmall.copyWith(
                         fontSize: 13,
                         color: colour,
                       ),
@@ -635,11 +635,11 @@ class _OverdueBanner extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: RangaSpacing.base),
+              const SizedBox(width: TungaSpacing.base),
               if (roomy)
                 Text(
                   'Review',
-                  style: RangaText.body.copyWith(
+                  style: TungaText.body.copyWith(
                     color: colour,
                     fontWeight: FontWeight.w600,
                   ),
@@ -747,10 +747,10 @@ class _MonthSummary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         figure,
-        const SizedBox(height: RangaSpacing.fine),
+        const SizedBox(height: TungaSpacing.fine),
         Text(
           '+${expected.join(' · +')} expected in',
-          style: RangaText.bodySmall.copyWith(color: RangaColors.primary),
+          style: TungaText.bodySmall.copyWith(color: TungaColors.primary),
         ),
       ],
     );
@@ -766,18 +766,18 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(RangaSpacing.screen),
+        padding: const EdgeInsets.all(TungaSpacing.screen),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.event_repeat, size: 48, color: RangaColors.primary),
-            const SizedBox(height: RangaSpacing.screen),
+            Icon(Icons.event_repeat, size: 48, color: TungaColors.primary),
+            const SizedBox(height: TungaSpacing.screen),
             Text(
               'No planned payments yet',
               style: Theme.of(context).textTheme.titleLarge,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             FilledButton(
               onPressed: onAdd,
               child: const Text('Add a planned payment'),
@@ -814,8 +814,8 @@ class _PlanRow extends StatelessWidget {
           ? '+${formatMoney(amountMinor, plan.currency)}'
           : formatMoney(amountMinor, plan.currency),
       style: plan.isIncome
-          ? RangaText.figure.copyWith(color: RangaColors.primary)
-          : RangaText.figure,
+          ? TungaText.figure.copyWith(color: TungaColors.primary)
+          : TungaText.figure,
     );
     return InkWell(
       onTap: onTap,
@@ -829,17 +829,17 @@ class _PlanRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(plan.title, style: RangaText.body),
+                  Text(plan.title, style: TungaText.body),
                   const SizedBox(height: 2),
                   Text.rich(
                     TextSpan(children: subtitle),
-                    style: RangaText.bodySmall.copyWith(fontSize: 13),
+                    style: TungaText.bodySmall.copyWith(fontSize: 13),
                   ),
                   if (stacked) ...[const SizedBox(height: 2), amount],
                 ],
               ),
             ),
-            if (!stacked) ...[const SizedBox(width: RangaSpacing.base), amount],
+            if (!stacked) ...[const SizedBox(width: TungaSpacing.base), amount],
           ],
         ),
       ),
@@ -890,10 +890,10 @@ class PlanChip extends StatelessWidget {
       label: count > 0 ? '$label, $count' : null,
       excludeSemantics: count > 0,
       child: Material(
-        color: isSelected ? RangaColors.text : Colors.transparent,
+        color: isSelected ? TungaColors.text : Colors.transparent,
         shape: StadiumBorder(
           side: BorderSide(
-            color: isSelected ? RangaColors.text : RangaColors.border,
+            color: isSelected ? TungaColors.text : TungaColors.border,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -901,7 +901,7 @@ class PlanChip extends StatelessWidget {
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(
-              minHeight: RangaSpacing.tapTarget,
+              minHeight: TungaSpacing.tapTarget,
             ),
             child: Padding(
               padding: EdgeInsets.only(left: 18, right: count > 0 ? 10 : 18),
@@ -910,18 +910,18 @@ class PlanChip extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: RangaText.chip.copyWith(
+                    style: TungaText.chip.copyWith(
                       fontSize: 14,
                       color: isSelected
-                          ? RangaColors.background
-                          : RangaColors.text,
+                          ? TungaColors.background
+                          : TungaColors.text,
                       fontWeight: isSelected
                           ? FontWeight.w700
                           : FontWeight.w500,
                     ),
                   ),
                   if (count > 0) ...[
-                    const SizedBox(width: RangaSpacing.base),
+                    const SizedBox(width: TungaSpacing.base),
                     Container(
                       // Grows with the text, so a large count isn't cut.
                       constraints: const BoxConstraints(
@@ -934,13 +934,13 @@ class PlanChip extends StatelessWidget {
                       ),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: RangaColors.warningSurface,
+                        color: TungaColors.warningSurface,
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         '$count',
-                        style: RangaText.caption.copyWith(
-                          color: RangaColors.warningText,
+                        style: TungaText.caption.copyWith(
+                          color: TungaColors.warningText,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -1109,16 +1109,16 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
     final caption = category == null
         ? '${when[0].toUpperCase()}${when.substring(1)}'
         : '${category.name} · $when';
-    const sectionGap = SizedBox(height: RangaSpacing.screen + 12);
+    const sectionGap = SizedBox(height: TungaSpacing.screen + 12);
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
+        leadingWidth: TungaSpacing.gutter - 2 + TungaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
-          child: RangaBackButton(),
+          padding: EdgeInsets.only(left: TungaSpacing.gutter - 2),
+          child: TungaBackButton(),
         ),
         titleSpacing: 12,
-        title: Text(plan.title, style: RangaText.screenTitle),
+        title: Text(plan.title, style: TungaText.screenTitle),
         actions: [
           if (plan.status != PlanStatus.archived)
             IconButton(
@@ -1152,30 +1152,30 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                 ),
             ],
           ),
-          const SizedBox(width: RangaSpacing.fine),
+          const SizedBox(width: TungaSpacing.fine),
         ],
       ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.gutter,
-            RangaSpacing.base,
-            RangaSpacing.gutter,
-            RangaSpacing.screen,
+            TungaSpacing.gutter,
+            TungaSpacing.base,
+            TungaSpacing.gutter,
+            TungaSpacing.screen,
           ),
           children: staggered([
             Align(
               alignment: Alignment.centerLeft,
               child: _RepeatPill(plan: plan),
             ),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             HeroFigure(
               minor: schedule.amountMinor,
               currency: plan.currency,
               caption: caption,
             ),
             if (next != null) ...[
-              const SizedBox(height: RangaSpacing.screen + 12),
+              const SizedBox(height: TungaSpacing.screen + 12),
               _NextOccurrence(
                 occurrence: next,
                 today: _today,
@@ -1186,7 +1186,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
               ),
             ],
             if (plan.note case final note?) ...[
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Row(
@@ -1195,10 +1195,10 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                     Icon(
                       Icons.receipt_long_outlined,
                       size: 20,
-                      color: RangaColors.softText,
+                      color: TungaColors.softText,
                     ),
-                    const SizedBox(width: RangaSpacing.screen),
-                    Expanded(child: Text(note, style: RangaText.body)),
+                    const SizedBox(width: TungaSpacing.screen),
+                    Expanded(child: Text(note, style: TungaText.body)),
                   ],
                 ),
               ),
@@ -1207,7 +1207,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
               sectionGap,
               const SectionHeading('Coming up'),
               for (final occurrence in later) ...[
-                Divider(color: RangaColors.border, height: 1),
+                Divider(color: TungaColors.border, height: 1),
                 _ComingRow(
                   occurrence: occurrence,
                   today: _today,
@@ -1225,7 +1225,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                     : null,
               ),
               for (final occurrence in _past) ...[
-                Divider(color: RangaColors.border, height: 1),
+                Divider(color: TungaColors.border, height: 1),
                 _HistoryRow(
                   occurrence: occurrence,
                   isToConfirm: _toConfirm.contains(occurrence.dueOn),
@@ -1239,9 +1239,9 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
             Text(
               'DETAILS',
               semanticsLabel: 'Details',
-              style: RangaText.overline,
+              style: TungaText.overline,
             ),
-            const SizedBox(height: RangaSpacing.base),
+            const SizedBox(height: TungaSpacing.base),
             for (final (label, value) in [
               if (beneficiary != null) ('Pay to', beneficiary.displayName),
               if (account != null)
@@ -1250,7 +1250,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
               if (!isOnce) ('Started', dayLabel(startedOn)),
               if (schedule.endsOn case final ends?) ('Ends', dayLabel(ends)),
             ]) ...[
-              Divider(color: RangaColors.border, height: 1),
+              Divider(color: TungaColors.border, height: 1),
               FactRow(label, value),
             ],
           ]),
@@ -1284,21 +1284,21 @@ class _RepeatPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: RangaColors.raised,
+        color: TungaColors.raised,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: RangaColors.border),
+        border: Border.all(color: TungaColors.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: RangaColors.softText),
+          Icon(icon, size: 16, color: TungaColors.softText),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
               label,
-              style: RangaText.chip.copyWith(
+              style: TungaText.chip.copyWith(
                 fontSize: 14,
-                color: RangaColors.softText,
+                color: TungaColors.softText,
               ),
             ),
           ),
@@ -1349,12 +1349,12 @@ class _NextOccurrence extends StatelessWidget {
                       semanticsLabel: occurrence.isIncome
                           ? 'Expected next'
                           : 'Next payment',
-                      style: RangaText.overline,
+                      style: TungaText.overline,
                     ),
-                    const SizedBox(height: RangaSpacing.fine),
+                    const SizedBox(height: TungaSpacing.fine),
                     Text(
                       dayLabel(occurrence.dueOn, today: today),
-                      style: RangaText.sectionTitle.copyWith(fontSize: 22),
+                      style: TungaText.sectionTitle.copyWith(fontSize: 22),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -1363,29 +1363,29 @@ class _NextOccurrence extends StatelessWidget {
                         if (left != fullMinor)
                           '${money(left)} ${occurrence.isIncome ? 'to come' : 'left'}',
                       ].join(' · '),
-                      style: RangaText.bodySmall.copyWith(
+                      style: TungaText.bodySmall.copyWith(
                         color: isLate
-                            ? RangaColors.warningText
-                            : RangaColors.primary,
+                            ? TungaColors.warningText
+                            : TungaColors.primary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: RangaColors.tertiaryText),
+              Icon(Icons.chevron_right, color: TungaColors.tertiaryText),
             ],
           ),
           if (remindOn != null && !remindOn.isBefore(today)) ...[
-            const SizedBox(height: RangaSpacing.screen),
-            Divider(color: RangaColors.border, height: 1),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
+            Divider(color: TungaColors.border, height: 1),
+            const SizedBox(height: TungaSpacing.screen),
             Row(
               children: [
                 Icon(
                   Icons.notifications_none,
                   size: 20,
-                  color: RangaColors.softText,
+                  color: TungaColors.softText,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1393,7 +1393,7 @@ class _NextOccurrence extends StatelessWidget {
                     remindOn == today
                         ? 'Reminder today'
                         : 'Reminder on ${dayLabel(remindOn, today: today)}',
-                    style: RangaText.bodySmall,
+                    style: TungaText.bodySmall,
                   ),
                 ),
               ],
@@ -1426,14 +1426,14 @@ class _ComingRow extends StatelessWidget {
     final day = dayLabel(occurrence.dueOn, today: today);
     final label = Text(
       isLate ? '${occurrence.isIncome ? 'Was expected' : 'Was due'} $day' : day,
-      style: RangaText.body.copyWith(
+      style: TungaText.body.copyWith(
         fontWeight: FontWeight.w400,
-        color: isLate ? RangaColors.warningText : null,
+        color: isLate ? TungaColors.warningText : null,
       ),
     );
     final amount = Text(
       money(occurrence.remainingMinor),
-      style: RangaText.figure,
+      style: TungaText.figure,
     );
     return InkWell(
       onTap: onTap,
@@ -1450,8 +1450,8 @@ class _ComingRow extends StatelessWidget {
                   : label,
             ),
             if (!stacked) amount,
-            const SizedBox(width: RangaSpacing.base),
-            Icon(Icons.chevron_right, color: RangaColors.tertiaryText),
+            const SizedBox(width: TungaSpacing.base),
+            Icon(Icons.chevron_right, color: TungaColors.tertiaryText),
           ],
         ),
       ),
@@ -1483,8 +1483,8 @@ class _HistoryRow extends StatelessWidget {
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     final amount = Text(
       money(isPaid ? occurrence.settledMinor : occurrence.expectedMinor),
-      style: RangaText.figure.copyWith(
-        color: isPaid ? null : RangaColors.secondaryText,
+      style: TungaText.figure.copyWith(
+        color: isPaid ? null : TungaColors.secondaryText,
       ),
     );
     return InkWell(
@@ -1499,23 +1499,23 @@ class _HistoryRow extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: isPaid
-                    ? RangaColors.primary.withValues(alpha: 0.12)
-                    : RangaColors.raised,
+                    ? TungaColors.primary.withValues(alpha: 0.12)
+                    : TungaColors.raised,
               ),
               child: Icon(
                 isPaid ? Icons.check : Icons.redo,
                 size: 18,
-                color: isPaid ? RangaColors.primary : RangaColors.softText,
+                color: isPaid ? TungaColors.primary : TungaColors.softText,
               ),
             ),
-            const SizedBox(width: RangaSpacing.screen),
+            const SizedBox(width: TungaSpacing.screen),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     dayLabel(occurrence.dueOn, today: today),
-                    style: RangaText.body.copyWith(fontWeight: FontWeight.w400),
+                    style: TungaText.body.copyWith(fontWeight: FontWeight.w400),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -1528,9 +1528,9 @@ class _HistoryRow extends StatelessWidget {
                       },
                       if (isPaid && isToConfirm) 'To confirm',
                     ].join(' · '),
-                    style: RangaText.bodySmall.copyWith(
+                    style: TungaText.bodySmall.copyWith(
                       fontSize: 13,
-                      color: isPaid ? RangaColors.primary : null,
+                      color: isPaid ? TungaColors.primary : null,
                       fontWeight: isPaid ? FontWeight.w500 : null,
                     ),
                   ),
@@ -1539,8 +1539,8 @@ class _HistoryRow extends StatelessWidget {
               ),
             ),
             if (!stacked) amount,
-            const SizedBox(width: RangaSpacing.base),
-            Icon(Icons.chevron_right, color: RangaColors.tertiaryText),
+            const SizedBox(width: TungaSpacing.base),
+            Icon(Icons.chevron_right, color: TungaColors.tertiaryText),
           ],
         ),
       ),
@@ -1643,27 +1643,27 @@ class OccurrenceSheet extends StatelessWidget {
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
-          RangaSpacing.gutter,
+          TungaSpacing.gutter,
           0,
-          RangaSpacing.gutter,
-          RangaSpacing.screen,
+          TungaSpacing.gutter,
+          TungaSpacing.screen,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(plan.title, style: RangaText.sectionTitle),
-            const SizedBox(height: RangaSpacing.fine),
+            Text(plan.title, style: TungaText.sectionTitle),
+            const SizedBox(height: TungaSpacing.fine),
             Text(
               occurrenceLabel(occurrence, today),
-              style: RangaText.bodySmall,
+              style: TungaText.bodySmall,
             ),
-            const SizedBox(height: RangaSpacing.base),
+            const SizedBox(height: TungaSpacing.base),
             Text(
               formatMoney(
                 open ? occurrence.remainingMinor : occurrence.expectedMinor,
                 occurrence.currency,
               ),
-              style: RangaText.amount,
+              style: TungaText.amount,
             ),
             for (final settlement in settlements)
               _SettledBy(
@@ -1679,7 +1679,7 @@ class OccurrenceSheet extends StatelessWidget {
                   ),
                 ),
               ),
-            const SizedBox(height: RangaSpacing.base),
+            const SizedBox(height: TungaSpacing.base),
             if (canPay && !plan.isIncome)
               _Action(Icons.send_outlined, 'Pay now', () => _pay(context)),
             if (open) ...[
@@ -1724,7 +1724,7 @@ class _Action extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: RangaColors.primary),
+      leading: Icon(icon, color: TungaColors.primary),
       title: Text(label),
       onTap: onTap,
     );
@@ -1766,7 +1766,7 @@ class _SettledBy extends StatelessWidget {
                 '${itemListTitle(item)} · '
                 '${formatMoney(settlement.amountMinor, settlement.currency)} · '
                 '${formatActivityWhen(item.occurredAt, now())}',
-                style: RangaText.bodySmall,
+                style: TungaText.bodySmall,
               ),
               if (isAutomatic || item.needsReview)
                 Text(
@@ -1774,7 +1774,7 @@ class _SettledBy extends StatelessWidget {
                     if (isAutomatic) 'Linked automatically',
                     if (item.needsReview) 'To confirm',
                   ].join(' · '),
-                  style: RangaText.caption,
+                  style: TungaText.caption,
                 ),
             ],
           ),
@@ -1871,19 +1871,19 @@ class LinkTransactionScreen extends StatelessWidget {
         child: candidates.isEmpty
             ? Center(
                 child: Padding(
-                  padding: const EdgeInsets.all(RangaSpacing.screen),
+                  padding: const EdgeInsets.all(TungaSpacing.screen),
                   child: Text(
                     '${plan.isIncome ? 'Nothing received' : 'No payments'} '
                     'near ${dayLabel(occurrence.dueOn)}.',
-                    style: RangaText.bodySmall,
+                    style: TungaText.bodySmall,
                     textAlign: TextAlign.center,
                   ),
                 ),
               )
             : ListView(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: RangaSpacing.gutter - 12,
-                  vertical: RangaSpacing.base,
+                  horizontal: TungaSpacing.gutter - 12,
+                  vertical: TungaSpacing.base,
                 ),
                 children: [
                   for (final candidate in candidates)
@@ -1984,7 +1984,7 @@ Beneficiary? beneficiaryOf(Ledger ledger, PlannedPayment plan) {
   }
 }
 
-/// Whether there's an account Ranga can start payments from, in [currency].
+/// Whether there's an account tunga can start payments from, in [currency].
 bool canPayFrom(Ledger ledger, String currency) => ledger.accounts().any(
   (account) => account.fundingProvider != null && account.currency == currency,
 );

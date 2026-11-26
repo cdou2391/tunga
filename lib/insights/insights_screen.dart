@@ -9,7 +9,7 @@ import '../planned/due_dates.dart';
 import '../planned/planned_labels.dart';
 import '../planned/planned_payments_screen.dart';
 import '../planned/planned_types.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../transactions/activities_screen.dart';
 import '../transactions/month_calendar.dart';
 import '../widgets/figure_parts.dart' show dueIn;
@@ -347,9 +347,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
         size: 20,
       ),
       style: IconButton.styleFrom(
-        fixedSize: const Size.square(RangaSpacing.tapTarget + 4),
-        foregroundColor: RangaColors.text,
-        side: BorderSide(color: RangaColors.border),
+        fixedSize: const Size.square(TungaSpacing.tapTarget + 4),
+        foregroundColor: TungaColors.text,
+        side: BorderSide(color: TungaColors.border),
       ),
     );
     final month = _MonthPill(
@@ -380,11 +380,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
     };
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: RangaSpacing.gutter,
-        title: Text('Insights', style: RangaText.screenTitle),
+        titleSpacing: TungaSpacing.gutter,
+        title: Text('Insights', style: TungaText.screenTitle),
         actions: [
           eye,
-          const SizedBox(width: RangaSpacing.gutter),
+          const SizedBox(width: TungaSpacing.gutter),
         ],
       ),
       body: SafeArea(
@@ -395,13 +395,13 @@ class _InsightsScreenState extends State<InsightsScreen> {
             if (_firstAt == null || data == null)
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.all(RangaSpacing.screen * 2),
+                  padding: const EdgeInsets.all(TungaSpacing.screen * 2),
                   children: [
                     Text(
                       'Nothing recorded yet.',
                       textAlign: TextAlign.center,
-                      style: RangaText.body.copyWith(
-                        color: RangaColors.secondaryText,
+                      style: TungaText.body.copyWith(
+                        color: TungaColors.secondaryText,
                       ),
                     ),
                   ],
@@ -410,24 +410,24 @@ class _InsightsScreenState extends State<InsightsScreen> {
             else ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  RangaSpacing.gutter,
-                  RangaSpacing.base,
-                  RangaSpacing.gutter,
-                  RangaSpacing.base + 4,
+                  TungaSpacing.gutter,
+                  TungaSpacing.base,
+                  TungaSpacing.gutter,
+                  TungaSpacing.base + 4,
                 ),
                 child: InsightsTabs(selected: _tab, onSelect: _selectTab),
               ),
               // The full width, in the same place on every tab.
               Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  RangaSpacing.gutter,
+                  TungaSpacing.gutter,
                   0,
-                  RangaSpacing.gutter,
-                  RangaSpacing.screen + 4,
+                  TungaSpacing.gutter,
+                  TungaSpacing.screen + 4,
                 ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(
-                    minHeight: RangaSpacing.touchTarget,
+                    minHeight: TungaSpacing.touchTarget,
                   ),
                   child: span,
                 ),
@@ -455,10 +455,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
     primary: tab == _tab,
     // Clear of the floating bar, with rows scrolling under it.
     padding: EdgeInsets.fromLTRB(
-      RangaSpacing.gutter,
+      TungaSpacing.gutter,
       0,
-      RangaSpacing.gutter,
-      MediaQuery.paddingOf(context).bottom + RangaSpacing.navClearance,
+      TungaSpacing.gutter,
+      MediaQuery.paddingOf(context).bottom + TungaSpacing.navClearance,
     ),
     children: [
       KeyedSubtree(
@@ -497,34 +497,34 @@ class _InsightsScreenState extends State<InsightsScreen> {
       children: [
         section([_net(data)]),
         section([
-          const SizedBox(height: RangaSpacing.screen + 8),
-          Divider(color: RangaColors.border, height: 1),
-          const SizedBox(height: RangaSpacing.screen + 8),
+          const SizedBox(height: TungaSpacing.screen + 8),
+          Divider(color: TungaColors.border, height: 1),
+          const SizedBox(height: TungaSpacing.screen + 8),
           _moneyIn(data),
         ]),
         section([
-          const SizedBox(height: RangaSpacing.screen),
-          Divider(color: RangaColors.border, height: 1),
-          const SizedBox(height: RangaSpacing.screen + 8),
+          const SizedBox(height: TungaSpacing.screen),
+          Divider(color: TungaColors.border, height: 1),
+          const SizedBox(height: TungaSpacing.screen + 8),
           _moneyOut(data),
           if (_monthEnd(data) case final card?) ...[
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             card,
           ],
-          const SizedBox(height: RangaSpacing.screen + 8),
-          Divider(color: RangaColors.border, height: 1),
+          const SizedBox(height: TungaSpacing.screen + 8),
+          Divider(color: TungaColors.border, height: 1),
         ]),
         if (_showsPace(data))
           section([
-            const SizedBox(height: RangaSpacing.screen * 2),
+            const SizedBox(height: TungaSpacing.screen * 2),
             _pace(data),
           ]),
         if (data.report.categories?.isNotEmpty ?? true)
           section([
-            const SizedBox(height: RangaSpacing.screen * 2),
+            const SizedBox(height: TungaSpacing.screen * 2),
             _whereItWent(data),
           ]),
-        section([const SizedBox(height: RangaSpacing.screen * 2), _fees(data)]),
+        section([const SizedBox(height: TungaSpacing.screen * 2), _fees(data)]),
       ],
     );
   }
@@ -613,9 +613,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
         Text(
           heading.toUpperCase(),
           semanticsLabel: heading,
-          style: RangaText.overline,
+          style: TungaText.overline,
         ),
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
         Semantics(
           container: true,
           label: spokenAmount(
@@ -632,15 +632,15 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   padding: const EdgeInsets.only(top: 10),
                   child: Text(
                     report.currency,
-                    style: RangaText.currencyPrefix.copyWith(
-                      color: RangaColors.primary,
+                    style: TungaText.currencyPrefix.copyWith(
+                      color: TungaColors.primary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-                const SizedBox(width: RangaSpacing.base + 4),
+                const SizedBox(width: TungaSpacing.base + 4),
                 if (net == null || _isHidden)
-                  Text(figure, style: RangaText.hero)
+                  Text(figure, style: TungaText.hero)
                 else
                   CountUp(
                     value: net.minor,
@@ -649,14 +649,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
                         shown,
                         net.currency,
                       ).replaceFirst('${net.currency} ', ''),
-                      style: RangaText.hero,
+                      style: TungaText.hero,
                     ),
                   ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: RangaSpacing.fine),
+        const SizedBox(height: TungaSpacing.fine),
         _Line(subtitle),
       ],
     );
@@ -682,7 +682,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
           ? '${_amount(item.remainingMinor, occurrence.currency)} $leftWord'
           : _amount(occurrence.expectedMinor, occurrence.currency),
       mark: _Mark.planned,
-      color: occurrence.isIncome ? RangaColors.primary : RangaColors.text,
+      color: occurrence.isIncome ? TungaColors.primary : TungaColors.text,
     );
   }
 
@@ -717,8 +717,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
       bar: got == null
           ? const []
           : [
-              (got, RangaColors.primary, false),
-              if (coming != null) (coming, RangaColors.primary, true),
+              (got, TungaColors.primary, false),
+              if (coming != null) (coming, TungaColors.primary, true),
             ],
       rows: [
         if (received != null)
@@ -726,15 +726,15 @@ class _InsightsScreenState extends State<InsightsScreen> {
             label: 'Received',
             amount: _money(received),
             mark: _Mark.counted,
-            color: RangaColors.primary,
-            amountColor: RangaColors.primary,
+            color: TungaColors.primary,
+            amountColor: TungaColors.primary,
           ),
         if (borrowed != null && borrowed.minor != 0)
           _MoneyRow(
             label: 'Borrowed',
             amount: _money(borrowed),
             mark: _Mark.counted,
-            color: RangaColors.tertiaryText,
+            color: TungaColors.tertiaryText,
           ),
         for (final occurrence in expected)
           _MoneyRow(
@@ -743,7 +743,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
             isWarning: occurrence.dueOn.isBefore(today),
             amount: _amount(occurrence.remainingMinor, occurrence.currency),
             mark: _Mark.planned,
-            color: RangaColors.primary,
+            color: TungaColors.primary,
             onTap: _openPlanned,
           ),
         for (final item in data.stillDue.pastIncome)
@@ -790,8 +790,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
       bar: out == null
           ? const []
           : [
-              (out, RangaColors.text, false),
-              if (open.isNotEmpty && due != null) (due, RangaColors.text, true),
+              (out, TungaColors.text, false),
+              if (open.isNotEmpty && due != null) (due, TungaColors.text, true),
             ],
       rows: [
         if (spent != null)
@@ -799,14 +799,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
             label: 'Spent',
             amount: _money(spent),
             mark: _Mark.counted,
-            color: RangaColors.text,
+            color: TungaColors.text,
           ),
         if (loans != null && loans.minor != 0)
           _MoneyRow(
             label: 'Loan payments',
             amount: _money(loans),
             mark: _Mark.counted,
-            color: RangaColors.tertiaryText,
+            color: TungaColors.tertiaryText,
           ),
         if (open.isNotEmpty)
           _MoneyRow(
@@ -818,14 +818,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
               if (overdue > 0)
                 TextSpan(
                   text: ' · $overdue overdue',
-                  style: TextStyle(color: RangaColors.error),
+                  style: TextStyle(color: TungaColors.error),
                 ),
             ],
             amount: due != null
                 ? _amount(due, report.currency)
                 : _amounts(_remainingByCurrency(open)),
             mark: _Mark.planned,
-            color: RangaColors.text,
+            color: TungaColors.text,
             onTap: _openPlanned,
           ),
         for (final item in past) _pastRow(item, today, 'left'),
@@ -919,10 +919,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
             if (open.isNotEmpty) '− ${_amount(due, currency)} due',
           ].join(' ');
     return Material(
-      color: RangaColors.card,
+      color: TungaColors.card,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
-        side: BorderSide(color: RangaColors.border),
+        borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
+        side: BorderSide(color: TungaColors.border),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
@@ -930,40 +930,40 @@ class _InsightsScreenState extends State<InsightsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _Overline(heading),
-            const SizedBox(height: RangaSpacing.base),
+            const SizedBox(height: TungaSpacing.base),
             Semantics(
               container: true,
               label: spokenAmount('Month net, $figure'),
               excludeSemantics: true,
               child: Wrap(
-                spacing: RangaSpacing.base,
+                spacing: TungaSpacing.base,
                 crossAxisAlignment: WrapCrossAlignment.end,
                 children: [
                   Text(
                     figure,
-                    style: RangaText.sectionTitle.copyWith(
+                    style: TungaText.sectionTitle.copyWith(
                       fontSize: 30,
                       color: complete && projected < 0
-                          ? RangaColors.warningText
-                          : RangaColors.primary,
+                          ? TungaColors.warningText
+                          : TungaColors.primary,
                     ),
                   ),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Text(
                       'month net',
-                      style: RangaText.bodySmall.copyWith(
-                        color: RangaColors.secondaryText,
+                      style: TungaText.bodySmall.copyWith(
+                        color: TungaColors.secondaryText,
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: RangaSpacing.fine),
+            const SizedBox(height: TungaSpacing.fine),
             _Line(sum),
             if (badge != null) ...[
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: TungaSpacing.screen),
               badge,
             ],
           ],
@@ -1035,9 +1035,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Spending pace', style: RangaText.sectionTitle),
+        Text('Spending pace', style: TungaText.sectionTitle),
         if (change != null) ...[
-          const SizedBox(height: RangaSpacing.base + 4),
+          const SizedBox(height: TungaSpacing.base + 4),
           Align(
             alignment: Alignment.centerLeft,
             child: _Chip(
@@ -1054,7 +1054,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
             ),
           ),
         ],
-        const SizedBox(height: RangaSpacing.screen + 4),
+        const SizedBox(height: TungaSpacing.screen + 4),
         Grow(
           builder: (context, t) => PaceChart(
             progress: t,
@@ -1123,7 +1123,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
         Row(
           children: [
             Expanded(
-              child: Text('Where it went', style: RangaText.sectionTitle),
+              child: Text('Where it went', style: TungaText.sectionTitle),
             ),
             if (hasMore)
               TextButton(
@@ -1144,7 +1144,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
               ),
           ],
         ),
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
         if (categories == null)
           _Line(_noRate(data.report.spent.missing))
         else
@@ -1181,28 +1181,28 @@ class _InsightsScreenState extends State<InsightsScreen> {
       detail = _count(count, 'charge');
     }
     final row = Padding(
-      padding: const EdgeInsets.symmetric(vertical: RangaSpacing.screen + 2),
+      padding: const EdgeInsets.symmetric(vertical: TungaSpacing.screen + 2),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: RangaSpacing.base + 4,
-        runSpacing: RangaSpacing.fine,
+        spacing: TungaSpacing.base + 4,
+        runSpacing: TungaSpacing.fine,
         children: [
-          Text('Fees', style: RangaText.body.copyWith(fontSize: 17)),
+          Text('Fees', style: TungaText.body.copyWith(fontSize: 17)),
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: RangaSpacing.base + 4,
+            spacing: TungaSpacing.base + 4,
             children: [
               Text(
                 detail,
-                style: RangaText.bodySmall.copyWith(
-                  color: RangaColors.secondaryText,
+                style: TungaText.bodySmall.copyWith(
+                  color: TungaColors.secondaryText,
                 ),
               ),
               if (total != null)
                 Text(
                   _money(total),
-                  style: RangaText.figure.copyWith(fontWeight: FontWeight.w700),
+                  style: TungaText.figure.copyWith(fontWeight: FontWeight.w700),
                 ),
             ],
           ),
@@ -1212,7 +1212,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Divider(color: RangaColors.border, height: 1),
+        Divider(color: TungaColors.border, height: 1),
         Semantics(
           container: true,
           button: count > 0,
@@ -1222,7 +1222,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
           excludeSemantics: true,
           child: count > 0 ? InkWell(onTap: _openFees, child: row) : row,
         ),
-        Divider(color: RangaColors.border, height: 1),
+        Divider(color: TungaColors.border, height: 1),
       ],
     );
   }
@@ -1245,14 +1245,14 @@ class _MonthPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final arrow = IconButton.styleFrom(
-      foregroundColor: RangaColors.text,
-      disabledForegroundColor: RangaColors.tertiaryText,
-      minimumSize: const Size(40, RangaSpacing.tapTarget),
+      foregroundColor: TungaColors.text,
+      disabledForegroundColor: TungaColors.tertiaryText,
+      minimumSize: const Size(40, TungaSpacing.tapTarget),
       padding: EdgeInsets.zero,
     );
     return DecoratedBox(
       decoration: ShapeDecoration(
-        shape: StadiumBorder(side: BorderSide(color: RangaColors.border)),
+        shape: StadiumBorder(side: BorderSide(color: TungaColors.border)),
       ),
       child: Row(
         children: [
@@ -1270,7 +1270,7 @@ class _MonthPill extends StatelessWidget {
                 label,
                 semanticsLabel: spoken,
                 maxLines: 1,
-                style: RangaText.body.copyWith(fontWeight: FontWeight.w600),
+                style: TungaText.body.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
           ),
@@ -1317,24 +1317,24 @@ class _MoneySection extends StatelessWidget {
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: RangaSpacing.base,
+          spacing: TungaSpacing.base,
           children: [
-            Text(title, style: RangaText.sectionTitle),
+            Text(title, style: TungaText.sectionTitle),
             if (headline case final text?)
               Semantics(
                 label: spokenAmount(text),
                 excludeSemantics: true,
                 child: Text(
                   text,
-                  style: RangaText.bodySmall.copyWith(
-                    color: RangaColors.secondaryText,
+                  style: TungaText.bodySmall.copyWith(
+                    color: TungaColors.secondaryText,
                   ),
                 ),
               ),
           ],
         ),
         if (total > 0) ...[
-          const SizedBox(height: RangaSpacing.screen),
+          const SizedBox(height: TungaSpacing.screen),
           Grow(
             order: 1,
             builder: (context, t) => FractionallySizedBox(
@@ -1349,13 +1349,13 @@ class _MoneySection extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
         for (final (index, row) in rows.indexed) ...[
-          if (index > 0) Divider(color: RangaColors.border, height: 1),
+          if (index > 0) Divider(color: TungaColors.border, height: 1),
           row,
         ],
         if (note case final text?) ...[
-          const SizedBox(height: RangaSpacing.base),
+          const SizedBox(height: TungaSpacing.base),
           _Line(text),
         ],
       ],
@@ -1392,13 +1392,13 @@ class _MoneyRow extends StatelessWidget {
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     final figure = Text(
       amount,
-      style: RangaText.figure.copyWith(
+      style: TungaText.figure.copyWith(
         fontWeight: FontWeight.w700,
         color: amountColor,
       ),
     );
     final row = Padding(
-      padding: const EdgeInsets.symmetric(vertical: RangaSpacing.base + 4),
+      padding: const EdgeInsets.symmetric(vertical: TungaSpacing.base + 4),
       child: Row(
         children: [
           Container(
@@ -1410,32 +1410,32 @@ class _MoneyRow extends StatelessWidget {
               borderRadius: BorderRadius.circular(3),
             ),
           ),
-          const SizedBox(width: RangaSpacing.screen),
+          const SizedBox(width: TungaSpacing.screen),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: RangaText.body),
+                Text(label, style: TungaText.body),
                 if (detail.isNotEmpty)
                   Text.rich(
                     TextSpan(children: detail),
-                    style: RangaText.caption.copyWith(
+                    style: TungaText.caption.copyWith(
                       color: isWarning
-                          ? RangaColors.warningText
-                          : RangaColors.secondaryText,
+                          ? TungaColors.warningText
+                          : TungaColors.secondaryText,
                     ),
                   ),
                 if (stacked) ...[const SizedBox(height: 2), figure],
               ],
             ),
           ),
-          if (!stacked) ...[const SizedBox(width: RangaSpacing.base), figure],
+          if (!stacked) ...[const SizedBox(width: TungaSpacing.base), figure],
           if (onTap != null) ...[
-            const SizedBox(width: RangaSpacing.base),
+            const SizedBox(width: TungaSpacing.base),
             Icon(
               Icons.chevron_right,
               size: 20,
-              color: RangaColors.tertiaryText,
+              color: TungaColors.tertiaryText,
             ),
           ],
         ],
@@ -1533,7 +1533,7 @@ class _Overline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Text(text.toUpperCase(), semanticsLabel: text, style: RangaText.overline);
+      Text(text.toUpperCase(), semanticsLabel: text, style: TungaText.overline);
 }
 
 class _Line extends StatelessWidget {
@@ -1549,7 +1549,7 @@ class _Line extends StatelessWidget {
       excludeSemantics: true,
       child: Text(
         text,
-        style: RangaText.bodySmall.copyWith(color: RangaColors.secondaryText),
+        style: TungaText.bodySmall.copyWith(color: TungaColors.secondaryText),
       ),
     );
   }
@@ -1570,7 +1570,7 @@ class _Chip extends StatelessWidget {
       excludeSemantics: true,
       child: DecoratedBox(
         decoration: ShapeDecoration(
-          color: RangaColors.raised,
+          color: TungaColors.raised,
           shape: const StadiumBorder(),
         ),
         child: Padding(
@@ -1578,12 +1578,12 @@ class _Chip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 16, color: RangaColors.text),
-              const SizedBox(width: RangaSpacing.base),
+              Icon(icon, size: 16, color: TungaColors.text),
+              const SizedBox(width: TungaSpacing.base),
               Flexible(
                 child: Text(
                   text,
-                  style: RangaText.bodySmall.copyWith(color: RangaColors.text),
+                  style: TungaText.bodySmall.copyWith(color: TungaColors.text),
                 ),
               ),
             ],
@@ -1609,11 +1609,11 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) {
     final (background, foreground) = switch (tone) {
       _Tone.good => (
-        RangaColors.primary.withValues(alpha: 0.12),
-        RangaColors.primary,
+        TungaColors.primary.withValues(alpha: 0.12),
+        TungaColors.primary,
       ),
-      _Tone.warning => (RangaColors.warningSurface, RangaColors.warningText),
-      _Tone.neutral => (RangaColors.raised, RangaColors.secondaryText),
+      _Tone.warning => (TungaColors.warningSurface, TungaColors.warningText),
+      _Tone.neutral => (TungaColors.raised, TungaColors.secondaryText),
     };
     return Semantics(
       container: true,
@@ -1631,12 +1631,12 @@ class _Badge extends StatelessWidget {
             children: [
               if (icon != null) ...[
                 Icon(icon, size: 16, color: foreground),
-                const SizedBox(width: RangaSpacing.base),
+                const SizedBox(width: TungaSpacing.base),
               ],
               Flexible(
                 child: Text(
                   text,
-                  style: RangaText.bodySmall.copyWith(
+                  style: TungaText.bodySmall.copyWith(
                     color: foreground,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1679,16 +1679,16 @@ class _CategoryBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final spoken = share == null ? '$name, $amount' : '$name, $amount, $share';
     final row = Padding(
-      padding: const EdgeInsets.symmetric(vertical: RangaSpacing.base + 2),
+      padding: const EdgeInsets.symmetric(vertical: TungaSpacing.base + 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // The amount moves under the name when both can't fit.
           Wrap(
             alignment: WrapAlignment.spaceBetween,
-            spacing: RangaSpacing.base,
+            spacing: TungaSpacing.base,
             children: [
-              Text(name, style: RangaText.body),
+              Text(name, style: TungaText.body),
               Text.rich(
                 TextSpan(
                   children: [
@@ -1699,15 +1699,15 @@ class _CategoryBar extends StatelessWidget {
                     if (share != null)
                       TextSpan(
                         text: ' · $share',
-                        style: TextStyle(color: RangaColors.secondaryText),
+                        style: TextStyle(color: TungaColors.secondaryText),
                       ),
                   ],
                 ),
-                style: RangaText.bodySmall.copyWith(color: RangaColors.text),
+                style: TungaText.bodySmall.copyWith(color: TungaColors.text),
               ),
             ],
           ),
-          const SizedBox(height: RangaSpacing.base),
+          const SizedBox(height: TungaSpacing.base),
           Grow(
             order: order,
             builder: (context, grown) => ClipRRect(
@@ -1717,15 +1717,15 @@ class _CategoryBar extends StatelessWidget {
                 child: Stack(
                   children: [
                     Positioned.fill(
-                      child: ColoredBox(color: RangaColors.border),
+                      child: ColoredBox(color: TungaColors.border),
                     ),
                     FractionallySizedBox(
                       widthFactor: fraction.clamp(0, 1) * grown,
                       heightFactor: 1,
                       child: ColoredBox(
                         color: isTop
-                            ? RangaColors.primary
-                            : RangaColors.tertiaryText,
+                            ? TungaColors.primary
+                            : TungaColors.tertiaryText,
                       ),
                     ),
                   ],

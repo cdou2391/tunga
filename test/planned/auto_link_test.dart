@@ -1,22 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/app/app_shell.dart';
-import 'package:ranga/beneficiaries/beneficiary_types.dart';
-import 'package:ranga/categories/category_keys.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/loans/loans_screen.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/payments/rails/ussd_rail.dart';
-import 'package:ranga/planned/auto_link.dart';
-import 'package:ranga/planned/due_dates.dart';
-import 'package:ranga/planned/phone_reminders.dart';
-import 'package:ranga/planned/planned_payments_screen.dart';
-import 'package:ranga/planned/planned_types.dart';
-import 'package:ranga/profile/profile_screen.dart';
-import 'package:ranga/theme/app_theme.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/app/app_shell.dart';
+import 'package:tunga/beneficiaries/beneficiary_types.dart';
+import 'package:tunga/categories/category_keys.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/loans/loans_screen.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/payments/rails/ussd_rail.dart';
+import 'package:tunga/planned/auto_link.dart';
+import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/planned/phone_reminders.dart';
+import 'package:tunga/planned/planned_payments_screen.dart';
+import 'package:tunga/planned/planned_types.dart';
+import 'package:tunga/profile/profile_screen.dart';
+import 'package:tunga/theme/app_theme.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../app/app_shell_test.dart' show FakePrivacyStore;
 import '../support/fake_app_lock.dart';
@@ -652,7 +652,7 @@ void main() {
     test('money received from a lender isn\'t planned income', () {
       final id = plan(title: 'Salary', amount: 200000, income: true);
       later(25);
-      // As recorded from an M-Money text, whose sender Ranga knows.
+      // As recorded from an M-Money text, whose sender tunga knows.
       payments.receiveMessage(
         'You have received 200000 RWF from Test Loan (*********915) at '
         '2026-11-25 10:00:00. Message from sender: Loan. Balance:42210 RWF. '
@@ -814,7 +814,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        MaterialApp(theme: buildRangaTheme(), home: home),
+        MaterialApp(theme: buildTungaTheme(), home: home),
       );
       await tester.pumpAndSettle();
     }

@@ -28,7 +28,7 @@ class _RestartUpdateButtonState extends State<RestartUpdateButton> {
         scrollable: true,
         title: const Text('Restart to apply update?'),
         content: const Text(
-          'Ranga will close and reopen. Your saved accounts, '
+          'tunga will close and reopen. Your saved accounts, '
           'transactions and settings will stay in place. Finish any unsaved entries first.',
         ),
         actions: [
@@ -56,7 +56,7 @@ class _RestartUpdateButtonState extends State<RestartUpdateButton> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Couldn’t restart Ranga. Please close and reopen it.',
+              'Couldn’t restart tunga. Please close and reopen it.',
             ),
           ),
         );

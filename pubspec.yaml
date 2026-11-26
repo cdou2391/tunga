@@ -1,4 +1,4 @@
-name: ranga
+name: tunga
 description: "Move and manage money in one app."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -70,8 +70,8 @@ flutter:
 
   assets:
     - assets/logos/
-    - assets/brand/ranga-wordmark.svg
-    - assets/brand/ranga-wordmark-light.svg
+    - assets/brand/tunga-wordmark.svg
+    - assets/brand/tunga-wordmark-light.svg
     - shorebird.yaml
 
   # Headings and large figures in Space Grotesk; everything else in Inter.

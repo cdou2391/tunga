@@ -5,14 +5,14 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:ranga/backup/backup.dart';
-import 'package:ranga/backup/backup_files.dart';
-import 'package:ranga/backup/backup_screen.dart';
-import 'package:ranga/data/database/app_database.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/updates/app_restart.dart';
+import 'package:tunga/backup/backup.dart';
+import 'package:tunga/backup/backup_files.dart';
+import 'package:tunga/backup/backup_screen.dart';
+import 'package:tunga/data/database/app_database.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/updates/app_restart.dart';
 
 import '../support/test_database.dart';
 
@@ -66,10 +66,10 @@ void main() {
       type: TrackedAccountType.mobileWallet,
       openingBalanceMinor: 42000,
     );
-    work = Directory.systemTemp.createTempSync('ranga_backup_ui_');
+    work = Directory.systemTemp.createTempSync('tunga_backup_ui_');
     files = _Files();
     restarter = _Restarter();
-    livePath = p.join(work.path, 'ranga.db');
+    livePath = p.join(work.path, 'tunga.db');
     final live = openAppDatabase(path: livePath, keyHex: testKey);
     Ledger(live).createAccount(
       name: 'Original',
@@ -98,7 +98,7 @@ void main() {
   }) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         home: BackupScreen(
           ledger: ledger,
           files: files,
@@ -209,7 +209,7 @@ void main() {
     await pump(tester);
     await makeBackup(tester);
 
-    expect(files.savedName, 'ranga-backup-202611111405.ranga');
+    expect(files.savedName, 'tunga-backup-202611111405.tunga');
     expect(files.savedBytes, isNotEmpty);
     expect(find.text('Backup saved'), findsOneWidget);
     // Nothing is left behind in the work folder.
@@ -314,7 +314,7 @@ void main() {
     await makeBackup(tester);
     await startRestore(tester, 'not the password');
 
-    expect(find.text('Wrong password, or not a ranga backup.'), findsOneWidget);
+    expect(find.text('Wrong password, or not a tunga backup.'), findsOneWidget);
     expect(find.text('Replace your data?'), findsNothing);
     expect(File(stagedPath).existsSync(), isFalse);
     expect(restarter.restarts, 0);
@@ -467,7 +467,7 @@ void main() {
       expect(File(confirmedRestorePath(livePath)).existsSync(), isTrue);
       expect(
         find.text(
-          'The restore may still be pending. Close and reopen ranga before trying again.',
+          'The restore may still be pending. Close and reopen tunga before trying again.',
         ),
         findsOneWidget,
       );

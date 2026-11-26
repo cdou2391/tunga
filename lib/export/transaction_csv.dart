@@ -41,7 +41,7 @@ TransactionCsv buildTransactionCsv(
 
   row(const [
     'Transaction ID',
-    'Ranga reference',
+    'tunga reference',
     'Provider reference',
     'Date and time (UTC)',
     'Type',

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/planned/due_dates.dart';
+import 'package:tunga/planned/due_dates.dart';
 
 void main() {
   DateTime day(int year, int month, int date) => calendarDay(year, month, date);

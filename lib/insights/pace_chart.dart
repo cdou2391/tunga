@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 
 /// Running spending through a month as a line, with the month before as a
 /// dashed grey line over the same days. It draws only what happened: no
@@ -54,7 +54,7 @@ class PaceChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final axis = RangaText.caption.copyWith(color: RangaColors.secondaryText);
+    final axis = TungaText.caption.copyWith(color: TungaColors.secondaryText);
     final span = math.max(days, previous?.length ?? 0);
     final todayAt = span <= 1 ? 0.0 : (current.length - 1) / (span - 1);
     return Semantics(
@@ -76,14 +76,14 @@ class PaceChart extends StatelessWidget {
                   note: note,
                   progress: progress,
                   noteStyle: axis,
-                  line: RangaColors.primary,
-                  compare: RangaColors.secondaryText,
-                  ground: RangaColors.border,
+                  line: TungaColors.primary,
+                  compare: TungaColors.secondaryText,
+                  ground: TungaColors.border,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: RangaSpacing.base),
+          const SizedBox(height: TungaSpacing.base),
           // "Today" sits under its line unless it would crowd an end.
           LayoutBuilder(
             builder: (context, constraints) {
@@ -112,16 +112,16 @@ class PaceChart extends StatelessWidget {
               );
             },
           ),
-          const SizedBox(height: RangaSpacing.base + 4),
+          const SizedBox(height: TungaSpacing.base + 4),
           Wrap(
-            spacing: RangaSpacing.screen + 4,
-            runSpacing: RangaSpacing.fine,
+            spacing: TungaSpacing.screen + 4,
+            runSpacing: TungaSpacing.fine,
             children: [
-              _Key(label: currentLabel, color: RangaColors.primary),
+              _Key(label: currentLabel, color: TungaColors.primary),
               if (previous != null)
                 _Key(
                   label: previousLabel,
-                  color: RangaColors.secondaryText,
+                  color: TungaColors.secondaryText,
                   isDashed: true,
                 ),
             ],
@@ -153,12 +153,12 @@ class _Key extends StatelessWidget {
             painter: _SwatchPainter(color: color, isDashed: isDashed),
           ),
         ),
-        const SizedBox(width: RangaSpacing.base),
+        const SizedBox(width: TungaSpacing.base),
         Flexible(
           child: Text(
             label,
-            style: RangaText.bodySmall.copyWith(
-              color: RangaColors.secondaryText,
+            style: TungaText.bodySmall.copyWith(
+              color: TungaColors.secondaryText,
             ),
           ),
         ),

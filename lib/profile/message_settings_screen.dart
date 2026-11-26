@@ -5,7 +5,7 @@ import '../payments/message_senders.dart';
 import '../payments/provider_messages.dart';
 import '../payments/sms_history.dart';
 import '../planned/phone_reminders.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 
 class MessageSettingsScreen extends StatefulWidget {
   const MessageSettingsScreen({
@@ -29,7 +29,7 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
   Map<MessageSender, bool>? _senders;
   bool _access = false;
 
-  /// Whether Ranga may read the SMS inbox; null where it can't ask.
+  /// Whether tunga may read the SMS inbox; null where it can't ask.
   bool? _sms;
   bool _loading = false;
   MessageSender? _saving;
@@ -109,7 +109,7 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
         setState(() => _notify = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Notifications are off for Ranga'),
+            content: const Text('Notifications are off for tunga'),
             action: SnackBarAction(
               label: 'Settings',
               onPressed: widget.phoneReminders.openSettings,
@@ -188,19 +188,19 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
     appBar: AppBar(title: const Text('Read Messages')),
     body: SafeArea(
       child: ListView(
-        padding: const EdgeInsets.all(RangaSpacing.screen),
+        padding: const EdgeInsets.all(TungaSpacing.screen),
         children: [
           Text(
             'Choose which sender IDs to read',
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          const SizedBox(height: RangaSpacing.base),
+          const SizedBox(height: TungaSpacing.base),
           const Text(
-            'Ranga uses message notifications only from the sender IDs you enable below. '
+            'tunga uses message notifications only from the sender IDs you enable below. '
             'It does not scan your SMS inbox. Other messages are ignored, '
             'and captured messages stay on your phone.',
           ),
-          const SizedBox(height: RangaSpacing.screen),
+          const SizedBox(height: TungaSpacing.screen),
           if (_loading) const LinearProgressIndicator(),
           if (_error case final error?) ...[
             Text(error),
@@ -225,11 +225,11 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
                 ],
               ),
             ),
-            const SizedBox(height: RangaSpacing.base),
+            const SizedBox(height: TungaSpacing.base),
             const Text(
               'Turning a sender off does not remove saved transactions or notices.',
             ),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             Card(
               child: SwitchListTile(
                 title: const Text('Phone notifications'),
@@ -241,14 +241,14 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
             if (_sms == true)
               if (SmsHistoryScope.maybeOf(context) case final history?)
                 if (history.isAvailable) ...[
-                  const SizedBox(height: RangaSpacing.screen),
+                  const SizedBox(height: TungaSpacing.screen),
                   _HistoryCard(history: history),
                 ],
             if (_sms case final sms?) ...[
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: TungaSpacing.screen),
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(RangaSpacing.screen),
+                  padding: const EdgeInsets.all(TungaSpacing.screen),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -256,13 +256,13 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
                         sms ? 'SMS access is allowed' : 'SMS access is needed',
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
-                      const SizedBox(height: RangaSpacing.base),
+                      const SizedBox(height: TungaSpacing.base),
                       const Text(
-                        'Ranga reads texts from the senders above, including '
+                        'tunga reads texts from the senders above, including '
                         'ones that arrived while it was closed. They stay on '
                         'your phone.',
                       ),
-                      const SizedBox(height: RangaSpacing.base),
+                      const SizedBox(height: TungaSpacing.base),
                       OutlinedButton(
                         onPressed: _loading || _saving != null
                             ? null
@@ -278,10 +278,10 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
                 ),
               ),
             ],
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(RangaSpacing.screen),
+                padding: const EdgeInsets.all(TungaSpacing.screen),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -291,13 +291,13 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
                           : 'Notification access is needed',
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
-                    const SizedBox(height: RangaSpacing.base),
+                    const SizedBox(height: TungaSpacing.base),
                     const Text(
-                      'Android grants access to notifications broadly. Ranga filters them '
+                      'Android grants access to notifications broadly. tunga filters them '
                       'to the sender IDs you select before processing message content. '
                       'A selected sender is read only while notification access is enabled.',
                     ),
-                    const SizedBox(height: RangaSpacing.base),
+                    const SizedBox(height: TungaSpacing.base),
                     OutlinedButton(
                       onPressed: _loading || _saving != null
                           ? null
@@ -332,19 +332,19 @@ class _HistoryCard extends StatelessWidget {
     final formats = MaterialLocalizations.of(context);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(RangaSpacing.screen),
+        padding: const EdgeInsets.all(TungaSpacing.screen),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Past texts', style: text.titleSmall),
-            const SizedBox(height: RangaSpacing.base),
+            const SizedBox(height: TungaSpacing.base),
             if (history.isRunning) ...[
               Text(
                 history.total == 0
                     ? 'Reading your texts…'
                     : 'Importing ${history.done} of ${history.total}…',
               ),
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
               LinearProgressIndicator(
                 value: history.total == 0 ? null : history.done / history.total,
               ),
@@ -358,7 +358,7 @@ class _HistoryCard extends StatelessWidget {
                           '${last.recorded} recorded, ${last.already} already '
                           'there.',
               ),
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
               OutlinedButton(
                 onPressed: history.run,
                 child: Text(

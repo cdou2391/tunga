@@ -4,7 +4,7 @@ import '../app/home_screen.dart'
     show BalancePrivacyStore, SecureBalancePrivacyStore;
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/figure_parts.dart';
 import '../widgets/hidden_amount.dart';
 import '../widgets/motion.dart';
@@ -31,7 +31,7 @@ class DebtDetailScreen extends StatefulWidget {
   final Ledger ledger;
   final String goalId;
 
-  /// Lets a loan's installment be paid through Ranga, from the loan.
+  /// Lets a loan's installment be paid through tunga, from the loan.
   final PaymentOrchestrator? payments;
   final BalancePrivacyStore privacyStore;
   final DateTime Function() now;
@@ -127,7 +127,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> with HidesAmounts {
   String _date(DateTime at) => formatDate(at.toLocal());
 
   Widget _rule(int index) => index == 0
-      ? Divider(color: RangaColors.border, height: 1)
+      ? Divider(color: TungaColors.border, height: 1)
       : const GoalDivider();
 
   Widget _tappable(VoidCallback onTap, Widget child) => MergeSemantics(
@@ -138,8 +138,8 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> with HidesAmounts {
   );
 
   Widget get _chevron => Padding(
-    padding: const EdgeInsets.only(left: RangaSpacing.fine),
-    child: Icon(Icons.chevron_right, size: 20, color: RangaColors.tertiaryText),
+    padding: const EdgeInsets.only(left: TungaSpacing.fine),
+    child: Icon(Icons.chevron_right, size: 20, color: TungaColors.tertiaryText),
   );
 
   /// What to put extra money on, smallest loan first.
@@ -173,7 +173,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> with HidesAmounts {
 
     var number = 0;
     return [
-      const SizedBox(height: RangaSpacing.screen + 12),
+      const SizedBox(height: TungaSpacing.screen + 12),
       const SectionHeading('Pay off first'),
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -181,15 +181,15 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> with HidesAmounts {
           isOverdue
               ? 'Pay overdue installments before anything extra.'
               : 'Keep paying every installment.',
-          style: RangaText.bodySmall.copyWith(
-            color: isOverdue ? RangaColors.warningText : null,
+          style: TungaText.bodySmall.copyWith(
+            color: isOverdue ? TungaColors.warningText : null,
           ),
         ),
       ),
       for (final order in snowball.orders) ...[
         if (snowball.orders.length > 1) ...[
           if (order != snowball.orders.first)
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
           OverlineHeading(order.first.currency),
         ],
         for (final (index, link) in order.indexed) ...[
@@ -211,7 +211,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> with HidesAmounts {
       ],
       for (final (index, link) in snowball.unranked.indexed) ...[
         if (snowball.orders.length > 1 && index == 0)
-          const SizedBox(height: RangaSpacing.screen),
+          const SizedBox(height: TungaSpacing.screen),
         _rule(snowball.orders.length == 1 ? index + 1 : index),
         _tappable(
           () => _openLoan(link),
@@ -238,7 +238,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> with HidesAmounts {
     final isArchived = goal.status == GoalStatus.archived;
     final isOpen =
         goal.status == GoalStatus.active || goal.status == GoalStatus.paused;
-    const sectionGap = SizedBox(height: RangaSpacing.screen + 12);
+    const sectionGap = SizedBox(height: TungaSpacing.screen + 12);
     final actions = <(GoalAction, String)>[
       if (goal.status == GoalStatus.active) (GoalAction.pause, 'Pause'),
       if (goal.status == GoalStatus.paused) (GoalAction.resume, 'Resume'),
@@ -285,33 +285,33 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> with HidesAmounts {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.gutter,
-            RangaSpacing.screen,
-            RangaSpacing.gutter,
-            RangaSpacing.screen,
+            TungaSpacing.gutter,
+            TungaSpacing.screen,
+            TungaSpacing.gutter,
+            TungaSpacing.screen,
           ),
           children: staggered([
             if (!titleFits) ...[
-              Text(goal.name, style: RangaText.sectionTitle),
-              const SizedBox(height: RangaSpacing.screen),
+              Text(goal.name, style: TungaText.sectionTitle),
+              const SizedBox(height: TungaSpacing.screen),
             ],
             if (total != null)
               DebtHero(figures: total, isHidden: isHidden)
             else
               Text(
                 progress.loans.isEmpty ? 'No loans' : 'Total unavailable',
-                style: RangaText.sectionTitle,
+                style: TungaText.sectionTitle,
               ),
             if (progress.missingRates.isNotEmpty) ...[
-              const SizedBox(height: RangaSpacing.fine),
-              Text(missingRatesLabel(progress), style: RangaText.bodySmall),
+              const SizedBox(height: TungaSpacing.fine),
+              Text(missingRatesLabel(progress), style: TungaText.bodySmall),
             ],
             if (DebtChips.hasAny(progress)) ...[
-              const SizedBox(height: RangaSpacing.base + 4),
+              const SizedBox(height: TungaSpacing.base + 4),
               DebtChips(progress: progress),
             ],
             if (facts.isNotEmpty) ...[
-              const SizedBox(height: RangaSpacing.screen + 4),
+              const SizedBox(height: TungaSpacing.screen + 4),
               GoalFacts(facts),
             ],
             if (progress.loans.isNotEmpty) ...[
@@ -369,14 +369,14 @@ class _Number extends StatelessWidget {
       height: 36,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: RangaColors.iconTint,
-        borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
+        color: TungaColors.iconTint,
+        borderRadius: BorderRadius.circular(TungaSpacing.smallRadius),
       ),
       child: FittedBox(
         child: Text(
           '$number',
           semanticsLabel: spokenAmount('$number'),
-          style: RangaText.figure.copyWith(color: RangaColors.primary),
+          style: TungaText.figure.copyWith(color: TungaColors.primary),
         ),
       ),
     );

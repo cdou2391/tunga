@@ -1,4 +1,4 @@
-/// The first schema, as approved in docs/RANGA-DATA-MODEL.md.
+/// The first schema, as approved in docs/TUNGA-DATA-MODEL.md.
 const List<String> schemaV1 = [
   '''
 CREATE TABLE ledger_accounts (

@@ -2,13 +2,13 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:ranga/backup/backup.dart';
-import 'package:ranga/data/database/app_database.dart';
-import 'package:ranga/data/database/migrations.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/planned/due_dates.dart';
-import 'package:ranga/profile/user_profile.dart';
+import 'package:tunga/backup/backup.dart';
+import 'package:tunga/data/database/app_database.dart';
+import 'package:tunga/data/database/migrations.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/profile/user_profile.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 
@@ -25,8 +25,8 @@ void main() {
   late String path;
 
   setUp(() {
-    directory = Directory.systemTemp.createTempSync('ranga_upgrade_');
-    path = p.join(directory.path, 'ranga.db');
+    directory = Directory.systemTemp.createTempSync('tunga_upgrade_');
+    path = p.join(directory.path, 'tunga.db');
   });
 
   tearDown(() {
@@ -268,7 +268,7 @@ void main() {
       final transactionsNow = count(upgraded, 'transactions');
 
       // Backed up, then restored on a phone with another key.
-      final backup = p.join(directory.path, 'backup.ranga');
+      final backup = p.join(directory.path, 'backup.tunga');
       writeBackup(upgraded, backup, _password);
       upgraded.close();
 

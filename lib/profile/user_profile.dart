@@ -24,7 +24,7 @@ abstract class ProfileStore {
 class SecureProfileStore implements ProfileStore {
   const SecureProfileStore({this._storage = const FlutterSecureStorage()});
 
-  static const String _key = 'ranga_profile_v1';
+  static const String _key = 'tunga_profile_v1';
 
   final FlutterSecureStorage _storage;
 

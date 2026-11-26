@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/planned/due_dates.dart';
-import 'package:ranga/planned/phone_reminders.dart';
-import 'package:ranga/planned/plan_form_screen.dart';
-import 'package:ranga/planned/planned_types.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/planned/phone_reminders.dart';
+import 'package:tunga/planned/plan_form_screen.dart';
+import 'package:tunga/planned/planned_types.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/test_database.dart';
 
@@ -141,7 +141,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildRangaTheme(),
+          theme: buildTungaTheme(),
           home: PlanFormScreen(
             ledger: ledger,
             plan: id == null ? null : ledger.plans.plan(id),
@@ -188,7 +188,7 @@ void main() {
       await tap(tester, find.text('Off'));
       await tap(tester, find.text('On the day').last);
 
-      expect(find.text('Notifications are off for Ranga'), findsOneWidget);
+      expect(find.text('Notifications are off for tunga'), findsOneWidget);
       expect(find.text('Show the amount'), findsNothing);
       await tap(tester, find.text('Save changes'));
       expect(ledger.plans.plan(id).remindBefore, isNull);

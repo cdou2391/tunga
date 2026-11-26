@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/motion.dart';
-import '../widgets/ranga_wordmark.dart';
+import '../widgets/tunga_wordmark.dart';
 import 'splash_animation.dart';
 
 /// Shows the splash screen over [child] until [ready] has finished and at least
@@ -99,7 +99,7 @@ class SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!RangaColors.isDark && !MediaQuery.disableAnimationsOf(context)) {
+    if (!TungaColors.isDark && !MediaQuery.disableAnimationsOf(context)) {
       return const _AnimatedSplash();
     }
     return const _StillSplash();
@@ -123,7 +123,7 @@ class _AnimatedSplashState extends State<_AnimatedSplash> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        RangaSplashAnimation(onDone: () => setState(() => _isDone = true)),
+        TungaSplashAnimation(onDone: () => setState(() => _isDone = true)),
         if (_isDone)
           const Align(
             alignment: Alignment(0, 0.72),
@@ -141,10 +141,10 @@ class _StillSplash extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: RangaColors.background,
+      color: TungaColors.background,
       child: Stack(
         children: [
-          Center(child: RangaWordmark(width: 190)),
+          Center(child: TungaWordmark(width: 190)),
           const Align(
             alignment: Alignment(0, 0.72),
             child: ExcludeSemantics(child: _LoadingDots()),
@@ -196,12 +196,12 @@ class _LoadingDotsState extends State<_LoadingDots>
         children: [
           for (var dot = 0; dot < _count; dot++)
             Container(
-              margin: const EdgeInsets.symmetric(horizontal: RangaSpacing.fine),
+              margin: const EdgeInsets.symmetric(horizontal: TungaSpacing.fine),
               width: 8,
               height: 8,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: RangaColors.primary.withValues(alpha: _alpha(dot)),
+                color: TungaColors.primary.withValues(alpha: _alpha(dot)),
               ),
             ),
         ],

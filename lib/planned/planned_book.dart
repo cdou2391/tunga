@@ -729,7 +729,7 @@ class PlannedBook {
   DateTime _rwandaDay(DateTime at) =>
       dayOf(at.toUtc().add(const Duration(hours: 2)));
 
-  /// Says Ranga made a settlement by itself.
+  /// Says tunga made a settlement by itself.
   void noteAutoLink(AutoLink link) => _db.execute(
     'INSERT INTO planned_auto_links (plan_id, due_on, transaction_id, '
     'category_before, category_set, repays_loan, created_at) '

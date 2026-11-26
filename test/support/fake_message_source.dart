@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:ranga/payments/message_senders.dart';
-import 'package:ranga/payments/provider_messages.dart';
+import 'package:tunga/payments/message_senders.dart';
+import 'package:tunga/payments/provider_messages.dart';
 
 class FakeMessageSource
     implements ProviderMessages, MessageSenderSettings, SmsInbox {

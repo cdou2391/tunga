@@ -6,9 +6,9 @@ import '../accounts/account_labels.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/form_helpers.dart';
-import '../widgets/ranga_dropdown_field.dart';
+import '../widgets/tunga_dropdown_field.dart';
 
 /// Moves money between two of the person's own accounts.
 class TransferScreen extends StatefulWidget {
@@ -173,7 +173,7 @@ class _TransferScreenState extends State<TransferScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.screen);
+    const gap = SizedBox(height: TungaSpacing.screen);
     final from = _find(_fromId);
     final to = _find(_toId);
     final crossCurrency =
@@ -186,7 +186,7 @@ class _TransferScreenState extends State<TransferScreen> {
           child: _accounts.length < 2
               ? const Center(
                   child: Padding(
-                    padding: EdgeInsets.all(RangaSpacing.screen),
+                    padding: EdgeInsets.all(TungaSpacing.screen),
                     child: Text(
                       'Add another account first.',
                       textAlign: TextAlign.center,
@@ -196,9 +196,9 @@ class _TransferScreenState extends State<TransferScreen> {
               : Form(
                   key: _formKey,
                   child: ListView(
-                    padding: const EdgeInsets.all(RangaSpacing.screen),
+                    padding: const EdgeInsets.all(TungaSpacing.screen),
                     children: [
-                      RangaDropdownField<String>(
+                      TungaDropdownField<String>(
                         label: 'From',
                         menuController: _fromMenu,
                         value: _fromId,
@@ -209,7 +209,7 @@ class _TransferScreenState extends State<TransferScreen> {
                             value == null ? 'Choose an account.' : null,
                       ),
                       gap,
-                      RangaDropdownField<String>(
+                      TungaDropdownField<String>(
                         label: 'To',
                         menuController: _toMenu,
                         entries: _names,
@@ -289,7 +289,7 @@ class _TransferScreenState extends State<TransferScreen> {
                           labelText: 'Description (optional)',
                         ),
                       ),
-                      const SizedBox(height: RangaSpacing.screen * 1.5),
+                      const SizedBox(height: TungaSpacing.screen * 1.5),
                       FilledButton(
                         onPressed: _saving ? null : _save,
                         child: const Text('Save transfer'),

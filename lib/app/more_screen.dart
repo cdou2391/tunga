@@ -18,7 +18,7 @@ import '../profile/profile_screen.dart';
 import '../profile/user_profile.dart';
 import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../updates/app_restart.dart';
 import '../updates/app_update_scope.dart';
 import '../updates/app_updates_screen.dart';
@@ -172,28 +172,28 @@ class _MoreScreenState extends State<MoreScreen> {
       ),
       _MoreRow(
         icon: Icons.info_outline,
-        label: 'About Ranga',
+        label: 'About tunga',
         detail: _version == null ? null : 'Version $_version',
         onTap: () => open(AboutScreen(version: _version)),
       ),
     ];
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: RangaSpacing.gutter,
-        title: Text('More', style: RangaText.screenTitle),
+        titleSpacing: TungaSpacing.gutter,
+        title: Text('More', style: TungaText.screenTitle),
       ),
       body: SafeArea(
         bottom: false,
         child: ListView(
           padding: EdgeInsets.fromLTRB(
-            RangaSpacing.gutter,
-            RangaSpacing.base,
-            RangaSpacing.gutter,
-            MediaQuery.paddingOf(context).bottom + RangaSpacing.base,
+            TungaSpacing.gutter,
+            TungaSpacing.base,
+            TungaSpacing.gutter,
+            MediaQuery.paddingOf(context).bottom + TungaSpacing.base,
           ),
           children: [
             for (final (index, row) in rows.indexed) ...[
-              if (index > 0) Divider(color: RangaColors.border),
+              if (index > 0) Divider(color: TungaColors.border),
               row,
             ],
           ],
@@ -235,11 +235,11 @@ class _MoreRow extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: RangaColors.iconTint,
-                  border: Border.all(color: RangaColors.border),
-                  borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
+                  color: TungaColors.iconTint,
+                  border: Border.all(color: TungaColors.border),
+                  borderRadius: BorderRadius.circular(TungaSpacing.smallRadius),
                 ),
-                child: Icon(icon, size: 20, color: RangaColors.primary),
+                child: Icon(icon, size: 20, color: TungaColors.primary),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -248,21 +248,21 @@ class _MoreRow extends StatelessWidget {
                   children: [
                     Text(
                       label,
-                      style: RangaText.body.copyWith(
+                      style: TungaText.body.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     if (detail != null)
                       Text(
                         detail!,
-                        style: RangaText.bodySmall.copyWith(
-                          color: RangaColors.secondaryText,
+                        style: TungaText.bodySmall.copyWith(
+                          color: TungaColors.secondaryText,
                         ),
                       ),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: RangaColors.tertiaryText),
+              Icon(Icons.chevron_right, color: TungaColors.tertiaryText),
             ],
           ),
         ),

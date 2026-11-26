@@ -1,5 +1,5 @@
-import 'package:ranga/theme/app_theme.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/theme/app_theme.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 class FakeAppThemeStore implements AppThemeStore {
   bool dark = false;

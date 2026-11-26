@@ -6,7 +6,7 @@ import '../beneficiaries/beneficiary_form_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/detail_rows.dart';
 import '../widgets/provider_logo.dart';
 import 'payment_orchestrator.dart';
@@ -66,7 +66,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
     _startWaiting();
   }
 
-  /// Ranga reads texts through SMS access, notification access, or both.
+  /// tunga reads texts through SMS access, notification access, or both.
   Future<void> _startWaiting() async {
     var isEnabled = false;
     try {
@@ -234,10 +234,10 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.screen,
-            RangaSpacing.base,
-            RangaSpacing.screen,
-            RangaSpacing.base,
+            TungaSpacing.screen,
+            TungaSpacing.base,
+            TungaSpacing.screen,
+            TungaSpacing.base,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -247,13 +247,13 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                     FilledButton.icon(
                       onPressed: _busy ? null : () => _retry(mayHaveGone: true),
                       style: FilledButton.styleFrom(
-                        backgroundColor: RangaColors.primary,
-                        foregroundColor: RangaColors.onPrimary,
+                        backgroundColor: TungaColors.primary,
+                        foregroundColor: TungaColors.onPrimary,
                       ),
                       icon: const Icon(Icons.refresh),
                       label: const Text('Resend request'),
                     ),
-                    const SizedBox(height: RangaSpacing.base),
+                    const SizedBox(height: TungaSpacing.base),
                     OutlinedButton(
                       onPressed: _stopWaiting,
                       child: const Text('Answer myself'),
@@ -266,7 +266,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.all(RangaSpacing.screen),
+          padding: const EdgeInsets.all(TungaSpacing.screen),
           children: [
             AnimatedSwitcher(
               duration: MediaQuery.disableAnimationsOf(context)
@@ -285,10 +285,10 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                       state.icon,
                       key: ValueKey(state.icon),
                       size: 48,
-                      color: RangaColors.primary,
+                      color: TungaColors.primary,
                     ),
             ),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             Text(
               title,
               textAlign: TextAlign.center,
@@ -296,42 +296,42 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
             if (isWaiting) ...[
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
               Text(
                 'Enter your PIN in the ${intent.provider} prompt to complete '
                 'the payment.',
                 textAlign: TextAlign.center,
                 style: text.bodyMedium?.copyWith(
-                  color: RangaColors.secondaryText,
+                  color: TungaColors.secondaryText,
                 ),
               ),
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: TungaSpacing.screen),
               Center(
                 child: SizedBox.square(
                   dimension: 36,
                   child: CircularProgressIndicator(
-                    color: RangaColors.primary,
+                    color: TungaColors.primary,
                     semanticsLabel: title,
                   ),
                 ),
               ),
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: TungaSpacing.screen),
               Center(child: _ExpiryPill(secondsLeft: _secondsLeft)),
             ],
             if (body != null) ...[
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
               Text(
                 body,
                 textAlign: TextAlign.center,
                 style: text.bodyMedium?.copyWith(
-                  color: RangaColors.secondaryText,
+                  color: TungaColors.secondaryText,
                 ),
               ),
             ],
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(RangaSpacing.screen),
+                padding: const EdgeInsets.all(TungaSpacing.screen),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: _withDividers([
@@ -377,7 +377,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                     ),
                     DetailRow(
                       icon: Icons.confirmation_number_outlined,
-                      label: 'ranga reference',
+                      label: 'tunga reference',
                       value: intent.reference,
                     ),
                   ]),
@@ -385,7 +385,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
               ),
             ),
             if (isWaiting) ...[
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: TungaSpacing.screen),
               _NoMessageHint(provider: intent.provider),
             ],
           ],
@@ -418,7 +418,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
   }
 
   List<Widget> _actions(PaymentIntent intent) {
-    const gap = SizedBox(height: RangaSpacing.base);
+    const gap = SizedBox(height: TungaSpacing.base);
     Widget done() => OutlinedButton(
       onPressed: () => Navigator.of(context).pop(),
       child: const Text('Done'),
@@ -511,7 +511,7 @@ class _WaitingPicture extends StatelessWidget {
               width: 220,
               height: 100,
               decoration: BoxDecoration(
-                color: RangaColors.primary.withValues(alpha: 0.12),
+                color: TungaColors.primary.withValues(alpha: 0.12),
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(110),
                 ),
@@ -523,17 +523,17 @@ class _WaitingPicture extends StatelessWidget {
                 width: 74,
                 height: 124,
                 decoration: BoxDecoration(
-                  color: RangaColors.background,
-                  border: Border.all(color: RangaColors.primary, width: 3),
+                  color: TungaColors.background,
+                  border: Border.all(color: TungaColors.primary, width: 3),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 alignment: Alignment.topCenter,
-                padding: const EdgeInsets.only(top: RangaSpacing.base),
+                padding: const EdgeInsets.only(top: TungaSpacing.base),
                 child: Container(
                   width: 26,
                   height: 3,
                   decoration: BoxDecoration(
-                    color: RangaColors.primary,
+                    color: TungaColors.primary,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -542,17 +542,17 @@ class _WaitingPicture extends StatelessWidget {
             Align(
               alignment: const Alignment(0.16, 0.05),
               child: Container(
-                padding: const EdgeInsets.all(RangaSpacing.base),
+                padding: const EdgeInsets.all(TungaSpacing.base),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
+                  borderRadius: BorderRadius.circular(TungaSpacing.smallRadius),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (hasLogo) ...[
                       ProviderLogo(provider: provider, size: 28),
-                      const SizedBox(width: RangaSpacing.base),
+                      const SizedBox(width: TungaSpacing.base),
                     ],
                     Text(
                       hasLogo ? provider.split(' ').last : provider,
@@ -569,7 +569,7 @@ class _WaitingPicture extends StatelessWidget {
               alignment: const Alignment(0.42, -0.85),
               child: CustomPaint(
                 size: const Size.square(26),
-                painter: _SparkPainter(RangaColors.primary),
+                painter: _SparkPainter(TungaColors.primary),
               ),
             ),
           ],
@@ -627,22 +627,22 @@ class _ExpiryPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: RangaSpacing.screen,
-        vertical: RangaSpacing.base,
+        horizontal: TungaSpacing.screen,
+        vertical: TungaSpacing.base,
       ),
       decoration: BoxDecoration(
-        color: RangaColors.primary.withValues(alpha: 0.12),
+        color: TungaColors.primary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(100),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.schedule, size: 18, color: RangaColors.primary),
-          const SizedBox(width: RangaSpacing.base),
+          Icon(Icons.schedule, size: 18, color: TungaColors.primary),
+          const SizedBox(width: TungaSpacing.base),
           Text(
             'Expires in $_left',
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: RangaColors.primary,
+              color: TungaColors.primary,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -661,14 +661,14 @@ class _NoMessageHint extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Container(
-      padding: const EdgeInsets.all(RangaSpacing.screen),
+      padding: const EdgeInsets.all(TungaSpacing.screen),
       decoration: BoxDecoration(
-        color: RangaColors.primary.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+        color: TungaColors.primary.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
       ),
       child: Row(
         children: [
-          Icon(Icons.info_outline, color: RangaColors.primary),
+          Icon(Icons.info_outline, color: TungaColors.primary),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -724,7 +724,7 @@ class _StatusText {
     PaymentStatus.failed => _StatusText(
       Icons.error_outline,
       'It didn\'t go through',
-      (_) => 'If ranga couldn\'t dial, allow the Phone permission.',
+      (_) => 'If tunga couldn\'t dial, allow the Phone permission.',
     ),
     PaymentStatus.cancelled => const _StatusText(
       Icons.cancel_outlined,

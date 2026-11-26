@@ -4,9 +4,9 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../payments/account_finder.dart';
 import '../payments/sms_history.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/provider_logo.dart';
-import 'accounts_screen.dart' show RangaBackButton;
+import 'accounts_screen.dart' show TungaBackButton;
 
 /// The name and tick of each account found, as the person sets them.
 class FoundAccountChoices extends ChangeNotifier {
@@ -48,7 +48,7 @@ class FoundAccountChoices extends ChangeNotifier {
       if (!isTicked(account)) account,
   ];
 
-  /// Adds the ticked accounts and imports their texts, or, where Ranga can't
+  /// Adds the ticked accounts and imports their texts, or, where tunga can't
   /// read past texts, only adds them to [ledger].
   void add(SmsHistoryController? history, {Ledger? ledger}) {
     if (history != null && history.isAvailable) {
@@ -81,10 +81,10 @@ class FoundAccountList extends StatelessWidget {
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Divider(height: 1, color: RangaColors.border),
+          Divider(height: 1, color: TungaColors.border),
           for (final account in choices.found) ...[
             _FoundRow(account: account, choices: choices),
-            Divider(height: 1, color: RangaColors.border),
+            Divider(height: 1, color: TungaColors.border),
           ],
         ],
       ),
@@ -118,13 +118,13 @@ class _FoundRow extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Text(
                       account.suggestedName,
-                      style: RangaText.body.copyWith(fontSize: 17),
+                      style: TungaText.body.copyWith(fontSize: 17),
                     ),
                   )
                 else
                   TextField(
                     controller: choices.nameOf(account),
-                    style: RangaText.body.copyWith(fontSize: 17),
+                    style: TungaText.body.copyWith(fontSize: 17),
                     textCapitalization: TextCapitalization.words,
                     decoration: InputDecoration(
                       isDense: true,
@@ -133,13 +133,13 @@ class _FoundRow extends StatelessWidget {
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: RangaColors.primary),
+                        borderSide: BorderSide(color: TungaColors.primary),
                       ),
                       hintText: account.suggestedName,
                       suffixIcon: Icon(
                         Icons.edit_outlined,
                         size: 16,
-                        color: RangaColors.softText,
+                        color: TungaColors.softText,
                       ),
                       suffixIconConstraints: const BoxConstraints(
                         minWidth: 24,
@@ -168,11 +168,11 @@ class _FoundRow extends StatelessWidget {
                       if (!account.isTrusted)
                         TextSpan(
                           text: ' · Check this',
-                          style: TextStyle(color: RangaColors.warningText),
+                          style: TextStyle(color: TungaColors.warningText),
                         ),
                     ],
                   ),
-                  style: RangaText.bodySmall.copyWith(fontSize: 13),
+                  style: TungaText.bodySmall.copyWith(fontSize: 13),
                 ),
               ],
             ),
@@ -226,13 +226,13 @@ class _AccountsFoundScreenState extends State<AccountsFoundScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
+        leadingWidth: TungaSpacing.gutter - 2 + TungaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
-          child: RangaBackButton(),
+          padding: EdgeInsets.only(left: TungaSpacing.gutter - 2),
+          child: TungaBackButton(),
         ),
         titleSpacing: 12,
-        title: Text('Accounts found', style: RangaText.screenTitle),
+        title: Text('Accounts found', style: TungaText.screenTitle),
       ),
       body: SafeArea(
         child: Column(
@@ -241,24 +241,24 @@ class _AccountsFoundScreenState extends State<AccountsFoundScreen> {
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(
-                  RangaSpacing.gutter,
-                  RangaSpacing.base,
-                  RangaSpacing.gutter,
-                  RangaSpacing.screen,
+                  TungaSpacing.gutter,
+                  TungaSpacing.base,
+                  TungaSpacing.gutter,
+                  TungaSpacing.screen,
                 ),
                 children: [
-                  Text('From your texts.', style: RangaText.bodySmall),
-                  const SizedBox(height: RangaSpacing.screen),
+                  Text('From your texts.', style: TungaText.bodySmall),
+                  const SizedBox(height: TungaSpacing.screen),
                   FoundAccountList(choices: _choices),
                 ],
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                RangaSpacing.gutter,
+                TungaSpacing.gutter,
                 0,
-                RangaSpacing.gutter,
-                RangaSpacing.screen,
+                TungaSpacing.gutter,
+                TungaSpacing.screen,
               ),
               child: ListenableBuilder(
                 listenable: _choices,
@@ -267,7 +267,7 @@ class _AccountsFoundScreenState extends State<AccountsFoundScreen> {
                     onPressed: _choices.chosen.isEmpty ? null : _add,
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(
-                        RangaSpacing.buttonHeight,
+                        TungaSpacing.buttonHeight,
                       ),
                     ),
                     child: Text(addLabel(_choices)),
@@ -294,7 +294,7 @@ String addLabel(FoundAccountChoices choices) {
   };
 }
 
-/// On Accounts, when texts are about accounts Ranga doesn't track: how many,
+/// On Accounts, when texts are about accounts tunga doesn't track: how many,
 /// and a way to review them.
 class AccountsFoundBanner extends StatelessWidget {
   const AccountsFoundBanner({
@@ -310,10 +310,10 @@ class AccountsFoundBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final count = found.where((account) => !account.isNumberOnly).length;
     return Material(
-      color: RangaColors.raised,
+      color: TungaColors.raised,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
-        side: BorderSide(color: RangaColors.border),
+        borderRadius: BorderRadius.circular(TungaSpacing.smallRadius),
+        side: BorderSide(color: TungaColors.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -322,14 +322,14 @@ class AccountsFoundBanner extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
           child: Row(
             children: [
-              Icon(Icons.sms_outlined, size: 20, color: RangaColors.primary),
+              Icon(Icons.sms_outlined, size: 20, color: TungaColors.primary),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(switch (count) {
                   0 => 'Your MoMo number, from your texts',
                   1 => '1 account found in your texts',
                   _ => '$count accounts found in your texts',
-                }, style: RangaText.body),
+                }, style: TungaText.body),
               ),
               TextButton(onPressed: onReview, child: const Text('Review')),
             ],

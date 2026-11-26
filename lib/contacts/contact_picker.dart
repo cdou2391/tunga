@@ -17,12 +17,12 @@ abstract interface class ContactPicker {
   Future<PickedContact?> pick();
 }
 
-/// The system contact picker. It hands back only the contact chosen, so Ranga
+/// The system contact picker. It hands back only the contact chosen, so tunga
 /// needs no contacts permission and keeps nothing from it.
 class AndroidContactPicker implements ContactPicker {
   const AndroidContactPicker();
 
-  static const _channel = MethodChannel('tech.corecrest.ranga/contacts');
+  static const _channel = MethodChannel('tech.corecrest.tunga/contacts');
 
   @override
   Future<PickedContact?> pick() async {

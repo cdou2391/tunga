@@ -6,10 +6,10 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../planned/due_dates.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/form_helpers.dart';
 import '../widgets/hidden_amount.dart';
-import '../widgets/ranga_dropdown_field.dart';
+import '../widgets/tunga_dropdown_field.dart';
 import 'debt_types.dart';
 import 'goal_book.dart' show DebtGoals;
 import 'goal_types.dart';
@@ -167,7 +167,7 @@ class _DebtFormScreenState extends State<DebtFormScreen> with HidesAmounts {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: RangaSpacing.screen);
+    const gap = SizedBox(height: TungaSpacing.screen);
     final isEditing = widget.progress != null;
     final today = rwandaToday(widget.now());
     final currencies = _currencies;
@@ -180,7 +180,7 @@ class _DebtFormScreenState extends State<DebtFormScreen> with HidesAmounts {
           child: Form(
             key: _formKey,
             child: ListView(
-              padding: const EdgeInsets.all(RangaSpacing.screen),
+              padding: const EdgeInsets.all(TungaSpacing.screen),
               children: [
                 TextFormField(
                   controller: _name,
@@ -194,21 +194,21 @@ class _DebtFormScreenState extends State<DebtFormScreen> with HidesAmounts {
                   gap,
                   Semantics(
                     header: true,
-                    child: Text('Loans', style: RangaText.sectionTitle),
+                    child: Text('Loans', style: TungaText.sectionTitle),
                   ),
                   if (_loans.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Text(
                         'No active loan with a balance.',
-                        style: RangaText.bodySmall,
+                        style: TungaText.bodySmall,
                       ),
                     ),
                   for (final loan in _loans) _loanTile(loan),
                 ],
                 if (currencies.length > 1) ...[
                   gap,
-                  RangaDropdownField<String>(
+                  TungaDropdownField<String>(
                     label: 'Extra is in',
                     menuController: _currencyMenu,
                     value: _currency,
@@ -248,7 +248,7 @@ class _DebtFormScreenState extends State<DebtFormScreen> with HidesAmounts {
                     onChanged: (value) =>
                         setState(() => _targetOn = dayOf(value)),
                   ),
-                const SizedBox(height: RangaSpacing.screen * 1.5),
+                const SizedBox(height: TungaSpacing.screen * 1.5),
                 FilledButton(
                   onPressed: _saving || (_loans.isEmpty && !isEditing)
                       ? null

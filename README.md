@@ -1,14 +1,20 @@
-# Ranga
+# tunga
 
 A payments-first personal finance app for Rwanda, built with Flutter for Android first.
 
-Ranga is a separate codebase. Menya/Montra is a working example to learn from, so nothing here depends on it or copies from it.
+tunga is a separate codebase. Menya/Montra is a working example to learn from, so nothing here depends on it or copies from it.
 
-- [Product requirements](docs/RANGA-PRD.md)
-- [MVP implementation plan](docs/RANGA-MVP-IMPLEMENTATION-PLAN.md)
-- [SMS reading plan and tracker](docs/RANGA-SMS-PLAN.md)
-- [Loans and planned payments plan and tracker](docs/RANGA-LOANS-PLANNED-PAYMENTS-PLAN.md)
-- [Merchant places plan and tracker](docs/RANGA-MERCHANT-PLACES-PLAN.md)
+- [Product requirements](docs/TUNGA-PRD.md)
+- [MVP implementation plan](docs/TUNGA-MVP-IMPLEMENTATION-PLAN.md)
+- [SMS reading plan and tracker](docs/TUNGA-SMS-PLAN.md)
+- [Loans and planned payments plan and tracker](docs/TUNGA-LOANS-PLANNED-PAYMENTS-PLAN.md)
+- [Merchant places plan and tracker](docs/TUNGA-MERCHANT-PLACES-PLAN.md)
+
+## Android package
+
+The app ID is `tech.corecrest.tunga`. Android installs it alongside the previous package. To carry data over, create an encrypted backup in the previous app and restore it in tunga.
+
+Publish the first tunga build as a full Shorebird release. Verify the Shorebird app association and configure a separate app ID in `shorebird.yaml` if the previous package will continue to receive patches independently.
 
 ## Development
 
@@ -66,7 +72,7 @@ flutter run
 
 The encryption tests need a connected Android device, because they use the real SQLCipher build and Android Keystore.
 
-**Warning:** when `flutter test` finishes on a device, it uninstalls `tech.corecrest.ranga` as well as the test app, which deletes that app's data. Never run these tests on a device with a Ranga install you need to keep.
+**Warning:** when `flutter test` finishes on a device, it can uninstall the app under test and delete its data. Never run these tests on a device with a tunga install you need to keep.
 
 ```bash
 flutter test integration_test -d <device-id>
@@ -95,21 +101,21 @@ flutter test integration_test -d <device-id>
 | `lib/profile/` | Profile, Read Messages, and About (opened from More) |
 | `integration_test/` | Tests that need a real device |
 
-The design behind these is in the [data model](docs/RANGA-DATA-MODEL.md).
+The design behind these is in the [data model](docs/TUNGA-DATA-MODEL.md).
 
 ## Reading texts
 
-Ranga reads money texts from the chosen senders and records them. Everything
+tunga reads money texts from the chosen senders and records them. Everything
 stays on the phone; no text or anything taken from one is sent anywhere.
 
 - **SMS access** (`READ_SMS` and `RECEIVE_SMS`) is optional and asked for in
-  setup. Ranga reads the inbox for the chosen senders only, hears each new text
+  setup. tunga reads the inbox for the chosen senders only, hears each new text
   as it arrives (even while closed, held in an Android Keystore-encrypted
   backlog until recorded), and catches up on open and on return. Without it,
   **notification access** reads new messages from the default SMS app instead,
   but can't read past texts.
 - **Past texts.** Once SMS access is allowed and there's an account to record
-  to, Ranga imports the last 6 months, oldest first. Each account's history
+  to, tunga imports the last 6 months, oldest first. Each account's history
   starts at its oldest text with a balance, and money that moved without a text
   is recorded as "Not in your texts" once two texts agree on the gap. It can be
   run again from Read Messages.
@@ -117,7 +123,7 @@ stays on the phone; no text or anything taken from one is sent anywhere.
   text whose balance follows on is confirmed; any other recorded text waits in
   **Notifications → To confirm** (It's mine / Not mine, or Confirm all).
   Confirmed transactions name their sender, such as "Confirmed by M-Money".
-- **Accounts found.** After SMS access in setup, and on Accounts, Ranga offers
+- **Accounts found.** After SMS access in setup, and on Accounts, tunga offers
   the accounts its texts are about: MoMo, and Bank of Kigali accounts by the
   last 4 digits, each with its latest balance. Only accounts whose texts follow
   on start ticked. The MoMo number is worked out from transfers both BK and MTN
@@ -129,7 +135,7 @@ stays on the phone; no text or anything taken from one is sent anywhere.
   gives.
 - **Contacts.** Send money and Add beneficiary can fill in a number from the
   phone's contacts. Android's own picker hands back only the contact chosen, so
-  Ranga has no contacts permission and keeps nothing from it. A number already
+  tunga has no contacts permission and keeps nothing from it. A number already
   saved picks that beneficiary; anyone else can be saved after the payment goes
   through.
 - **QR codes.** **Pay → Merchant → Scan** reads a MoMo Pay QR code
@@ -137,19 +143,19 @@ stays on the phone; no text or anything taken from one is sent anywhere.
   the beneficiary it's saved for. Camera permission is asked on the first scan;
   nothing is sent anywhere and the picture isn't kept.
 - **Merchant places.** Optional, offered before the first merchant payment and
-  in **Profile → Remember places**. With it on, Ranga reads the location once as
+  in **Profile → Remember places**. With it on, tunga reads the location once as
   a merchant payment is dialled and keeps it only if the payment goes through.
   **Pay → Merchant** then suggests up to 3 merchants paid nearby; a tap fills in
   the code. **Profile → Saved places** lists each merchant and where it was
   paid, with coordinates to copy. Foreground location only, never in the background; places stay in
   the encrypted database and its backups. See the
-  [merchant places plan](docs/RANGA-MERCHANT-PLACES-PLAN.md).
+  [merchant places plan](docs/TUNGA-MERCHANT-PLACES-PLAN.md).
 - **Cards.** `BKCardalert` purchases are recorded on a tracked card by its last
   4 digits. Paid in another currency, the card's amount is how far its
   available balance fell, or else the latest published rate.
 
 Real texts are never copied into the project; tests use made-up texts in the
-providers' formats. The [SMS plan](docs/RANGA-SMS-PLAN.md) tracks what's left.
+providers' formats. The [SMS plan](docs/TUNGA-SMS-PLAN.md) tracks what's left.
 
 ## Planned payments and loans
 
@@ -172,7 +178,7 @@ Reminders are set on the phone by Android's alarms; nothing is sent anywhere.
 
 A repayment and the installment it settles are saved together or not at all.
 The plan and tracker are in
-[docs/RANGA-LOANS-PLANNED-PAYMENTS-PLAN.md](docs/RANGA-LOANS-PLANNED-PAYMENTS-PLAN.md).
+[docs/TUNGA-LOANS-PLANNED-PAYMENTS-PLAN.md](docs/TUNGA-LOANS-PLANNED-PAYMENTS-PLAN.md).
 
 ## CSV export
 
@@ -196,7 +202,7 @@ requires a new APK.
 
 ## MoMo service notices
 
-With the `MoMo` sender enabled, Ranga captures informational messages from the exact sender `MoMo`. Home's notification bell counts unread notices, new accounts and transactions to confirm, and opens Notifications. Opening a notice marks it read; the inbox also offers **Mark all read**. The complete provider text is preserved, without interpreting maintenance windows or changing balances.
+With the `MoMo` sender enabled, tunga captures informational messages from the exact sender `MoMo`. Home's notification bell counts unread notices, new accounts and transactions to confirm, and opens Notifications. Opening a notice marks it read; the inbox also offers **Mark all read**. The complete provider text is preserved, without interpreting maintenance windows or changing balances.
 
 Android keeps up to 100 pending notices in an Android Keystore-encrypted backlog while Flutter is closed. A notice is acknowledged only after it is saved in the SQLCipher database. Repeated deliveries preserve the original notice and its read state. Service notices never enter the financial message parser or ledger. They're read from the SMS inbox with SMS access, or from notifications without it.
 
@@ -226,9 +232,9 @@ A version with a suffix, such as `0.2.0-beta.1`, is published as a pre-release.
 
 ### Shorebird
 
-Ranga is linked to Shorebird through `shorebird.yaml`, which is bundled as an asset. Its app ID is public. Automatic update checks remain enabled: the app downloads available patches in the background on launch and runs them on a later launch.
+tunga is linked to Shorebird through `shorebird.yaml`, which is bundled as an asset. Its app ID is public. Automatic update checks remain enabled: the app downloads available patches in the background on launch and runs them on a later launch.
 
-Patches are signed with Ranga's own key, so a stolen `SHOREBIRD_TOKEN` alone can't ship code to phones. Releases from 0.26.2 on embed the public key in `shorebird-public-key.pem` and accept only patches signed with its private key, which lives outside the repository and is the GitHub secret `SHOREBIRD_PATCH_PRIVATE_KEY`. Keep a backup of the private key somewhere safe: if it's lost, those releases can't be patched and need a full release instead. Earlier releases use the key Shorebird manages, and the patch workflow picks the right one from the release version.
+Patches are signed with tunga's own key, so a stolen `SHOREBIRD_TOKEN` alone can't ship code to phones. Releases from 0.26.2 on embed the public key in `shorebird-public-key.pem` and accept only patches signed with its private key, which lives outside the repository and is the GitHub secret `SHOREBIRD_PATCH_PRIVATE_KEY`. Keep a backup of the private key somewhere safe: if it's lost, those releases can't be patched and need a full release instead. Earlier releases use the key Shorebird manages, and the patch workflow picks the right one from the release version.
 
 Create a Developer service account/API key in the Shorebird organization and store the key as the GitHub repository secret `SHOREBIRD_TOKEN`. Keep it out of source control. This is separate from the Android signing key below; full releases and patches both reuse the existing Android signing secrets.
 
@@ -246,7 +252,7 @@ For a Dart update:
 
 1. Commit and push the code, keeping the installed baseline's version/build number for that patch. Do not create a new version tag for a patch.
 2. In GitHub Actions, run **Shorebird patch** on the branch containing the change. Choose `stage` and enter the exact installed baseline, including the build number, such as `0.24.7+62`. Leave the patch number blank. The workflow checks formatting, analysis and tests, then publishes only to `staging`.
-3. Test the staged patch on a spare device or emulator. `shorebird preview --release-version=0.24.7+62 --track=staging` can reinstall the app and erase its data, so do not use it on a phone whose Ranga data you need to keep.
+3. Test the staged patch on a spare device or emulator. `shorebird preview --release-version=0.24.7+62 --track=staging` can reinstall the app and erase its data, so do not use it on a phone whose tunga data you need to keep.
 4. Run **Shorebird patch** again with `promote`, the same release version, and the tested patch number from the log or Shorebird Console. This moves that existing patch to `stable` without rebuilding it.
 
 Patch builds automatically use the Flutter version of their target release. Native/Android changes, new native plugins, Flutter upgrades, and new or changed bundled assets need a full release and a new APK. The workflow keeps Shorebird's native/asset compatibility checks enabled; do not bypass them to force a patch through.

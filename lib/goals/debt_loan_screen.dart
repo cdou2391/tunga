@@ -6,7 +6,7 @@ import '../app/home_screen.dart'
 import '../ledger/ledger.dart';
 import '../loans/loans_screen.dart' show LoanDetailScreen;
 import '../payments/payment_orchestrator.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/figure_parts.dart';
 import '../widgets/hidden_amount.dart';
 import '../widgets/motion.dart';
@@ -204,7 +204,7 @@ class _DebtLoanScreenState extends State<DebtLoanScreen> with HidesAmounts {
           BalanceQuality.estimated => 'Estimated',
           BalanceQuality.incomplete => 'Uncertain',
         },
-        'From what Ranga recorded, not checked with the lender.',
+        'From what tunga recorded, not checked with the lender.',
       ),
       if (link.settlement case final settlement?)
         (
@@ -234,36 +234,36 @@ class _DebtLoanScreenState extends State<DebtLoanScreen> with HidesAmounts {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.gutter,
-            RangaSpacing.screen,
-            RangaSpacing.gutter,
-            RangaSpacing.screen,
+            TungaSpacing.gutter,
+            TungaSpacing.screen,
+            TungaSpacing.gutter,
+            TungaSpacing.screen,
           ),
           children: staggered([
             if (!titleFits) ...[
-              Text(link.loan.name, style: RangaText.sectionTitle),
-              const SizedBox(height: RangaSpacing.screen),
+              Text(link.loan.name, style: TungaText.sectionTitle),
+              const SizedBox(height: TungaSpacing.screen),
             ],
             DebtHero(figures: figures, isHidden: isHidden),
             if (state.isNotEmpty || warning != null) ...[
-              const SizedBox(height: RangaSpacing.base + 4),
+              const SizedBox(height: TungaSpacing.base + 4),
               if (state.isNotEmpty)
                 Text(
                   state,
                   semanticsLabel: spokenAmount(state),
-                  style: RangaText.bodySmall,
+                  style: TungaText.bodySmall,
                 ),
               if (warning != null)
                 Text(
                   warning,
-                  style: RangaText.bodySmall.copyWith(
-                    color: RangaColors.warningText,
+                  style: TungaText.bodySmall.copyWith(
+                    color: TungaColors.warningText,
                   ),
                 ),
             ],
-            const SizedBox(height: RangaSpacing.screen + 4),
+            const SizedBox(height: TungaSpacing.screen + 4),
             GoalFacts(facts),
-            const SizedBox(height: RangaSpacing.screen + 4),
+            const SizedBox(height: TungaSpacing.screen + 4),
             if (link.isSettled)
               OutlinedButton(
                 onPressed: _revoke,
@@ -271,17 +271,17 @@ class _DebtLoanScreenState extends State<DebtLoanScreen> with HidesAmounts {
               )
             else
               confirm,
-            const SizedBox(height: RangaSpacing.base + 4),
+            const SizedBox(height: TungaSpacing.base + 4),
             OutlinedButton(
               onPressed: _openLoan,
               child: const Text('Open loan'),
             ),
             if (since.isNotEmpty) ...[
-              const SizedBox(height: RangaSpacing.screen + 12),
+              const SizedBox(height: TungaSpacing.screen + 12),
               const SectionHeading('Repayments'),
               for (final (index, repayment) in since.indexed) ...[
                 if (index == 0)
-                  Divider(color: RangaColors.border, height: 1)
+                  Divider(color: TungaColors.border, height: 1)
                 else
                   const GoalDivider(),
                 GoalLine(

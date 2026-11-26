@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 
 const Map<String, String> _logos = {
   'MTN MoMo': 'assets/logos/mtn_momo.png',
@@ -35,7 +35,7 @@ class ProviderLogo extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(size * 0.3),
-        border: Border.all(color: RangaColors.border),
+        border: Border.all(color: TungaColors.border),
       ),
       child: Image.asset(_logos[provider]!, fit: BoxFit.contain),
     );

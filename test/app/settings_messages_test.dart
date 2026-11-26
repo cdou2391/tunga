@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/profile/profile_screen.dart';
-import 'package:ranga/payments/message_senders.dart';
-import 'package:ranga/theme/app_theme.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/profile/profile_screen.dart';
+import 'package:tunga/payments/message_senders.dart';
+import 'package:tunga/theme/app_theme.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/fake_app_lock.dart';
 import '../support/fake_app_theme.dart';
@@ -16,7 +16,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         home: ProfileScreen(
           appLock: unlockedAppLock(),
           appTheme: AppTheme(store: FakeAppThemeStore()),
@@ -74,7 +74,7 @@ void main() {
     expect(messages.opens, 0);
   });
 
-  testWidgets('disabling one sender stays in Ranga and preserves the others', (
+  testWidgets('disabling one sender stays in tunga and preserves the others', (
     tester,
   ) async {
     final messages = FakeMessageSource()..access = true;

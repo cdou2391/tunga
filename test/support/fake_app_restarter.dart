@@ -1,4 +1,4 @@
-import 'package:ranga/updates/app_restart.dart';
+import 'package:tunga/updates/app_restart.dart';
 
 class FakeAppRestarter implements AppRestarter {
   int restarts = 0;

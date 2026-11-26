@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/categories/categories_screen.dart';
-import 'package:ranga/categories/category_form_screen.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/categories/categories_screen.dart';
+import 'package:tunga/categories/category_form_screen.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/test_database.dart';
 
@@ -29,14 +29,14 @@ void main() {
         final database = TestDatabase();
         addTearDown(database.dispose);
         final ledger = Ledger(database.db);
-        RangaColors.use(dark ? darkPalette : lightPalette);
-        addTearDown(() => RangaColors.use(lightPalette));
+        TungaColors.use(dark ? darkPalette : lightPalette);
+        addTearDown(() => TungaColors.use(lightPalette));
         tester.view.physicalSize = const Size(360, 780);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         await tester.pumpWidget(
           MaterialApp(
-            theme: buildRangaTheme(),
+            theme: buildTungaTheme(),
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context)
                   .copyWith(textScaler: TextScaler.linear(scale)),
@@ -116,7 +116,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         home: CategoryFormScreen(
           ledger: ledger,
           kind: LedgerAccountKind.expense,

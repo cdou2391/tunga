@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import 'category_icons.dart';
 
 class CategoryFormScreen extends StatefulWidget {
@@ -113,13 +113,13 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
       child: Form(
         key: _form,
         child: ListView(
-          padding: const EdgeInsets.all(RangaSpacing.screen),
+          padding: const EdgeInsets.all(TungaSpacing.screen),
           children: [
             Text(
               widget.kind == LedgerAccountKind.expense ? 'Expense' : 'Income',
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             TextFormField(
               controller: _name,
               textCapitalization: TextCapitalization.sentences,
@@ -131,12 +131,12 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
                 if (_error != null) setState(() => _error = null);
               },
             ),
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             Text(
               'Choose an icon',
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            const SizedBox(height: RangaSpacing.base),
+            const SizedBox(height: TungaSpacing.base),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -145,37 +145,37 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
                   ChoiceChip(
                     showCheckmark: false,
                     selected: _iconKey == entry.key,
-                    selectedColor: RangaColors.primary.withValues(alpha: 0.15),
+                    selectedColor: TungaColors.primary.withValues(alpha: 0.15),
                     side: BorderSide(
                       color: _iconKey == entry.key
-                          ? RangaColors.primary
-                          : RangaColors.border,
+                          ? TungaColors.primary
+                          : TungaColors.border,
                     ),
                     labelStyle: TextStyle(
                       color: _iconKey == entry.key
-                          ? RangaColors.primary
-                          : RangaColors.text,
+                          ? TungaColors.primary
+                          : TungaColors.text,
                     ),
-                    avatar: Icon(entry.value.$2, color: RangaColors.primary),
+                    avatar: Icon(entry.value.$2, color: TungaColors.primary),
                     label: Text(entry.value.$1),
                     onSelected: (_) => setState(() => _iconKey = entry.key),
                   ),
               ],
             ),
             if (_error != null) ...[
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
               Semantics(
                 liveRegion: true,
                 child: Text(
                   _error!,
-                  style: TextStyle(color: RangaColors.error),
+                  style: TextStyle(color: TungaColors.error),
                 ),
               ),
             ],
-            const SizedBox(height: RangaSpacing.screen),
+            const SizedBox(height: TungaSpacing.screen),
             FilledButton(onPressed: _save, child: const Text('Save category')),
             if (_category != null) ...[
-              const SizedBox(height: RangaSpacing.base),
+              const SizedBox(height: TungaSpacing.base),
               TextButton.icon(
                 onPressed: _archiveOrRestore,
                 icon: Icon(

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/payments/merchant_qr.dart';
-import 'package:ranga/payments/qr_scan_screen.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/payments/merchant_qr.dart';
+import 'package:tunga/payments/qr_scan_screen.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 /// Stands in for the phone's camera.
 class _Camera {
@@ -34,7 +34,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(
@@ -58,8 +58,8 @@ void main() {
     return results;
   }
 
-  group('inside Ranga', () {
-    const channel = MethodChannel('tech.corecrest.ranga/scanner');
+  group('inside tunga', () {
+    const channel = MethodChannel('tech.corecrest.tunga/scanner');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final calls = <String>[];
@@ -73,7 +73,7 @@ void main() {
     });
     tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-    testWidgets('it asks for the camera, then scans in a Ranga screen', (
+    testWidgets('it asks for the camera, then scans in a tunga screen', (
       tester,
     ) async {
       final results = await open(
@@ -81,7 +81,7 @@ void main() {
         AndroidQrScanner(camera: camera.build),
       );
 
-      // Ranga's header and panel around the camera.
+      // tunga's header and panel around the camera.
       expect(calls, ['camera']);
       expect(find.text('Scan QR'), findsOneWidget);
       expect(find.text('camera'), findsOneWidget);
@@ -148,7 +148,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: const TextScaler.linear(2)),

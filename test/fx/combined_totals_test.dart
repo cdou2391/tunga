@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/accounts/accounts_screen.dart';
-import 'package:ranga/fx/consolidated_total.dart';
-import 'package:ranga/insights/insights_screen.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/loans/loans_screen.dart';
-import 'package:ranga/planned/due_dates.dart';
-import 'package:ranga/planned/planned_payments_screen.dart';
-import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/transactions/activities_screen.dart';
+import 'package:tunga/accounts/accounts_screen.dart';
+import 'package:tunga/fx/consolidated_total.dart';
+import 'package:tunga/insights/insights_screen.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/loans/loans_screen.dart';
+import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/planned/planned_payments_screen.dart';
+import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/transactions/activities_screen.dart';
 
 import '../app/app_shell_test.dart' show FakePrivacyStore;
 import '../support/test_database.dart';
@@ -54,7 +54,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(theme: buildRangaTheme(), home: screen),
+      MaterialApp(theme: buildTungaTheme(), home: screen),
     );
     await tester.pumpAndSettle();
   }

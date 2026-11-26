@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/payments/provider_messages.dart';
-import 'package:ranga/payments/rails/mtn_messages.dart';
-import 'package:ranga/payments/sms_history.dart';
-import 'package:ranga/profile/message_settings_screen.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/payments/provider_messages.dart';
+import 'package:tunga/payments/rails/mtn_messages.dart';
+import 'package:tunga/payments/sms_history.dart';
+import 'package:tunga/profile/message_settings_screen.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/fake_message_source.dart';
 import '../support/test_database.dart';
@@ -286,7 +286,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildRangaTheme(),
+          theme: buildTungaTheme(),
           builder: (context, child) =>
               SmsHistoryScope(notifier: controller, child: child!),
           home: MessageSettingsScreen(messages: source),

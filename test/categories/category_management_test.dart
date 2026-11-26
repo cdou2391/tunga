@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/categories/category_icons.dart';
-import 'package:ranga/categories/category_keys.dart';
-import 'package:ranga/data/database/app_database.dart';
-import 'package:ranga/data/database/migrations.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
+import 'package:tunga/categories/category_icons.dart';
+import 'package:tunga/categories/category_keys.dart';
+import 'package:tunga/data/database/app_database.dart';
+import 'package:tunga/data/database/migrations.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
 
 import '../support/test_database.dart';
 
@@ -196,7 +196,7 @@ void main() {
     'v8 upgrade preserves categories, transactions and encrypted backup',
     () {
       final directory = Directory.systemTemp.createTempSync(
-        'ranga_category_upgrade_',
+        'tunga_category_upgrade_',
       );
       addTearDown(() => directory.deleteSync(recursive: true));
       final path = '${directory.path}/upgrade.db';

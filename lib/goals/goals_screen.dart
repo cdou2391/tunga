@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../accounts/accounts_screen.dart' show RangaBackButton;
+import '../accounts/accounts_screen.dart' show TungaBackButton;
 import '../app/home_screen.dart'
     show BalancePrivacyStore, SecureBalancePrivacyStore;
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
 import '../planned/planned_payments_screen.dart' show PlanChip;
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/figure_parts.dart';
 import '../widgets/hidden_amount.dart';
 import '../widgets/motion.dart';
@@ -172,40 +172,40 @@ class _GoalsScreenState extends State<GoalsScreen> with HidesAmounts {
     }
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
+        leadingWidth: TungaSpacing.gutter - 2 + TungaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
-          child: RangaBackButton(),
+          padding: EdgeInsets.only(left: TungaSpacing.gutter - 2),
+          child: TungaBackButton(),
         ),
         titleSpacing: 12,
-        title: Text('Goals', style: RangaText.screenTitle),
+        title: Text('Goals', style: TungaText.screenTitle),
         actions: [
           if (!_isEmpty) ...[
             privacyButton,
             AddButton(tooltip: 'Add goal', onPressed: _add),
           ],
-          const SizedBox(width: RangaSpacing.gutter - 4),
+          const SizedBox(width: TungaSpacing.gutter - 4),
         ],
       ),
       body: SafeArea(
         child: _isEmpty
             ? Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(RangaSpacing.screen),
+                  padding: const EdgeInsets.all(TungaSpacing.screen),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
                         Icons.flag_outlined,
                         size: 48,
-                        color: RangaColors.primary,
+                        color: TungaColors.primary,
                       ),
-                      const SizedBox(height: RangaSpacing.screen),
+                      const SizedBox(height: TungaSpacing.screen),
                       Text(
                         'No goals yet',
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
-                      const SizedBox(height: RangaSpacing.screen),
+                      const SizedBox(height: TungaSpacing.screen),
                       FilledButton(
                         onPressed: _add,
                         child: const Text('Add a goal'),
@@ -216,10 +216,10 @@ class _GoalsScreenState extends State<GoalsScreen> with HidesAmounts {
               )
             : ListView(
                 padding: const EdgeInsets.fromLTRB(
-                  RangaSpacing.gutter,
-                  RangaSpacing.base,
-                  RangaSpacing.gutter,
-                  RangaSpacing.screen,
+                  TungaSpacing.gutter,
+                  TungaSpacing.base,
+                  TungaSpacing.gutter,
+                  TungaSpacing.screen,
                 ),
                 children: staggered([
                   if (reserved.isNotEmpty) ...[
@@ -231,12 +231,12 @@ class _GoalsScreenState extends State<GoalsScreen> with HidesAmounts {
                           money(minor, currency),
                       ].join(' + '),
                     ),
-                    const SizedBox(height: RangaSpacing.screen + 8),
+                    const SizedBox(height: TungaSpacing.screen + 8),
                   ],
                   if (tabs.length > 1) ...[
                     Wrap(
-                      spacing: RangaSpacing.base,
-                      runSpacing: RangaSpacing.base,
+                      spacing: TungaSpacing.base,
+                      runSpacing: TungaSpacing.base,
                       children: [
                         for (final show in tabs)
                           PlanChip(
@@ -250,22 +250,22 @@ class _GoalsScreenState extends State<GoalsScreen> with HidesAmounts {
                           ),
                       ],
                     ),
-                    const SizedBox(height: RangaSpacing.base + 4),
+                    const SizedBox(height: TungaSpacing.base + 4),
                   ],
                   if (shown.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Text(
                         'No active goals.',
-                        style: RangaText.bodySmall,
+                        style: TungaText.bodySmall,
                       ),
                     )
                   else ...[
                     for (final (_, row) in shown) ...[
-                      Divider(color: RangaColors.border, height: 1),
+                      Divider(color: TungaColors.border, height: 1),
                       row,
                     ],
-                    Divider(color: RangaColors.border, height: 1),
+                    Divider(color: TungaColors.border, height: 1),
                   ],
                 ]),
               ),
@@ -307,13 +307,13 @@ class GoalRow extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: Text(goal.name, style: RangaText.body)),
-                    const SizedBox(width: RangaSpacing.base),
+                    Expanded(child: Text(goal.name, style: TungaText.body)),
+                    const SizedBox(width: TungaSpacing.base),
                     // The bar reads the percentage out.
                     ExcludeSemantics(
                       child: Text(
                         percentLabel(progress),
-                        style: RangaText.figure,
+                        style: TungaText.figure,
                       ),
                     ),
                   ],
@@ -322,12 +322,12 @@ class GoalRow extends StatelessWidget {
                 Text(
                   amounts,
                   semanticsLabel: spokenAmount(amounts),
-                  style: RangaText.caption,
+                  style: TungaText.caption,
                 ),
-                const SizedBox(height: RangaSpacing.base + 2),
+                const SizedBox(height: TungaSpacing.base + 2),
                 GoalBar(progress: progress),
                 if (GoalChips.hasAny(progress)) ...[
-                  const SizedBox(height: RangaSpacing.base + 2),
+                  const SizedBox(height: TungaSpacing.base + 2),
                   GoalChips(progress: progress),
                 ],
               ],

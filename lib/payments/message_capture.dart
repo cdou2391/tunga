@@ -5,7 +5,7 @@ import '../ledger/ledger_types.dart';
 import 'rails/mtn_messages.dart';
 
 /// Updates tracked accounts from providers' messages about money that moved
-/// without a payment waiting in Ranga.
+/// without a payment waiting in tunga.
 ///
 /// Each message only speaks for its own account: M-Money's for the wallet, and
 /// the bank's for the bank account. One movement between the person's own

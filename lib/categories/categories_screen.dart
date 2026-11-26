@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../accounts/accounts_screen.dart' show RangaBackButton;
+import '../accounts/accounts_screen.dart' show TungaBackButton;
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/dashed_outline.dart';
 import 'category_form_screen.dart';
 import 'category_icons.dart';
@@ -38,7 +38,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final archived = all.where((c) => c.isArchived).toList();
     Widget row(LedgerCategory category) => Column(
       children: [
-        Divider(color: RangaColors.border),
+        Divider(color: TungaColors.border),
         _CategoryRow(
           category: category,
           onTap: category.isProtected ? null : () => _edit(kind, category),
@@ -47,47 +47,47 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     );
     return ListView(
       padding: const EdgeInsets.fromLTRB(
-        RangaSpacing.gutter,
-        RangaSpacing.screen,
-        RangaSpacing.gutter,
-        RangaSpacing.screen,
+        TungaSpacing.gutter,
+        TungaSpacing.screen,
+        TungaSpacing.gutter,
+        TungaSpacing.screen,
       ),
       children: [
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: RangaSpacing.base,
+          spacing: TungaSpacing.base,
           children: [
             Text(
               kind == LedgerAccountKind.expense
                   ? 'Expense categories'
                   : 'Income categories',
-              style: RangaText.sectionTitle,
+              style: TungaText.sectionTitle,
             ),
             TextButton.icon(
               onPressed: () => _edit(kind),
               style: TextButton.styleFrom(
-                foregroundColor: RangaColors.primary,
-                textStyle: RangaText.body,
-                minimumSize: const Size(0, RangaSpacing.tapTarget),
-                padding: const EdgeInsets.only(left: RangaSpacing.base),
+                foregroundColor: TungaColors.primary,
+                textStyle: TungaText.body,
+                minimumSize: const Size(0, TungaSpacing.tapTarget),
+                padding: const EdgeInsets.only(left: TungaSpacing.base),
               ),
               icon: const Icon(Icons.add, size: 20),
               label: const Text('Add category'),
             ),
           ],
         ),
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
         // The protected one, Uncategorized, comes last.
         ...active.where((c) => !c.isProtected).map(row),
         ...active.where((c) => c.isProtected).map(row),
         if (archived.isNotEmpty) ...[
-          Divider(color: RangaColors.border),
-          const SizedBox(height: RangaSpacing.base),
+          Divider(color: TungaColors.border),
+          const SizedBox(height: TungaSpacing.base),
           TextButton.icon(
             style: TextButton.styleFrom(
-              foregroundColor: RangaColors.secondaryText,
-              textStyle: RangaText.body,
+              foregroundColor: TungaColors.secondaryText,
+              textStyle: TungaText.body,
             ),
             onPressed: () => setState(() => _showArchived = !_showArchived),
             icon: Icon(_showArchived ? Icons.expand_less : Icons.expand_more),
@@ -106,29 +106,29 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     length: 2,
     child: Scaffold(
       appBar: AppBar(
-        leadingWidth: RangaSpacing.gutter - 2 + RangaSpacing.touchTarget,
+        leadingWidth: TungaSpacing.gutter - 2 + TungaSpacing.touchTarget,
         leading: const Padding(
-          padding: EdgeInsets.only(left: RangaSpacing.gutter - 2),
-          child: RangaBackButton(),
+          padding: EdgeInsets.only(left: TungaSpacing.gutter - 2),
+          child: TungaBackButton(),
         ),
         titleSpacing: 12,
-        title: Text('Categories', style: RangaText.screenTitle),
+        title: Text('Categories', style: TungaText.screenTitle),
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(RangaSpacing.touchTarget + 18),
+          preferredSize: const Size.fromHeight(TungaSpacing.touchTarget + 18),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
-              RangaSpacing.gutter,
-              RangaSpacing.base,
-              RangaSpacing.gutter,
-              RangaSpacing.base,
+              TungaSpacing.gutter,
+              TungaSpacing.base,
+              TungaSpacing.gutter,
+              TungaSpacing.base,
             ),
             // A surface track with the open kind on a lighter segment.
             child: Container(
               padding: const EdgeInsets.all(1),
               decoration: BoxDecoration(
-                color: RangaColors.card,
-                borderRadius: BorderRadius.circular(RangaSpacing.tapTarget / 2),
-                border: Border.all(color: RangaColors.border),
+                color: TungaColors.card,
+                borderRadius: BorderRadius.circular(TungaSpacing.tapTarget / 2),
+                border: Border.all(color: TungaColors.border),
               ),
               child: TabBar(
                 dividerColor: Colors.transparent,
@@ -136,21 +136,21 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 // The tab answers at 48dp; its segment shows a little inside.
                 indicatorPadding: const EdgeInsets.all(2),
                 indicator: BoxDecoration(
-                  color: RangaColors.segmentSelected,
-                  border: Border.all(color: RangaColors.primary),
+                  color: TungaColors.segmentSelected,
+                  border: Border.all(color: TungaColors.primary),
                   borderRadius: BorderRadius.circular(
-                    RangaSpacing.tapTarget / 2,
+                    TungaSpacing.tapTarget / 2,
                   ),
                 ),
-                labelColor: RangaColors.text,
-                unselectedLabelColor: RangaColors.secondaryText,
-                labelStyle: RangaText.chip.copyWith(
+                labelColor: TungaColors.text,
+                unselectedLabelColor: TungaColors.secondaryText,
+                labelStyle: TungaText.chip.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
-                unselectedLabelStyle: RangaText.chip,
+                unselectedLabelStyle: TungaText.chip,
                 tabs: const [
-                  Tab(height: RangaSpacing.touchTarget, text: 'Expenses'),
-                  Tab(height: RangaSpacing.touchTarget, text: 'Income'),
+                  Tab(height: TungaSpacing.touchTarget, text: 'Expenses'),
+                  Tab(height: TungaSpacing.touchTarget, text: 'Income'),
                 ],
               ),
             ),
@@ -183,22 +183,22 @@ class _CategoryRow extends StatelessWidget {
       categoryIcon(category.id, iconKey: category.iconKey),
       size: 20,
       color: category.isProtected
-          ? RangaColors.secondaryText
-          : RangaColors.primary,
+          ? TungaColors.secondaryText
+          : TungaColors.primary,
     );
     final tile = category.isProtected
         ? DashedOutline(
-            color: RangaColors.tertiaryText,
-            radius: RangaSpacing.smallRadius,
+            color: TungaColors.tertiaryText,
+            radius: TungaSpacing.smallRadius,
             child: SizedBox.square(dimension: 40, child: icon),
           )
         : Container(
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: RangaColors.iconTint,
-              border: Border.all(color: RangaColors.border),
-              borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
+              color: TungaColors.iconTint,
+              border: Border.all(color: TungaColors.border),
+              borderRadius: BorderRadius.circular(TungaSpacing.smallRadius),
             ),
             child: icon,
           );
@@ -212,7 +212,7 @@ class _CategoryRow extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 60),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: RangaSpacing.base),
+          padding: const EdgeInsets.symmetric(vertical: TungaSpacing.base),
           child: Row(
             children: [
               tile,
@@ -223,16 +223,16 @@ class _CategoryRow extends StatelessWidget {
                   children: [
                     Text(
                       category.name,
-                      style: RangaText.body.copyWith(fontSize: 16),
+                      style: TungaText.body.copyWith(fontSize: 16),
                     ),
-                    if (note != null) Text(note, style: RangaText.caption),
+                    if (note != null) Text(note, style: TungaText.caption),
                   ],
                 ),
               ),
               Icon(
                 category.isProtected ? Icons.lock_outline : Icons.chevron_right,
                 size: 20,
-                color: RangaColors.tertiaryText,
+                color: TungaColors.tertiaryText,
               ),
             ],
           ),

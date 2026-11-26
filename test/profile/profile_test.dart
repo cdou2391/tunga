@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/fx/reporting_currency.dart';
-import 'package:ranga/profile/profile_screen.dart';
-import 'package:ranga/profile/message_settings_screen.dart';
-import 'package:ranga/profile/user_profile.dart';
-import 'package:ranga/theme/app_theme.dart';
-import 'package:ranga/theme/ranga_theme.dart';
-import 'package:ranga/updates/app_update_scope.dart';
-import 'package:ranga/updates/app_updates.dart';
+import 'package:tunga/fx/reporting_currency.dart';
+import 'package:tunga/profile/profile_screen.dart';
+import 'package:tunga/profile/message_settings_screen.dart';
+import 'package:tunga/profile/user_profile.dart';
+import 'package:tunga/theme/app_theme.dart';
+import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/updates/app_update_scope.dart';
+import 'package:tunga/updates/app_updates.dart';
 
 import '../support/fake_app_lock.dart';
 import '../support/fake_app_theme.dart';
@@ -35,7 +35,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         builder: (context, child) => MediaQuery.withClampedTextScaling(
           minScaleFactor: textScale,
           maxScaleFactor: textScale,
@@ -195,8 +195,8 @@ void main() {
     testWidgets('dark profile stays usable at text scale $scale', (
       tester,
     ) async {
-      RangaColors.use(darkPalette);
-      addTearDown(() => RangaColors.use(lightPalette));
+      TungaColors.use(darkPalette);
+      addTearDown(() => TungaColors.use(lightPalette));
       store.profile = const UserProfile(
         name: 'Test Person',
         phone: '250788123456',
@@ -210,7 +210,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('About Ranga'), findsNothing);
+      expect(find.text('About tunga'), findsNothing);
       expect(find.text('Check for updates'), findsNothing);
     });
   }

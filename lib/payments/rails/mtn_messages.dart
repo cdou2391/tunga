@@ -69,7 +69,7 @@ final RegExp _utility = RegExp(
 /// `*164*S*Y'ello, A transaction of 10700 RWF by TEST COMPANY was completed at
 /// 2026-11-06 20:02:17. Balance:2570 RWF. Fee  0 RWF. FT Id: 31750000000. ...`
 ///
-/// Ranga didn't start these, so no waiting payment can be one of them.
+/// tunga didn't start these, so no waiting payment can be one of them.
 final RegExp _requestAccepted = RegExp(
   r'^\s*\*164\*S\*.*?A transaction of\s+([\d,]+)\s*RWF by (.+?) '
   r'was completed at (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\s*\.\s*'
@@ -309,7 +309,7 @@ class MoneyMovement {
   /// The message gives the day but not the time.
   final bool isDayOnly;
 
-  /// Cash taken out, which goes to the person's cash if Ranga tracks it.
+  /// Cash taken out, which goes to the person's cash if tunga tracks it.
   final bool isCashWithdrawal;
 
   /// The account's currency, as the message gives it.
@@ -344,7 +344,7 @@ class MoneyMovement {
   final bool isAirtime;
 }
 
-/// The movement a message describes, or null if it doesn't describe one Ranga
+/// The movement a message describes, or null if it doesn't describe one tunga
 /// can read.
 MoneyMovement? readMoneyMovement(String message) {
   final card = _movementFromCard(message);
@@ -708,7 +708,7 @@ RailMessage? _readReachedOwnBank(String message) {
   );
 }
 
-/// The facts in one of these messages, or null if it isn't one Ranga can read.
+/// The facts in one of these messages, or null if it isn't one tunga can read.
 RailMessage? readMtnMessage(String message) =>
     _readSentToMomo(message) ??
     _readSentToBank(message) ??

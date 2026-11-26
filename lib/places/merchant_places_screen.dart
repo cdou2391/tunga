@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../accounts/account_labels.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import 'merchant_places.dart';
 
-/// The merchants Ranga has places for, and where each was paid.
+/// The merchants tunga has places for, and where each was paid.
 class MerchantPlacesScreen extends StatefulWidget {
   const MerchantPlacesScreen({super.key, required this.places});
 
@@ -59,11 +59,11 @@ class _MerchantPlacesScreenState extends State<MerchantPlacesScreen> {
                 child: Text(
                   'No places yet.',
                   style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: RangaColors.secondaryText),
+                      ?.copyWith(color: TungaColors.secondaryText),
                 ),
               )
             : ListView(
-                padding: const EdgeInsets.all(RangaSpacing.screen),
+                padding: const EdgeInsets.all(TungaSpacing.screen),
                 children: [
                   for (final merchant in merchants)
                     Card(
@@ -100,7 +100,7 @@ class _MerchantTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final secondary = Theme.of(context).textTheme.bodySmall
-        ?.copyWith(color: RangaColors.secondaryText);
+        ?.copyWith(color: TungaColors.secondaryText);
     final count = merchant.places.length;
     final name = merchant.name;
     return ExpansionTile(

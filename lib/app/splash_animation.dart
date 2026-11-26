@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../widgets/ranga_wordmark.dart';
+import '../widgets/tunga_wordmark.dart';
 
 /// The splash animation's cream, which the native splash's background is
 /// close enough to that one follows the other without a jump.
@@ -18,17 +18,17 @@ const Duration splashAnimationLength = Duration(milliseconds: 1600);
 /// out, a card pops in with a spark, then the rest fades and the wordmark
 /// stays. Drawn rather than played, so it's sharp on any screen and moves at
 /// the screen's own rate.
-class RangaSplashAnimation extends StatefulWidget {
-  const RangaSplashAnimation({super.key, this.onDone});
+class TungaSplashAnimation extends StatefulWidget {
+  const TungaSplashAnimation({super.key, this.onDone});
 
   /// Told once the animation has finished.
   final VoidCallback? onDone;
 
   @override
-  State<RangaSplashAnimation> createState() => _RangaSplashAnimationState();
+  State<TungaSplashAnimation> createState() => _TungaSplashAnimationState();
 }
 
-class _RangaSplashAnimationState extends State<RangaSplashAnimation>
+class _TungaSplashAnimationState extends State<TungaSplashAnimation>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller =
       AnimationController(vsync: this, duration: splashAnimationLength)
@@ -77,7 +77,7 @@ class _RangaSplashAnimationState extends State<RangaSplashAnimation>
                               opacity: (reveal * 4).clamp(0.0, 1.0),
                               child: ClipRect(
                                 clipper: _RevealClipper(reveal),
-                                child: RangaWordmark(width: side * 0.57),
+                                child: TungaWordmark(width: side * 0.57),
                               ),
                             ),
                           ),

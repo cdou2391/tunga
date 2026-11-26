@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/insights/insights_screen.dart';
-import 'package:ranga/insights/insights_tabs.dart';
-import 'package:ranga/insights/month_bounds.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/insights/insights_screen.dart';
+import 'package:tunga/insights/insights_tabs.dart';
+import 'package:tunga/insights/month_bounds.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../app/app_shell_test.dart' show FakePrivacyStore;
 import '../support/test_database.dart';
@@ -38,7 +38,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(scale)),
@@ -90,9 +90,9 @@ void main() {
               places.add((at, tabs, eye));
 
               // The whole width, under the tabs, which are under the title.
-              expect(at.left, RangaSpacing.gutter);
-              expect(at.right, width - RangaSpacing.gutter);
-              expect(at.height, greaterThanOrEqualTo(RangaSpacing.touchTarget));
+              expect(at.left, TungaSpacing.gutter);
+              expect(at.right, width - TungaSpacing.gutter);
+              expect(at.height, greaterThanOrEqualTo(TungaSpacing.touchTarget));
               expect(tabs.top, greaterThanOrEqualTo(title.bottom));
               expect(at.top, greaterThan(tabs.bottom));
               // The eye is beside the title.
@@ -112,11 +112,11 @@ void main() {
     await pump(tester, const Size(400, 800), 1);
     expect(
       tester.getRect(find.byTooltip('Previous month')).left,
-      closeTo(RangaSpacing.gutter, 4),
+      closeTo(TungaSpacing.gutter, 4),
     );
     expect(
       tester.getRect(find.byTooltip('Next month')).right,
-      closeTo(400 - RangaSpacing.gutter, 4),
+      closeTo(400 - TungaSpacing.gutter, 4),
     );
     expect(tester.getCenter(find.text('Nov 2026')).dx, closeTo(200, 1));
     await tester.tap(find.byTooltip('Previous month'));

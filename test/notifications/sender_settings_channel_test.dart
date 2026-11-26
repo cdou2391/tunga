@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/payments/message_senders.dart';
-import 'package:ranga/payments/provider_messages.dart';
+import 'package:tunga/payments/message_senders.dart';
+import 'package:tunga/payments/provider_messages.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('tech.corecrest.ranga/messages');
+  const channel = MethodChannel('tech.corecrest.tunga/messages');
   const source = AndroidProviderMessages();
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

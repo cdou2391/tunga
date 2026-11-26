@@ -1,4 +1,4 @@
-/// Ranga works out a repayment's interest from the loan's rate: what's left,
+/// tunga works out a repayment's interest from the loan's rate: what's left,
 /// times the rate, for the days since the last repayment, or since
 /// `interest_from` for the first one. A split worked out this way is marked,
 /// and the lender's own figure can replace it.

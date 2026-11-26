@@ -114,7 +114,7 @@ class UssdProfile {
 }
 
 /// Confirmed by the person who uses them. After the code, the provider's own
-/// USSD session asks for the PIN, so Ranga never sees it.
+/// USSD session asks for the PIN, so tunga never sees it.
 const UssdProfile mtnMoMoProfile = UssdProfile(
   provider: 'MTN MoMo',
   sameProviderTemplate: '*182*1*1*{number}*{amount}#',
@@ -136,5 +136,5 @@ const UssdProfile mtnMoMoProfile = UssdProfile(
   otherProviderFees: [UssdFeeBand(10000000, 20)],
 );
 
-/// Every provider Ranga can pay from through USSD.
+/// Every provider tunga can pay from through USSD.
 const List<UssdProfile> ussdProfiles = [mtnMoMoProfile];

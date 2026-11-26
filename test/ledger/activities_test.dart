@@ -2,14 +2,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:ranga/accounts/account_period.dart';
-import 'package:ranga/data/database/app_database.dart';
-import 'package:ranga/data/database/migrations.dart';
-import 'package:ranga/data/database/schema_v1.dart';
-import 'package:ranga/data/database/schema_v2.dart';
-import 'package:ranga/data/database/schema_v3.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
+import 'package:tunga/accounts/account_period.dart';
+import 'package:tunga/data/database/app_database.dart';
+import 'package:tunga/data/database/migrations.dart';
+import 'package:tunga/data/database/schema_v1.dart';
+import 'package:tunga/data/database/schema_v2.dart';
+import 'package:tunga/data/database/schema_v3.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
 
 import '../support/legacy_data.dart';
 import '../support/test_database.dart';
@@ -78,7 +78,7 @@ void main() {
     });
 
     test('upgrading keeps accounts and adds the categories', () {
-      final directory = Directory.systemTemp.createTempSync('ranga_cats_');
+      final directory = Directory.systemTemp.createTempSync('tunga_cats_');
       addTearDown(() => directory.deleteSync(recursive: true));
       final path = p.join(directory.path, 'test.db');
       final old = openAppDatabase(

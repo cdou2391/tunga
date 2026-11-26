@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/goals/debt_detail_screen.dart';
-import 'package:ranga/goals/debt_form_screen.dart';
-import 'package:ranga/goals/debt_loan_screen.dart';
-import 'package:ranga/goals/goal_book.dart';
-import 'package:ranga/goals/goal_types.dart';
-import 'package:ranga/goals/goals_screen.dart';
-import 'package:ranga/insights/insights_screen.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/loans/loans_screen.dart';
-import 'package:ranga/planned/due_dates.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/goals/debt_detail_screen.dart';
+import 'package:tunga/goals/debt_form_screen.dart';
+import 'package:tunga/goals/debt_loan_screen.dart';
+import 'package:tunga/goals/goal_book.dart';
+import 'package:tunga/goals/goal_types.dart';
+import 'package:tunga/goals/goals_screen.dart';
+import 'package:tunga/insights/insights_screen.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/loans/loans_screen.dart';
+import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../app/app_shell_test.dart' show FakePrivacyStore;
 import '../support/test_database.dart';
@@ -94,7 +94,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(scale)),
@@ -572,7 +572,7 @@ void main() {
       );
     });
 
-    tearDown(() => RangaColors.use(lightPalette));
+    tearDown(() => TungaColors.use(lightPalette));
 
     for (final scale in [1.0, 2.0]) {
       for (final dark in [false, true]) {
@@ -580,7 +580,7 @@ void main() {
           tester,
         ) async {
           final semantics = tester.ensureSemantics();
-          if (dark) RangaColors.use(darkPalette);
+          if (dark) TungaColors.use(darkPalette);
           for (final screen in <Widget>[
             list(),
             detail(id),

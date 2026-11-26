@@ -15,7 +15,7 @@ class Place {
   final double accuracyM;
 }
 
-/// What Ranga may read.
+/// What tunga may read.
 enum PlaceAccess {
   /// Precise location: places can be recorded.
   precise,
@@ -29,7 +29,7 @@ enum PlaceAccess {
   blocked,
 }
 
-/// Reads where the phone is, once, while Ranga is open.
+/// Reads where the phone is, once, while tunga is open.
 abstract interface class PlaceReader {
   Future<PlaceAccess> access();
 
@@ -48,7 +48,7 @@ abstract interface class PlaceReader {
 class AndroidPlaceReader implements PlaceReader {
   const AndroidPlaceReader();
 
-  static const _channel = MethodChannel('tech.corecrest.ranga/places');
+  static const _channel = MethodChannel('tech.corecrest.tunga/places');
 
   static PlaceAccess _accessFrom(String? wire) => switch (wire) {
     'precise' => PlaceAccess.precise,

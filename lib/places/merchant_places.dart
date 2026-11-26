@@ -53,7 +53,7 @@ class PlacedMerchant {
   final List<MerchantPlace> places;
 }
 
-/// Where the person paid merchants, kept on the phone, and whether Ranga
+/// Where the person paid merchants, kept on the phone, and whether tunga
 /// records it. Readings are taken only while paying a merchant or opening Pay.
 class MerchantPlaces {
   MerchantPlaces(this._db, {DateTime Function()? now, String Function()? newId})

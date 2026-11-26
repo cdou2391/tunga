@@ -25,7 +25,7 @@ gradle.taskGraph.whenReady {
 }
 
 android {
-    namespace = "tech.corecrest.ranga"
+    namespace = "tech.corecrest.tunga"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -35,7 +35,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "tech.corecrest.ranga"
+        applicationId = "tech.corecrest.tunga"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -46,7 +46,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        manifestPlaceholders["appLabel"] = "ranga"
+        manifestPlaceholders["appLabel"] = "tunga"
     }
 
     signingConfigs {
@@ -64,7 +64,7 @@ android {
         debug {
             // Lets a development build sit beside an installed release.
             applicationIdSuffix = ".debug"
-            manifestPlaceholders["appLabel"] = "ranga-debug"
+            manifestPlaceholders["appLabel"] = "tunga-debug"
         }
         release {
             if (hasReleaseKey) {

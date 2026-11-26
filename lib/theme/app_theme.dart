@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import 'ranga_theme.dart';
+import 'tunga_theme.dart';
 
 /// Remembers the brightness and accent independently.
 abstract class AppThemeStore {
@@ -16,8 +16,8 @@ abstract class AppThemeStore {
 class SecureAppThemeStore implements AppThemeStore {
   const SecureAppThemeStore({this._storage = const FlutterSecureStorage()});
 
-  static const String _key = 'ranga_dark_mode_v1';
-  static const String _accentKey = 'ranga_accent_v1';
+  static const String _key = 'tunga_dark_mode_v1';
+  static const String _accentKey = 'tunga_accent_v1';
 
   final FlutterSecureStorage _storage;
 
@@ -46,8 +46,8 @@ class AppTheme extends ChangeNotifier {
 
   final AppThemeStore store;
 
-  bool get isDark => RangaColors.isDark;
-  AppAccent get accent => RangaColors.accent;
+  bool get isDark => TungaColors.isDark;
+  AppAccent get accent => TungaColors.accent;
 
   /// Applies the saved choice. Without one, or if it can't be read, it's light.
   Future<void> load() async {
@@ -85,7 +85,7 @@ class AppTheme extends ChangeNotifier {
   }
 
   void _apply(bool isDark, AppAccent accent) {
-    RangaColors.use(paletteFor(isDark: isDark, accent: accent));
+    TungaColors.use(paletteFor(isDark: isDark, accent: accent));
     notifyListeners();
   }
 }

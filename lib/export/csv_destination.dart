@@ -10,7 +10,7 @@ abstract interface class CsvDestination {
 
 class AndroidCsvDestination implements CsvDestination {
   const AndroidCsvDestination();
-  static const _channel = MethodChannel('tech.corecrest.ranga/export');
+  static const _channel = MethodChannel('tech.corecrest.tunga/export');
 
   @override
   Future<bool> save(String filename, Uint8List bytes) async =>

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../ledger/currency.dart';
 import '../planned/due_dates.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/hidden_amount.dart';
 import '../widgets/motion.dart';
 import 'progress.dart';
@@ -77,7 +77,7 @@ class InsightsTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: RangaColors.raised,
+        color: TungaColors.raised,
         shape: const StadiumBorder(),
       ),
       child: Padding(
@@ -97,11 +97,11 @@ class InsightsTabs extends StatelessWidget {
                           ? Duration.zero
                           : const Duration(milliseconds: 180),
                       constraints: const BoxConstraints(
-                        minHeight: RangaSpacing.tapTarget - 6,
+                        minHeight: TungaSpacing.tapTarget - 6,
                       ),
                       alignment: Alignment.center,
                       decoration: ShapeDecoration(
-                        color: tab == selected ? RangaColors.card : null,
+                        color: tab == selected ? TungaColors.card : null,
                         shape: const StadiumBorder(),
                         shadows: tab == selected
                             ? const [
@@ -117,11 +117,11 @@ class InsightsTabs extends StatelessWidget {
                         tab.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: RangaText.body.copyWith(
+                        style: TungaText.body.copyWith(
                           fontWeight: FontWeight.w600,
                           color: tab == selected
-                              ? RangaColors.text
-                              : RangaColors.secondaryText,
+                              ? TungaColors.text
+                              : TungaColors.secondaryText,
                         ),
                       ),
                     ),
@@ -160,11 +160,11 @@ class SpanPill extends StatelessWidget {
           PopupMenuItem(value: span, child: Text('Last $span months')),
       ],
       child: Container(
-        constraints: const BoxConstraints(minHeight: RangaSpacing.touchTarget),
+        constraints: const BoxConstraints(minHeight: TungaSpacing.touchTarget),
         alignment: Alignment.center,
         padding: const EdgeInsets.only(left: 14, right: 8),
         decoration: ShapeDecoration(
-          shape: StadiumBorder(side: BorderSide(color: RangaColors.border)),
+          shape: StadiumBorder(side: BorderSide(color: TungaColors.border)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -176,12 +176,12 @@ class SpanPill extends StatelessWidget {
                 child: Text(
                   'Last $months months',
                   maxLines: 1,
-                  style: RangaText.body.copyWith(fontWeight: FontWeight.w600),
+                  style: TungaText.body.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
             ),
             const SizedBox(width: 2),
-            Icon(Icons.expand_more, size: 20, color: RangaColors.secondaryText),
+            Icon(Icons.expand_more, size: 20, color: TungaColors.secondaryText),
           ],
         ),
       ),
@@ -234,9 +234,9 @@ class _Hero extends StatelessWidget {
         Text(
           overline.toUpperCase(),
           semanticsLabel: overline,
-          style: RangaText.overline,
+          style: TungaText.overline,
         ),
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
         Semantics(
           container: true,
           label: spokenAmount('$overline, $spoken'),
@@ -251,26 +251,26 @@ class _Hero extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 10),
                   child: Text(
                     currency,
-                    style: RangaText.currencyPrefix.copyWith(
-                      color: RangaColors.primary,
+                    style: TungaText.currencyPrefix.copyWith(
+                      color: TungaColors.primary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-                const SizedBox(width: RangaSpacing.base + 4),
+                const SizedBox(width: TungaSpacing.base + 4),
                 if (countTo case final value? when formatCount != null)
                   CountUp(
                     value: value,
                     format: (shown) =>
-                        Text(formatCount!(shown), style: RangaText.hero),
+                        Text(formatCount!(shown), style: TungaText.hero),
                   )
                 else
-                  Text(figure, style: RangaText.hero),
+                  Text(figure, style: TungaText.hero),
               ],
             ),
           ),
         ),
-        if (line != null) ...[const SizedBox(height: RangaSpacing.fine), line!],
+        if (line != null) ...[const SizedBox(height: TungaSpacing.fine), line!],
       ],
     );
   }
@@ -289,8 +289,8 @@ class _Line extends StatelessWidget {
     excludeSemantics: true,
     child: Text(
       text,
-      style: RangaText.bodySmall.copyWith(
-        color: color ?? RangaColors.secondaryText,
+      style: TungaText.bodySmall.copyWith(
+        color: color ?? TungaColors.secondaryText,
       ),
     ),
   );
@@ -308,9 +308,9 @@ class _Heading extends StatelessWidget {
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: RangaSpacing.base,
+      spacing: TungaSpacing.base,
       children: [
-        Text(title, style: RangaText.sectionTitle),
+        Text(title, style: TungaText.sectionTitle),
         if (action case (final label, final onTap))
           TextButton(onPressed: onTap, child: Text(label))
         else if (trailing case final text?)
@@ -319,8 +319,8 @@ class _Heading extends StatelessWidget {
             excludeSemantics: true,
             child: Text(
               text,
-              style: RangaText.bodySmall.copyWith(
-                color: RangaColors.secondaryText,
+              style: TungaText.bodySmall.copyWith(
+                color: TungaColors.secondaryText,
               ),
             ),
           ),
@@ -349,11 +349,11 @@ class _Row extends StatelessWidget {
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: RangaText.body),
+        Text(label, style: TungaText.body),
         if (detail case final text?)
           Text(
             text,
-            style: RangaText.caption.copyWith(color: RangaColors.secondaryText),
+            style: TungaText.caption.copyWith(color: TungaColors.secondaryText),
           ),
         if (stacked) ...[const SizedBox(height: 2), trailing],
       ],
@@ -361,14 +361,14 @@ class _Row extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!isFirst) Divider(color: RangaColors.border, height: 1),
+        if (!isFirst) Divider(color: TungaColors.border, height: 1),
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: RangaSpacing.base + 4),
+          padding: const EdgeInsets.symmetric(vertical: TungaSpacing.base + 4),
           child: Row(
             children: [
               Expanded(child: words),
               if (!stacked) ...[
-                const SizedBox(width: RangaSpacing.base),
+                const SizedBox(width: TungaSpacing.base),
                 trailing,
               ],
             ],
@@ -381,10 +381,10 @@ class _Row extends StatelessWidget {
 
 Text _figure(String text, {Color? color}) => Text(
   text,
-  style: RangaText.figure.copyWith(fontWeight: FontWeight.w700, color: color),
+  style: TungaText.figure.copyWith(fontWeight: FontWeight.w700, color: color),
 );
 
-const double _gap = RangaSpacing.screen * 2;
+const double _gap = TungaSpacing.screen * 2;
 
 // -------------------------------------------------------------------- Trends
 
@@ -433,7 +433,7 @@ class TrendsView extends StatelessWidget {
     children.addAll([
       const SizedBox(height: _gap),
       const _Heading('In and out'),
-      const SizedBox(height: RangaSpacing.screen),
+      const SizedBox(height: TungaSpacing.screen),
       _TrendBars(months: trends.months, format: format),
     ]);
 
@@ -445,7 +445,7 @@ class TrendsView extends StatelessWidget {
           'Biggest changes',
           trailing: '${_name(compared)} vs your average',
         ),
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
         for (final (index, change) in trends.changes.take(3).indexed)
           _Row(
             isFirst: index == 0,
@@ -461,8 +461,8 @@ class TrendsView extends StatelessWidget {
                   : '${change.difference > 0 ? '↑' : '↓'} '
                         '${change.percent!.abs()}%',
               color: change.difference > 0
-                  ? RangaColors.warningText
-                  : RangaColors.primary,
+                  ? TungaColors.warningText
+                  : TungaColors.primary,
             ),
           ),
       ]);
@@ -480,7 +480,7 @@ class TrendsView extends StatelessWidget {
           'Fees by account',
           trailing: '${format.money(trends.feeTotal)} in all',
         ),
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
         for (final (index, account) in trends.feesByAccount.indexed)
           _Row(
             isFirst: index == 0,
@@ -493,7 +493,7 @@ class TrendsView extends StatelessWidget {
 
     if (trends.missing.isNotEmpty) {
       children.addAll([
-        const SizedBox(height: RangaSpacing.screen),
+        const SizedBox(height: TungaSpacing.screen),
         _Line(
           'No rate for ${(trends.missing.toList()..sort()).join(', ')}, so '
           'some amounts are left out',
@@ -538,7 +538,7 @@ class _PayeesState extends State<_Payees> {
                 )
               : null,
         ),
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
         for (final (index, payee) in shown.indexed)
           _Row(
             isFirst: index == 0,
@@ -583,16 +583,16 @@ class _TrendBars extends StatelessWidget {
               builder: (context, t) => CustomPaint(
                 painter: _BarsPainter(
                   months: months,
-                  moneyIn: RangaColors.primary,
-                  moneyOut: RangaColors.text,
-                  ground: RangaColors.border,
+                  moneyIn: TungaColors.primary,
+                  moneyOut: TungaColors.text,
+                  ground: TungaColors.border,
                   grow: t,
                 ),
               ),
             ),
           ),
         ),
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
         ExcludeSemantics(
           child: Row(
             children: [
@@ -601,27 +601,27 @@ class _TrendBars extends StatelessWidget {
                   child: Text(
                     _short(month.month),
                     textAlign: TextAlign.center,
-                    style: RangaText.caption.copyWith(
-                      color: RangaColors.secondaryText,
+                    style: TungaText.caption.copyWith(
+                      color: TungaColors.secondaryText,
                     ),
                   ),
                 ),
             ],
           ),
         ),
-        const SizedBox(height: RangaSpacing.base + 4),
+        const SizedBox(height: TungaSpacing.base + 4),
         ExcludeSemantics(
           child: Wrap(
-            spacing: RangaSpacing.screen + 4,
-            runSpacing: RangaSpacing.fine,
+            spacing: TungaSpacing.screen + 4,
+            runSpacing: TungaSpacing.fine,
             children: [
-              _Key('In', RangaColors.primary),
-              _Key('Out', RangaColors.text),
+              _Key('In', TungaColors.primary),
+              _Key('Out', TungaColors.text),
               if (months.isNotEmpty && months.last.isCurrent)
                 Text(
                   '${_short(months.last.month)} so far',
-                  style: RangaText.bodySmall.copyWith(
-                    color: RangaColors.secondaryText,
+                  style: TungaText.bodySmall.copyWith(
+                    color: TungaColors.secondaryText,
                   ),
                 ),
             ],
@@ -650,10 +650,10 @@ class _Key extends StatelessWidget {
           borderRadius: BorderRadius.circular(3),
         ),
       ),
-      const SizedBox(width: RangaSpacing.base),
+      const SizedBox(width: TungaSpacing.base),
       Text(
         label,
-        style: RangaText.bodySmall.copyWith(color: RangaColors.secondaryText),
+        style: TungaText.bodySmall.copyWith(color: TungaColors.secondaryText),
       ),
     ],
   );
@@ -788,8 +788,8 @@ class ProgressView extends StatelessWidget {
                 '${change >= 0 ? '↑' : '↓'} ${format.money(change.abs())} '
                 'since the end of ${_name(first)} ${namedMonth(first).year}',
                 color: change >= 0
-                    ? RangaColors.primary
-                    : RangaColors.warningText,
+                    ? TungaColors.primary
+                    : TungaColors.warningText,
               ),
       ),
     ];
@@ -797,13 +797,13 @@ class ProgressView extends StatelessWidget {
     final known = points.where((point) => point.minor != null).length;
     if (known >= 2) {
       children.addAll([
-        const SizedBox(height: RangaSpacing.screen + 4),
+        const SizedBox(height: TungaSpacing.screen + 4),
         _NetWorthLine(points: points, format: format),
       ]);
       if (months case final span? when points.length < span) {
         final from = points.first.month;
         children.addAll([
-          const SizedBox(height: RangaSpacing.fine),
+          const SizedBox(height: TungaSpacing.fine),
           _Line(
             'Your records start in ${_monthNames[from.month - 1]} '
             '${from.year}, so this goes back no further',
@@ -813,7 +813,7 @@ class ProgressView extends StatelessWidget {
     } else if (first != null) {
       // One month's end isn't a line yet: say why, rather than nothing.
       children.addAll([
-        const SizedBox(height: RangaSpacing.screen),
+        const SizedBox(height: TungaSpacing.screen),
         _Line(
           'Your records start in ${_monthNames[first.month - 1]} '
           '${first.year}. Each month that ends adds to the history.',
@@ -834,7 +834,7 @@ class ProgressView extends StatelessWidget {
           trailing:
               '${[for (final MapEntry(:key, :value) in left.entries) isHidden ? '$key $hiddenAmount' : formatMoney(value, key)].join(' + ')} left',
         ),
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
         for (final (index, loan) in progress.loans.indexed)
           _LoanRow(loan: loan, isFirst: index == 0, isHidden: isHidden),
       ]);
@@ -844,13 +844,13 @@ class ProgressView extends StatelessWidget {
       children.addAll([
         const SizedBox(height: _gap),
         const _Heading('Goals'),
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
         for (final goal in goals) ...[
-          Divider(color: RangaColors.border, height: 1),
+          Divider(color: TungaColors.border, height: 1),
           GoalRow(progress: goal, isHidden: isHidden),
         ],
         for (final debt in debts) ...[
-          Divider(color: RangaColors.border, height: 1),
+          Divider(color: TungaColors.border, height: 1),
           DebtRow(progress: debt, isHidden: isHidden),
         ],
       ]);
@@ -867,14 +867,14 @@ class ProgressView extends StatelessWidget {
               : '${format.money(recurringMonthly)} a month',
         ),
         if (!progress.isRecurringComplete) ...[
-          const SizedBox(height: RangaSpacing.fine),
+          const SizedBox(height: TungaSpacing.fine),
           _Line(
             'Missing exchange rates for '
             '${(progress.recurringMissing.toList()..sort()).join(', ')}. '
             'Some recurring costs are not included.',
           ),
         ],
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
         for (final (index, cost) in progress.recurring.indexed)
           _Row(
             isFirst: index == 0,
@@ -891,7 +891,7 @@ class ProgressView extends StatelessWidget {
                 : OutlinedButton(
                     // The theme's buttons fill the width; this one sits in a row.
                     style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, RangaSpacing.tapTarget),
+                      minimumSize: const Size(0, TungaSpacing.tapTarget),
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                     ),
                     onPressed: () => onPlan(cost),
@@ -936,15 +936,15 @@ class _LoanRow extends StatelessWidget {
         ),
         if (share != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: RangaSpacing.base),
+            padding: const EdgeInsets.only(bottom: TungaSpacing.base),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: Grow(
                 builder: (context, t) => LinearProgressIndicator(
                   value: share * t,
                   minHeight: 6,
-                  color: RangaColors.primary,
-                  backgroundColor: RangaColors.raised,
+                  color: TungaColors.primary,
+                  backgroundColor: TungaColors.raised,
                 ),
               ),
             ),
@@ -983,35 +983,35 @@ class _NetWorthLine extends StatelessWidget {
               builder: (context, t) => CustomPaint(
                 painter: _NetWorthPainter(
                   points: points,
-                  line: RangaColors.primary,
-                  ground: RangaColors.border,
+                  line: TungaColors.primary,
+                  ground: TungaColors.border,
                   drawn: t,
                 ),
               ),
             ),
           ),
         ),
-        const SizedBox(height: RangaSpacing.base),
+        const SizedBox(height: TungaSpacing.base),
         ExcludeSemantics(
           child: Row(
             children: [
               Text(
                 _short(points.first.month),
-                style: RangaText.caption.copyWith(
-                  color: RangaColors.secondaryText,
+                style: TungaText.caption.copyWith(
+                  color: TungaColors.secondaryText,
                 ),
               ),
               const Spacer(),
               Text(
                 'Now',
-                style: RangaText.caption.copyWith(
-                  color: RangaColors.secondaryText,
+                style: TungaText.caption.copyWith(
+                  color: TungaColors.secondaryText,
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: RangaSpacing.fine),
+        const SizedBox(height: TungaSpacing.fine),
         const _Line('Each month\'s end, from your records'),
       ],
     );

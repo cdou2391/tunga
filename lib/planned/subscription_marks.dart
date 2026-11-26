@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 
 /// A well-known subscription, shown as its initial on its brand colour. No
 /// logos: every one looks the same way, and none is anyone's artwork.
@@ -16,7 +16,7 @@ class SubscriptionMark {
   final List<String> aliases;
 }
 
-/// The subscriptions Ranga knows, by name. Brand colours are approximate.
+/// The subscriptions tunga knows, by name. Brand colours are approximate.
 const List<SubscriptionMark> subscriptionMarks = [
   SubscriptionMark('Netflix', 'N', Color(0xFFE50914), ['netflix']),
   SubscriptionMark('Prime Video', 'P', Color(0xFF00A8E1), [
@@ -128,14 +128,14 @@ class SubscriptionTile extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: mark.color,
-          borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
-          border: Border.all(color: RangaColors.border),
+          borderRadius: BorderRadius.circular(TungaSpacing.smallRadius),
+          border: Border.all(color: TungaColors.border),
         ),
         child: Text(
           mark.initial,
           maxLines: 1,
           textScaler: TextScaler.noScaling,
-          style: RangaText.body.copyWith(
+          style: TungaText.body.copyWith(
             color: ink,
             fontSize: size * 0.42,
             fontWeight: FontWeight.w700,

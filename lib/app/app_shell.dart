@@ -18,7 +18,7 @@ import '../theme/app_theme.dart';
 import '../transactions/activities_screen.dart';
 import 'home_screen.dart';
 import 'more_screen.dart';
-import 'ranga_nav_bar.dart';
+import 'tunga_nav_bar.dart';
 
 /// The app's main tabs, with the bottom navigation bar.
 ///
@@ -254,15 +254,15 @@ class _AppShellState extends State<AppShell>
         bottomNavigationBar: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            RangaNavBar(
+            TungaNavBar(
               selectedIndex: _index,
               onDestinationSelected: _tapTab,
               items: const [
-                RangaNavItem('Home', Icons.home_outlined),
-                RangaNavItem('Insights', Icons.bar_chart_outlined),
-                RangaNavItem('Pay', Icons.send_outlined, isMain: true),
-                RangaNavItem('Activity', Icons.schedule_outlined),
-                RangaNavItem('More', Icons.more_horiz),
+                TungaNavItem('Home', Icons.home_outlined),
+                TungaNavItem('Insights', Icons.bar_chart_outlined),
+                TungaNavItem('Pay', Icons.send_outlined, isMain: true),
+                TungaNavItem('Activity', Icons.schedule_outlined),
+                TungaNavItem('More', Icons.more_horiz),
               ],
             ),
           ],

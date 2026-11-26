@@ -769,7 +769,7 @@ class Ledger {
   }
 
   /// Who sent the message behind a transaction: the kind of message that
-  /// recorded it, or, for a payment Ranga started, the provider that confirmed
+  /// recorded it, or, for a payment tunga started, the provider that confirmed
   /// it.
   String? _messageSender(Row row) {
     final source = row['message_source'] as String?;
@@ -1332,7 +1332,7 @@ class Ledger {
     return id;
   });
 
-  /// Posts a payment made through Ranga, once, with the payment's reference.
+  /// Posts a payment made through tunga, once, with the payment's reference.
   ///
   /// Only the payment orchestrator calls this. Paying the person's own account
   /// is a transfer, so it doesn't count as spending. Either account may have
@@ -1403,7 +1403,7 @@ class Ledger {
     );
   });
 
-  /// Records money a provider's message says moved outside Ranga. With both
+  /// Records money a provider's message says moved outside tunga. With both
   /// accounts it's a transfer, and with one it's money received or spent.
   String recordFromMessage({
     required int amountMinor,
@@ -1501,7 +1501,7 @@ class Ledger {
     r'^message:card-\d{4}-.+-([A-Z]{3})-(\d+)$',
   );
 
-  /// Gives card purchases recorded from texts before Ranga kept it the amount
+  /// Gives card purchases recorded from texts before tunga kept it the amount
   /// in the currency they were paid in, which their key has. Says how many.
   int keepCardCurrencies() => _inTransaction(() {
     var kept = 0;
@@ -1958,7 +1958,7 @@ class Ledger {
     }
   }
 
-  /// Each account texts were about that Ranga didn't track when they came.
+  /// Each account texts were about that tunga didn't track when they came.
   List<AccountAlert> accountAlerts() => [
     for (final row in _db.select(
       'SELECT * FROM account_alerts ORDER BY first_seen, account_key',

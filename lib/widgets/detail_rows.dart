@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 
 /// An icon on a tinted square, as used beside details.
 class RowIcon extends StatelessWidget {
@@ -15,10 +15,10 @@ class RowIcon extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: RangaColors.iconTint,
-        borderRadius: BorderRadius.circular(RangaSpacing.smallRadius),
+        color: TungaColors.iconTint,
+        borderRadius: BorderRadius.circular(TungaSpacing.smallRadius),
       ),
-      child: Icon(icon, color: RangaColors.primary, size: size * 0.55),
+      child: Icon(icon, color: TungaColors.primary, size: size * 0.55),
     );
   }
 }
@@ -40,15 +40,15 @@ class StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isWarning ? RangaColors.warningText : RangaColors.primary;
+    final color = isWarning ? TungaColors.warningText : TungaColors.primary;
     final icon = this.icon;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: 10,
-        vertical: RangaSpacing.fine,
+        vertical: TungaSpacing.fine,
       ),
       decoration: BoxDecoration(
-        color: isWarning ? RangaColors.warningSurface : RangaColors.iconTint,
+        color: isWarning ? TungaColors.warningSurface : TungaColors.iconTint,
         borderRadius: BorderRadius.circular(100),
       ),
       child: Row(
@@ -56,7 +56,7 @@ class StatusChip extends StatelessWidget {
         children: [
           if (icon != null) ...[
             Icon(icon, size: 16, color: color),
-            const SizedBox(width: RangaSpacing.fine),
+            const SizedBox(width: TungaSpacing.fine),
           ],
           Flexible(
             child: Text(
@@ -93,20 +93,20 @@ class DetailRow extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final labelText = Text(
       label,
-      style: text.bodyMedium?.copyWith(color: RangaColors.secondaryText),
+      style: text.bodyMedium?.copyWith(color: TungaColors.secondaryText),
     );
     final valueStyle = text.bodyMedium?.copyWith(fontWeight: FontWeight.w600);
     final leading = logo ?? RowIcon(icon: icon);
     // Two columns can't hold a whole word at large text, so stack them.
     final isStacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: RangaSpacing.fine + 2),
+      padding: const EdgeInsets.symmetric(vertical: TungaSpacing.fine + 2),
       child: isStacked
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 leading,
-                const SizedBox(height: RangaSpacing.fine),
+                const SizedBox(height: TungaSpacing.fine),
                 labelText,
                 Text(value, style: valueStyle),
               ],
@@ -116,7 +116,7 @@ class DetailRow extends StatelessWidget {
                 leading,
                 const SizedBox(width: 12),
                 Expanded(child: labelText),
-                const SizedBox(width: RangaSpacing.base),
+                const SizedBox(width: TungaSpacing.base),
                 Expanded(
                   child: Text(
                     value,

@@ -1,5 +1,5 @@
 /// Planned payments linked from a text by themselves. The settlement is an
-/// ordinary one; this says Ranga made it, and what else it changed, so
+/// ordinary one; this says tunga made it, and what else it changed, so
 /// unlinking can put that back: the transaction's category, and whether it was
 /// counted as a repayment of the plan's loan.
 ///

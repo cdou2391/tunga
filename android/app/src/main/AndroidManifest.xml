@@ -19,14 +19,14 @@
     <!-- Scanning a merchant's QR code, on the phone, only when Scan is tapped. -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
-    <!-- Ranga still installs on a device that can't make calls. -->
+    <!-- tunga still installs on a device that can't make calls. -->
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
     <application
         android:label="${appLabel}"
         android:allowBackup="false"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
-        <!-- taskAffinity keeps other apps from slipping into Ranga's task, but it also
+        <!-- taskAffinity keeps other apps from slipping into tunga's task, but it also
              stops Android reusing a closed task, so closed tasks leave Recents. -->
         <activity
             android:name=".MainActivity"
@@ -66,7 +66,7 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/csv_export_paths" />
         </provider>
-        <!-- Only runs once the person gives Ranga notification access. -->
+        <!-- Only runs once the person gives tunga notification access. -->
         <service
             android:name=".ProviderMessageListener"
             android:exported="true"
@@ -84,7 +84,7 @@
                 <action android:name="android.provider.Telephony.SMS_RECEIVED"/>
             </intent-filter>
         </receiver>
-        <!-- Shows a planned payment reminder. Only Ranga's own alarms reach it. -->
+        <!-- Shows a planned payment reminder. Only tunga's own alarms reach it. -->
         <receiver
             android:name=".PlannedReminderReceiver"
             android:exported="false" />
@@ -102,7 +102,7 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
-        <!-- The QR scanner turns with the phone, as Ranga does, not landscape only. -->
+        <!-- The QR scanner turns with the phone, as tunga does, not landscape only. -->
         <activity
             android:name="com.journeyapps.barcodescanner.CaptureActivity"
             android:screenOrientation="fullSensor"

@@ -13,7 +13,7 @@ abstract interface class BackupFiles {
 class AndroidBackupFiles implements BackupFiles {
   const AndroidBackupFiles();
 
-  static const _channel = MethodChannel('tech.corecrest.ranga/backup');
+  static const _channel = MethodChannel('tech.corecrest.tunga/backup');
 
   @override
   Future<bool> save(String filename, Uint8List bytes) async =>

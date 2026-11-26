@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 
 /// The camera inside the screen, and how to turn its torch on and off.
 typedef QrCameraBuilder = Widget Function(
@@ -11,7 +11,7 @@ typedef QrCameraBuilder = Widget Function(
   ValueSetter<ValueSetter<bool>> onTorch,
 );
 
-/// Scans a merchant's QR code inside Ranga, with its header above and a panel
+/// Scans a merchant's QR code inside tunga, with its header above and a panel
 /// below, rather than a camera taking the whole screen. Closes with what the
 /// code says, or nothing if the person goes back.
 class QrScanScreen extends StatefulWidget {
@@ -48,17 +48,17 @@ class _QrScanScreenState extends State<QrScanScreen> {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.gutter,
-            RangaSpacing.base,
-            RangaSpacing.gutter,
-            RangaSpacing.screen,
+            TungaSpacing.gutter,
+            TungaSpacing.base,
+            TungaSpacing.gutter,
+            TungaSpacing.screen,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(RangaSpacing.cardRadius),
+                  borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -76,25 +76,25 @@ class _QrScanScreenState extends State<QrScanScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: TungaSpacing.screen),
               Text(
                 "Point at the merchant's QR code",
                 textAlign: TextAlign.center,
-                style: RangaText.body.copyWith(
-                  color: RangaColors.secondaryText,
+                style: TungaText.body.copyWith(
+                  color: TungaColors.secondaryText,
                 ),
               ),
-              const SizedBox(height: RangaSpacing.screen),
+              const SizedBox(height: TungaSpacing.screen),
               Wrap(
                 alignment: WrapAlignment.center,
-                spacing: RangaSpacing.base,
-                runSpacing: RangaSpacing.base,
+                spacing: TungaSpacing.base,
+                runSpacing: TungaSpacing.base,
                 children: [
                   OutlinedButton.icon(
                     // The theme's buttons fill the width; these sit side by
                     // side.
                     style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, RangaSpacing.tapTarget),
+                      minimumSize: const Size(0, TungaSpacing.tapTarget),
                     ),
                     onPressed: _toggleTorch,
                     icon: Icon(
@@ -104,7 +104,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
                   ),
                   TextButton(
                     style: TextButton.styleFrom(
-                      minimumSize: const Size(0, RangaSpacing.tapTarget),
+                      minimumSize: const Size(0, TungaSpacing.tapTarget),
                     ),
                     onPressed: () => Navigator.of(context).pop(),
                     child: const Text('Enter code instead'),
@@ -180,10 +180,10 @@ Widget androidQrCamera(
     return const SizedBox.shrink();
   }
   return AndroidView(
-    viewType: 'tech.corecrest.ranga/qr_camera',
+    viewType: 'tech.corecrest.tunga/qr_camera',
     creationParamsCodec: const StandardMessageCodec(),
     onPlatformViewCreated: (id) {
-      final channel = MethodChannel('tech.corecrest.ranga/qr_camera_$id');
+      final channel = MethodChannel('tech.corecrest.tunga/qr_camera_$id');
       channel.setMethodCallHandler((call) async {
         if (call.method == 'scanned' && call.arguments is String) {
           onScanned(call.arguments as String);

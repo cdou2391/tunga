@@ -4,7 +4,7 @@ import 'message_capture.dart';
 import 'provider_messages.dart';
 import 'rails/mtn_messages.dart';
 
-/// An account the person's texts are about that Ranga doesn't track yet, or
+/// An account the person's texts are about that tunga doesn't track yet, or
 /// the number of a MoMo wallet it tracks without one.
 class FoundAccount {
   const FoundAccount({
@@ -42,7 +42,7 @@ class FoundAccount {
   /// faked text wouldn't.
   final bool isTrusted;
 
-  /// For a wallet Ranga already tracks, only its number is new.
+  /// For a wallet tunga already tracks, only its number is new.
   final String? existingAccountId;
   final String? existingName;
 
@@ -259,7 +259,7 @@ class _Group {
   );
 }
 
-/// Whether Ranga tracks the account [key] names.
+/// Whether tunga tracks the account [key] names.
 bool _isTracked(List<TrackedAccount> accounts, String key) {
   if (key == 'momo') {
     return accounts.any(
@@ -282,7 +282,7 @@ bool _isTracked(List<TrackedAccount> accounts, String key) {
   });
 }
 
-/// Keeps track of an account [movement] is about that Ranga doesn't track,
+/// Keeps track of an account [movement] is about that tunga doesn't track,
 /// so the person is told about it as its texts come.
 ///
 /// Returns the account when this is the first text about it, so the person can
@@ -331,7 +331,7 @@ FoundAccount? noteNewAccount(
       .firstOrNull;
 }
 
-/// The accounts texts have been about since they came that Ranga still
+/// The accounts texts have been about since they came that tunga still
 /// doesn't track, and the person hasn't turned down, MoMo first.
 List<FoundAccount> newAccountAlerts(Ledger ledger) {
   final accounts = ledger.accounts(includeArchived: true);

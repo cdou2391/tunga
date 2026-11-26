@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 
-/// Ranga's own number pad, so the phone's keyboard never opens on Pay.
+/// tunga's own number pad, so the phone's keyboard never opens on Pay.
 class PaymentKeypad extends StatelessWidget {
   const PaymentKeypad({
     super.key,
@@ -29,11 +29,11 @@ class PaymentKeypad extends StatelessWidget {
       child: Text(value),
     );
     Widget row(List<Widget> keys) => Padding(
-      padding: const EdgeInsets.only(bottom: RangaSpacing.base),
+      padding: const EdgeInsets.only(bottom: TungaSpacing.base),
       child: Row(
         children: [
           for (final (index, key) in keys.indexed) ...[
-            if (index > 0) const SizedBox(width: RangaSpacing.base),
+            if (index > 0) const SizedBox(width: TungaSpacing.base),
             Expanded(child: key),
           ],
         ],
@@ -94,16 +94,16 @@ class _Key extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isPrimary ? RangaColors.onPrimaryFill : RangaColors.text;
+    final color = isPrimary ? TungaColors.onPrimaryFill : TungaColors.text;
     return Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
       child: Material(
         // Numerals are borderless; Continue is the one filled key.
-        color: isPrimary ? RangaColors.primaryFill : Colors.transparent,
+        color: isPrimary ? TungaColors.primaryFill : Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(RangaSpacing.cardRadius + 6),
+          borderRadius: BorderRadius.circular(TungaSpacing.cardRadius + 6),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -115,7 +115,7 @@ class _Key extends StatelessWidget {
               child: IconTheme(
                 data: IconThemeData(color: color),
                 child: DefaultTextStyle.merge(
-                  style: RangaText.keypad.copyWith(color: color),
+                  style: TungaText.keypad.copyWith(color: color),
                   child: child,
                 ),
               ),

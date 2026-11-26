@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/beneficiaries/beneficiary_types.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/payments/payment_orchestrator.dart';
-import 'package:ranga/payments/payment_rail.dart';
-import 'package:ranga/payments/rails/ussd_rail.dart';
-import 'package:ranga/payments/send_money_screen.dart';
-import 'package:ranga/places/place_reader.dart';
-import 'package:ranga/profile/profile_screen.dart';
-import 'package:ranga/theme/app_theme.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/beneficiaries/beneficiary_types.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/payments/payment_orchestrator.dart';
+import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/payments/rails/ussd_rail.dart';
+import 'package:tunga/payments/send_money_screen.dart';
+import 'package:tunga/places/place_reader.dart';
+import 'package:tunga/profile/profile_screen.dart';
+import 'package:tunga/theme/app_theme.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/fake_app_lock.dart';
 import '../support/fake_app_theme.dart';
@@ -60,7 +60,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(theme: buildRangaTheme(), home: screen),
+      MaterialApp(theme: buildTungaTheme(), home: screen),
     );
     await tester.pumpAndSettle();
   }
@@ -243,7 +243,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildRangaTheme(),
+          theme: buildTungaTheme(),
           home: ProfileScreen(
             appLock: unlockedAppLock(),
             appTheme: AppTheme(store: FakeAppThemeStore()),
@@ -275,7 +275,7 @@ void main() {
 
       expect(ledger.places.isOn, isFalse);
       expect(
-        find.text("Allow location for Ranga in your phone's settings."),
+        find.text("Allow location for tunga in your phone's settings."),
         findsOneWidget,
       );
     });

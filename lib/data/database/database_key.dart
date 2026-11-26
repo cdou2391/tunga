@@ -9,8 +9,8 @@ import 'package:sqlite3/sqlite3.dart';
 import '../../backup/backup.dart';
 import 'app_database.dart';
 
-const String _keyName = 'ranga_database_key_v1';
-const String _databaseFileName = 'ranga.db';
+const String _keyName = 'tunga_database_key_v1';
+const String _databaseFileName = 'tunga.db';
 
 /// Reads or creates the database key.
 ///

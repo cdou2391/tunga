@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart' show immutable;
 
-/// A currency Ranga can track, and how many decimals its amounts have.
+/// A currency tunga can track, and how many decimals its amounts have.
 class Currency {
   const Currency(this.code, this.name, this.decimals);
 
@@ -9,7 +9,7 @@ class Currency {
   final int decimals;
 }
 
-/// The ISO 4217 currencies Ranga supports, with their decimal places. Adding
+/// The ISO 4217 currencies tunga supports, with their decimal places. Adding
 /// one here is all a new currency needs.
 const List<Currency> supportedCurrencies = [
   Currency('RWF', 'Rwandan franc', 0),

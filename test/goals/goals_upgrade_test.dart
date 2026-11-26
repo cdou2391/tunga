@@ -2,14 +2,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:ranga/backup/backup.dart';
-import 'package:ranga/data/database/app_database.dart';
-import 'package:ranga/data/database/migrations.dart';
-import 'package:ranga/data/database/schema_v28.dart';
-import 'package:ranga/goals/goal_types.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/planned/due_dates.dart';
+import 'package:tunga/backup/backup.dart';
+import 'package:tunga/data/database/app_database.dart';
+import 'package:tunga/data/database/migrations.dart';
+import 'package:tunga/data/database/schema_v28.dart';
+import 'package:tunga/goals/goal_types.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/planned/due_dates.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../support/test_database.dart';
@@ -27,9 +27,9 @@ void main() {
   late String backupPath;
 
   setUp(() {
-    directory = Directory.systemTemp.createTempSync('ranga_goals_');
-    path = p.join(directory.path, 'ranga.db');
-    backupPath = p.join(directory.path, 'backup.ranga');
+    directory = Directory.systemTemp.createTempSync('tunga_goals_');
+    path = p.join(directory.path, 'tunga.db');
+    backupPath = p.join(directory.path, 'backup.tunga');
   });
 
   tearDown(() => directory.deleteSync(recursive: true));

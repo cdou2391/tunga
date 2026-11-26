@@ -9,7 +9,7 @@ abstract interface class AppRestarter {
 class AndroidAppRestarter implements AppRestarter {
   const AndroidAppRestarter();
 
-  static const _channel = MethodChannel('tech.corecrest.ranga/updates');
+  static const _channel = MethodChannel('tech.corecrest.tunga/updates');
 
   @override
   Future<void> restart() => _channel.invokeMethod<void>('restart');

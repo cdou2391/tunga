@@ -4,12 +4,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/export/csv_destination.dart';
-import 'package:ranga/export/data_export_screen.dart';
-import 'package:ranga/export/transaction_csv.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/theme/ranga_theme.dart';
+import 'package:tunga/export/csv_destination.dart';
+import 'package:tunga/export/data_export_screen.dart';
+import 'package:tunga/export/transaction_csv.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/test_database.dart';
 
@@ -61,7 +61,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildRangaTheme(),
+        theme: buildTungaTheme(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(scale)),
@@ -135,7 +135,7 @@ void main() {
       expect(destination.text, isNot(contains('"Excluded"')));
       expect(destination.text, contains('"-1000"'));
       expect(destination.text, contains('"1000"'));
-      expect(destination.filename, startsWith('ranga-transactions-'));
+      expect(destination.filename, startsWith('tunga-transactions-'));
       expect(find.textContaining('CSV saved:'), findsOneWidget);
     },
   );
@@ -287,8 +287,8 @@ void main() {
 
   for (final dark in [false, true]) {
     testWidgets('export settings fit large text, dark=$dark', (tester) async {
-      RangaColors.use(dark ? steelBlueDarkPalette : steelBlueLightPalette);
-      addTearDown(() => RangaColors.use(lightPalette));
+      TungaColors.use(dark ? steelBlueDarkPalette : steelBlueLightPalette);
+      addTearDown(() => TungaColors.use(lightPalette));
       for (var i = 0; i < 8; i++) {
         account('Account $i');
       }

@@ -6,7 +6,7 @@ import '../accounts/account_detail_screen.dart';
 import '../app/home_screen.dart'
     show BalancePrivacyStore, SecureBalancePrivacyStore;
 import '../ledger/ledger.dart';
-import '../theme/ranga_theme.dart';
+import '../theme/tunga_theme.dart';
 import '../widgets/figure_parts.dart';
 import '../widgets/motion.dart';
 import 'goal_calculations.dart';
@@ -245,7 +245,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
 
   Widget _moneyButton(GoalMoney kind, IconData icon) => OutlinedButton.icon(
     onPressed: () => _money(kind),
-    icon: Icon(icon, size: 20, color: RangaColors.primary),
+    icon: Icon(icon, size: 20, color: TungaColors.primary),
     label: Text(kind.title),
   );
 
@@ -258,7 +258,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
     final canReserve =
         goal.status == GoalStatus.active || goal.status == GoalStatus.paused;
     final hasReserved = progress.reservedMinor > 0;
-    const sectionGap = SizedBox(height: RangaSpacing.screen + 12);
+    const sectionGap = SizedBox(height: TungaSpacing.screen + 12);
     final actions = <(GoalAction, String)>[
       if (goal.status == GoalStatus.active) (GoalAction.pause, 'Pause'),
       if (goal.status == GoalStatus.paused) (GoalAction.resume, 'Resume'),
@@ -316,15 +316,15 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
-            RangaSpacing.gutter,
-            RangaSpacing.screen,
-            RangaSpacing.gutter,
-            RangaSpacing.screen,
+            TungaSpacing.gutter,
+            TungaSpacing.screen,
+            TungaSpacing.gutter,
+            TungaSpacing.screen,
           ),
           children: staggered([
             if (!titleFits) ...[
-              Text(goal.name, style: RangaText.sectionTitle),
-              const SizedBox(height: RangaSpacing.screen),
+              Text(goal.name, style: TungaText.sectionTitle),
+              const SizedBox(height: TungaSpacing.screen),
             ],
             GoalHero(
               progress: progress,
@@ -332,13 +332,13 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
               target: money(goal.targetMinor, currency),
             ),
             if (GoalChips.hasAny(progress)) ...[
-              const SizedBox(height: RangaSpacing.base + 4),
+              const SizedBox(height: TungaSpacing.base + 4),
               GoalChips(progress: progress),
             ],
-            const SizedBox(height: RangaSpacing.screen + 4),
+            const SizedBox(height: TungaSpacing.screen + 4),
             GoalFacts(facts),
             if (!isArchived) ...[
-              const SizedBox(height: RangaSpacing.screen + 4),
+              const SizedBox(height: TungaSpacing.screen + 4),
               if (canReserve)
                 FilledButton.icon(
                   onPressed: () => _money(GoalMoney.reserve),
@@ -346,19 +346,19 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
                   label: const Text('Reserve money'),
                 ),
               if (hasReserved) ...[
-                if (canReserve) const SizedBox(height: RangaSpacing.base + 4),
+                if (canReserve) const SizedBox(height: TungaSpacing.base + 4),
                 _moneyButton(GoalMoney.use, _useIcon),
-                const SizedBox(height: RangaSpacing.base + 4),
+                const SizedBox(height: TungaSpacing.base + 4),
                 // At large text, one above the other so the words stay whole.
                 if (isLarge) ...[
                   _moneyButton(GoalMoney.move, _moveIcon),
-                  const SizedBox(height: RangaSpacing.base + 4),
+                  const SizedBox(height: TungaSpacing.base + 4),
                   _moneyButton(GoalMoney.release, _releaseIcon),
                 ] else
                   Row(
                     children: [
                       Expanded(child: _moneyButton(GoalMoney.move, _moveIcon)),
-                      const SizedBox(width: RangaSpacing.base + 4),
+                      const SizedBox(width: TungaSpacing.base + 4),
                       Expanded(
                         child: _moneyButton(GoalMoney.release, _releaseIcon),
                       ),
@@ -372,7 +372,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
               for (final (index, allocation)
                   in progress.allocations.indexed) ...[
                 if (index == 0)
-                  Divider(color: RangaColors.border, height: 1)
+                  Divider(color: TungaColors.border, height: 1)
                 else
                   const GoalDivider(),
                 MergeSemantics(
@@ -396,12 +396,12 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
                         amount: money(allocation.reservedMinor, currency),
                         trailing: Padding(
                           padding: const EdgeInsets.only(
-                            left: RangaSpacing.fine,
+                            left: TungaSpacing.fine,
                           ),
                           child: Icon(
                             Icons.chevron_right,
                             size: 20,
-                            color: RangaColors.tertiaryText,
+                            color: TungaColors.tertiaryText,
                           ),
                         ),
                       ),
@@ -415,7 +415,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
               const SectionHeading('Used'),
               for (final (index, usage) in used.indexed) ...[
                 if (index == 0)
-                  Divider(color: RangaColors.border, height: 1)
+                  Divider(color: TungaColors.border, height: 1)
                 else
                   const GoalDivider(),
                 GoalLine(
@@ -461,7 +461,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
               const SectionHeading('History'),
               for (final (index, event) in _history.indexed) ...[
                 if (index == 0)
-                  Divider(color: RangaColors.border, height: 1)
+                  Divider(color: TungaColors.border, height: 1)
                 else
                   const GoalDivider(),
                 GoalLine(

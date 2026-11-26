@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ranga/data/database/schema_v18.dart';
-import 'package:ranga/ledger/currency.dart';
-import 'package:ranga/ledger/ledger.dart';
-import 'package:ranga/ledger/ledger_types.dart';
-import 'package:ranga/planned/due_dates.dart';
-import 'package:ranga/planned/planned_book.dart';
-import 'package:ranga/planned/planned_types.dart';
+import 'package:tunga/data/database/schema_v18.dart';
+import 'package:tunga/ledger/currency.dart';
+import 'package:tunga/ledger/ledger.dart';
+import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/planned/planned_book.dart';
+import 'package:tunga/planned/planned_types.dart';
 
 import '../support/test_database.dart';
 
@@ -14,7 +14,7 @@ void main() {
   late Ledger ledger;
   late PlannedBook plans;
   late String wallet;
-  // Ranga's day is Rwanda's: 10:00 UTC is midday there.
+  // tunga's day is Rwanda's: 10:00 UTC is midday there.
   var now = DateTime.utc(2026, 11, 13, 10);
 
   DateTime day(int year, int month, int date) => calendarDay(year, month, date);
