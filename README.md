@@ -10,6 +10,7 @@ tunga is a separate codebase. Menya/Montra is a working example to learn from, s
 - [Loans and planned payments plan and tracker](docs/TUNGA-LOANS-PLANNED-PAYMENTS-PLAN.md)
 - [Merchant places plan and tracker](docs/TUNGA-MERCHANT-PLACES-PLAN.md)
 - [Budgeting plan and tracker](docs/TUNGA-BUDGETING-PLAN.md)
+- [To spend plan and tracker](docs/TUNGA-TO-SPEND-PLAN.md)
 
 ## Android package
 

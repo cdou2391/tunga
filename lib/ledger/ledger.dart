@@ -14,6 +14,7 @@ import '../notifications/service_notice_book.dart';
 import '../places/merchant_places.dart';
 import '../planned/due_dates.dart';
 import '../goals/goal_book.dart';
+import '../insights/safety_cushions.dart';
 import '../planned/planned_book.dart';
 import '../planned/planned_types.dart';
 import 'ledger_types.dart';
@@ -108,6 +109,9 @@ class Ledger {
   /// Planned payments. They never post anything; they're settled only by
   /// linking transactions posted on their own.
   late final PlannedBook plans = PlannedBook(_db, now: _now, newId: _newId);
+
+  /// The safety cushion kept aside in each currency, for To spend.
+  late final SafetyCushions cushions = SafetyCushions(_db);
 
   /// Spending limits by category. They never post anything: a budget is a
   /// plan, and what was spent comes from this ledger.

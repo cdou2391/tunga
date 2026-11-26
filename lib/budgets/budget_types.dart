@@ -206,22 +206,26 @@ class EssentialProtection {
   /// What's left of its limit; null when its spending is incomplete.
   final int? remainingMinor;
 
-  /// What's still to pay on the planned payments included in it, due by the
-  /// cycle's end or overdue. They're protected as planned payments already.
+  /// What's still to pay on the included planned payments that still match
+  /// the budget, due by the cycle's end or overdue. They're protected as
+  /// planned payments already, so the budget offsets them once.
   final int linkedOutstandingMinor;
 
   /// Included plans that can't be offset safely, such as one whose category
-  /// has left the budget. They're protected in full, and the budget's
-  /// remainder too, so nothing is under-protected.
+  /// has left the budget. They aren't in [linkedOutstandingMinor]: each is
+  /// protected in full as a planned payment, and the budget's remainder too,
+  /// so nothing is under-protected. Shown as a possible overlap.
   final List<String> unresolved;
 
   /// What the budget adds beyond its planned payments: its remainder less
-  /// what they already protect, never below zero. Null when incomplete.
+  /// what matching plans already protect, never below zero. Null when
+  /// incomplete.
   int? get extraMinor {
     final remaining = remainingMinor;
     if (remaining == null) return null;
-    final offset = unresolved.isEmpty ? linkedOutstandingMinor : 0;
-    return remaining > offset ? remaining - offset : 0;
+    return remaining > linkedOutstandingMinor
+        ? remaining - linkedOutstandingMinor
+        : 0;
   }
 }
 

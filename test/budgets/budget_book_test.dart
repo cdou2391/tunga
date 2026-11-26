@@ -709,6 +709,31 @@ void main() {
         expect(protection.extraMinor, 200000);
       });
 
+      test('only the plan that no longer matches loses its offset', () {
+        final household = budgets.create(
+          name: 'Household',
+          currency: 'RWF',
+          amountMinor: 200000,
+          categoryIds: [utilities, internet],
+          kind: BudgetKind.essential,
+        );
+        budgets.includePlan(
+          household,
+          plan('Electricity', 70000, categoryId: utilities),
+        );
+        final net = plan('Internet', 40000, categoryId: internet);
+        budgets.includePlan(household, net);
+        now = DateTime(2026, 12, 2);
+        budgets.setCategories(household, [utilities]);
+
+        final protection = budgets.essentialProtection().single;
+        expect(protection.unresolved, [net]);
+        // November's electricity is overdue and still offset; the internet
+        // plan isn't.
+        expect(protection.linkedOutstandingMinor, 70000);
+        expect(protection.extraMinor, 130000);
+      });
+
       test('discretionary budgets protect nothing extra', () {
         food();
         expect(budgets.essentialProtection(), isEmpty);
