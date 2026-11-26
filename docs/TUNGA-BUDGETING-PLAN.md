@@ -1,6 +1,6 @@
 # tunga — Budgeting Implementation Plan
 
-**Status:** Approved, with the simplifications in section 2A. Milestone 1 in progress (schema v33 written, not released).  
+**Status:** Approved, with the simplifications in section 2A. Milestone 1 done (schema v33, in test build `test-budget-1` only).  
 **Scope:** Single-category **and grouped (multi-category)** budgets; integration contracts for the future **To spend** feature  
 **Recommended delivery:** Full app release if a database migration is required; not a Shorebird patch
 
@@ -52,7 +52,7 @@ Checked against the code before Milestone 1. Where this differs from sections 3�
 
 | Milestone | What | Status |
 |---|---|---|
-| 1 | Audit, rules, migration | In progress: audit done, schema v33 and its tests written |
+| 1 | Audit, rules, migration | Done: audit, schema v33 and its tests; a version 32 backup from the main app restored into the test build `test-budget-1` on a phone (26 Nov 2026) |
 | 2 | Calculation engine (`BudgetBook`) | Not started |
 | 3 | Budgets UI (More → Budgets) | Not started |
 | 4 | Hardening and release | Not started |
