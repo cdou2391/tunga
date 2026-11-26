@@ -24,6 +24,16 @@ gradle.taskGraph.whenReady {
     }
 }
 
+// A test build of a branch installs as its own app beside tunga, with its own
+// data: -PtestApp=budget makes tech.corecrest.tunga.budget, named
+// "tunga-budget". It isn't a Shorebird release, so it gets no patches.
+val testApp = (findProperty("testApp") as String?)
+    ?.also {
+        if (!it.matches(Regex("[a-z][a-z0-9]*"))) {
+            throw GradleException("testApp must be lowercase letters and digits.")
+        }
+    }
+
 android {
     namespace = "tech.corecrest.tunga"
     compileSdk = flutter.compileSdkVersion
@@ -69,6 +79,10 @@ android {
         release {
             if (hasReleaseKey) {
                 signingConfig = signingConfigs.getByName("release")
+            }
+            if (testApp != null) {
+                applicationIdSuffix = ".$testApp"
+                manifestPlaceholders["appLabel"] = "tunga-$testApp"
             }
         }
     }
