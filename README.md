@@ -198,6 +198,17 @@ categories; a limit can also be set for one month. Planned payments can be
 included in a budget so the future To spend protects them once. Schema v33
 adds this; see the [budgeting plan](docs/TUNGA-BUDGETING-PLAN.md).
 
+**To spend** (**Insights → To spend**) shows what's safe to spend until the
+end of the month (the one **Month starts on** gives), and about how much a
+day. It's recorded balances of wallets, bank accounts, cash and prepaid cards,
+less goal money reserved in them, planned payments due by the month's end
+(overdue ones too), what essential budgets still need beyond their planned
+payments, and a safety cushion per currency. Expected income isn't counted.
+Without a cushion or an essential budget it says provisional; with no rate for
+something an essential budget counts, it shows no figure. It only reads: the
+cushion is kept in `app_settings`, with no new tables. See the
+[To spend plan](docs/TUNGA-TO-SPEND-PLAN.md).
+
 **Reminders.** Per plan, "Remind me" sets a phone notification at 9:00 Rwanda
 time on the day, or 1 or 3 days before. It shows no amount unless asked to.
 Reminders are set on the phone by Android's alarms; nothing is sent anywhere.

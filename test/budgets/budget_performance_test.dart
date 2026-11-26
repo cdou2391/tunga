@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunga/budgets/budget_types.dart';
+import 'package:tunga/insights/to_spend.dart';
 import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/ledger/ledger_types.dart';
 
@@ -72,17 +73,23 @@ void main() {
     ledger.budgets.essentialProtection();
     protection.stop();
 
+    final toSpend = Stopwatch()..start();
+    loadToSpend(ledger, now);
+    toSpend.stop();
+
     // ignore: avoid_print
     print(
       '$count payments (filled in ${filled.elapsedMilliseconds} ms): '
       'list ${list.elapsedMilliseconds} ms, '
       'one budget ${detail.elapsedMilliseconds} ms, '
-      'protection ${protection.elapsedMilliseconds} ms',
+      'protection ${protection.elapsedMilliseconds} ms, '
+      'To spend ${toSpend.elapsedMilliseconds} ms',
     );
     expect(cycle.budgets, hasLength(8));
     expect(cycle.budgets.every((budget) => budget.spentMinor! > 0), isTrue);
     // Generous, so a slow machine doesn't fail it; the print shows the truth.
     expect(list.elapsed, lessThan(const Duration(seconds: 2)));
     expect(detail.elapsed, lessThan(const Duration(seconds: 2)));
+    expect(toSpend.elapsed, lessThan(const Duration(seconds: 2)));
   });
 }

@@ -67,7 +67,7 @@ Checked against the code before Milestone 1. Where this differs from the rest of
 | 1 | Calculation (`loadToSpend`) and tests | Done: `lib/insights/to_spend.dart`, `lib/insights/safety_cushions.dart`, 22 tests |
 | 2 | Cushion setting and readiness states | Done: cushion dialog from the tab; every issue shown as a note with a link |
 | 3 | To spend tab | Done: Insights → To spend; in test build `test-tospend-1` |
-| 4 | Regression, performance, release | Not started |
+| 4 | Regression, performance, release | Checks done; waiting for sign-off to release as a Shorebird patch on 0.57.0 |
 
 ### Answers to section 15
 
@@ -95,6 +95,19 @@ Checked against the code before Milestone 1. Where this differs from the rest of
 | Daily | Spendable ÷ days left, rounded down |
 
 Result states: `flexibleMinor` is null (unavailable) when an essential budget needs a rate. `isProvisional` when the cushion isn't set or there's no essential budget. Issues: `missingCushion`, `noEssentialBudgets`, `missingRates`, `possibleOverlap`, `underfundedGoals`, `goalsAndPlans`, `negativeBalance`.
+
+### Changes after trying it on a phone (test-tospend-2)
+
+- The tab shows only the figure (Safe to spend or Short, "Provisional" when it is), about how much a day, a Set safety cushion button while none is set, and How it adds up as plain lines. Every explanation is in How it's worked out at the bottom.
+- No essential budgets list and no notes section on the tab. The issues are still worked out (`ToSpendFigures.issues`) for later use.
+
+### Milestone 4 checks (28 Nov 2026)
+
+- Full suite passes; analyze and format clean on the pinned Flutter 3.47.8.
+- Performance: on 10,950 payments over a year with 8 budgets, `loadToSpend` takes about 87 ms (`test/budgets/budget_performance_test.dart`).
+- Backup: safety cushions, zero included, survive backup and restore (`test/budgets/budget_backup_test.dart`).
+- Since v0.57.0 only Dart code changed (no schema, native code or assets), so it can ship as a Shorebird patch.
+- `test-tospend-2` used on a phone with real data: looks good.
 
 ### Left out of the first version
 

@@ -14,7 +14,7 @@ const String _otherKey =
     'ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100';
 
 void main() {
-  test('a backup carries budgets, their history and plans', () {
+  test('a backup carries budgets, their history, plans and cushions', () {
     final source = TestDatabase();
     final other = Directory.systemTemp.createTempSync('tunga_budget_backup_');
     addTearDown(() {
@@ -56,6 +56,8 @@ void main() {
     now = DateTime(2026, 12, 3);
     ledger.budgets.setCategories(id, ['category:food']);
     ledger.budgets.setCycleAmount(id, '2026-12', 150000);
+    ledger.cushions.set('RWF', 50000);
+    ledger.cushions.set('USD', 0);
 
     final backupPath = p.join(other.path, 'backup.tunga');
     final staged = p.join(other.path, 'staged.db');
@@ -78,5 +80,7 @@ void main() {
     expect(december.limitMinor, 150000);
     expect(december.budget.kind, BudgetKind.essential);
     expect(december.budget.planIds, hasLength(1));
+    // Safety cushions, zero included, for To spend.
+    expect(copy.cushions.all(), {'RWF': 50000, 'USD': 0});
   });
 }
