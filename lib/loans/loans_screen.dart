@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../widgets/motion.dart';
 import '../accounts/account_labels.dart';
 import '../accounts/accounts_screen.dart' show TungaBackButton;
+import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/currency.dart';
 import '../fx/consolidated_total.dart';
 import '../ledger/ledger.dart';
@@ -19,17 +20,22 @@ import '../widgets/figure_parts.dart';
 import '../widgets/form_helpers.dart';
 import '../widgets/tunga_dropdown_field.dart';
 
-/// Loans: what's left on each, active or closed.
+/// Loans: what's left on each, active or closed, those the person owes and
+/// those owed to them.
 class LoansScreen extends StatefulWidget {
   const LoansScreen({
     super.key,
     required this.ledger,
     this.payments,
+    this.initialDirection = LoanDirection.borrowed,
     this.now = DateTime.now,
   });
 
   final Ledger ledger;
   final PaymentOrchestrator? payments;
+
+  /// Which loans show first: those the person owes, or those owed to them.
+  final LoanDirection initialDirection;
   final DateTime Function() now;
 
   @override
@@ -38,6 +44,9 @@ class LoansScreen extends StatefulWidget {
 
 class _LoansScreenState extends State<LoansScreen> {
   bool _showClosed = false;
+  late LoanDirection _direction = widget.initialDirection;
+
+  /// The loans in [_direction].
   List<Loan> _loans = const [];
 
   @override
@@ -46,8 +55,10 @@ class _LoansScreenState extends State<LoansScreen> {
     _load();
   }
 
+  bool get _isLent => _direction == LoanDirection.lent;
+
   void _load() {
-    _loans = widget.ledger.loans(includeClosed: true);
+    _loans = widget.ledger.loans(includeClosed: true, direction: _direction);
     if (!_loans.any((loan) => loan.status == LoanStatus.closed)) {
       _showClosed = false;
     }
@@ -99,8 +110,27 @@ class _LoansScreenState extends State<LoansScreen> {
               ? loan
               : best,
         );
-    Future<void> add() =>
-        _open(LoanFormScreen(ledger: widget.ledger, now: widget.now));
+    Future<void> add() => _open(
+      LoanFormScreen(
+        ledger: widget.ledger,
+        direction: _direction,
+        now: widget.now,
+      ),
+    );
+    final directionPicker = SegmentedButton<LoanDirection>(
+      showSelectedIcon: false,
+      segments: const [
+        ButtonSegment(value: LoanDirection.borrowed, label: Text('You owe')),
+        ButtonSegment(value: LoanDirection.lent, label: Text('Owed to you')),
+      ],
+      selected: {_direction},
+      onSelectionChanged: (selection) => setState(() {
+        _direction = selection.single;
+        _showClosed = false;
+        _load();
+      }),
+    );
+    final total = _isLent ? 'Total owed to you' : 'Total left to repay';
     void openLoan(Loan loan) => _open(
       LoanDetailScreen(
         payments: widget.payments,
@@ -119,7 +149,11 @@ class _LoansScreenState extends State<LoansScreen> {
         titleSpacing: 12,
         title: Text('Loans', style: TungaText.screenTitle),
         actions: [
-          if (_loans.isNotEmpty) AddButton(tooltip: 'Add loan', onPressed: add),
+          if (_loans.isNotEmpty)
+            AddButton(
+              tooltip: _isLent ? 'Add money lent' : 'Add loan',
+              onPressed: add,
+            ),
           const SizedBox(width: TungaSpacing.gutter - 4),
         ],
       ),
@@ -131,6 +165,8 @@ class _LoansScreenState extends State<LoansScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      directionPicker,
+                      const SizedBox(height: TungaSpacing.screen * 2),
                       Icon(
                         Icons.account_balance_outlined,
                         size: 48,
@@ -138,13 +174,22 @@ class _LoansScreenState extends State<LoansScreen> {
                       ),
                       const SizedBox(height: TungaSpacing.screen),
                       Text(
-                        'No loans yet',
+                        _isLent ? 'Nobody owes you yet' : 'No loans yet',
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
+                      if (_isLent) ...[
+                        const SizedBox(height: TungaSpacing.base),
+                        Text(
+                          'Add money you lent, and texts of them repaying '
+                          'you are offered to count towards it.',
+                          textAlign: TextAlign.center,
+                          style: TungaText.bodySmall,
+                        ),
+                      ],
                       const SizedBox(height: TungaSpacing.screen),
                       FilledButton(
                         onPressed: add,
-                        child: const Text('Add a loan'),
+                        child: Text(_isLent ? 'Add money lent' : 'Add a loan'),
                       ),
                     ],
                   ),
@@ -158,6 +203,8 @@ class _LoansScreenState extends State<LoansScreen> {
                   TungaSpacing.screen,
                 ),
                 children: staggered([
+                  directionPicker,
+                  const SizedBox(height: TungaSpacing.screen),
                   if (main != null) ...[
                     if (combinedTotal(
                           totals,
@@ -166,7 +213,7 @@ class _LoansScreenState extends State<LoansScreen> {
                         )
                         case final combined?)
                       HeroFigure(
-                        overline: 'Total left to repay',
+                        overline: total,
                         minor: combined.total.minor,
                         currency: combined.total.currency,
                         caption: [
@@ -178,7 +225,7 @@ class _LoansScreenState extends State<LoansScreen> {
                       )
                     else
                       HeroFigure(
-                        overline: 'Total left to repay',
+                        overline: total,
                         minor: totals[main]!,
                         currency: main,
                         caption: [
@@ -199,7 +246,7 @@ class _LoansScreenState extends State<LoansScreen> {
                     ),
                     const SizedBox(height: TungaSpacing.screen + 12),
                   ],
-                  const SectionHeading('Your loans'),
+                  SectionHeading(_isLent ? 'Owed to you' : 'Your loans'),
                   if (hasClosed) ...[
                     Wrap(
                       spacing: TungaSpacing.base,
@@ -222,7 +269,7 @@ class _LoansScreenState extends State<LoansScreen> {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Text(
-                        'No active loans.',
+                        _showClosed ? 'No closed loans.' : 'No active loans.',
                         style: TungaText.bodySmall,
                       ),
                     )
@@ -288,7 +335,13 @@ class _NextLoanPayment extends StatelessWidget {
                 Text.rich(
                   TextSpan(
                     children: [
-                      TextSpan(text: isLate ? 'Was due ' : 'Next payment '),
+                      TextSpan(
+                        text: isLate
+                            ? (loan.isLent ? 'Was expected ' : 'Was due ')
+                            : (loan.isLent
+                                  ? 'Next repayment '
+                                  : 'Next payment '),
+                      ),
                       TextSpan(
                         text: dayLabel(installment.dueOn, today: today),
                         style: TextStyle(
@@ -354,7 +407,7 @@ class _LoanRow extends StatelessWidget {
           );
     final subtitle = [
       if (loan.status == LoanStatus.closed) 'Closed',
-      loan.lender,
+      if (loan.isLent) 'Lent to ${loan.lender}' else loan.lender,
       if (loan.rate case final rate?) '$rate% a year',
     ].join(' · ');
     return InkWell(
@@ -365,7 +418,9 @@ class _LoanRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             IconTile(
-              mobileWalletProviders.contains(loan.repaidFromProvider)
+              loan.isLent
+                  ? Icons.handshake_outlined
+                  : mobileWalletProviders.contains(loan.repaidFromProvider)
                   ? Icons.phone_android_outlined
                   : Icons.account_balance_outlined,
             ),
@@ -443,13 +498,17 @@ class _LoanRow extends StatelessWidget {
 
 // --------------------------------------------------------------------- Form
 
-/// Adds a loan, already had or received now, or changes one's details.
+/// Adds a loan, already had or received now, or changes one's details. A
+/// loan to someone else is added already lent, lent now, or from a payment
+/// already recorded.
 class LoanFormScreen extends StatefulWidget {
   const LoanFormScreen({
     super.key,
     required this.ledger,
     this.loan,
     this.payout,
+    this.lentPayment,
+    this.direction = LoanDirection.borrowed,
     this.now = DateTime.now,
   });
 
@@ -458,6 +517,13 @@ class LoanFormScreen extends StatefulWidget {
 
   /// Money already received by text that becomes this new loan.
   final LoanPayout? payout;
+
+  /// A payment already recorded that was money lent, which becomes this new
+  /// loan to someone.
+  final ActivityItem? lentPayment;
+
+  /// Which way a new loan goes. An existing loan keeps its own.
+  final LoanDirection direction;
   final DateTime Function() now;
 
   @override
@@ -477,8 +543,19 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
   final _currencyMenu = MenuController();
   final _accountMenu = MenuController();
 
+  final _beneficiaryMenu = MenuController();
+
   late String _currency = widget.loan?.currency ?? 'RWF';
+
+  /// For a new loan: received now, or for a loan to someone, lent now.
   bool _receivedNow = false;
+  late final bool _isLent =
+      widget.loan?.isLent ??
+      (widget.lentPayment != null || widget.direction == LoanDirection.lent);
+
+  /// For a loan to someone, the saved beneficiary who borrowed it.
+  late String _beneficiaryId = widget.loan?.beneficiaryId ?? _noBeneficiary;
+  static const String _noBeneficiary = '';
   late bool _throughMoMo = widget.loan?.repaidFromProvider == 'MTN MoMo';
   String? _accountId;
   DateTime? _maturity;
@@ -498,6 +575,14 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
       _lender.text = payout.lender;
       _currency = payout.currency;
       _throughMoMo = true;
+    }
+    if (widget.lentPayment case final payment?) {
+      final to = payment.counterpartyName?.trim();
+      if (to != null && to.isNotEmpty) {
+        _lender.text = to;
+        _name.text = 'Loan to $to';
+      }
+      _currency = _paymentLine(payment)?.currency ?? _currency;
     }
     final loan = widget.loan;
     if (loan == null) return;
@@ -539,12 +624,51 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
     return minor == null || minor == 0 ? null : minor;
   }
 
+  /// What [payment] paid out of an account, without its fee.
+  static ActivityLine? _paymentLine(ActivityItem payment) => payment.lines
+      .where((line) => !line.isFee && line.amountMinor < 0)
+      .firstOrNull;
+
+  String? get _beneficiary =>
+      _beneficiaryId == _noBeneficiary ? null : _beneficiaryId;
+
   void _save() {
     if (_saving || !_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
       final loan = widget.loan;
-      if (widget.payout case final payout?) {
+      if (widget.lentPayment case final payment?) {
+        widget.ledger.addLoan(
+          name: _name.text,
+          lender: _lender.text,
+          currency: _currency,
+          outstandingMinor: 0,
+          direction: LoanDirection.lent,
+          beneficiaryId: _beneficiary,
+          lentTransactionId: payment.id,
+          rate: _rate.text,
+          maturityOn: _maturity,
+          installmentMinor: _optional(_installment),
+          note: _note.text,
+        );
+      } else if (loan == null && _isLent) {
+        widget.ledger.addLoan(
+          name: _name.text,
+          lender: _lender.text,
+          currency: _currency,
+          outstandingMinor: parseAmount(_amount.text, _currency)!,
+          direction: LoanDirection.lent,
+          beneficiaryId: _beneficiary,
+          lentFromAccountId: _receivedNow ? _accountId : null,
+          feeMinor: _receivedNow ? (_optional(_fee) ?? 0) : 0,
+          originalMinor: _receivedNow ? null : _optional(_original),
+          rate: _rate.text,
+          maturityOn: _maturity,
+          installmentMinor: _optional(_installment),
+          note: _note.text,
+          interestFrom: _receivedNow ? null : _lastRepaid,
+        );
+      } else if (widget.payout case final payout?) {
         widget.ledger.addLoan(
           name: _name.text,
           lender: _lender.text,
@@ -587,6 +711,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
           repaidFromProvider: _throughMoMo ? 'MTN MoMo' : null,
           note: _note.text,
           interestFrom: _lastRepaid,
+          beneficiaryId: _beneficiary,
         );
       }
       Navigator.of(context).pop(true);
@@ -614,10 +739,27 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
     final today = rwandaToday(widget.now());
     String? required(String? value) =>
         value == null || value.trim().isEmpty ? 'Fill this in.' : null;
+    final beneficiaries = _isLent
+        ? widget.ledger.beneficiaries.active()
+        : const <Beneficiary>[];
+    if (!beneficiaries.any((b) => b.id == _beneficiaryId)) {
+      _beneficiaryId = _noBeneficiary;
+    }
+    final payment = widget.lentPayment;
+    final paid = payment == null ? null : _paymentLine(payment);
+    final fixedAmount = widget.payout != null || payment != null;
     return MenuBackGuard(
-      menus: [_currencyMenu, _accountMenu],
+      menus: [_currencyMenu, _accountMenu, _beneficiaryMenu],
       child: Scaffold(
-        appBar: AppBar(title: Text(_isEditing ? 'Edit loan' : 'New loan')),
+        appBar: AppBar(
+          title: Text(
+            _isEditing
+                ? 'Edit loan'
+                : _isLent
+                ? 'Money lent'
+                : 'New loan',
+          ),
+        ),
         body: SafeArea(
           child: Form(
             key: _formKey,
@@ -634,10 +776,40 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                 TextFormField(
                   controller: _lender,
                   textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Lender'),
+                  decoration: InputDecoration(
+                    labelText: _isLent ? 'Borrower' : 'Lender',
+                    helperText: _isLent
+                        ? 'As their name shows in your texts, so their '
+                              'repayments can be found'
+                        : null,
+                  ),
                   validator: required,
                 ),
-                if (widget.payout case final payout?) ...[
+                if (beneficiaries.isNotEmpty) ...[
+                  gap,
+                  TungaDropdownField<String>(
+                    label: 'Saved beneficiary (optional)',
+                    menuController: _beneficiaryMenu,
+                    value: _beneficiaryId,
+                    entries: {
+                      _noBeneficiary: 'None',
+                      for (final beneficiary in beneficiaries)
+                        beneficiary.id: beneficiary.displayName,
+                    },
+                    onSelected: (value) => setState(
+                      () => _beneficiaryId = value ?? _noBeneficiary,
+                    ),
+                  ),
+                ],
+                if (payment != null && paid != null) ...[
+                  gap,
+                  Text(
+                    'Lent ${formatMoney(-paid.amountMinor, paid.currency)} '
+                    'from ${paid.accountName} on '
+                    '${dayLabel(rwandaToday(payment.occurredAt), today: today)}',
+                    style: TungaText.bodySmall,
+                  ),
+                ] else if (widget.payout case final payout?) ...[
                   gap,
                   Text(
                     'Received ${formatMoney(payout.amountMinor, payout.currency)} '
@@ -662,12 +834,17 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                   gap,
                   SegmentedButton<bool>(
                     showSelectedIcon: false,
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: false,
-                        label: Text('Already have it'),
+                        label: Text(
+                          _isLent ? 'Already lent' : 'Already have it',
+                        ),
                       ),
-                      ButtonSegment(value: true, label: Text('Received now')),
+                      ButtonSegment(
+                        value: true,
+                        label: Text(_isLent ? 'Lent now' : 'Received now'),
+                      ),
                     ],
                     selected: {_receivedNow},
                     onSelectionChanged: (selection) =>
@@ -675,7 +852,9 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                   ),
                   gap,
                   AmountField(
-                    label: _receivedNow ? 'Amount received' : 'Left to repay',
+                    label: _isLent
+                        ? (_receivedNow ? 'Amount lent' : 'Still owed to you')
+                        : (_receivedNow ? 'Amount received' : 'Left to repay'),
                     controller: _amount,
                     currency: _currency,
                   ),
@@ -683,12 +862,14 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                     gap,
                     if (accounts.isEmpty)
                       Text(
-                        'Add an account in $_currency to receive it into.',
+                        _isLent
+                            ? 'Add an account in $_currency to lend it from.'
+                            : 'Add an account in $_currency to receive it into.',
                         style: TungaText.bodySmall,
                       )
                     else
                       TungaDropdownField<String>(
-                        label: 'Into',
+                        label: _isLent ? 'From' : 'Into',
                         menuController: _accountMenu,
                         value: _accountId,
                         entries: {
@@ -706,17 +887,19 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                       ),
                     gap,
                     AmountField(
-                      label: 'Fee taken from it (optional)',
+                      label: _isLent
+                          ? 'Fee to send it (optional)'
+                          : 'Fee taken from it (optional)',
                       controller: _fee,
                       currency: _currency,
                       required: false,
                     ),
                   ],
                 ],
-                if (widget.payout == null && (_isEditing || !_receivedNow)) ...[
+                if (!fixedAmount && (_isEditing || !_receivedNow)) ...[
                   gap,
                   AmountField(
-                    label: 'Borrowed (optional)',
+                    label: _isLent ? 'Lent (optional)' : 'Borrowed (optional)',
                     controller: _original,
                     currency: _currency,
                     required: false,
@@ -740,7 +923,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                   currency: _currency,
                   required: false,
                 ),
-                if (widget.payout == null && (_isEditing || !_receivedNow)) ...[
+                if (!fixedAmount && (_isEditing || !_receivedNow)) ...[
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Last repaid on a date'),
@@ -760,15 +943,16 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                           setState(() => _lastRepaid = dayOf(value)),
                     ),
                 ],
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Repaid through MoMo'),
-                  subtitle: const Text(
-                    'MoMo\'s repayment texts count towards it',
+                if (!_isLent)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Repaid through MoMo'),
+                    subtitle: const Text(
+                      'MoMo\'s repayment texts count towards it',
+                    ),
+                    value: _throughMoMo,
+                    onChanged: (value) => setState(() => _throughMoMo = value),
                   ),
-                  value: _throughMoMo,
-                  onChanged: (value) => setState(() => _throughMoMo = value),
-                ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Ends on a date'),
@@ -800,7 +984,13 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                 const SizedBox(height: TungaSpacing.screen * 1.5),
                 FilledButton(
                   onPressed: _saving ? null : _save,
-                  child: Text(_isEditing ? 'Save changes' : 'Add loan'),
+                  child: Text(
+                    _isEditing
+                        ? 'Save changes'
+                        : _isLent
+                        ? 'Add money lent'
+                        : 'Add loan',
+                  ),
                 ),
               ],
             ),
@@ -891,7 +1081,9 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
   VoidCallback? _payment(Occurrence installment) {
     final payments = widget.payments;
     final plan = _plan;
-    if (payments == null ||
+    // A borrower's installments are money coming in: nothing to pay.
+    if (_loan.isLent ||
+        payments == null ||
         plan == null ||
         !canPayFrom(widget.ledger, _loan.currency)) {
       return null;
@@ -932,6 +1124,12 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
       if (loan.rate case final rate?) '$rate% a year',
     ].join(' · ');
     const sectionGap = SizedBox(height: TungaSpacing.screen + 12);
+    final interestLabel = loan.isLent
+        ? 'Interest received'
+        : 'Interest and fees paid';
+    final recordLabel = loan.isLent
+        ? 'Record money received'
+        : 'Record repayment';
     return Scaffold(
       appBar: AppBar(
         leadingWidth: TungaSpacing.gutter - 2 + TungaSpacing.touchTarget,
@@ -981,12 +1179,18 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
           ),
           children: staggered([
             HeroFigure(
-              overline: isActive ? 'Left to repay' : 'Closed · left to repay',
+              overline: loan.isLent
+                  ? (isActive ? 'Owed to you' : 'Closed · owed to you')
+                  : (isActive ? 'Left to repay' : 'Closed · left to repay'),
               minor: loan.outstandingMinor,
               currency: loan.currency,
-              caption: original == null
-                  ? 'Borrowed from ${loan.lender}'
-                  : 'of ${money(original)} borrowed from ${loan.lender}',
+              caption: loan.isLent
+                  ? (original == null
+                        ? 'Lent to ${loan.lender}'
+                        : 'of ${money(original)} lent to ${loan.lender}')
+                  : (original == null
+                        ? 'Borrowed from ${loan.lender}'
+                        : 'of ${money(original)} borrowed from ${loan.lender}'),
             ),
             if (original != null && original > 0) ...[
               const SizedBox(height: TungaSpacing.screen),
@@ -1037,8 +1241,7 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
                 if (repaid != null) _Stat('Principal repaid', money(repaid)),
                 if (repaid != null && interest > 0)
                   Divider(color: TungaColors.border, height: 1),
-                if (interest > 0)
-                  _Stat('Interest and fees paid', money(interest)),
+                if (interest > 0) _Stat(interestLabel, money(interest)),
               ] else
                 IntrinsicHeight(
                   child: Row(
@@ -1056,12 +1259,7 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
                           endIndent: 14,
                         ),
                       if (interest > 0)
-                        Expanded(
-                          child: _Stat(
-                            'Interest and fees paid',
-                            money(interest),
-                          ),
-                        ),
+                        Expanded(child: _Stat(interestLabel, money(interest))),
                     ],
                   ),
                 ),
@@ -1072,15 +1270,13 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
               _NextPayment(
                 installment: next,
                 today: today,
+                isLent: loan.isLent,
                 amount: money(next.remainingMinor),
                 onRecord: () => _record(next),
                 onPay: _payment(next),
               )
             else if (isActive) ...[
-              FilledButton(
-                onPressed: _record,
-                child: const Text('Record repayment'),
-              ),
+              FilledButton(onPressed: _record, child: Text(recordLabel)),
               if (_plan == null) ...[
                 const SizedBox(height: TungaSpacing.base),
                 OutlinedButton(
@@ -1117,7 +1313,12 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
             ],
             if (_repayments.isNotEmpty) ...[
               sectionGap,
-              SectionHeading('Repayments', trailing: '${money(paid)} paid'),
+              SectionHeading(
+                'Repayments',
+                trailing: loan.isLent
+                    ? '${money(paid)} received'
+                    : '${money(paid)} paid',
+              ),
               for (final repayment in _repayments) ...[
                 Divider(color: TungaColors.border, height: 1),
                 _RepaymentRow(
@@ -1148,8 +1349,9 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
             ),
             const SizedBox(height: TungaSpacing.base),
             for (final (label, value) in [
-              ('Lender', loan.lender),
-              if (original != null) ('Borrowed', money(original)),
+              (loan.isLent ? 'Borrower' : 'Lender', loan.lender),
+              if (original != null)
+                (loan.isLent ? 'Lent' : 'Borrowed', money(original)),
               if (loan.rate case final rate?) ('Rate', '$rate% a year'),
               if (loan.installmentMinor case final installment?)
                 ('Monthly installment', money(installment)),
@@ -1206,11 +1408,15 @@ class _NextPayment extends StatelessWidget {
     required this.today,
     required this.amount,
     required this.onRecord,
+    this.isLent = false,
     this.onPay,
   });
 
   final Occurrence installment;
   final DateTime today;
+
+  /// The borrower repays the person, rather than the other way round.
+  final bool isLent;
   final String amount;
   final VoidCallback onRecord;
   final VoidCallback? onPay;
@@ -1230,8 +1436,8 @@ class _NextPayment extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'NEXT PAYMENT',
-            semanticsLabel: 'Next payment',
+            isLent ? 'NEXT REPAYMENT' : 'NEXT PAYMENT',
+            semanticsLabel: isLent ? 'Next repayment' : 'Next payment',
             style: TungaText.overline,
           ),
           const SizedBox(height: TungaSpacing.fine),
@@ -1269,7 +1475,11 @@ class _NextPayment extends StatelessWidget {
                 child: FilledButton(
                   onPressed: onRecord,
                   style: FilledButton.styleFrom(minimumSize: buttonSize),
-                  child: const FittedBox(child: Text('Record repayment')),
+                  child: FittedBox(
+                    child: Text(
+                      isLent ? 'Record money received' : 'Record repayment',
+                    ),
+                  ),
                 ),
               ),
               if (onPay case final pay?) ...[
@@ -1462,7 +1672,9 @@ class LoanSplitDialogState extends State<LoanSplitDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('What the lender says'),
+      title: Text(
+        widget.loan.isLent ? 'How much was principal' : 'What the lender says',
+      ),
       content: Form(
         key: _key,
         child: Column(
@@ -1470,9 +1682,14 @@ class LoanSplitDialogState extends State<LoanSplitDialog> {
           children: [
             SegmentedButton<bool>(
               showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: false, label: Text('Balance after')),
-                ButtonSegment(value: true, label: Text('Principal')),
+              segments: [
+                ButtonSegment(
+                  value: false,
+                  label: Text(
+                    widget.loan.isLent ? 'Still owed after' : 'Balance after',
+                  ),
+                ),
+                const ButtonSegment(value: true, label: Text('Principal')),
               ],
               selected: {_byPrincipal},
               onSelectionChanged: (selection) =>
@@ -1480,7 +1697,11 @@ class LoanSplitDialogState extends State<LoanSplitDialog> {
             ),
             const SizedBox(height: TungaSpacing.screen),
             AmountField(
-              label: _byPrincipal ? 'Principal' : 'Balance after',
+              label: _byPrincipal
+                  ? 'Principal'
+                  : widget.loan.isLent
+                  ? 'Still owed after'
+                  : 'Balance after',
               controller: _amount,
               currency: widget.loan.currency,
               helperText: _error,
@@ -1502,7 +1723,9 @@ class LoanSplitDialogState extends State<LoanSplitDialog> {
 // ---------------------------------------------------------------- Repayment
 
 /// Records a repayment from one of the person's accounts. With the balance
-/// the lender shows after it, the loan goes down by the principal.
+/// the lender shows after it, the loan goes down by the principal. For a loan
+/// to someone, it records the borrower's repayment into one of the person's
+/// accounts.
 class RepaymentFormScreen extends StatefulWidget {
   const RepaymentFormScreen({
     super.key,
@@ -1610,6 +1833,7 @@ class _RepaymentFormScreenState extends State<RepaymentFormScreen> {
   Widget build(BuildContext context) {
     const gap = SizedBox(height: TungaSpacing.screen);
     final currency = widget.loan.currency;
+    final isLent = widget.loan.isLent;
     final accounts = widget.ledger
         .accounts()
         .where(
@@ -1624,7 +1848,13 @@ class _RepaymentFormScreenState extends State<RepaymentFormScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(
-            widget.installment == null ? 'Record repayment' : 'Pay installment',
+            isLent
+                ? (widget.installment == null
+                      ? 'Record money received'
+                      : 'Installment received')
+                : (widget.installment == null
+                      ? 'Record repayment'
+                      : 'Pay installment'),
           ),
         ),
         body: SafeArea(
@@ -1635,12 +1865,14 @@ class _RepaymentFormScreenState extends State<RepaymentFormScreen> {
               children: [
                 if (accounts.isEmpty)
                   Text(
-                    'Add an account in $currency to repay from.',
+                    isLent
+                        ? 'Add an account in $currency to receive it into.'
+                        : 'Add an account in $currency to repay from.',
                     style: TungaText.bodySmall,
                   )
                 else
                   TungaDropdownField<String>(
-                    label: 'From',
+                    label: isLent ? 'Into' : 'From',
                     menuController: _accountMenu,
                     value: _accountId,
                     entries: {
@@ -1654,7 +1886,7 @@ class _RepaymentFormScreenState extends State<RepaymentFormScreen> {
                   ),
                 gap,
                 AmountField(
-                  label: 'Amount paid',
+                  label: isLent ? 'Amount received' : 'Amount paid',
                   controller: _amount,
                   currency: currency,
                 ),
@@ -1688,13 +1920,17 @@ class _RepaymentFormScreenState extends State<RepaymentFormScreen> {
                     _applyTo != _ApplyTo.extra) ...[
                   gap,
                   AmountField(
-                    label: 'Balance after (optional)',
+                    label: isLent
+                        ? 'Still owed after (optional)'
+                        : 'Balance after (optional)',
                     controller: _balanceAfter,
                     currency: currency,
                     required: false,
-                    helperText: widget.loan.rate == null
-                        ? 'What your lender says is left after it'
-                        : 'Worked out from the rate if left empty',
+                    helperText: widget.loan.rate != null
+                        ? 'Worked out from the rate if left empty'
+                        : isLent
+                        ? 'Leave empty if it was all principal'
+                        : 'What your lender says is left after it',
                   ),
                 ],
                 gap,
@@ -1872,11 +2108,15 @@ class _InstallmentFormScreenState extends State<InstallmentFormScreen> {
                 if (_accounts.isNotEmpty) ...[
                   gap,
                   TungaDropdownField<String>(
-                    label: 'Pay from (optional)',
+                    label: widget.loan.isLent
+                        ? 'Received into (optional)'
+                        : 'Pay from (optional)',
                     menuController: _accountMenu,
                     value: _accountId,
                     entries: {
-                      _noAccount: 'Choose when paying',
+                      _noAccount: widget.loan.isLent
+                          ? 'Any account'
+                          : 'Choose when paying',
                       for (final account in _accounts) account.id: account.name,
                     },
                     icons: {

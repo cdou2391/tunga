@@ -1047,16 +1047,19 @@ class PlannedBook {
     final row = _db
         .select(
           '''
-      SELECT COALESCE(SUM(e.amount_minor), 0) AS total
+      SELECT CASE WHEN l.direction = 'LENT' THEN 1 ELSE -1 END
+               * COALESCE(SUM(e.amount_minor), 0) AS owed
       FROM loans l
       LEFT JOIN ledger_entries e ON e.ledger_account_id = l.ledger_account_id
       WHERE l.id = ?
+      GROUP BY l.id
       ''',
           [loanId],
         )
         .firstOrNull;
-    // The loan's account holds what's owed as a negative balance.
-    return row != null && -(row['total'] as int) <= 0;
+    // A borrowed loan's account holds what's owed as a negative balance, a
+    // lent loan's as a positive one.
+    return row != null && (row['owed'] as int) <= 0;
   }
 
   Occurrence _occurrence(

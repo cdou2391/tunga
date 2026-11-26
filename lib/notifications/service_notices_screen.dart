@@ -71,6 +71,9 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
 
   /// Money from a lender, such as a MoMo loan payout, that may be a loan.
   List<LoanPayout> _payouts = const [];
+
+  /// Money received that looks like a borrower repaying a loan to the person.
+  List<LoanCollectionOffer> _collections = const [];
   Map<String, PlannedPayment> _plans = const {};
 
   @override
@@ -92,6 +95,7 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
       _due = plans.paymentsOpenUpTo(rwandaToday(widget.now()));
       _suggestions = plans.suggestions();
       _payouts = ledger.loanPayouts();
+      _collections = ledger.loanCollectionOffers();
     }
     if (_due.isEmpty && _show == _Show.due) _show = _Show.all;
   }
@@ -182,6 +186,43 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
         ),
       ),
     );
+    _reload();
+  }
+
+  /// Counts [offer] as the borrower's repayment. Without a way to split it,
+  /// asks how much was principal.
+  Future<void> _confirmCollection(LoanCollectionOffer offer) async {
+    final ledger = widget.ledger!;
+    try {
+      ledger.linkLoanRepayment(
+        loanId: offer.loanId,
+        transactionId: offer.transactionId,
+      );
+      final repayment = ledger
+          .loanRepayments(offer.loanId)
+          .where((r) => r.transactionId == offer.transactionId)
+          .firstOrNull;
+      if (repayment != null && repayment.needsSplit && mounted) {
+        await showDialog<bool>(
+          context: context,
+          builder: (_) => LoanSplitDialog(
+            ledger: ledger,
+            loan: ledger.loan(offer.loanId),
+            transactionId: offer.transactionId,
+          ),
+        );
+      }
+    } on LedgerException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    }
+    _reload();
+  }
+
+  void _dismissCollection(LoanCollectionOffer offer) {
+    widget.ledger!.dismissLoanCollection(offer.transactionId, offer.loanId);
     _reload();
   }
 
@@ -276,7 +317,8 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                 _newAccounts.isEmpty &&
                 _due.isEmpty &&
                 _suggestions.isEmpty &&
-                _payouts.isEmpty) {
+                _payouts.isEmpty &&
+                _collections.isEmpty) {
               return const _NoNotifications();
             }
             final hasConfirming = widget.ledger != null;
@@ -286,7 +328,10 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
             final showsDue =
                 _due.isNotEmpty && (_show == _Show.all || _show == _Show.due);
             final confirmCount =
-                _toConfirm.length + _suggestions.length + _payouts.length;
+                _toConfirm.length +
+                _suggestions.length +
+                _payouts.length +
+                _collections.length;
             final ledger = widget.ledger;
             final showsConfirming =
                 hasConfirming &&
@@ -428,6 +473,21 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                             _open(ledger.activityItem(payout.transactionId)),
                         onConfirm: () => _addPayoutLoan(payout),
                         onDismiss: () => _notALoan(payout),
+                      ),
+                    ],
+                    for (final offer in _collections) ...[
+                      Divider(color: TungaColors.border),
+                      _SuggestionRow(
+                        item: ledger!.activityItem(offer.transactionId),
+                        question:
+                            '${offer.borrower} repaying ${offer.loanName}?',
+                        confirmLabel: 'Count it',
+                        dismissLabel: 'Not this',
+                        now: now,
+                        onOpen: () =>
+                            _open(ledger.activityItem(offer.transactionId)),
+                        onConfirm: () => _confirmCollection(offer),
+                        onDismiss: () => _dismissCollection(offer),
                       ),
                     ],
                   ],

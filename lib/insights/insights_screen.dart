@@ -580,8 +580,16 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Widget _net(InsightsData data) {
     final report = data.report;
     final net = report.net.total;
-    final cameIn = _sum([report.received.total, report.borrowed.total]);
-    final wentOut = _sum([report.spent.total, report.loanPayments.total]);
+    final cameIn = _sum([
+      report.received.total,
+      report.borrowed.total,
+      report.repaidToYou.total,
+    ]);
+    final wentOut = _sum([
+      report.spent.total,
+      report.loanPayments.total,
+      report.lent.total,
+    ]);
     final heading = data.isCurrentMonth
         ? 'Net so far'
         : monthStart == MonthStart.first
@@ -591,8 +599,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
         ? _noRate({
             ...report.received.missing,
             ...report.borrowed.missing,
+            ...report.repaidToYou.missing,
             ...report.spent.missing,
             ...report.loanPayments.missing,
+            ...report.lent.missing,
           })
         : [
             '${_amount(cameIn, report.currency)} in',
@@ -690,11 +700,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final report = data.report;
     final received = report.received.total;
     final borrowed = report.borrowed.total;
+    final repaidToYou = report.repaidToYou.total;
     final current = data.stillDue.current;
     final expected = current?.expected ?? const <Occurrence>[];
     final expectedTotal = current?.expectedTotal;
     final today = rwandaToday(widget.now());
-    final got = _sum([received, borrowed]);
+    final got = _sum([received, borrowed, repaidToYou]);
     final coming = expectedTotal != null && expectedTotal.isComplete
         ? expectedTotal.total.minor
         : null;
@@ -703,6 +714,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
       headline = _noRate({
         ...report.received.missing,
         ...report.borrowed.missing,
+        ...report.repaidToYou.missing,
       });
     } else if (expected.isEmpty) {
       headline = _amount(got, report.currency);
@@ -736,6 +748,13 @@ class _InsightsScreenState extends State<InsightsScreen> {
             mark: _Mark.counted,
             color: TungaColors.tertiaryText,
           ),
+        if (repaidToYou != null && repaidToYou.minor != 0)
+          _MoneyRow(
+            label: 'Repaid to you',
+            amount: _money(repaidToYou),
+            mark: _Mark.counted,
+            color: TungaColors.tertiaryText,
+          ),
         for (final occurrence in expected)
           _MoneyRow(
             label: _titleOf(occurrence.planId),
@@ -756,6 +775,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final report = data.report;
     final spent = report.spent.total;
     final loans = report.loanPayments.total;
+    final lent = report.lent.total;
     final current = data.stillDue.current;
     final open = current == null
         ? const <Occurrence>[]
@@ -768,12 +788,13 @@ class _InsightsScreenState extends State<InsightsScreen> {
         : owed != null && owed.isComplete
         ? owed.total.minor
         : null;
-    final out = _sum([spent, loans]);
+    final out = _sum([spent, loans, lent]);
     final String headline;
     if (out == null) {
       headline = _noRate({
         ...report.spent.missing,
         ...report.loanPayments.missing,
+        ...report.lent.missing,
       });
     } else if (open.isEmpty) {
       headline = _amount(out, report.currency);
@@ -805,6 +826,13 @@ class _InsightsScreenState extends State<InsightsScreen> {
           _MoneyRow(
             label: 'Loan payments',
             amount: _money(loans),
+            mark: _Mark.counted,
+            color: TungaColors.tertiaryText,
+          ),
+        if (lent != null && lent.minor != 0)
+          _MoneyRow(
+            label: 'Lent',
+            amount: _money(lent),
             mark: _Mark.counted,
             color: TungaColors.tertiaryText,
           ),

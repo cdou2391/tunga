@@ -1,5 +1,6 @@
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
+import '../ledger/ledger_types.dart';
 import '../planned/due_dates.dart';
 import '../planned/planned_types.dart';
 import 'money_figures.dart';
@@ -162,7 +163,8 @@ Progress loadProgress({
   }
 
   final loans = <LoanProgress>[];
-  for (final loan in ledger.loans()) {
+  // Loans the person is paying off; what they're owed isn't progress here.
+  for (final loan in ledger.loans(direction: LoanDirection.borrowed)) {
     final original = loan.originalMinor;
     loans.add(
       LoanProgress(

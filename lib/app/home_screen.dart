@@ -228,7 +228,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       .openUpTo(widget.ledger.plans.today)
                       .length +
                   widget.ledger.plans.suggestions().length +
-                  widget.ledger.loanPayouts().length,
+                  widget.ledger.loanPayouts().length +
+                  widget.ledger.loanCollectionOffers().length,
               onPressed: () => _push(
                 ServiceNoticesScreen(
                   notices: widget.ledger.serviceNotices,

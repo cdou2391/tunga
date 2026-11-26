@@ -9,6 +9,7 @@ import '../fx/exchange_rate.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../loans/loans_screen.dart' show LoanFormScreen, LoanSplitDialog;
 import '../planned/planned_labels.dart';
 import '../theme/tunga_theme.dart';
 import '../widgets/form_helpers.dart';
@@ -148,6 +149,130 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     }
   }
 
+  /// The currency [_item] moved, without fees.
+  String? get _currency => _item.lines
+      .where((line) => !line.isFee)
+      .map((line) => line.currency)
+      .firstOrNull;
+
+  /// Active loans to someone in [_item]'s currency.
+  List<Loan> get _lentLoans => [
+    for (final loan in widget.ledger.loans(direction: LoanDirection.lent))
+      if (loan.currency == _currency) loan,
+  ];
+
+  /// Asks which loan to someone, or for a payment, a new one. Null when
+  /// dismissed; an empty string for a new loan.
+  Future<String?> _chooseLentLoan({
+    required bool allowNew,
+  }) => showDialog<String>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(allowNew ? 'Money lent to' : 'Repays'),
+      children: [
+        if (allowNew)
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop(''),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            child: const Text('A new loan to someone'),
+          ),
+        for (final loan in _lentLoans)
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop(loan.id),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            child: Text('${loan.name} · ${loan.lender}'),
+          ),
+      ],
+    ),
+  );
+
+  Future<void> _markLent() async {
+    final chosen = await _chooseLentLoan(allowNew: true);
+    if (chosen == null || !mounted) return;
+    if (chosen.isEmpty) {
+      await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => LoanFormScreen(
+            ledger: widget.ledger,
+            lentPayment: _item,
+            now: widget.now,
+          ),
+        ),
+      );
+      if (mounted) _reload();
+      return;
+    }
+    try {
+      widget.ledger.lendFromPayment(loanId: chosen, transactionId: _item.id);
+      _reload();
+    } on LedgerException catch (error) {
+      _showError(error);
+    }
+  }
+
+  Future<void> _markCollected() async {
+    final chosen = await _chooseLentLoan(allowNew: false);
+    if (chosen == null || !mounted) return;
+    try {
+      widget.ledger.linkLoanRepayment(loanId: chosen, transactionId: _item.id);
+      final repayment = widget.ledger
+          .loanRepayments(chosen)
+          .where((r) => r.transactionId == _item.id)
+          .firstOrNull;
+      if (repayment != null && repayment.needsSplit) {
+        await showDialog<bool>(
+          context: context,
+          builder: (_) => LoanSplitDialog(
+            ledger: widget.ledger,
+            loan: widget.ledger.loan(chosen),
+            transactionId: _item.id,
+          ),
+        );
+      }
+      if (mounted) _reload();
+    } on LedgerException catch (error) {
+      _showError(error);
+    }
+  }
+
+  void _unlink(void Function(String transactionId) unlink) {
+    try {
+      unlink(_item.id);
+      _reload();
+    } on LedgerException catch (error) {
+      _showError(error);
+    }
+  }
+
+  /// What can be said about [_item] and loans to someone.
+  List<(String, VoidCallback)> get _lentActions {
+    final item = _item;
+    if (item.reversedMinor != 0 || item.reversesTransactionId != null) {
+      return const [];
+    }
+    final ledger = widget.ledger;
+    final isPayment =
+        item.type == TransactionType.payment ||
+        item.type == TransactionType.expense;
+    if (isPayment) {
+      if (ledger.loanLentBy(item.id) != null) {
+        return [('Not money lent', () => _unlink(ledger.unlinkLending))];
+      }
+      if (ledger.loanRepaidBy(item.id) != null) return const [];
+      return [('This was money lent', _markLent)];
+    }
+    if (item.type != TransactionType.income) return const [];
+    if (ledger.loanRepaidBy(item.id) case final loanId?) {
+      return ledger.loan(loanId).isLent
+          ? [('Not a repayment', () => _unlink(ledger.unlinkLoanRepayment))]
+          : const [];
+    }
+    if (ledger.loanReceivedBy(item.id) != null || _lentLoans.isEmpty) {
+      return const [];
+    }
+    return [('Repayment of money lent', _markCollected)];
+  }
+
   Future<void> _correct({required bool isRefund}) async {
     final saved = await showDialog<bool>(
       context: context,
@@ -238,6 +363,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         : item.type.label;
     final menuActions = <(String, VoidCallback)>[
       if (_hasCategory) ('Change category', _changeCategory),
+      ..._lentActions,
       if (_options.canRefund)
         ('Record a refund', () => _correct(isRefund: true)),
       if (_options.canReverse)

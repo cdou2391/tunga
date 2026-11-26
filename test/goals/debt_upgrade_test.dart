@@ -12,6 +12,7 @@ import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/ledger/ledger_types.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../support/later_schema.dart';
 import '../support/test_database.dart';
 
 const String _otherKey =
@@ -47,25 +48,8 @@ void main() {
 
   Ledger book(Database db) => Ledger(db, now: () => now);
 
-  /// Every row of every table, by table, without columns added since.
-  Map<String, String> everything(Database db) => {
-    for (final row in db.select(
-      "SELECT name FROM sqlite_master WHERE type = 'table' "
-      "AND name NOT LIKE 'sqlite%' ORDER BY name",
-    ))
-      row['name'] as String: [
-        for (final found in db.select('SELECT * FROM ${row['name']}'))
-          {
-            for (final MapEntry(:key, :value) in found.entries)
-              if (!const {
-                'repayment_strategy',
-                'extra_repayment_minor',
-                'extra_repayment_currency',
-              }.contains(key))
-                key: value,
-          },
-      ].toString(),
-  };
+  /// Every row of every table, by table, without what was added since.
+  Map<String, String> everything(Database db) => rowsBeforeLaterMigrations(db);
 
   Map<String, String> structure(Database db) => {
     for (final row in db.select(
@@ -169,12 +153,15 @@ void main() {
       expect(after[table], before, reason: table);
     }
     for (final MapEntry(key: name, value: before) in was.entries) {
-      if (name == 'table goals') continue;
+      if (tablesChangedLater.contains(name)) continue;
       expect(structure(db)[name], before, reason: name);
     }
     expect(db.select('PRAGMA foreign_key_check'), isEmpty);
     expect(db.select('PRAGMA quick_check').single.values.single, 'ok');
-    expect(File(migrationBackupPath(path, _before + 1)).existsSync(), isTrue);
+    expect(
+      File(migrationBackupPath(path, appMigrations.length)).existsSync(),
+      isTrue,
+    );
 
     final ledger = book(db);
     expect(ledger.netWorth(), worth);

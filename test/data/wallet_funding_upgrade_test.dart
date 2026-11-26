@@ -155,8 +155,17 @@ void main() {
         ]).single,
         validFunding,
       );
+      // Version 31 adds the built-in Money lent and Loan repaid to you.
+      const addedSince = {
+        'category_account:loan_lent',
+        'category_account:loan_collected',
+      };
       for (final entry in before.entries) {
-        expect(rows(entry.key), entry.value, reason: entry.key);
+        expect(
+          rows(entry.key).where((row) => !addedSince.contains(row['id'])),
+          entry.value,
+          reason: entry.key,
+        );
       }
       expect(
         db.select(

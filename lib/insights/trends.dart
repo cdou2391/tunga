@@ -21,7 +21,8 @@ class TrendMonth {
   /// The month's first day.
   final DateTime month;
 
-  /// Received and borrowed. Null when a rate is missing.
+  /// Received, borrowed and repaid to the person. Null when a rate is
+  /// missing.
   final int? moneyIn;
 
   /// Spent and loan payments. Null when a rate is missing.
@@ -190,8 +191,8 @@ Trends loadTrends({
     found.add(
       TrendMonth(
         month: month,
-        moneyIn: sum([report.received, report.borrowed]),
-        moneyOut: sum([report.spent, report.loanPayments]),
+        moneyIn: sum([report.received, report.borrowed, report.repaidToYou]),
+        moneyOut: sum([report.spent, report.loanPayments, report.lent]),
         isWhole: first != null && !first.isAfter(bounds.from),
         isCurrent: month == current,
       ),

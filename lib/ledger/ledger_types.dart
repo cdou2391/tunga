@@ -328,17 +328,29 @@ class MoneyLinks {
     this.loanTransfers = const {},
     this.loanRepayments = const {},
     this.loanPayouts = const {},
+    this.lentTransfers = const {},
+    this.lendings = const {},
+    this.collections = const {},
     this.corrected = const {},
   });
 
-  /// Transfers that move money between a loan and an account.
+  /// Transfers that move money between a borrowed loan and an account.
   final Set<String> loanTransfers;
 
-  /// Payments counted as repaying a loan.
+  /// Payments counted as repaying a borrowed loan.
   final Set<String> loanRepayments;
 
   /// Income counted as money a loan paid out.
   final Set<String> loanPayouts;
+
+  /// Transfers from an account that lent money.
+  final Set<String> lentTransfers;
+
+  /// Payments counted as money lent.
+  final Set<String> lendings;
+
+  /// Income counted as a borrower repaying a lent loan.
+  final Set<String> collections;
 
   /// For each refund or reversal, the transaction it corrects.
   final Map<String, ({String id, TransactionType type})> corrected;
@@ -494,7 +506,23 @@ enum LoanStatus {
       values.firstWhere((status) => status.wire == wire);
 }
 
-/// Money borrowed and being repaid. Its balance is what's left of the
+/// Which way a loan's money went.
+enum LoanDirection {
+  /// The person borrowed it and repays it.
+  borrowed('BORROWED'),
+
+  /// The person lent it, and the borrower repays them.
+  lent('LENT');
+
+  const LoanDirection(this.wire);
+
+  final String wire;
+
+  static LoanDirection fromWire(String wire) =>
+      values.firstWhere((direction) => direction.wire == wire);
+}
+
+/// Money borrowed or lent and being repaid. Its balance is what's left of the
 /// principal, from its own ledger account.
 class Loan {
   const Loan({
@@ -505,6 +533,8 @@ class Loan {
     required this.ledgerAccountId,
     required this.status,
     required this.outstandingMinor,
+    this.direction = LoanDirection.borrowed,
+    this.beneficiaryId,
     this.originalMinor,
     this.startedOn,
     this.rate,
@@ -517,15 +547,23 @@ class Loan {
 
   final String id;
   final String name;
+
+  /// The other person: who lent it, or for a lent loan, who borrowed it.
   final String lender;
   final String currency;
   final String ledgerAccountId;
   final LoanStatus status;
+  final LoanDirection direction;
+
+  /// For a lent loan, the saved beneficiary who borrowed it, if any.
+  final String? beneficiaryId;
 
   /// What's left of the principal.
   final int outstandingMinor;
 
-  /// What was borrowed, when known.
+  bool get isLent => direction == LoanDirection.lent;
+
+  /// What was borrowed or lent, when known.
   final int? originalMinor;
   final DateTime? startedOn;
 
@@ -559,7 +597,8 @@ class LoanRepayment {
   final String loanId;
   final DateTime occurredAt;
 
-  /// The whole payment, which counts as spending.
+  /// The whole payment, which counts as spending; for a lent loan, the
+  /// whole amount received.
   final int paidMinor;
 
   /// How much of it lowered the loan; null until the person says.
@@ -575,6 +614,28 @@ class LoanRepayment {
   /// The rest: interest and any fees.
   int? get interestMinor =>
       principalMinor == null ? null : paidMinor - principalMinor!;
+}
+
+/// Money received by text that looks like a borrower repaying a lent loan:
+/// from the loan's beneficiary, or a name like the borrower's.
+class LoanCollectionOffer {
+  const LoanCollectionOffer({
+    required this.transactionId,
+    required this.loanId,
+    required this.loanName,
+    required this.borrower,
+    required this.amountMinor,
+    required this.currency,
+    required this.occurredAt,
+  });
+
+  final String transactionId;
+  final String loanId;
+  final String loanName;
+  final String borrower;
+  final int amountMinor;
+  final String currency;
+  final DateTime occurredAt;
 }
 
 /// Money received by text from a lender, such as a MoMo loan payout, that

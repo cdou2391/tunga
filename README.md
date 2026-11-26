@@ -172,6 +172,17 @@ lender's balance after, or worked out from the rate. Installments are planned
 payments of the loan. MoMo loan repayment texts are offered as repayments, and
 MoMo loan payouts as new loans. Outstanding loans count in net worth as debt.
 
+**Owed to you** (on the same screen) tracks money the person lent. It can be
+added as already lent, lent now from an account, or from a payment already
+recorded (**This was money lent** on the transaction). Lending counts as
+**Lent** and repayments as **Repaid to you**, never as spending or income;
+both are in Money out and Money in, and what's still owed counts in net worth.
+Without a rate, a repayment is all principal, up to what's owed. Money received
+by text from the borrower (by the name in the text, or their saved
+beneficiary) after the loan was added is offered in **Notifications → To
+confirm**, never linked by itself. Installments are expected income. Debt
+goals and Progress cover only loans the person owes. Schema v31 adds this.
+
 **Reminders.** Per plan, "Remind me" sets a phone notification at 9:00 Rwanda
 time on the day, or 1 or 3 days before. It shows no amount unless asked to.
 Reminders are set on the phone by Android's alarms; nothing is sent anywhere.

@@ -51,6 +51,9 @@ String defaultCategoryIconKey(String? id) => switch (id) {
   'category:subscriptions' ||
   'category:bills' ||
   'category:software' => id!.substring('category:'.length),
-  'category:loan_repayment' || 'category:loan_received' => 'loan',
+  'category:loan_repayment' ||
+  'category:loan_received' ||
+  'category:loan_lent' ||
+  'category:loan_collected' => 'loan',
   _ => 'category',
 };

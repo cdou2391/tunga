@@ -145,6 +145,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       ...summary.spent.keys,
       ...summary.loanPayments.keys,
       ...summary.borrowed.keys,
+      ...summary.lent.keys,
+      ...summary.repaidToYou.keys,
     };
     if (codes.length < 2) return null;
     return MoneyReport.of(
@@ -735,16 +737,19 @@ class _SummaryCard extends StatelessWidget {
     return _totals(amounts);
   }
 
-  /// Spent with loan payments, and Received with money borrowed, the way
-  /// Insights counts money out and in, so the two never differ.
-  Map<String, int> _add(Map<String, int> a, Map<String, int> b) => {
-    for (final code in {...a.keys, ...b.keys})
-      code: (a[code] ?? 0) + (b[code] ?? 0),
+  /// Spent with loan payments and money lent, and Received with money
+  /// borrowed and repaid to the person, the way Insights counts money out and
+  /// in, so the two never differ.
+  Map<String, int> _add(List<Map<String, int>> parts) => {
+    for (final code in {for (final part in parts) ...part.keys})
+      code: parts.fold(0, (sum, part) => sum + (part[code] ?? 0)),
   };
 
-  Map<String, int> get _out => _add(summary.spent, summary.loanPayments);
+  Map<String, int> get _out =>
+      _add([summary.spent, summary.loanPayments, summary.lent]);
 
-  Map<String, int> get _in => _add(summary.received, summary.borrowed);
+  Map<String, int> get _in =>
+      _add([summary.received, summary.borrowed, summary.repaidToYou]);
 
   /// The currencies money went out and came in, or the fallback.
   List<String> get _currencies {
@@ -768,12 +773,20 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final out = _Total(
       label: 'Spent $_period',
-      value: _figure(_out, [converted?.spent, converted?.loanPayments]),
+      value: _figure(_out, [
+        converted?.spent,
+        converted?.loanPayments,
+        converted?.lent,
+      ]),
       color: TungaColors.text,
     );
     final incoming = _Total(
       label: 'Received $_period',
-      value: _figure(_in, [converted?.received, converted?.borrowed]),
+      value: _figure(_in, [
+        converted?.received,
+        converted?.borrowed,
+        converted?.repaidToYou,
+      ]),
       color: TungaColors.positive,
     );
     // Side by side can't hold a whole amount at large text, so stack them.

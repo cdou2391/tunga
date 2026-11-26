@@ -3,7 +3,11 @@ import '../fx/exchange_rate.dart';
 import '../fx/rate_book.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart'
-    show loanReceivedCategoryId, loanRepaymentCategoryId;
+    show
+        loanCollectedCategoryId,
+        loanLentCategoryId,
+        loanReceivedCategoryId,
+        loanRepaymentCategoryId;
 import '../ledger/ledger_types.dart';
 import 'month_bounds.dart';
 
@@ -21,6 +25,12 @@ enum MoneyClass {
   /// Repaying a loan, apart from its fee: Loan payments.
   loanPayment,
 
+  /// Lending someone money, apart from its fee: Lent.
+  lent,
+
+  /// A borrower repaying money the person lent: Repaid to you.
+  repaidToYou,
+
   /// Money moved between the person's own accounts. Only its fee counts,
   /// unless the figures are for one account.
   ownTransfer,
@@ -30,7 +40,7 @@ enum MoneyClass {
 }
 
 /// The figures money is counted in.
-enum MoneyFigure { received, borrowed, spent, loanPayments }
+enum MoneyFigure { received, borrowed, repaidToYou, spent, loanPayments, lent }
 
 /// Where it went: the key fees count under when they aren't part of a
 /// categorised payment, such as a transfer's fee or one read from a text.
@@ -52,9 +62,17 @@ MoneyClass classify(ActivityItem item, MoneyLinks links) {
     return MoneyClass.notCounted;
   }
   if (type == TransactionType.transfer) {
+    if (links.lentTransfers.contains(id)) return MoneyClass.lent;
     return links.loanTransfers.contains(id)
         ? MoneyClass.borrowed
         : MoneyClass.ownTransfer;
+  }
+  if (links.lendings.contains(id) || item.categoryId == loanLentCategoryId) {
+    return MoneyClass.lent;
+  }
+  if (links.collections.contains(id) ||
+      item.categoryId == loanCollectedCategoryId) {
+    return MoneyClass.repaidToYou;
   }
   if (links.loanRepayments.contains(id) ||
       item.categoryId == loanRepaymentCategoryId) {
@@ -163,6 +181,10 @@ class MoneyFigures {
               (figure, signed) = (MoneyFigure.spent, -line.amountMinor);
             case MoneyClass.loanPayment:
               (figure, signed) = (MoneyFigure.loanPayments, -line.amountMinor);
+            case MoneyClass.lent:
+              (figure, signed) = (MoneyFigure.lent, -line.amountMinor);
+            case MoneyClass.repaidToYou:
+              (figure, signed) = (MoneyFigure.repaidToYou, line.amountMinor);
             case MoneyClass.ownTransfer:
               if (accountId == null) continue;
               // For one account a transfer is money in or out of it, and its
@@ -235,13 +257,15 @@ class MoneyFigures {
   Map<String, int> get borrowed => total(MoneyFigure.borrowed);
   Map<String, int> get spent => total(MoneyFigure.spent);
   Map<String, int> get loanPayments => total(MoneyFigure.loanPayments);
+  Map<String, int> get lent => total(MoneyFigure.lent);
+  Map<String, int> get repaidToYou => total(MoneyFigure.repaidToYou);
 
   /// Fee lines, net of fee corrections. They're also in [spent].
   Map<String, int> get fees => _sum((part) => part.isFee);
 
-  /// Received + Borrowed − Spent − Loan payments: how much the accounts went
-  /// up or down, apart from transfers between them, opening balances and
-  /// corrections. It isn't savings.
+  /// Received + Borrowed + Repaid to you − Spent − Loan payments − Lent: how
+  /// much the accounts went up or down, apart from transfers between them,
+  /// opening balances and corrections. It isn't savings.
   Map<String, int> get net =>
       _sum((part) => true)
           .map((currency, _) => MapEntry(currency, _net(currency)));
@@ -251,8 +275,12 @@ class MoneyFigures {
     for (final part in parts) {
       if (part.amount.currency != currency) continue;
       net += switch (part.figure) {
-        MoneyFigure.received || MoneyFigure.borrowed => part.amount.minor,
-        MoneyFigure.spent || MoneyFigure.loanPayments => -part.amount.minor,
+        MoneyFigure.received ||
+        MoneyFigure.borrowed ||
+        MoneyFigure.repaidToYou => part.amount.minor,
+        MoneyFigure.spent ||
+        MoneyFigure.loanPayments ||
+        MoneyFigure.lent => -part.amount.minor,
       };
     }
     return net;
@@ -317,8 +345,10 @@ class MoneyReport {
     required this.currency,
     required this.received,
     required this.borrowed,
+    required this.repaidToYou,
     required this.spent,
     required this.loanPayments,
+    required this.lent,
     required this.fees,
     required this.net,
     required this.categories,
@@ -375,8 +405,10 @@ class MoneyReport {
       currency: currency,
       received: reported(MoneyFigure.received),
       borrowed: reported(MoneyFigure.borrowed),
+      repaidToYou: reported(MoneyFigure.repaidToYou),
       spent: reported(MoneyFigure.spent),
       loanPayments: reported(MoneyFigure.loanPayments),
+      lent: reported(MoneyFigure.lent),
       fees: ReportedMoney(
         feesMissing.isEmpty ? Money(fees, currency) : null,
         feesMissing,
@@ -385,9 +417,11 @@ class MoneyReport {
         netMissing.isEmpty
             ? Money(
                 sums[MoneyFigure.received]! +
-                    sums[MoneyFigure.borrowed]! -
+                    sums[MoneyFigure.borrowed]! +
+                    sums[MoneyFigure.repaidToYou]! -
                     sums[MoneyFigure.spent]! -
-                    sums[MoneyFigure.loanPayments]!,
+                    sums[MoneyFigure.loanPayments]! -
+                    sums[MoneyFigure.lent]!,
                 currency,
               )
             : null,
@@ -422,8 +456,10 @@ class MoneyReport {
   final String currency;
   final ReportedMoney received;
   final ReportedMoney borrowed;
+  final ReportedMoney repaidToYou;
   final ReportedMoney spent;
   final ReportedMoney loanPayments;
+  final ReportedMoney lent;
   final ReportedMoney fees;
   final ReportedMoney net;
 

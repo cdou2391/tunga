@@ -99,6 +99,7 @@ void main() {
         expect(tester.takeException(), isNull);
         await tester.tap(find.text('Income'));
         await tester.pumpAndSettle();
+        await reveal(tester, find.text('Salary'));
         expect(find.text('Salary'), findsOneWidget);
         expect(find.text('Getaways'), findsNothing);
       });

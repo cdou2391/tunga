@@ -95,6 +95,15 @@ class Ledger {
     newId: _newId,
   );
 
+  /// Whether loans can be lent as well as borrowed, from schema version 31.
+  /// A database being brought up to date from before then, as upgrades are
+  /// tested, has borrowed loans only.
+  late final bool _hasLentLoans = _db
+      .select(
+        "SELECT 1 FROM pragma_table_info('loans') WHERE name = 'direction'",
+      )
+      .isNotEmpty;
+
   /// Planned payments. They never post anything; they're settled only by
   /// linking transactions posted on their own.
   late final PlannedBook plans = PlannedBook(_db, now: _now, newId: _newId);
@@ -104,7 +113,8 @@ class Ledger {
   late final GoalBook goals = GoalBook(
     _db,
     accounts: () => accounts(includeArchived: true),
-    loans: () => loans(includeClosed: true),
+    // Debt goals pay off what the person owes, never what they're owed.
+    loans: () => loans(includeClosed: true, direction: LoanDirection.borrowed),
     overdueLoans: () {
       final loanOf = {for (final plan in plans.plans()) plan.id: plan.loanId};
       return {
@@ -555,38 +565,57 @@ class Ledger {
   /// What month figures need to know beyond a transaction itself: which
   /// transfers move loan money, which payments repay a loan, which income is
   /// a loan payout, and what each correction corrects.
-  MoneyLinks moneyLinks() => MoneyLinks(
-    loanTransfers: {
-      for (final row in _db.select('''
-        SELECT DISTINCT e.transaction_id FROM ledger_entries e
-        JOIN loans l ON l.ledger_account_id = e.ledger_account_id
-        JOIN transactions t ON t.id = e.transaction_id
-        WHERE t.type = 'TRANSFER'
-      '''))
-        row['transaction_id'] as String,
-    },
-    loanRepayments: {
-      for (final row in _db.select(
-        'SELECT transaction_id FROM loan_repayments',
-      ))
-        row['transaction_id'] as String,
-    },
-    loanPayouts: {
-      for (final row in _db.select('SELECT transaction_id FROM loan_payouts'))
-        row['transaction_id'] as String,
-    },
-    corrected: {
-      for (final row in _db.select('''
+  MoneyLinks moneyLinks() {
+    final lent = LoanDirection.lent.wire;
+    Set<String> loanTransfers(String direction) => {
+      if (_hasLentLoans || direction != lent)
+        for (final row in _db.select('''
+          SELECT DISTINCT e.transaction_id FROM ledger_entries e
+          JOIN loans l ON l.ledger_account_id = e.ledger_account_id
+          JOIN transactions t ON t.id = e.transaction_id
+          WHERE t.type = 'TRANSFER'
+            ${_hasLentLoans ? "AND l.direction = '$direction'" : ''}
+          '''))
+          row['transaction_id'] as String,
+    };
+    Set<String> repayments(String direction) => {
+      if (_hasLentLoans || direction != lent)
+        for (final row in _db.select(
+          'SELECT r.transaction_id FROM loan_repayments r '
+          'JOIN loans l ON l.id = r.loan_id '
+          "${_hasLentLoans ? "WHERE l.direction = '$direction'" : ''}",
+        ))
+          row['transaction_id'] as String,
+    };
+    return MoneyLinks(
+      loanTransfers: loanTransfers(LoanDirection.borrowed.wire),
+      loanRepayments: repayments(LoanDirection.borrowed.wire),
+      loanPayouts: {
+        for (final row in _db.select('SELECT transaction_id FROM loan_payouts'))
+          row['transaction_id'] as String,
+      },
+      lentTransfers: loanTransfers(LoanDirection.lent.wire),
+      lendings: {
+        if (_hasLentLoans)
+          for (final row in _db.select(
+            'SELECT transaction_id FROM loan_lendings',
+          ))
+            row['transaction_id'] as String,
+      },
+      collections: repayments(LoanDirection.lent.wire),
+      corrected: {
+        for (final row in _db.select('''
         SELECT t.id, o.id AS original_id, o.type AS original_type
         FROM transactions t
         JOIN transactions o ON o.id = t.reverses_transaction_id
       '''))
-        row['id'] as String: (
-          id: row['original_id'] as String,
-          type: TransactionType.fromWire(row['original_type'] as String),
-        ),
-    },
-  );
+          row['id'] as String: (
+            id: row['original_id'] as String,
+            type: TransactionType.fromWire(row['original_type'] as String),
+          ),
+      },
+    );
+  }
 
   /// For transactions from [from] until [until] paid to a saved beneficiary,
   /// that beneficiary's ID and name, by transaction. A correction is its
@@ -2612,15 +2641,21 @@ class Ledger {
       }
     }
     // Reversing a loan repayment in full puts its principal back on the loan,
-    // and reversing a loan payout takes it off.
+    // and reversing a loan payout or money lent takes it off.
     if (clearsTheRest) {
       final principal =
           _db.select(
                 'SELECT principal_transaction_id FROM loan_repayments '
                 'WHERE transaction_id = ? '
                 'UNION ALL SELECT principal_transaction_id FROM loan_payouts '
-                'WHERE transaction_id = ?',
-                [transactionId, transactionId],
+                'WHERE transaction_id = ? '
+                '${_hasLentLoans ? 'UNION ALL SELECT principal_transaction_id '
+                          'FROM loan_lendings WHERE transaction_id = ? ' : ''}',
+                [
+                  transactionId,
+                  transactionId,
+                  if (_hasLentLoans) transactionId,
+                ],
               ).firstOrNull?['principal_transaction_id']
               as String?;
       if (principal != null && _reversedSoFar(principal) == 0) {

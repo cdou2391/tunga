@@ -12,6 +12,7 @@ import 'package:tunga/ledger/ledger_types.dart';
 import 'package:tunga/planned/due_dates.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../support/later_schema.dart';
 import '../support/test_database.dart';
 
 const String _otherKey =
@@ -44,16 +45,8 @@ void main() {
       );
 
   /// Every row of every table, by table.
-  Map<String, String> everything(Database db) => {
-    for (final row in db.select(
-      "SELECT name FROM sqlite_master WHERE type = 'table' "
-      "AND name NOT LIKE 'sqlite%' ORDER BY name",
-    ))
-      row['name'] as String: db
-          .select('SELECT * FROM ${row['name']}')
-          .rows
-          .toString(),
-  };
+  /// Every row of every table, by table, without what was added since.
+  Map<String, String> everything(Database db) => rowsBeforeLaterMigrations(db);
 
   Map<String, String> structure(Database db) => {
     for (final row in db.select(
@@ -156,6 +149,7 @@ void main() {
     }
     final now = structure(db);
     for (final MapEntry(key: name, value: before) in was.entries) {
+      if (tablesChangedLater.contains(name)) continue;
       expect(now[name], before, reason: name);
     }
     expect(
