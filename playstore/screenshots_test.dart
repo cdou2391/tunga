@@ -11,17 +11,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tunga/app/app_shell.dart';
 import 'package:tunga/app/tunga_nav_bar.dart';
 import 'package:tunga/beneficiaries/beneficiary_types.dart';
+import 'package:tunga/budgets/budget_types.dart';
 import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/ledger/ledger_types.dart';
+import 'package:tunga/onboarding/onboarding_screen.dart';
 import 'package:tunga/payments/payment_orchestrator.dart';
 import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/payments/provider_messages.dart';
+import 'package:tunga/payments/sms_history.dart';
 import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/security/app_lock.dart';
 import 'package:tunga/theme/app_theme.dart';
 import 'package:tunga/theme/tunga_theme.dart';
 
 import '../test/app/app_shell_test.dart' show FakePrivacyStore;
 import '../test/support/fake_app_lock.dart';
 import '../test/support/fake_app_theme.dart';
+import '../test/support/fake_message_source.dart';
 import '../test/support/test_database.dart';
 
 Future<void> _font(String family, String path) async {
@@ -40,10 +46,9 @@ String _flutterRoot() {
   return dir.path;
 }
 
-void main() {
-  testWidgets('play store screenshots', (tester) async {
-    final flutterRoot = _flutterRoot();
-    await tester.runAsync(() async {
+Future<void> _fonts(WidgetTester tester) async {
+  final flutterRoot = _flutterRoot();
+  await tester.runAsync(() async {
       await _font('Inter', 'assets/fonts/Inter-Variable.ttf');
       await _font('Space Grotesk', 'assets/fonts/SpaceGrotesk-Variable.ttf');
       final materialFonts = '$flutterRoot/bin/cache/artifacts/material_fonts';
@@ -55,6 +60,29 @@ void main() {
             : '$materialFonts/MaterialIcons-Regular.otf',
       );
     });
+}
+
+/// Saves what [boundary] shows, at the size of a 1080 × 2160 phone.
+Future<void> _shot(WidgetTester tester, GlobalKey boundary, String name) async {
+  await tester.pumpAndSettle();
+  // Lets images, such as a provider's logo, finish loading.
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 300)),
+  );
+  await tester.pumpAndSettle();
+  await tester.runAsync(() async {
+    final render =
+        boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await render.toImage(pixelRatio: 2.625);
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    File('playstore/screenshots/$name.png')
+        .writeAsBytesSync(png!.buffer.asUint8List());
+  });
+}
+
+void main() {
+  testWidgets('play store screenshots', (tester) async {
+    await _fonts(tester);
 
     final now = DateTime.now().toUtc();
     final today = rwandaToday(now);
@@ -84,14 +112,14 @@ void main() {
       name: 'Current account',
       type: TrackedAccountType.bank,
       institution: 'My bank',
-      openingBalanceMinor: 1250000,
+      openingBalanceMinor: 400000,
       openedAt: opened,
     );
-    ledger.createAccount(
+    final savings = ledger.createAccount(
       name: 'Savings',
       type: TrackedAccountType.savings,
       institution: 'My bank',
-      openingBalanceMinor: 2400000,
+      openingBalanceMinor: 900000,
       openedAt: opened,
     );
     ledger.createAccount(
@@ -111,6 +139,15 @@ void main() {
         description: 'Salary',
         occurredAt: ago(month + 2, 8),
       );
+      if (month > 0 || today.day > 2) {
+        ledger.recordTransfer(
+          fromAccountId: bank,
+          toAccountId: savings,
+          amountMinor: 600000,
+          idempotencyKey: 'shot:${key++}',
+          occurredAt: ago(month + 1, 9),
+        );
+      }
     }
     final spending = [
       (momo, 12500, 'category:food', 'Kigali Fresh Market', 1),
@@ -175,8 +212,8 @@ void main() {
       name: 'Car loan',
       lender: 'My bank',
       currency: 'RWF',
-      outstandingMinor: 3750000,
-      originalMinor: 5000000,
+      outstandingMinor: 1800000,
+      originalMinor: 3600000,
       startedOn: ago(300),
       rate: '14',
       installmentMinor: 150000,
@@ -213,6 +250,60 @@ void main() {
       );
     }
 
+    // Budgets for this month, from the spending above.
+    for (final (name, amount, category, kind) in [
+      ('Food', 90000, 'category:food', BudgetKind.essential),
+      ('Transport', 20000, 'category:transport', BudgetKind.essential),
+      ('Shopping', 50000, 'category:shopping', BudgetKind.discretionary),
+      ('Going out', 40000, 'category:entertainment', BudgetKind.discretionary),
+      ('Health', 25000, 'category:health', BudgetKind.essential),
+    ]) {
+      ledger.budgets.create(
+        name: name,
+        currency: 'RWF',
+        amountMinor: amount,
+        categoryIds: [category],
+        kind: kind,
+      );
+    }
+
+    // Goals: two to save up for, and the car loan to pay down.
+    final emergency = ledger.goals.create(
+      name: 'Emergency fund',
+      targetMinor: 1500000,
+      currency: 'RWF',
+    );
+    ledger.goals.allocate(
+      goalId: emergency,
+      accountId: savings,
+      amountMinor: 900000,
+      operationId: 'shot:goal:1',
+    );
+    final laptop = ledger.goals.create(
+      name: 'New laptop',
+      targetMinor: 800000,
+      currency: 'RWF',
+      targetOn: DateTime.utc(today.year, today.month + 5, 1),
+    );
+    ledger.goals.allocate(
+      goalId: laptop,
+      accountId: bank,
+      amountMinor: 260000,
+      operationId: 'shot:goal:2',
+    );
+    final school = ledger.goals.create(
+      name: 'School fees for January',
+      targetMinor: 450000,
+      currency: 'RWF',
+      targetOn: DateTime.utc(today.year, today.month + 2, 5),
+    );
+    ledger.goals.allocate(
+      goalId: school,
+      accountId: savings,
+      amountMinor: 300000,
+      operationId: 'shot:goal:3',
+    );
+
     tester.view.physicalSize = const Size(1080, 2160);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
@@ -235,23 +326,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    Future<void> shot(String name) async {
-      await tester.pumpAndSettle();
-      // Lets images, such as a provider's logo, finish loading.
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 300)),
-      );
-      await tester.pumpAndSettle();
-      await tester.runAsync(() async {
-        final render =
-            boundary.currentContext!.findRenderObject()!
-                as RenderRepaintBoundary;
-        final image = await render.toImage(pixelRatio: 2.625);
-        final png = await image.toByteData(format: ui.ImageByteFormat.png);
-        File('playstore/screenshots/$name.png')
-            .writeAsBytesSync(png!.buffer.asUint8List());
-      });
-    }
+    Future<void> shot(String name) => _shot(tester, boundary, name);
 
     Future<void> tab(String label) async {
       await tester.tap(
@@ -322,6 +397,102 @@ void main() {
     await shot('13-insights');
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -1000));
     await shot('14-insights-more');
+    await tester.tap(find.text('To spend'));
+    await tester.pumpAndSettle();
+    await shot('15-to-spend');
+    await fromMore('Budgets');
+    await shot('16-budgets');
+    await back();
+    await fromMore('Goals');
+    await shot('17-goals');
+    await back();
+    database.dispose();
+  });
+
+  testWidgets('onboarding screenshots', (tester) async {
+    await _fonts(tester);
+    final database = TestDatabase();
+    final ledger = Ledger(database.db);
+    final messages = FakeMessageSource()
+      // Made up, in MTN's format.
+      ..history = [
+        for (final (day, amount, balance) in [
+          (3, 15000, 61000),
+          (9, 8000, 69000),
+          (14, 20000, 89000),
+        ])
+          SmsText(
+            sender: 'M-Money',
+            body:
+                'You have received $amount RWF from TEST PERSON '
+                '(*********915) at 2026-10-${day.toString().padLeft(2, '0')} '
+                '10:00:00. Balance:$balance RWF. FT Id: 3175000000$day.',
+            receivedAt: DateTime.utc(2026, 10, day, 8),
+          ),
+      ];
+    final history = SmsHistoryController()
+      ..attach(
+        inbox: messages,
+        importer: SmsHistoryImport(
+          ledger: ledger,
+          payments: PaymentOrchestrator(
+            database.db,
+            ledger,
+            const RailRegistry([]),
+          ),
+          now: () => DateTime.utc(2026, 11, 6),
+        ),
+      );
+
+    tester.view.physicalSize = const Size(1080, 2160);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    final boundary = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: boundary,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: buildTungaTheme(),
+          // Still, so the pictures show as they end and the rings stop.
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: SmsHistoryScope(
+                notifier: history,
+                child: OnboardingScreen(
+                  appLock: AppLock(
+                    auth: FakeDeviceAuth(),
+                    store: FakeAppLockStore(),
+                  ),
+                  messages: messages,
+                  onFinished: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> tap(String label) async {
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    await _shot(tester, boundary, 'onboarding-1-net-worth');
+    await tap('Get started');
+    await _shot(tester, boundary, 'onboarding-2-tracks-itself');
+    await tap('Next');
+    await _shot(tester, boundary, 'onboarding-3-spending');
+    await tap('Set up tunga');
+    await _shot(tester, boundary, 'onboarding-4-senders');
+    await tap('Allow message access');
+    await _shot(tester, boundary, 'onboarding-5-accounts');
+    await tap('Not now');
+    await _shot(tester, boundary, 'onboarding-6-fingerprint');
+    history.dispose();
     database.dispose();
   });
 }

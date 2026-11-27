@@ -109,7 +109,7 @@ void main() {
     await tap(tester, 'Set up tunga');
   }
 
-  const sendersTitle = 'Choose who\nTunga can read.';
+  const sendersTitle = 'Choose who\ntunga can read.';
   const lockTitle = 'Lock it to you.';
 
   testWidgets('the first open shows what tunga does, a page at a time', (

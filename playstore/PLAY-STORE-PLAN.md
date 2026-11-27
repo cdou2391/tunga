@@ -13,7 +13,7 @@ Do the steps in order. Each says who does it and when it's done.
 | 1 | Documents: privacy policy, listing, data safety, financial features, SMS declaration | Claude | Done |
 | 2 | App changes for Play, released as 0.60.0 | Claude | Done |
 | 3 | Publish the privacy policy | You | Done, apart from the old-address redirect |
-| 4 | Screenshots and feature graphic | Claude | To do |
+| 4 | Screenshots and feature graphic | Claude | Made, waiting for your approval |
 | 5 | SMS declaration video | You | To do |
 | 6 | Create the app in Play Console, with the existing signing key | You, Claude for the key export | To do |
 | 7 | Store listing and App content forms | You | To do |

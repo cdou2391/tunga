@@ -71,19 +71,23 @@ tunga is made in Kigali for the way money moves in Rwanda. It works with texts f
 | Item | Requirement | Status |
 |---|---|---|
 | App icon | 512×512 PNG, 32-bit, under 1 MB | `assets/brand/tunga-play-icon-512.png` |
-| Feature graphic | 1024×500 PNG or JPG, no transparency | Still to make (plan step 4) |
-| Phone screenshots | 2 to 8, 9:16, 320 to 3,840 px a side | To regenerate (plan step 4) |
+| Feature graphic | 1024×500 PNG or JPG, no transparency | `playstore/graphics/feature-graphic.png` |
+| Phone screenshots | 2 to 8, 9:16, 320 to 3,840 px a side | `playstore/graphics/01-…08-*.png`, 1080×1920 |
+
+To remake them: `flutter test playstore/screenshots_test.dart` (the app's screens with made-up data, into `playstore/screenshots/`), then `bash playstore/graphics/make.sh` (captions and feature graphic, with Chrome).
 
 **The 8 screenshots, in order, each with a caption on the image:**
 
 1. Home: "Every account, up to date on its own"
-2. Activity: "Recorded from your payment texts"
+2. Onboarding, "It tracks itself": "Recorded from your payment texts"
 3. Pay: "Pay merchants, send money, buy airtime"
 4. Insights → To spend: "Know what's safe to spend"
 5. Budgets: "Budgets that follow your spending"
 6. Insights → Month: "See where it went"
 7. Planned payments: "Never miss rent or school fees"
-8. Goals or Loans: "Save up, or pay it down"
+8. Goals: "Save up for what matters"
+
+Alternatives in the same folder: `alt-activity`, `alt-loans`, `alt-senders`.
 
 ## Release notes for the first Play release (500 characters max)
 

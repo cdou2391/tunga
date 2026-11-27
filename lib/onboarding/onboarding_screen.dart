@@ -456,14 +456,14 @@ class _MessagePicture extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: Text('MTN MOMO', style: TungaText.overline),
+                          child: Text('M-MONEY', style: TungaText.overline),
                         ),
                         Text('now', style: TungaText.caption),
                       ],
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'You have paid RWF 1,500 to IREMBO Ltd. Your new balance '
+                      'You have paid RWF 8,500 to City Market. Your new balance '
                       'is RWF 743,000.',
                       style: TungaText.body.copyWith(
                         fontWeight: FontWeight.w400,
@@ -507,14 +507,14 @@ class _MessagePicture extends StatelessWidget {
               padding: const EdgeInsets.all(14),
               child: Row(
                 children: [
-                  _IconTile(Icons.people_outline, size: 40),
+                  _IconTile(Icons.shopping_cart_outlined, size: 40),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Family support · IREMBO Ltd',
+                          'Groceries · City Market',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TungaText.body.copyWith(
@@ -552,7 +552,7 @@ class _MessagePicture extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '−RWF 1,500',
+                    '−RWF 8,500',
                     style: TungaText.figure.copyWith(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -766,8 +766,8 @@ class _SendersStepState extends State<_SendersStep> {
   };
   bool _isSaving = false;
 
-  /// Saves the choice, then opens Android's notification access, where the
-  /// person allows it. Setup carries on behind it.
+  /// Saves the choice, then asks for SMS access with Android's own dialog,
+  /// falling back to notification access in Android's settings.
   Future<void> _allow() async {
     if (_isSaving) return;
     setState(() => _isSaving = true);
@@ -832,7 +832,7 @@ class _SendersStepState extends State<_SendersStep> {
         const SizedBox(height: 32),
         const _Reveal(
           delay: Duration(milliseconds: 150),
-          child: _Headline('Choose who\nTunga can read.'),
+          child: _Headline('Choose who\ntunga can read.'),
         ),
         const SizedBox(height: 14),
         const _Reveal(
