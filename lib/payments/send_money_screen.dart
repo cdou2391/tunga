@@ -172,7 +172,16 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     _isPaying = beneficiary.kind == DestinationKind.merchantCode;
     _channel =
         SendChannel.of(beneficiary.kind, beneficiary.identifier) ?? _channel;
+    // The category their latest payments agree on, unless one was chosen.
+    final habit = widget.ledger.categoryHabits.forBeneficiary(beneficiary.id);
+    if (_categoryId == null || _categoryId == _habitCategoryId) {
+      _categoryId = habit;
+    }
+    _habitCategoryId = habit;
   }
+
+  /// The category picked from habit for who's being paid, if any.
+  String? _habitCategoryId;
 
   /// What's been typed, in its stored form, or null if it isn't complete.
   String? get _typedDestination => _isAirtime && _isAirtimeForSelf
@@ -709,6 +718,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   void _clear() {
     _planned = null;
     _categoryId = null;
+    _habitCategoryId = null;
     _number = '';
     _amount = '';
     _beneficiary = null;

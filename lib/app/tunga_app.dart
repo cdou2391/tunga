@@ -99,6 +99,11 @@ class _TungaAppState extends State<TungaApp> {
     } on Exception {
       // Only what was paid in is missing; tunga still opens.
     }
+    try {
+      ledger.categoryHabits.fillUncategorized();
+    } on Exception {
+      // They stay Uncategorized; tunga still opens.
+    }
     return ledger;
   }
 

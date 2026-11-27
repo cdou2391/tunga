@@ -374,6 +374,42 @@ void main() {
       expect(ledger.beneficiaries.recent().single.id, id);
     });
 
+    testWidgets('picks the category their latest payments agree on', (
+      tester,
+    ) async {
+      final id = add('Annette');
+      for (var day = 1; day <= 3; day++) {
+        ledger.recordManualPayment(
+          accountId: wallet,
+          amountMinor: 1000,
+          idempotencyKey: 'before:$day',
+          categoryId: 'category:family',
+          beneficiaryId: id,
+          occurredAt: DateTime(2026, 11, day),
+        );
+      }
+      await startPayment(tester);
+      await tester.ensureVisible(find.byTooltip('Choose a saved beneficiary'));
+      await tester.tap(find.byTooltip('Choose a saved beneficiary'));
+      await tester.pumpAndSettle();
+      // Annette is in the recent circles too.
+      await tester.tap(find.text('Annette').last);
+      await tester.pumpAndSettle();
+      // The button sits on the screen's edge here, so it's pressed directly.
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Save transaction'),
+          )
+          .onPressed!();
+      await tester.pumpAndSettle();
+
+      final item = ledger
+          .activities(accountId: wallet)
+          .firstWhere((item) => item.amountOn(wallet) == -500);
+      expect(ledger.transaction(item.id).beneficiaryId, id);
+      expect(item.categoryId, 'category:family');
+    });
+
     testWidgets('typing another name drops the saved beneficiary', (
       tester,
     ) async {

@@ -1497,6 +1497,35 @@ void main() {
       expect(find.text('Total'), findsOneWidget);
     });
 
+    testWidgets('picks the category their latest payments agree on', (
+      tester,
+    ) async {
+      for (var day = 1; day <= 3; day++) {
+        ledger.recordManualPayment(
+          accountId: wallet,
+          amountMinor: 1000,
+          idempotencyKey: 'before:$day',
+          categoryId: 'category:family',
+          beneficiaryId: annette,
+          occurredAt: DateTime(2026, 11, day),
+        );
+      }
+      await pump(
+        tester,
+        screen: SendMoneyScreen(
+          ledger: ledger,
+          payments: payments,
+          beneficiary: ledger.beneficiaries.byId(annette),
+        ),
+      );
+
+      await press(tester, '2000');
+      await tapNext(tester);
+
+      expect(find.text('Review payment'), findsOneWidget);
+      expect(find.text('Family support'), findsOneWidget);
+    });
+
     testWidgets('without payments, Send money looks unavailable', (
       tester,
     ) async {

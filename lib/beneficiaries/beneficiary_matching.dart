@@ -65,7 +65,9 @@ class BeneficiaryMatcher {
   );
 
   String? _match(_People people, Row row) {
-    final number = _numberKey(row['counterparty_identifier'] as String?);
+    final number = recipientNumberKey(
+      row['counterparty_identifier'] as String?,
+    );
     if (number != null) {
       final byNumber = people.byNumber[number];
       if (byNumber != null) {
@@ -75,7 +77,7 @@ class BeneficiaryMatcher {
       // is often the sender's bank account rather than one saved.
       if (row['type'] != 'INCOME') return null;
     }
-    final name = _nameKey(row['counterparty_name'] as String?);
+    final name = recipientNameKey(row['counterparty_name'] as String?);
     if (name == null) return null;
     final byName = people.byName[name];
     return byName != null && byName.length == 1 ? byName.single : null;
@@ -95,10 +97,10 @@ class BeneficiaryMatcher {
     ''')) {
       final id = row['id'] as String;
       for (final name in [row['display_name'], row['nickname']]) {
-        final key = _nameKey(name as String?);
+        final key = recipientNameKey(name as String?);
         if (key != null) (byName[key] ??= {}).add(id);
       }
-      final number = _numberKey(row['identifier'] as String?);
+      final number = recipientNumberKey(row['identifier'] as String?);
       if (number != null) (byNumber[number] ??= {}).add(id);
     }
     // The name a provider wrote next to a beneficiary's number is theirs too.
@@ -108,8 +110,10 @@ class BeneficiaryMatcher {
       WHERE counterparty_name IS NOT NULL AND counterparty_identifier IS NOT NULL
     ''')) {
       final owners =
-          byNumber[_numberKey(row['counterparty_identifier'] as String?)];
-      final name = _nameKey(row['counterparty_name'] as String?);
+          byNumber[recipientNumberKey(
+            row['counterparty_identifier'] as String?,
+          )];
+      final name = recipientNameKey(row['counterparty_name'] as String?);
       if (owners == null || owners.length != 1 || name == null) continue;
       (byName[name] ??= {}).add(owners.single);
     }
@@ -128,7 +132,7 @@ class _People {
 /// digits, so 0788…, 250788… and 788… are the same; anything else, such as an
 /// account number or merchant code, by its digits without leading zeros.
 /// Masked or short numbers can't be matched.
-String? _numberKey(String? identifier) {
+String? recipientNumberKey(String? identifier) {
   if (identifier == null || identifier.contains('*')) return null;
   final digits = identifier.replaceAll(RegExp(r'\D'), '');
   final phone = RegExp(r'^(?:250|0)?(7\d{8})$').firstMatch(digits);
@@ -138,7 +142,7 @@ String? _numberKey(String? identifier) {
 }
 
 /// A name ignoring case, spacing and punctuation.
-String? _nameKey(String? name) {
+String? recipientNameKey(String? name) {
   if (name == null) return null;
   final words = name
       .toLowerCase()

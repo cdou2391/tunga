@@ -586,6 +586,14 @@ class PaymentOrchestrator {
     } on Exception {
       // The text is recorded all the same; it can still be linked by hand.
     }
+    // After planned payments, so a plan's category comes first.
+    try {
+      if (_ledger.categoryHabits.fillUncategorized() > 0) {
+        _settledByMessage.value++;
+      }
+    } on Exception {
+      // It stays Uncategorized; the person can still choose.
+    }
   }
 
   MessageResult _receive(String message) {

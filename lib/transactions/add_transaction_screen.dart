@@ -137,6 +137,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     if (start.beneficiary case final beneficiary?) {
       _beneficiary = beneficiary;
       _recipient.text = beneficiary.displayName;
+      _takeHabit();
     }
     _description.text = start.description ?? '';
   }
@@ -163,7 +164,27 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     setState(() {
       _beneficiary = chosen;
       _recipient.text = chosen.displayName;
+      _takeHabit();
     });
+  }
+
+  /// The category picked from habit for the beneficiary, if any.
+  String? _habitCategoryId;
+
+  /// Picks the category the beneficiary's latest transactions of this kind
+  /// agree on, unless one was chosen.
+  void _takeHabit() {
+    final beneficiary = _beneficiary;
+    final habit = beneficiary == null
+        ? null
+        : widget.ledger.categoryHabits.forBeneficiary(
+            beneficiary.id,
+            isIncome: _kind == _Kind.income,
+          );
+    if (_categoryId == null || _categoryId == _habitCategoryId) {
+      _categoryId = habit;
+    }
+    _habitCategoryId = habit;
   }
 
   /// What a payment in another currency was, once it's been typed.
@@ -273,6 +294,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   onSelectionChanged: (selection) => setState(() {
                     _kind = selection.single;
                     _categoryId = null;
+                    _habitCategoryId = null;
+                    _takeHabit();
                   }),
                 ),
                 gap,

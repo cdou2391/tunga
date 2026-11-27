@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../backup/backup.dart' as backup;
 import '../beneficiaries/beneficiary_book.dart';
 import '../budgets/budget_book.dart';
+import '../categories/category_habits.dart';
 import '../notifications/service_notice_book.dart';
 import '../places/merchant_places.dart';
 import '../planned/due_dates.dart';
@@ -109,6 +110,9 @@ class Ledger {
   /// Planned payments. They never post anything; they're settled only by
   /// linking transactions posted on their own.
   late final PlannedBook plans = PlannedBook(_db, now: _now, newId: _newId);
+
+  /// Categories from habit, for Uncategorized transactions with someone.
+  late final CategoryHabits categoryHabits = CategoryHabits(_db, this);
 
   /// The safety cushion kept aside in each currency, for To spend.
   late final SafetyCushions cushions = SafetyCushions(_db);
@@ -2757,10 +2761,9 @@ class Ledger {
       _db.execute(
         '''
         UPDATE ledger_entries SET ledger_account_id = ?
-        WHERE ledger_account_id = ? AND line = 'PRINCIPAL'
-          AND (transaction_id = ?
-               OR transaction_id IN (SELECT id FROM transactions
-                                     WHERE reverses_transaction_id = ?))
+        WHERE +ledger_account_id = ? AND line = 'PRINCIPAL'
+          AND transaction_id IN (SELECT id FROM transactions
+                                 WHERE id = ? OR reverses_transaction_id = ?)
         ''',
         [target, current, transactionId, transactionId],
       );

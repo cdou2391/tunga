@@ -29,6 +29,16 @@ transactions and already-saved payments. Automatic airtime capture uses the
 built-in category's ID; if archived, new captures use Uncategorized. Schema v9
 adds stable icon keys and preserves existing categories and their icons.
 
+Categories also come from habit (`lib/categories/category_habits.dart`): when
+the last 3 categorised transactions with someone (a saved beneficiary, else
+the number or merchant code, else the name when the number is masked) agree,
+an Uncategorized one with them takes that category, money in or out. Only
+Uncategorized transactions change; ones still awaiting SMS review, reversed
+ones, loan and fee categories don't count. It runs after each recorded text
+(after planned-payment linking, so a plan's category comes first) and when the
+app opens. Choosing a saved beneficiary in Send money or Add transaction picks
+their usual category unless one was chosen.
+
 **Profile → Accent colour** offers Green (the default) and Steel blue. The
 choice applies immediately across the app, is saved independently of dark mode,
 and is restored on launch. Financial status colours retain their meaning.
