@@ -58,3 +58,6 @@ key.properties
 # Local attachments from other tools
 .codex-attachments/
 *private-key*.pem
+
+# Release APKs and AABs, kept locally (they are on GitHub Releases)
+/releases/
