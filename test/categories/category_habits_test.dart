@@ -264,6 +264,97 @@ void main() {
     expect(text.categoryId, groceries);
   });
 
+  group('from the merchant\'s name', () {
+    test('markets of every kind are Groceries', () {
+      final names = [
+        'CITY MARKET Ltd',
+        'Simba Supermarket',
+        'KIGALI MINI MARKET',
+        'Nyamirambo Mini-Market',
+        'T2000 MINIMARKET',
+        'Fresh Mart',
+        'Supermarché du Coin',
+        'ALIMENTATION LA FAMILLE',
+        'Green Grocery',
+      ];
+      final ids = [
+        for (final (i, name) in names.indexed)
+          paid(name: name, to: '25078811${1000 + i}'),
+      ];
+
+      expect(fill(), names.length);
+      for (final id in ids) {
+        expect(categoryOf(id), groceries);
+      }
+    });
+
+    test('only whole words count', () {
+      final marketing = paid(name: 'BRIGHT MARKETING LTD');
+      final smart = paid(name: 'SMART SOLUTIONS', to: '250788222222');
+
+      expect(fill(), 0);
+      expect(categoryOf(marketing), 'category:uncategorized_expense');
+      expect(categoryOf(smart), 'category:uncategorized_expense');
+    });
+
+    test('pharmacies are Health, cafés are Restaurants', () {
+      final pharmacy = paid(name: 'PHARMACIE VINCA');
+      final cafe = paid(name: 'Bourbon Coffee', to: '250788222222');
+
+      fill();
+      expect(categoryOf(pharmacy), 'category:health');
+      expect(categoryOf(cafe), 'category:restaurants');
+    });
+
+    test('a category already given is never changed', () {
+      final chosen = paid(name: 'CITY MARKET', category: transport);
+
+      expect(fill(), 0);
+      expect(categoryOf(chosen), transport);
+    });
+
+    test('nor one the person changes it to afterwards', () {
+      final id = paid(name: 'CITY MARKET');
+      fill();
+      ledger.changeCategory(transactionId: id, categoryId: transport);
+
+      expect(fill(), 0);
+      expect(categoryOf(id), transport);
+    });
+
+    test('a habit with that merchant comes first', () {
+      for (var day = 1; day <= 3; day++) {
+        paid(name: 'CITY MARKET', category: transport, day: day);
+      }
+      final next = paid(name: 'CITY MARKET', day: 4);
+
+      fill();
+      expect(categoryOf(next), transport);
+    });
+
+    test('money received isn\'t given a spending category', () {
+      final id = received(name: 'CITY MARKET');
+
+      expect(fill(), 0);
+      expect(categoryOf(id), 'category:uncategorized_income');
+    });
+
+    test('an archived category isn\'t given', () {
+      ledger.archiveCategory(groceries);
+      final id = paid(name: 'CITY MARKET');
+
+      expect(fill(), 0);
+      expect(categoryOf(id), 'category:uncategorized_expense');
+    });
+
+    test('ones still waiting for review take it too', () {
+      final id = paid(name: 'CITY MARKET', waiting: true);
+
+      expect(fill(), 1);
+      expect(categoryOf(id), groceries);
+    });
+  });
+
   test('a year of heavy use is quick', () {
     for (var i = 0; i < 10950; i++) {
       paid(

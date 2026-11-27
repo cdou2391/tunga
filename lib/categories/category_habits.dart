@@ -4,6 +4,7 @@ import '../beneficiaries/beneficiary_matching.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import 'category_keys.dart';
+import 'merchant_categories.dart';
 
 /// Categories from habit: when the last few transactions with someone all
 /// have the same category, an uncategorised one with them takes it too.
@@ -13,6 +14,10 @@ import 'category_keys.dart';
 /// beneficiary, or else the number or merchant code a text gave, or else,
 /// when the number is masked, the name. Transactions still waiting for the
 /// person to say they're theirs don't count, so one wrong guess can't repeat.
+///
+/// With no habit to go by, spending at a merchant whose name says what it
+/// sells, such as a supermarket, takes that category; see
+/// [categoryForMerchant].
 class CategoryHabits {
   CategoryHabits(this._db, this._ledger);
 
@@ -53,32 +58,52 @@ class CategoryHabits {
       LIMIT 1
     ''');
     if (waiting.isEmpty) return 0;
+    final all = _rows('', const []);
     final groups = <String, List<_Row>>{};
-    for (final row in _rows('', const [])) {
+    for (final row in all) {
       final key = row.key;
       if (key != null) (groups['${row.isIncome}|$key'] ??= []).add(row);
     }
     // One save for all of them, however many there are.
-    return _ledger.atomically(() => _fill(groups.values));
+    return _ledger.atomically(() => _fill(groups.values, all));
   }
 
-  int _fill(Iterable<List<_Row>> groups) {
-    var changed = 0;
+  int _fill(Iterable<List<_Row>> groups, List<_Row> all) {
+    final filled = <String>{};
     for (final rows in groups) {
       if (!rows.any((row) => row.isUncategorized)) continue;
       final habit = _habit(rows);
       if (habit == null) continue;
       for (final row in rows) {
-        if (!row.isUncategorized) continue;
-        try {
-          _ledger.changeCategory(transactionId: row.id, categoryId: habit);
-          changed++;
-        } on LedgerException {
-          // It stays Uncategorized.
-        }
+        if (row.isUncategorized && _change(row, habit)) filled.add(row.id);
       }
     }
-    return changed;
+    // Then, with no habit, the merchant's name, for money spent only.
+    final active = {
+      for (final category in _ledger.categories(LedgerAccountKind.expense))
+        category.id,
+    };
+    for (final row in all) {
+      if (!row.isUncategorized || row.isIncome || filled.contains(row.id)) {
+        continue;
+      }
+      final category = categoryForMerchant(row.name);
+      if (category != null &&
+          active.contains(category) &&
+          _change(row, category)) {
+        filled.add(row.id);
+      }
+    }
+    return filled.length;
+  }
+
+  bool _change(_Row row, String categoryId) {
+    try {
+      _ledger.changeCategory(transactionId: row.id, categoryId: categoryId);
+      return true;
+    } on LedgerException {
+      return false; // It stays Uncategorized.
+    }
   }
 
   /// The category [rows], latest first, agree on.
