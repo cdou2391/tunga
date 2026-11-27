@@ -246,7 +246,15 @@ class PaymentPreview {
     this.action,
     this.feeMinor,
     this.words = const RailWords(),
+    this.maySourceItself,
   });
+
+  /// When the recipient's number ends in the digits saved for the account
+  /// paying, so it may be that same account: those digits, such as `7325`.
+  /// Only the last digits are known, so it may be someone else's; the person
+  /// says. When the whole number is known to match, there's no preview: the
+  /// payment is refused.
+  final String? maySourceItself;
 
   /// How the rail's way of paying is described.
   final RailWords words;

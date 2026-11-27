@@ -46,7 +46,7 @@ Still unchecked:
 ## How it fits
 
 - **Funding.** A Bank of Kigali `BANK` account in RWF pays through `Bank of Kigali`, just as an MTN MoMo wallet pays through USSD (`fundingProviderFor`). Migration 34 adds this to existing accounts and leaves alone one that was turned off.
-- **Rail.** `BkAppRail` (`bk-app`) pays only other BK accounts. It reports `started` when BK Mobile opened and `failed` when it didn't (`MISSING`, `UNTRUSTED` or `FAILED`). It never reports success.
+- **Rail.** `BkAppRail` (`bk-app`) pays only other BK accounts. Transfers between BK accounts are free, so its fee is 0, unless BK's text says otherwise. It reports `started` when BK Mobile opened and `failed` when it didn't (`MISSING`, `UNTRUSTED` or `FAILED`). It never reports success.
 - **Launcher.** `BkApp.kt` opens only `rw.bk.bankofkigali`, after checking its signing certificate against `SIGNERS`, and passes it only a link matching the strict pattern. Package visibility is limited to that one package, and there is no `QUERY_ALL_PACKAGES`.
 - **Matching.** A BK transfer text (full credited account) or alert (only the source digits) settles exactly one waiting BK payment by amount, recipient when given, source account digits, and time (the same Kigali day for day-only texts). Two possible matches are left to the person. The second text about the same transfer is a duplicate. Nothing is posted until a text or the person says it went.
 - **Pay.** With a BK account selected, Pay is a transfer to a BK account. You can type the 15-digit number, choose a saved beneficiary, paste a number or BK link, or scan a BK code. A code from any account switches to the BK account. A code asking for an amount sets it, and it can't be typed over; entering another account frees it.

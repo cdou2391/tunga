@@ -97,7 +97,9 @@ class PaymentOrchestrator {
   /// same errors as [create].
   PaymentPreview preview(PaymentRequest request) {
     final (provider, currency, rail) = _validated(request);
+    final itself = _paysItself(request);
     return PaymentPreview(
+      maySourceItself: itself.$1 == _Itself.possibly ? itself.$2 : null,
       provider: provider,
       currency: currency,
       method: rail.describeMethod(provider, request),
@@ -131,6 +133,12 @@ class PaymentOrchestrator {
       throw const PaymentException(
         PaymentErrorCode.sameAccount,
         'A payment needs two different accounts.',
+      );
+    }
+    if (_paysItself(request).$1 == _Itself.certainly) {
+      throw const PaymentException(
+        PaymentErrorCode.sameAccount,
+        'That\'s the account you\'re paying from. Choose someone else.',
       );
     }
     final (provider, currency) = _source(request.sourceAccountId);
@@ -835,6 +843,51 @@ class PaymentOrchestrator {
         return MessageResult.applied;
       });
 
+  /// Whether [request] pays the very account it comes from, going by the
+  /// number saved on that account, and the digits it went by. Airtime for
+  /// yourself and a merchant never are. A bank account can only be paid at
+  /// its own bank, and a wallet only by its phone number.
+  (_Itself, String?) _paysItself(PaymentRequest request) {
+    const no = (_Itself.no, null);
+    final TrackedAccount source;
+    try {
+      source = _ledger.account(request.sourceAccountId);
+    } on LedgerException {
+      return no;
+    }
+    final saved = (source.maskedIdentifier ?? '').replaceAll(RegExp(r'\D'), '');
+    final paid = request.destinationIdentifier.replaceAll(RegExp(r'\D'), '');
+    if (saved.length < _minimumOwnAccountDigits || paid.isEmpty) return no;
+    final String whole;
+    final String wholeSaved;
+    switch (request.destinationKind) {
+      case DestinationKind.phone
+          when source.type == TrackedAccountType.mobileWallet:
+        // A Rwandan number is its last nine digits, however it's written.
+        whole = paid.length > 9 ? paid.substring(paid.length - 9) : paid;
+        wholeSaved = saved.length >= 9 ? saved.substring(saved.length - 9) : '';
+      case DestinationKind.bankAccount
+          when source.type != TrackedAccountType.mobileWallet:
+        final bank = request.destinationProvider;
+        if (bank != null &&
+            (source.institution == null ||
+                _plain(bank) != _plain(source.institution!))) {
+          return no;
+        }
+        whole = paid.replaceFirst(RegExp(r'^0+'), '');
+        // Shorter than this, it's only the last digits.
+        wholeSaved = saved.length >= 9
+            ? saved.replaceFirst(RegExp(r'^0+'), '')
+            : '';
+      default:
+        return no;
+    }
+    if (wholeSaved.isNotEmpty) {
+      return whole == wholeSaved ? (_Itself.certainly, saved) : no;
+    }
+    return paid.endsWith(saved) ? (_Itself.possibly, saved) : no;
+  }
+
   /// The person's own account that [request] pays into, if it's clear which.
   /// It has to be at the same bank, and the number saved on the account (often
   /// only its last digits) has to be how the account number being paid ends.
@@ -1177,6 +1230,9 @@ class PaymentOrchestrator {
 
   String _timestamp() => _now().toUtc().toIso8601String();
 }
+
+/// Whether a payment is to the account it comes from.
+enum _Itself { no, possibly, certainly }
 
 class _Attempt {
   const _Attempt({

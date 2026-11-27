@@ -170,12 +170,13 @@ void main() {
   });
 
   group('what it pays', () {
-    test('another BK account, through BK Mobile, with BK deciding the fee', () {
+    test('another BK account, through BK Mobile, for free', () {
       final preview = payments.preview(request());
 
       expect(preview.provider, 'Bank of Kigali');
       expect(preview.method, 'BK Mobile');
-      expect(preview.feeMinor, isNull);
+      expect(preview.feeMinor, 0);
+      expect(payments.create(request(), clientKey: 'fee').knownFeeMinor, 0);
       expect(preview.words.confirm, 'Continue to BK Mobile');
     });
 
@@ -220,6 +221,99 @@ void main() {
 
       expect(dialer.codes, hasLength(1));
       expect(launcher.opened, isEmpty);
+    });
+  });
+
+  group('paying the account it comes from', () {
+    Matcher refused() => throwsA(
+      isA<PaymentException>().having(
+        (e) => e.code,
+        'code',
+        PaymentErrorCode.sameAccount,
+      ),
+    );
+
+    test('with its whole number saved, is refused', () {
+      ledger.updateAccount(
+        accountId: bk,
+        name: 'BK current',
+        institution: 'Bank of Kigali',
+        maskedIdentifier: '0004 0000 0001 234',
+      );
+      final itself = request(to: '000400000001234');
+
+      expect(() => payments.preview(itself), refused());
+      expect(() => payments.create(itself, clientKey: 'self'), refused());
+      expect(payments.preview(request()).maySourceItself, isNull);
+    });
+
+    test('with only its last digits saved, is asked about', () {
+      final maybe = payments.preview(request(to: '000400000001234'));
+
+      expect(maybe.maySourceItself, ownDigits);
+      expect(payments.preview(request()).maySourceItself, isNull);
+      // Someone else's may end the same way, so it can still be paid.
+      expect(
+        payments.create(request(to: '000400000001234'), clientKey: 'maybe'),
+        isA<PaymentIntent>(),
+      );
+    });
+
+    group('from MoMo', () {
+      PaymentRequest toPhone(String number) => request(
+        source: momo,
+        kind: DestinationKind.phone,
+        to: number,
+        bank: null,
+      );
+
+      void save(String number) => ledger.updateAccount(
+        accountId: momo,
+        name: 'MoMo',
+        institution: 'MTN MoMo',
+        maskedIdentifier: number,
+      );
+
+      test('its own number is refused, however it was saved', () {
+        save('0788 123 456');
+
+        expect(() => payments.preview(toPhone('250788123456')), refused());
+        expect(
+          payments.preview(toPhone('250788654321')).maySourceItself,
+          isNull,
+        );
+      });
+
+      test('a number ending in its last digits is asked about', () {
+        save('3456');
+
+        expect(
+          payments.preview(toPhone('250788123456')).maySourceItself,
+          '3456',
+        );
+        expect(
+          payments.preview(toPhone('250788123457')).maySourceItself,
+          isNull,
+        );
+      });
+
+      test('airtime for itself is fine', () {
+        save('0788123456');
+
+        expect(
+          payments
+              .preview(
+                request(
+                  source: momo,
+                  kind: DestinationKind.airtime,
+                  to: airtimeForSelf,
+                  bank: null,
+                ),
+              )
+              .maySourceItself,
+          isNull,
+        );
+      });
     });
   });
 

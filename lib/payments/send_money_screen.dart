@@ -868,9 +868,40 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     try {
       preview = widget.payments.preview(request);
     } on PaymentException catch (error) {
+      if (error.code == PaymentErrorCode.sameAccount) {
+        setState(() {
+          _recipientError = error.message;
+          if (beneficiary == null) _target = _Target.number;
+        });
+        return;
+      }
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error.message)));
       return;
+    }
+    // Only the last digits are known, so it may be someone else's.
+    if (preview.maySourceItself case final digits?) {
+      final isSomeoneElse = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Paying your own account?'),
+          content: Text(
+            'This ends in $digits, like ${source.name}, the account you\'re '
+            'paying from.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Go back'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('It\'s someone else\'s'),
+            ),
+          ],
+        ),
+      );
+      if (isSomeoneElse != true || !mounted) return;
     }
     // The fee comes out of the same account, so it has to fit too.
     final fee = preview.feeMinor ?? 0;

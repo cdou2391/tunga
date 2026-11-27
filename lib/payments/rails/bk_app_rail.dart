@@ -116,13 +116,15 @@ class BkAppRail extends PaymentRail {
     required String currency,
   }) => 'Opens with the account and amount filled in';
 
-  /// Bank of Kigali decides its fee, and tunga can't tell it beforehand.
+  /// Bank of Kigali charges nothing to transfer between BK accounts, as the
+  /// person who uses it says. Its text, if it says otherwise, is what's kept.
   @override
   int? feeFor(
     PaymentRequest request, {
     required String provider,
     required String currency,
-  }) => null;
+  }) =>
+      check(request, provider: provider, currency: currency).canPay ? 0 : null;
 
   @override
   Future<SendResult> send(

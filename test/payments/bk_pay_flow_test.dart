@@ -168,6 +168,57 @@ void main() {
     expect(launcher.opened, isEmpty);
   });
 
+  group('paying the BK account itself', () {
+    Future<void> payTo(WidgetTester tester, String account) async {
+      await type(tester, account);
+      await type(tester, '5000');
+      await tap(tester, find.byKey(const ValueKey('keypad-next')));
+    }
+
+    testWidgets('is refused when its whole number is saved', (tester) async {
+      final id = addBk();
+      ledger.updateAccount(
+        accountId: id,
+        name: 'BK current',
+        institution: 'Bank of Kigali',
+        maskedIdentifier: '000400000007325',
+      );
+      await openPay(tester, from: id);
+
+      await payTo(tester, '000400000007325');
+
+      expect(
+        find.text(
+          'That\'s the account you\'re paying from. Choose someone else.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Continue to BK Mobile'), findsNothing);
+    });
+
+    testWidgets('is asked about when only its last digits are saved', (
+      tester,
+    ) async {
+      final id = addBk();
+      ledger.updateAccount(
+        accountId: id,
+        name: 'BK current',
+        institution: 'Bank of Kigali',
+        maskedIdentifier: '7325',
+      );
+      await openPay(tester, from: id);
+
+      await payTo(tester, '000400000007325');
+      expect(find.text('Paying your own account?'), findsOneWidget);
+      await tap(tester, find.text('Go back'));
+      expect(find.text('Continue to BK Mobile'), findsNothing);
+
+      await tap(tester, find.byKey(const ValueKey('keypad-next')));
+      await tap(tester, find.text('It\'s someone else\'s'));
+      expect(find.text('Continue to BK Mobile'), findsOneWidget);
+    });
+  });
+
   group('a scanned BK code', () {
     testWidgets('moves to the BK account and sets the amount it asks for', (
       tester,
