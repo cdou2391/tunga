@@ -44,6 +44,9 @@ class PaymentStatusScreen extends StatefulWidget {
 class _PaymentStatusScreenState extends State<PaymentStatusScreen>
     with WidgetsBindingObserver {
   late PaymentIntent _intent = widget.payments.get(widget.intentId);
+
+  /// How this payment's way of paying is described.
+  late final RailWords _words = widget.payments.wordsFor(widget.intentId);
   bool _busy = false;
   bool _readsMessages = false;
   bool _stoppedWaiting = false;
@@ -173,7 +176,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
       final checked = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Dial again?'),
+          title: Text(_words.againTitle),
           content: const Text(
             'If the last attempt went through, you\'ll pay twice.',
           ),
@@ -184,7 +187,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('It didn\'t go, dial again'),
+              child: Text(_words.againConfirm),
             ),
           ],
         ),
@@ -218,8 +221,13 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
     final text = Theme.of(context).textTheme;
     final intent = _intent;
     final isWaiting = _isWaitingForMessage;
-    final state = _StatusText.of(intent.status);
-    final body = isWaiting ? null : state.body?.call(intent.provider);
+    final state = _StatusText.of(intent.status, _words);
+    final body = isWaiting
+        ? null
+        : intent.status == PaymentStatus.failed
+        ? widget.payments.whyNotStarted(intent.id) ??
+              state.body?.call(intent.provider)
+        : state.body?.call(intent.provider);
     final title = isWaiting
         ? 'Waiting for ${intent.provider}\'s message'
         : state.title;
@@ -251,7 +259,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                         foregroundColor: TungaColors.onPrimary,
                       ),
                       icon: const Icon(Icons.refresh),
-                      label: const Text('Resend request'),
+                      label: Text(_words.resend),
                     ),
                     const SizedBox(height: TungaSpacing.base),
                     OutlinedButton(
@@ -298,8 +306,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
             if (isWaiting) ...[
               const SizedBox(height: TungaSpacing.base),
               Text(
-                'Enter your PIN in the ${intent.provider} prompt to complete '
-                'the payment.',
+                RailWords.fill(_words.finish, intent.provider),
                 textAlign: TextAlign.center,
                 style: text.bodyMedium?.copyWith(
                   color: TungaColors.secondaryText,
@@ -386,7 +393,9 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
             ),
             if (isWaiting) ...[
               const SizedBox(height: TungaSpacing.screen),
-              _NoMessageHint(provider: intent.provider),
+              _NoMessageHint(
+                body: RailWords.fill(_words.noMessage, intent.provider),
+              ),
             ],
           ],
         ),
@@ -453,7 +462,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
         return [
           FilledButton(
             onPressed: _busy ? null : () => _retry(mayHaveGone: mayHaveGone),
-            child: const Text('Dial again'),
+            child: Text(_words.again),
           ),
           gap,
           if (mayHaveGone) ...[didGo(), gap],
@@ -653,9 +662,9 @@ class _ExpiryPill extends StatelessWidget {
 }
 
 class _NoMessageHint extends StatelessWidget {
-  const _NoMessageHint({required this.provider});
+  const _NoMessageHint({required this.body});
 
-  final String provider;
+  final String body;
 
   @override
   Widget build(BuildContext context) {
@@ -678,10 +687,7 @@ class _NoMessageHint extends StatelessWidget {
                   'Didn\'t receive the message?',
                   style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
-                Text(
-                  'Make sure your $provider number is active and try again.',
-                  style: text.bodySmall,
-                ),
+                Text(body, style: text.bodySmall),
               ],
             ),
           ),
@@ -698,42 +704,46 @@ class _StatusText {
   final String title;
   final String Function(String provider)? body;
 
-  static _StatusText of(PaymentStatus status) => switch (status) {
-    PaymentStatus.initiationRequested => const _StatusText(
-      Icons.hourglass_empty,
-      'Not dialled yet',
-    ),
-    PaymentStatus.submitted ||
-    PaymentStatus.awaitingConfirmation => _StatusText(
-      Icons.help_outline,
-      'Did the payment go through?',
-      (provider) => 'Check $provider\'s message.',
-    ),
-    PaymentStatus.userReportedCompleted => const _StatusText(
-      Icons.check_circle_outline,
-      'Payment recorded',
-    ),
-    PaymentStatus.confirmedByMessage => const _StatusText(
-      Icons.check_circle_outline,
-      'Payment confirmed',
-    ),
-    PaymentStatus.completed => const _StatusText(
-      Icons.check_circle_outline,
-      'Payment confirmed',
-    ),
-    PaymentStatus.failed => _StatusText(
-      Icons.error_outline,
-      'It didn\'t go through',
-      (_) => 'If tunga couldn\'t dial, allow the Phone permission.',
-    ),
-    PaymentStatus.cancelled => const _StatusText(
-      Icons.cancel_outlined,
-      'Payment cancelled',
-    ),
-    PaymentStatus.expired => const _StatusText(
-      Icons.schedule,
-      'Payment expired',
-    ),
-    PaymentStatus.reversed => const _StatusText(Icons.undo, 'Payment reversed'),
-  };
+  static _StatusText of(PaymentStatus status, RailWords words) =>
+      switch (status) {
+        PaymentStatus.initiationRequested => _StatusText(
+          Icons.hourglass_empty,
+          words.notStarted,
+        ),
+        PaymentStatus.submitted ||
+        PaymentStatus.awaitingConfirmation => _StatusText(
+          Icons.help_outline,
+          'Did the payment go through?',
+          (provider) => 'Check $provider\'s message.',
+        ),
+        PaymentStatus.userReportedCompleted => const _StatusText(
+          Icons.check_circle_outline,
+          'Payment recorded',
+        ),
+        PaymentStatus.confirmedByMessage => const _StatusText(
+          Icons.check_circle_outline,
+          'Payment confirmed',
+        ),
+        PaymentStatus.completed => const _StatusText(
+          Icons.check_circle_outline,
+          'Payment confirmed',
+        ),
+        PaymentStatus.failed => _StatusText(
+          Icons.error_outline,
+          'It didn\'t go through',
+          (_) => words.couldNotStart,
+        ),
+        PaymentStatus.cancelled => const _StatusText(
+          Icons.cancel_outlined,
+          'Payment cancelled',
+        ),
+        PaymentStatus.expired => const _StatusText(
+          Icons.schedule,
+          'Payment expired',
+        ),
+        PaymentStatus.reversed => const _StatusText(
+          Icons.undo,
+          'Payment reversed',
+        ),
+      };
 }

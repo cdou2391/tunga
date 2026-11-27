@@ -16,6 +16,7 @@ import '../payments/payment_orchestrator.dart';
 import '../places/place_reader.dart';
 import '../payments/payment_rail.dart';
 import '../payments/provider_messages.dart';
+import '../payments/rails/bk_app_rail.dart';
 import '../payments/rails/ussd_rail.dart';
 import '../payments/sms_history.dart';
 import '../profile/user_profile.dart';
@@ -190,7 +191,10 @@ class _TungaAppState extends State<TungaApp> {
           final payments = _payments ??= PaymentOrchestrator(
             snapshot.data!,
             ledger,
-            const RailRegistry([UssdRail(AndroidUssdDialer())]),
+            const RailRegistry([
+              UssdRail(AndroidUssdDialer()),
+              BkAppRail(AndroidBkAppLauncher()),
+            ]),
             onNewAccount: const AndroidPhoneNotices().accountFound,
             placeReader: const AndroidPlaceReader(),
           );

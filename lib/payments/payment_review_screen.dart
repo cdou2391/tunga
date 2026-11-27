@@ -176,7 +176,7 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
             children: [
               FilledButton(
                 onPressed: _sending ? null : _confirm,
-                child: const Text('Confirm & continue'),
+                child: Text(widget.preview.words.confirm),
               ),
               gap,
               OutlinedButton(
@@ -282,7 +282,7 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
                 const SizedBox(width: TungaSpacing.base),
                 Expanded(
                   child: Text(
-                    'tunga never sees your PIN.',
+                    widget.preview.words.beforeConfirm,
                     style: text.bodySmall?.copyWith(
                       color: TungaColors.secondaryText,
                     ),

@@ -189,7 +189,7 @@ void main() {
 
       await tap(tester, find.byTooltip('Scan QR code'));
 
-      expect(find.text('Not a MoMo Pay code.'), findsOneWidget);
+      expect(find.text('Not a MoMo Pay or BK code.'), findsOneWidget);
     });
 
     testWidgets('backing out changes nothing', (tester) async {

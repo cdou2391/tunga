@@ -114,6 +114,9 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- BK Mobile only, to check it's Bank of Kigali's own app before
+             opening it at a transfer. -->
+        <package android:name="rw.bk.bankofkigali"/>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

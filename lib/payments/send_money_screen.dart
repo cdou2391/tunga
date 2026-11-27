@@ -9,6 +9,7 @@ import '../contacts/contact_picker.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../ledger/wallet_funding.dart';
 import '../places/merchant_places.dart';
 import '../profile/user_profile.dart';
 import '../theme/tunga_theme.dart';
@@ -21,6 +22,7 @@ import 'merchant_qr.dart';
 import 'payment_review_screen.dart';
 import 'payment_status.dart';
 import 'payment_status_screen.dart';
+import 'rails/bk_link.dart';
 import 'send_channel.dart';
 
 const List<int> _suggestedAmounts = [5000, 10000, 25000, 50000];
@@ -29,6 +31,9 @@ const List<int> _suggestedAmounts = [5000, 10000, 25000, 50000];
 /// only stops where it would no longer fit. An amount stops at 999,999,999.
 const int _numberLength = 10;
 const int _merchantCodeLength = 30;
+
+/// A Bank of Kigali account number, as BK Mobile takes one.
+const int _bkAccountLength = 15;
 const List<int> _airtimeAmounts = [500, 1000, 2000, 5000];
 const int _maxAmountDigits = 9;
 
@@ -131,6 +136,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   bool _isAirtime = false;
   bool _isAirtimeForSelf = true;
 
+  /// What a scanned BK code asks for, in whole francs. While it's set, the
+  /// amount is the code's and can't be typed over.
+  int? _requestedAmount;
+
   /// As it's normally typed, or null if there's no profile.
   String? _ownNumber;
   List<TrackedAccount> _sources = const [];
@@ -184,14 +193,16 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   String? _habitCategoryId;
 
   /// What's been typed, in its stored form, or null if it isn't complete.
-  String? get _typedDestination => _isAirtime && _isAirtimeForSelf
+  String? get _typedDestination => _isBk
+      ? (isBkAccountNumber(_number) ? _number : null)
+      : _isAirtime && _isAirtimeForSelf
       ? airtimeForSelf
       : normalizeDestination(
           _isMerchant ? DestinationKind.merchantCode : DestinationKind.phone,
           _number,
         );
 
-  bool get _isMerchant => _isPaying && !_isAirtime;
+  bool get _isMerchant => _isPaying && !_isAirtime && !_isBk;
 
   /// Whether there's a number for the keypad to type. Airtime for yourself goes
   /// to your own.
@@ -298,9 +309,22 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     _target = isForSelf ? _Target.amount : _Target.number;
   });
 
-  String get _destinationHint => _isMerchant
+  String get _destinationHint => _isBk
+      ? 'Enter the 15-digit Bank of Kigali account number.'
+      : _isMerchant
       ? 'Enter the merchant code, using digits only.'
       : 'Enter a Rwandan mobile number, such as 0788 123 456.';
+
+  /// Whether this pays from a Bank of Kigali account, through BK Mobile, to
+  /// another BK account.
+  bool get _isBk =>
+      _sources.isNotEmpty && _source.fundingProvider == bkPaymentProvider;
+
+  /// Said when the amount a BK code asks for is typed over.
+  String get _lockedAmount =>
+      'This code asks for '
+      '${formatMoney(_requestedAmount!, _source.currency)}. To pay a '
+      'different amount, enter the account yourself.';
 
   /// What was typed was for the other kind, so it doesn't carry over.
   void _choosePaying(bool isPaying) {
@@ -354,6 +378,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       );
       _sourceId =
           payable.where((account) => account.isFavorite).firstOrNull?.id ??
+          payable
+              .where((a) => a.fundingProvider == supportedPaymentProvider)
+              .firstOrNull
+              ?.id ??
           payable.firstOrNull?.id ??
           _sources.where((account) => account.isFavorite).firstOrNull?.id ??
           _sources.firstOrNull?.id;
@@ -368,8 +396,16 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     setState(() {
       if (_target == _Target.number) {
         _recipientError = null;
-        final limit = _isMerchant ? _merchantCodeLength : _numberLength;
+        final limit = _isBk
+            ? _bkAccountLength
+            : _isMerchant
+            ? _merchantCodeLength
+            : _numberLength;
         if (_number.length < limit) _number += digit;
+        if (_isBk) {
+          if (isBkAccountNumber(_number)) _target = _Target.amount;
+          return;
+        }
         // A complete number moves on to the amount by itself, on the channel
         // that reaches it. A merchant code can be any length, so it waits.
         final phone = _isMerchant ? null : normalizeRwandaPhone(_number);
@@ -380,6 +416,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
           }
         }
       } else {
+        if (_requestedAmount != null) {
+          _amountError = _lockedAmount;
+          return;
+        }
         _amountError = null;
         if (_amount.isEmpty && digit == '0') return;
         // No more decimals than the currency has.
@@ -396,6 +436,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   /// Starts the decimals, for a currency that has them.
   void _onDecimal() {
     if (_target != _Target.amount || _amount.contains('.')) return;
+    if (_requestedAmount != null) {
+      setState(() => _amountError = _lockedAmount);
+      return;
+    }
     setState(() => _amount = _amount.isEmpty ? '0.' : '$_amount.');
   }
 
@@ -405,6 +449,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         if (_number.isNotEmpty) {
           _number = _number.substring(0, _number.length - 1);
         }
+      } else if (_requestedAmount != null) {
+        _amountError = _lockedAmount;
       } else if (_amount.isNotEmpty) {
         _amount = _amount.substring(0, _amount.length - 1);
       } else if (_beneficiary == null && _hasRecipient) {
@@ -434,8 +480,17 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   void _typeNumber() => setState(() {
     _beneficiary = null;
     _recipientError = null;
+    _unlockAmount();
     _target = _Target.number;
   });
+
+  /// A code's amount goes with its account: entering another one frees it.
+  void _unlockAmount() {
+    if (_requestedAmount == null) return;
+    _requestedAmount = null;
+    _amount = '';
+    _amountError = null;
+  }
 
   /// Offers Paste over the recipient card, and only reads the clipboard if
   /// that's chosen.
@@ -458,7 +513,12 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   }
 
   void _paste(String text) {
+    if (BkTransferLink.parse(text) case final link?) {
+      _payBkLink(link);
+      return;
+    }
     setState(() {
+      _unlockAmount();
       final destination = _destinationFromPaste(text);
       if (destination == null) {
         _recipientError = _destinationHint;
@@ -467,7 +527,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       _beneficiary = null;
       _recipientError = null;
       _number = destination;
-      if (_isMerchant) {
+      if (_isBk) {
+        _target = _Target.amount;
+      } else if (_isMerchant) {
         _target = _Target.number;
       } else {
         _target = _Target.amount;
@@ -480,6 +542,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   /// [text] in the form the keypad types it, or null if it isn't a destination
   /// of the current kind. Spaces, dashes, and a country code are all fine.
   String? _destinationFromPaste(String text) {
+    if (_isBk) {
+      final digits = text.replaceAll(RegExp(r'[\s\-]'), '');
+      return isBkAccountNumber(digits) ? digits : null;
+    }
     if (_isMerchant) {
       final digits = text.replaceAll(RegExp(r'[\s\-]'), '');
       final isCode =
@@ -539,7 +605,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     });
   }
 
-  /// Fills in the code from a merchant's MoMo Pay QR code.
+  /// Fills in a merchant's code from their MoMo Pay QR code, or a BK account
+  /// from a BK code, switching to an account that can pay it if needed.
   Future<void> _scan() async {
     void tell(String message) => ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -559,12 +626,106 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       return;
     }
     if (scanned == null || !mounted) return;
-    final code = merchantCodeFromQr(scanned);
-    if (code == null) {
-      tell('Not a MoMo Pay code.');
+    if (BkTransferLink.parse(scanned) case final link?) {
+      _payBkLink(link);
       return;
     }
+    final code = merchantCodeFromQr(scanned);
+    if (code == null) {
+      tell('Not a MoMo Pay or BK code.');
+      return;
+    }
+    if (_isBk || !_isPaying) {
+      final momo = _payableThrough(supportedPaymentProvider);
+      if (momo == null) {
+        tell('To pay a MoMo Pay code, add your MTN MoMo account first.');
+        return;
+      }
+      setState(() {
+        _switchSource(momo.id);
+        _switchTo(true);
+      });
+    }
     _chooseMerchant(code);
+  }
+
+  /// An account that pays through [provider], the favorite if there are
+  /// several: the one on screen if it does.
+  TrackedAccount? _payableThrough(String provider) {
+    final payable = _sources.where((a) => a.fundingProvider == provider);
+    return payable.where((a) => a.id == _sourceId).firstOrNull ??
+        payable.where((a) => a.isFavorite).firstOrNull ??
+        payable.firstOrNull;
+  }
+
+  /// Pays the BK account a code or pasted link names, from a BK account. A
+  /// code that asks for an amount sets it, and it can't be typed over.
+  void _payBkLink(BkTransferLink link) {
+    final bk = _payableThrough(bkPaymentProvider);
+    if (bk == null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'To pay a BK code, add your Bank of Kigali account first.',
+            ),
+          ),
+        );
+      return;
+    }
+    final saved = widget.ledger.beneficiaries
+        .active(search: link.account)
+        .expand(
+          (beneficiary) => beneficiary.destinations
+              .where(
+                (destination) =>
+                    destination.kind == DestinationKind.bankAccount &&
+                    destination.identifier == link.account,
+              )
+              .map(beneficiary.withDestination),
+        )
+        .firstOrNull;
+    setState(() {
+      _switchSource(bk.id);
+      _recipientError = null;
+      _amountError = null;
+      _contact = null;
+      if (saved == null) {
+        _beneficiary = null;
+        _number = link.account;
+      } else {
+        _beneficiary = saved;
+        _number = '';
+        _matchBeneficiary(saved);
+      }
+      final wasLocked = _requestedAmount != null;
+      _requestedAmount = link.amount;
+      if (link.amount case final amount?) {
+        _amount = '$amount';
+      } else if (wasLocked) {
+        _amount = '';
+      }
+      _target = _Target.amount;
+    });
+  }
+
+  /// Pays from [id]. A BK account and a MoMo wallet pay different kinds of
+  /// recipient, so moving between them starts the recipient afresh.
+  void _switchSource(String id) {
+    if (id == _sourceId) return;
+    final wasBk = _isBk;
+    _sourceId = id;
+    if (wasBk == _isBk) return;
+    _beneficiary = null;
+    _number = '';
+    _contact = null;
+    _recipientError = null;
+    _unlockAmount();
+    _isPaying = false;
+    _isAirtime = false;
+    _channel = SendChannel.momo;
+    _target = _Target.number;
   }
 
   Future<void> _chooseBeneficiary() async {
@@ -575,6 +736,24 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       ),
     );
     if (chosen == null || !mounted) return;
+    if (_isBk) {
+      setState(() {
+        if (chosen.kind != DestinationKind.bankAccount ||
+            !isBkAccountNumber(chosen.identifier) ||
+            chosen.provider != bkPaymentProvider) {
+          _recipientError =
+              'From Bank of Kigali, choose someone saved with a BK account.';
+          return;
+        }
+        _unlockAmount();
+        _beneficiary = chosen;
+        _number = '';
+        _recipientError = null;
+        _target = _Target.amount;
+        _matchBeneficiary(chosen);
+      });
+      return;
+    }
     if (_isAirtime) {
       setState(() {
         if (chosen.kind == DestinationKind.phone) {
@@ -588,6 +767,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       return;
     }
     setState(() {
+      _unlockAmount();
       _beneficiary = chosen;
       _number = '';
       _recipientError = null;
@@ -618,7 +798,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         ),
       ),
     );
-    if (chosen != null && mounted) setState(() => _sourceId = chosen);
+    if (chosen != null && mounted) setState(() => _switchSource(chosen));
   }
 
   /// tunga only knows what it has tracked, not what the wallet really holds.
@@ -636,12 +816,14 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     final amount = parseAmount(_amount, source.currency);
     final kind =
         beneficiary?.kind ??
-        (_isAirtime
+        (_isBk
+            ? DestinationKind.bankAccount
+            : _isAirtime
             ? DestinationKind.airtime
             : _isMerchant
             ? DestinationKind.merchantCode
             : DestinationKind.phone);
-    final needed = destination == null
+    final needed = destination == null || _isBk
         ? null
         : SendChannel.of(kind, destination);
     final isWrongChannel = needed != null && needed != _channel;
@@ -676,7 +858,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       recipientName: _isAirtime
           ? 'Airtime'
           : beneficiary?.displayName ?? _contactName,
-      destinationProvider: beneficiary?.provider,
+      destinationProvider:
+          beneficiary?.provider ?? (_isBk ? bkPaymentProvider : null),
       categoryId: _categoryId,
       plannedPlanId: _planned?.planId,
       plannedDueOn: _planned?.dueOn,
@@ -730,6 +913,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     _isPaying = false;
     _isAirtime = false;
     _isAirtimeForSelf = true;
+    _requestedAmount = null;
   }
 
   Future<void> _openStatus(PaymentIntent intent) async {
@@ -836,32 +1020,34 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                     _WaitingRow(count: _waiting.length, onTap: _openWaiting),
                     gap,
                   ],
-                  blockable(
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _PaymentTypeBar(
-                          isPaying: _isPaying,
-                          onChanged: _choosePaying,
-                        ),
-                        gap,
-                        if (_isPaying)
-                          _PayChoice(
-                            isAirtime: _isAirtime,
-                            onChanged: _chooseAirtime,
-                          )
-                        else
-                          _ChannelChoice(
-                            selected: _channel,
-                            onSelected: (channel) => setState(() {
-                              _channel = channel;
-                              _recipientError = null;
-                            }),
+                  // From BK there's one kind: a transfer to a BK account.
+                  if (!_isBk)
+                    blockable(
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _PaymentTypeBar(
+                            isPaying: _isPaying,
+                            onChanged: _choosePaying,
                           ),
-                      ],
+                          gap,
+                          if (_isPaying)
+                            _PayChoice(
+                              isAirtime: _isAirtime,
+                              onChanged: _chooseAirtime,
+                            )
+                          else
+                            _ChannelChoice(
+                              selected: _channel,
+                              onSelected: (channel) => setState(() {
+                                _channel = channel;
+                                _recipientError = null;
+                              }),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: TungaSpacing.base + 4),
+                  if (!_isBk) const SizedBox(height: TungaSpacing.base + 4),
                   if (_isAirtime) ...[
                     blockable(
                       _AirtimeForChoice(
@@ -894,14 +1080,17 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                             isReadOnly: !_hasRecipient,
                             beneficiary: _beneficiary,
                             isPaying: _isMerchant,
+                            isBankAccount: _isBk,
                             number: _hasRecipient ? _number : _ownNumber ?? '',
                             isActive: _target == _Target.number,
                             onTapBody: _typeNumber,
                             onLongPressBody: _offerPaste,
                             onChoose: _chooseBeneficiary,
                             contactName: _contactName,
-                            onContacts: _isMerchant ? null : _pickContact,
-                            onScan: _isMerchant ? _scan : null,
+                            onContacts: _isMerchant || _isBk
+                                ? null
+                                : _pickContact,
+                            onScan: _isMerchant || _isBk ? _scan : null,
                           ),
                         ),
                       ],
@@ -937,27 +1126,39 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                           isActive: _target == _Target.amount,
                           onTap: () => setState(() => _target = _Target.amount),
                         ),
-                        if (_amountError != null) _ErrorLine(_amountError!),
+                        if (_amountError != null)
+                          _ErrorLine(_amountError!)
+                        else if (_requestedAmount != null)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              top: TungaSpacing.fine,
+                            ),
+                            child: Text(
+                              'The amount this code asks for.',
+                              style: TungaText.caption,
+                            ),
+                          ),
                         gap,
-                        _SuggestedAmounts(
-                          amounts: _isAirtime
-                              ? _airtimeAmounts
-                              : _suggestedAmounts,
-                          current: _amount,
-                          currency: source.currency,
-                          onSelected: (amount) => setState(() {
-                            // In the currency's own form, such as 12.50.
-                            _amount = formatAmount(
-                              amount,
-                              source.currency,
-                            ).replaceAll(',', '');
-                            _amountError = null;
-                            if (_beneficiary != null ||
-                                _typedDestination != null) {
-                              _target = _Target.amount;
-                            }
-                          }),
-                        ),
+                        if (_requestedAmount == null)
+                          _SuggestedAmounts(
+                            amounts: _isAirtime
+                                ? _airtimeAmounts
+                                : _suggestedAmounts,
+                            current: _amount,
+                            currency: source.currency,
+                            onSelected: (amount) => setState(() {
+                              // In the currency's own form, such as 12.50.
+                              _amount = formatAmount(
+                                amount,
+                                source.currency,
+                              ).replaceAll(',', '');
+                              _amountError = null;
+                              if (_beneficiary != null ||
+                                  _typedDestination != null) {
+                                _target = _Target.amount;
+                              }
+                            }),
+                          ),
                       ],
                     ),
                   ),
@@ -1335,10 +1536,14 @@ class _RecipientRow extends StatelessWidget {
     this.onContacts,
     this.onScan,
     this.isReadOnly = false,
+    this.isBankAccount = false,
   });
 
   final Beneficiary? beneficiary;
   final bool isPaying;
+
+  /// Whether this is a Bank of Kigali account number.
+  final bool isBankAccount;
   final String number;
   final bool isActive;
   final VoidCallback onTapBody;
@@ -1359,6 +1564,7 @@ class _RecipientRow extends StatelessWidget {
 
   /// A number as it's typed, such as `0788 123 456`.
   String get _typed {
+    if (isBankAccount) return formatBkAccount(number);
     if (isPaying || number.length <= 4) return number;
     if (number.length <= 7) {
       return '${number.substring(0, 4)} ${number.substring(4)}';
@@ -1395,7 +1601,9 @@ class _RecipientRow extends StatelessWidget {
                             : personColorsOf(saved.displayName).background,
                         child: saved == null
                             ? Icon(
-                                isPaying
+                                isBankAccount
+                                    ? Icons.account_balance_outlined
+                                    : isPaying
                                     ? Icons.storefront_outlined
                                     : Icons.phone_outlined,
                                 size: 18,
@@ -1418,7 +1626,9 @@ class _RecipientRow extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _RowLabel(
-                              isPaying
+                              isBankAccount
+                                  ? 'To BK account'
+                                  : isPaying
                                   ? 'Merchant code'
                                   : isReadOnly
                                   ? 'Your number'
@@ -1439,7 +1649,9 @@ class _RecipientRow extends StatelessWidget {
                             ] else
                               Text(
                                 number.isEmpty
-                                    ? isPaying
+                                    ? isBankAccount
+                                          ? 'Account number'
+                                          : isPaying
                                           ? 'Enter code'
                                           : isReadOnly
                                           ? 'Not added yet'
@@ -1474,7 +1686,7 @@ class _RecipientRow extends StatelessWidget {
           if (onScan != null)
             IconButton(
               onPressed: onScan,
-              tooltip: 'Scan QR code',
+              tooltip: isBankAccount ? 'Scan BK code' : 'Scan QR code',
               color: TungaColors.secondaryText,
               icon: const Icon(Icons.qr_code_scanner),
             ),

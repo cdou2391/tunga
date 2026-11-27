@@ -156,6 +156,8 @@ class RailMessage {
     this.isAirtime = false,
     this.providerReference,
     this.feeMinor,
+    this.sourceIdentifier,
+    this.isDayOnly = false,
   });
 
   final ProviderState state;
@@ -175,6 +177,64 @@ class RailMessage {
 
   /// What the provider says it charged, when the message says.
   final int? feeMinor;
+
+  /// The account the money left, often only its last digits, when the message
+  /// says. A payment from another account isn't this one.
+  final String? sourceIdentifier;
+
+  /// The message gives the day but not the time, so [occurredAt] is only the
+  /// day.
+  final bool isDayOnly;
+}
+
+/// What the person is told about a way of paying, in its own words. These are
+/// for USSD; a rail that pays another way says how.
+class RailWords {
+  const RailWords({
+    this.notStarted = 'Not dialled yet',
+    this.finish =
+        'Enter your PIN in the {provider} prompt to complete the '
+        'payment.',
+    this.again = 'Dial again',
+    this.againTitle = 'Dial again?',
+    this.againConfirm = 'It didn\'t go, dial again',
+    this.resend = 'Resend request',
+    this.couldNotStart = 'If tunga couldn\'t dial, allow the Phone permission.',
+    this.noMessage =
+        'Make sure your {provider} number is active and try '
+        'again.',
+    this.confirm = 'Confirm & continue',
+    this.beforeConfirm = 'tunga never sees your PIN.',
+  });
+
+  /// The review screen's button, and what it says above it.
+  final String confirm;
+  final String beforeConfirm;
+
+  /// Before the payment has been handed over.
+  final String notStarted;
+
+  /// What the person does next to finish it, while tunga waits for the
+  /// provider's message.
+  final String finish;
+
+  /// Sending it again, and the question before that when it may have gone.
+  final String again;
+  final String againTitle;
+  final String againConfirm;
+
+  /// Sending it again while still waiting for the provider's message.
+  final String resend;
+
+  /// When it certainly didn't start, why that might be.
+  final String couldNotStart;
+
+  /// When the provider's message doesn't come.
+  final String noMessage;
+
+  /// [text] with the provider's name in it.
+  static String fill(String text, String provider) =>
+      text.replaceAll('{provider}', provider);
 }
 
 /// What a payment would do, before anything is saved or sent.
@@ -185,7 +245,11 @@ class PaymentPreview {
     required this.method,
     this.action,
     this.feeMinor,
+    this.words = const RailWords(),
   });
+
+  /// How the rail's way of paying is described.
+  final RailWords words;
 
   final String provider;
   final String currency;
@@ -255,6 +319,13 @@ abstract class PaymentRail {
 
   /// Whether the provider's message about [intent] is one this rail can read.
   bool readsMessageAbout(PaymentIntent intent) => false;
+
+  /// What the person is told about paying this way.
+  RailWords get words => const RailWords();
+
+  /// Why an attempt certainly didn't start, from the [SendResult.details] this
+  /// rail kept with it, or null to say what [words] say.
+  String? whyNotStarted(String? details) => null;
 }
 
 /// The available rails, in the order they are preferred.

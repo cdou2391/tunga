@@ -109,6 +109,7 @@ class PaymentOrchestrator {
       feeMinor:
           request.knownFeeMinor ??
           rail.feeFor(request, provider: provider, currency: currency),
+      words: rail.words,
     );
   }
 
@@ -343,6 +344,32 @@ class PaymentOrchestrator {
 
   bool lastAttemptCertainlyFailed(String id) =>
       _lastAttempt(id)?.outcome == SendOutcome.failed;
+
+  /// The rail this payment was, or would be, sent through.
+  PaymentRail? _railOf(String id) {
+    final last = _lastAttempt(id);
+    if (last != null) return _rails.byId(last.rail);
+    final intent = get(id);
+    try {
+      return _rails.choose(
+        _requestFrom(intent),
+        provider: intent.provider,
+        currency: intent.currency,
+      );
+    } on PaymentException {
+      return null;
+    }
+  }
+
+  /// What the person is told about the way this payment is made.
+  RailWords wordsFor(String id) => _railOf(id)?.words ?? const RailWords();
+
+  /// Why the last attempt certainly didn't start, when its rail can say.
+  String? whyNotStarted(String id) {
+    final last = _lastAttempt(id);
+    if (last == null || last.outcome != SendOutcome.failed) return null;
+    return _rails.byId(last.rail)?.whyNotStarted(last.details);
+  }
 
   /// Call when the person comes back from another app, as after USSD. A rail
   /// that can't report results now waits for the person or a message.
@@ -665,6 +692,8 @@ class PaymentOrchestrator {
       .select(
         '''
         SELECT i.*, a.id AS attempt_id, a.started_at AS attempt_started_at,
+          (SELECT masked_identifier FROM tracked_accounts t
+           WHERE t.ledger_account_id = i.source_account_id) AS source_number,
           (SELECT provider FROM beneficiary_destinations d
            WHERE d.beneficiary_id = i.beneficiary_id
              AND d.identifier = i.destination_identifier
@@ -690,14 +719,41 @@ class PaymentOrchestrator {
         ],
       )
       .where((row) => _matchesKind(row, facts))
+      .where((row) => _fromSameAccount(row['source_number'] as String?, facts))
       .where((row) {
         final started = DateTime.parse(row['attempt_started_at'] as String);
+        // Only the day is known: the same day in Kigali, from the attempt on.
+        if (facts.isDayOnly) {
+          return _kigaliDay(started) == _kigaliDay(facts.occurredAt);
+        }
         return !facts.occurredAt.isBefore(
               started.subtract(messageClockSlack),
             ) &&
             !facts.occurredAt.isAfter(started.add(messageWindow));
       })
       .toList();
+
+  /// Whether the account a message is about could be the one the payment
+  /// left. Either side may know only the last digits, or none, so the shorter
+  /// one decides, from at least four digits; with fewer, nothing rules it out.
+  bool _fromSameAccount(String? saved, RailMessage facts) {
+    final said = (facts.sourceIdentifier ?? '').replaceAll(RegExp(r'\D'), '');
+    final ours = (saved ?? '').replaceAll(RegExp(r'\D'), '');
+    if (said.length < _minimumOwnAccountDigits ||
+        ours.length < _minimumOwnAccountDigits) {
+      return true;
+    }
+    final digits = said.length < ours.length ? said.length : ours.length;
+    return said.substring(said.length - digits) ==
+        ours.substring(ours.length - digits);
+  }
+
+  /// The calendar day [time] falls on in Kigali, as `2026-11-27`.
+  String _kigaliDay(DateTime time) => time
+      .toUtc()
+      .add(const Duration(hours: 2))
+      .toIso8601String()
+      .substring(0, 10);
 
   List<Row> _waitingMatches(PaymentRail rail, RailMessage facts) {
     const waiting = {
@@ -1066,6 +1122,7 @@ class PaymentOrchestrator {
       outcome: SendOutcome.fromWire(row['outcome'] as String?),
       providerReference: row['provider_reference'] as String?,
       startedAt: DateTime.parse(row['started_at'] as String),
+      details: row['details'] as String?,
     );
   }
 
@@ -1129,6 +1186,7 @@ class _Attempt {
     required this.outcome,
     required this.providerReference,
     required this.startedAt,
+    this.details,
   });
 
   final String id;
@@ -1137,4 +1195,5 @@ class _Attempt {
   final SendOutcome? outcome;
   final String? providerReference;
   final DateTime startedAt;
+  final String? details;
 }

@@ -173,6 +173,14 @@ class Ledger {
   }) {
     final cleanName = _requireName(name);
     _checkCreditLimit(type, creditLimitMinor);
+    // A Bank of Kigali account pays through BK Mobile, without being asked.
+    if (type == TrackedAccountType.bank) {
+      fundingProvider ??= fundingProviderFor(
+        type: type,
+        currency: currency,
+        institution: institution,
+      );
+    }
     final id = _newId();
     final at = _timestamp();
     _inTransaction(() {
@@ -281,19 +289,28 @@ class Ledger {
         'in_net_worth = ?, updated_at = ? WHERE ledger_account_id = ?',
         [institution, maskedIdentifier, counts ? 1 : 0, at, accountId],
       );
-      if (current.type == TrackedAccountType.mobileWallet) {
-        _syncWalletFunding(accountId, current.currency, institution, at);
+      if (current.type == TrackedAccountType.mobileWallet ||
+          current.type == TrackedAccountType.bank) {
+        _syncFunding(
+          accountId,
+          current.type,
+          current.currency,
+          institution,
+          at,
+        );
       }
     });
   }
 
-  void _syncWalletFunding(
+  void _syncFunding(
     String accountId,
+    TrackedAccountType type,
     String currency,
     String? institution,
     String at,
   ) {
-    final provider = walletFundingProvider(
+    final provider = fundingProviderFor(
+      type: type,
       currency: currency,
       institution: institution,
     );

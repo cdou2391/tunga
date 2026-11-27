@@ -422,7 +422,9 @@ void main() {
         expect(find.text('FROM'), findsOneWidget);
         expect(find.text('BK'), findsOneWidget);
         expect(find.text('Another'), findsNothing);
-        expect(find.text('Merchant'), findsOneWidget);
+        // From Bank of Kigali, Pay transfers to a BK account through BK Mobile.
+        expect(find.text('TO BK ACCOUNT'), findsOneWidget);
+        expect(find.text('Merchant'), findsNothing);
       });
 
       testWidgets('without payments there\'s no Pay', (tester) async {
