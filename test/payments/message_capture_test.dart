@@ -901,6 +901,32 @@ void main() {
       expect(movement.balanceCurrency, 'RWF');
     });
 
+    test('reading a mail or phone order, such as an online payment', () {
+      final movement = readMoneyMovement(
+        'TEST,USD20 Mail/phone Order approved with **1234 at MOUNTAIN VIEW on '
+        '15:40 27.11.26.Avail Bal RWF376 491.Queries?Call +250700000000.',
+      )!;
+
+      expect(movement.isOutgoing, isTrue);
+      expect(movement.currency, 'USD');
+      expect(movement.amount, 2000);
+      expect(movement.ownNumber, '1234');
+      expect(movement.counterpartyName, 'MOUNTAIN VIEW');
+      expect(movement.occurredAt, DateTime.parse('2026-11-27T15:40:00+02:00'));
+      expect(movement.balanceMinor, 376491);
+      expect(movement.balanceCurrency, 'RWF');
+    });
+
+    test('money put back on the card is not read as spending', () {
+      expect(
+        readMoneyMovement(
+          'TEST,USD20 Refund approved with **1234 at MOUNTAIN VIEW on '
+          '15:40 27.11.26.Avail Bal RWF376 491.Queries?Call +250700000000.',
+        ),
+        isNull,
+      );
+    });
+
     test('a purchase in francs is what the card owes', () {
       final card = addCard();
 

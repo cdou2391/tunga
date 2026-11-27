@@ -808,16 +808,28 @@ int? _wholeFrancs(String digits) => int.tryParse(digits.replaceAll(',', ''));
 ///
 /// It starts with the cardholder's name, which isn't kept. The amount is in
 /// the currency paid, and the available balance in the card's own; amounts
-/// can have spaces between thousands.
+/// can have spaces between thousands. Besides `Purchase`, BK names other ways
+/// of paying, such as `Mail/phone Order` for online and phone payments.
 final RegExp _cardPurchase = RegExp(
-  r'^\s*[^,]*,\s*([A-Z]{3})\s*([\d ,]+(?:\.\d+)?) Purchase approved with '
+  r'^\s*[^,]*,\s*([A-Z]{3})\s*([\d ,]+(?:\.\d+)?) '
+  r'(?:Purchase|[A-Za-z][A-Za-z/ -]{0,30}?) approved with '
   r'\*+(\d{4}) at (.+?) on (\d{2}):(\d{2}) (\d{2})\.(\d{2})\.(\d{2})\s*\.\s*'
   r'Avail Bal\s*([A-Z]{3})\s*([\d ,]+(?:\.\d+)?)',
+);
+
+/// Card texts that put money back on the card rather than spend it.
+final RegExp _cardMoneyBack = RegExp(
+  r'refund|reversal|credit|return|deposit',
+  caseSensitive: false,
 );
 
 MoneyMovement? _movementFromCard(String message) {
   final match = _cardPurchase.firstMatch(message);
   if (match == null) return null;
+  final kind = message.substring(0, match.end).split(' approved with ').first;
+  if (_cardMoneyBack.hasMatch(kind.substring(kind.indexOf(',') + 1))) {
+    return null;
+  }
   String digits(String text) => text.replaceAll(' ', '');
   final currency = match.group(1)!;
   final amount = _minor(digits(match.group(2)!), currency);
