@@ -1,6 +1,6 @@
 # Getting tunga onto Google Play
 
-**Status:** Started 27 Nov 2026. Steps 1 to 3 done.
+**Status:** Started 27 Nov 2026. Steps 1 to 4 done; step 5's video is made, to upload.
 **Account:** personal developer account, so production needs a closed test with at least 12 testers opted in for 14 days in a row first.
 **Decided:** Play signs tunga with the **same key** as the GitHub releases (`android/release.jks`, alias `ranga`), so the GitHub APK and the Play version update each other, and Shorebird patches reach both.
 
@@ -13,8 +13,8 @@ Do the steps in order. Each says who does it and when it's done.
 | 1 | Documents: privacy policy, listing, data safety, financial features, SMS declaration | Claude | Done |
 | 2 | App changes for Play, released as 0.60.0 | Claude | Done |
 | 3 | Publish the privacy policy | You | Done, apart from the old-address redirect |
-| 4 | Screenshots and feature graphic | Claude | Made, waiting for your approval |
-| 5 | SMS declaration video | You | To do |
+| 4 | Screenshots and feature graphic | Claude | Done |
+| 5 | SMS declaration video | Claude made it, you upload it | Made: upload to YouTube, unlisted |
 | 6 | Create the app in Play Console, with the existing signing key | You, Claude for the key export | To do |
 | 7 | Store listing and App content forms | You | To do |
 | 8 | Internal testing | You and Claude | To do |
@@ -62,7 +62,7 @@ Contact email: **info@corecrest.tech** (listing, policy, and About in step 2). A
 
 ## Step 5 — SMS declaration video (you)
 
-Record what `sms-declaration.md` → Video describes, on 0.60.0 so the new disclosure is shown. Keep it under 2 minutes, with no real balances or numbers. Upload it unlisted to YouTube, or to Drive shared as "anyone with the link".
+Recorded on 0.60.2 on a wiped emulator (Kigali time, made-up texts), by adb: intro, the disclosure, Android's SMS prompt, an account found in an earlier text, a new M-Money payment text recorded with its balance, its details, and Read Messages with Bank of Kigali turned off and on. 1 min 51 s, `~/projects/motion-studio/dist/tunga-sms-declaration.mp4`. Record what `sms-declaration.md` → Video describes. Keep it under 2 minutes, with no real balances or numbers. Upload it unlisted to YouTube, or to Drive shared as "anyone with the link".
 
 **Done when:** you have a link that opens in a private browser window.
 
