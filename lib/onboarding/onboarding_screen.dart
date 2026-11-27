@@ -723,26 +723,6 @@ class _PageDots extends StatelessWidget {
 
 // The steps.
 
-/// Whose messages tunga reads: one switch for each provider, covering all of
-/// that provider's sender IDs.
-enum _SenderGroup {
-  mtn('MTN MoMo', 'Payments, transfers and balances', {
-    MessageSender.mMoney,
-    MessageSender.momo,
-  }),
-  bk('Bank of Kigali', 'Account alerts', {
-    MessageSender.bk,
-    MessageSender.bkBank,
-    MessageSender.bkCard,
-  });
-
-  const _SenderGroup(this.provider, this.description, this.senders);
-
-  final String provider;
-  final String description;
-  final Set<MessageSender> senders;
-}
-
 class _SendersStep extends StatefulWidget {
   const _SendersStep({
     required this.messages,
@@ -761,8 +741,8 @@ class _SendersStep extends StatefulWidget {
 }
 
 class _SendersStepState extends State<_SendersStep> {
-  final Map<_SenderGroup, bool> _isOn = {
-    for (final group in _SenderGroup.values) group: true,
+  final Map<MessageInstitution, bool> _isOn = {
+    for (final group in MessageInstitution.values) group: true,
   };
   bool _isSaving = false;
 
@@ -776,7 +756,7 @@ class _SendersStepState extends State<_SendersStep> {
       final source = widget.messages;
       if (source is MessageSenderSettings) {
         final settings = source as MessageSenderSettings;
-        for (final group in _SenderGroup.values) {
+        for (final group in MessageInstitution.values) {
           for (final sender in group.senders) {
             await settings.setSenderEnabled(sender, _isOn[group]!);
           }
@@ -847,7 +827,7 @@ class _SendersStepState extends State<_SendersStep> {
         ),
         const SizedBox(height: 24),
         Divider(height: 1, color: TungaColors.border),
-        for (final (index, group) in _SenderGroup.values.indexed) ...[
+        for (final (index, group) in MessageInstitution.values.indexed) ...[
           _Reveal(
             delay: Duration(milliseconds: 380 + index * 120),
             from: const Offset(24, 0),
@@ -856,14 +836,14 @@ class _SendersStepState extends State<_SendersStep> {
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Row(
                   children: [
-                    ProviderLogo(provider: group.provider, size: 40),
+                    ProviderLogo(provider: group.label, size: 40),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            group.provider,
+                            group.label,
                             style: TungaText.body.copyWith(fontSize: 17),
                           ),
                           const SizedBox(height: 2),

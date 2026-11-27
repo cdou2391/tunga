@@ -100,9 +100,13 @@ void main() {
     await tester.tap(find.text('Read Messages'));
     await tester.pumpAndSettle();
     expect(find.byType(MessageSettingsScreen), findsOneWidget);
-    expect(find.text('M-Money'), findsOneWidget);
-    expect(find.text('BKeBANK'), findsOneWidget);
-    expect(find.text('MoMo'), findsOneWidget);
+    expect(find.text('MTN MoMo'), findsOneWidget);
+    expect(find.text('Bank of Kigali'), findsOneWidget);
+    expect(find.textContaining('Texts from M-Money and MoMo'), findsOneWidget);
+    expect(
+      find.textContaining('Texts from BKeBANK, BK BANK and BKCardalert'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('with no profile yet, it invites you to add one', (tester) async {

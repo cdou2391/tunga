@@ -45,11 +45,15 @@ void main() {
   ) async {
     final messages = FakeMessageSource();
     await pump(tester, messages);
-    expect(find.text('M-Money'), findsOneWidget);
-    expect(find.text('BKeBANK'), findsOneWidget);
-    expect(find.text('MoMo'), findsOneWidget);
+    expect(find.text('MTN MoMo'), findsOneWidget);
+    expect(find.text('Bank of Kigali'), findsOneWidget);
+    expect(find.textContaining('Texts from M-Money and MoMo'), findsOneWidget);
     expect(
-      find.textContaining('It does not scan your SMS inbox'),
+      find.textContaining('Texts from BKeBANK, BK BANK and BKCardalert'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Other texts are never read'),
       findsOneWidget,
     );
     expect(messages.opens, 0);
@@ -74,20 +78,22 @@ void main() {
     expect(messages.opens, 0);
   });
 
-  testWidgets('disabling one sender stays in tunga and preserves the others', (
+  testWidgets('turning one institution off stays in tunga and keeps the other', (
     tester,
   ) async {
     final messages = FakeMessageSource()..access = true;
     messages.senders.updateAll((sender, enabled) => true);
     await pump(tester, messages);
-    final mMoney = find.widgetWithText(SwitchListTile, 'M-Money');
-    await tester.ensureVisible(mMoney);
-    await tester.tap(mMoney);
+    final mtn = find.widgetWithText(SwitchListTile, 'MTN MoMo');
+    await tester.ensureVisible(mtn);
+    await tester.tap(mtn);
     await tester.pumpAndSettle();
 
     expect(messages.senders[MessageSender.mMoney], isFalse);
+    expect(messages.senders[MessageSender.momo], isFalse);
     expect(messages.senders[MessageSender.bk], isTrue);
-    expect(messages.senders[MessageSender.momo], isTrue);
+    expect(messages.senders[MessageSender.bkBank], isTrue);
+    expect(messages.senders[MessageSender.bkCard], isTrue);
     expect(messages.opens, 0);
   });
 

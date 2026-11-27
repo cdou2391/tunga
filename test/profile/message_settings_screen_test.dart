@@ -30,62 +30,63 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder senderTile(MessageSender sender) =>
-      find.widgetWithText(SwitchListTile, sender.id);
+  Finder tile(MessageInstitution institution) =>
+      find.widgetWithText(SwitchListTile, institution.label);
+
+  bool isOn(WidgetTester tester, MessageInstitution institution) =>
+      tester.widget<SwitchListTile>(tile(institution)).value;
 
   testWidgets(
-    'sender choices are independent and survive reopening the screen',
+    'an institution turns all its sender IDs on, and stays on when reopened',
     (tester) async {
       final source = FakeMessageSource();
       await pump(tester, source);
       expect(
-        find.textContaining('It does not scan your SMS inbox'),
+        find.textContaining('Other texts are never read'),
         findsOneWidget,
       );
-      await tester.ensureVisible(senderTile(MessageSender.mMoney));
-      await tester.tap(senderTile(MessageSender.mMoney));
+      await tester.ensureVisible(tile(MessageInstitution.mtn));
+      await tester.tap(tile(MessageInstitution.mtn));
       await tester.pumpAndSettle();
       expect(source.senders, {
         MessageSender.mMoney: true,
         MessageSender.bk: false,
         MessageSender.bkBank: false,
         MessageSender.bkCard: false,
-        MessageSender.momo: false,
+        MessageSender.momo: true,
       });
       await tester.pumpWidget(const SizedBox());
       await pump(tester, source);
-      expect(
-        tester.widget<SwitchListTile>(senderTile(MessageSender.mMoney)).value,
-        isTrue,
-      );
-      expect(
-        tester.widget<SwitchListTile>(senderTile(MessageSender.bk)).value,
-        isFalse,
-      );
-      expect(
-        tester.widget<SwitchListTile>(senderTile(MessageSender.momo)).value,
-        isFalse,
-      );
+      expect(isOn(tester, MessageInstitution.mtn), isTrue);
+      expect(isOn(tester, MessageInstitution.bk), isFalse);
       expect(source.opens, 0);
     },
   );
 
-  testWidgets('a failed save leaves the previous sender choice in place', (
+  testWidgets('it shows on while any of its sender IDs is read, and turns '
+      'them all off together', (tester) async {
+    final source = FakeMessageSource()..senders[MessageSender.bkCard] = true;
+    await pump(tester, source);
+    expect(isOn(tester, MessageInstitution.bk), isTrue);
+
+    await tester.ensureVisible(tile(MessageInstitution.bk));
+    await tester.tap(tile(MessageInstitution.bk));
+    await tester.pumpAndSettle();
+
+    expect(source.senders.values, everyElement(isFalse));
+    expect(isOn(tester, MessageInstitution.bk), isFalse);
+  });
+
+  testWidgets('a failed save leaves the previous choice in place', (
     tester,
   ) async {
     final source = FakeMessageSource()..failSave = true;
     await pump(tester, source);
-    await tester.ensureVisible(senderTile(MessageSender.mMoney));
-    await tester.tap(senderTile(MessageSender.mMoney));
+    await tester.ensureVisible(tile(MessageInstitution.mtn));
+    await tester.tap(tile(MessageInstitution.mtn));
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('Couldn’t save that sender choice'),
-      findsOneWidget,
-    );
-    expect(
-      tester.widget<SwitchListTile>(senderTile(MessageSender.mMoney)).value,
-      isFalse,
-    );
+    expect(find.textContaining('Couldn’t save that choice'), findsOneWidget);
+    expect(isOn(tester, MessageInstitution.mtn), isFalse);
     expect(find.textContaining('private write failure'), findsNothing);
   });
 
@@ -124,10 +125,9 @@ void main() {
     source.failRead = false;
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
-    expect(
-      find.byType(SwitchListTile),
-      findsNWidgets(MessageSender.values.length),
-    );
+    for (final institution in MessageInstitution.values) {
+      expect(tile(institution), findsOneWidget);
+    }
   });
 
   for (final dark in [false, true]) {
@@ -137,12 +137,9 @@ void main() {
         addTearDown(() => TungaColors.use(lightPalette));
         final source = FakeMessageSource();
         await pump(tester, source, scale: scale);
-        for (final sender in MessageSender.values) {
-          await tester.scrollUntilVisible(senderTile(sender), 250);
-          expect(
-            tester.widget<SwitchListTile>(senderTile(sender)).value,
-            isFalse,
-          );
+        for (final institution in MessageInstitution.values) {
+          await tester.scrollUntilVisible(tile(institution), 250);
+          expect(isOn(tester, institution), isFalse);
         }
         await tester.scrollUntilVisible(
           find.text('Enable notification access'),

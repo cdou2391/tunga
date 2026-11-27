@@ -6,6 +6,7 @@ import '../payments/provider_messages.dart';
 import '../payments/sms_history.dart';
 import '../planned/phone_reminders.dart';
 import '../theme/tunga_theme.dart';
+import '../widgets/provider_logo.dart';
 
 class MessageSettingsScreen extends StatefulWidget {
   const MessageSettingsScreen({
@@ -32,7 +33,7 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
   /// Whether tunga may read the SMS inbox; null where it can't ask.
   bool? _sms;
   bool _loading = false;
-  MessageSender? _saving;
+  MessageInstitution? _saving;
   String? _error;
 
   /// Phone notifications for accounts found and MoMo notices.
@@ -128,27 +129,33 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
     }
   }
 
-  Future<void> _setSender(MessageSender sender, bool enabled) async {
+  /// Turns all of an institution's sender IDs on or off together.
+  Future<void> _setInstitution(
+    MessageInstitution institution,
+    bool enabled,
+  ) async {
     if (_loading || _saving != null) return;
-    setState(() => _saving = sender);
-    try {
-      await (widget.messages as MessageSenderSettings).setSenderEnabled(
-        sender,
-        enabled,
-      );
-      if (mounted) setState(() => _senders = {..._senders!, sender: enabled});
-    } on Exception {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Couldn’t save that sender choice. Please try again.',
-            ),
-          ),
-        );
+    setState(() => _saving = institution);
+    final settings = widget.messages as MessageSenderSettings;
+    var failed = false;
+    for (final sender in institution.senders) {
+      try {
+        await settings.setSenderEnabled(sender, enabled);
+        if (mounted) {
+          setState(() => _senders = {..._senders!, sender: enabled});
+        }
+      } on Exception {
+        failed = true;
       }
-    } finally {
-      if (mounted) setState(() => _saving = null);
+    }
+    if (!mounted) return;
+    setState(() => _saving = null);
+    if (failed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Couldn’t save that choice. Please try again.'),
+        ),
+      );
     }
   }
 
@@ -191,14 +198,14 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
         padding: const EdgeInsets.all(TungaSpacing.screen),
         children: [
           Text(
-            'Choose which sender IDs to read',
+            'Choose who tunga can read',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: TungaSpacing.base),
           const Text(
-            'tunga uses message notifications only from the sender IDs you enable below. '
-            'It does not scan your SMS inbox. Other messages are ignored, '
-            'and captured messages stay on your phone.',
+            'tunga reads texts only from the institutions you turn on below, '
+            'including their past texts when you import them. Other texts are '
+            'never read. Everything stays encrypted on your phone.',
           ),
           const SizedBox(height: TungaSpacing.screen),
           if (_loading) const LinearProgressIndicator(),
@@ -210,16 +217,25 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
             Card(
               child: Column(
                 children: [
-                  for (final sender in MessageSender.values) ...[
-                    if (sender != MessageSender.values.first)
+                  for (final institution in MessageInstitution.values) ...[
+                    if (institution != MessageInstitution.values.first)
                       const Divider(indent: 16, endIndent: 16),
                     SwitchListTile(
-                      title: Text(sender.id),
-                      subtitle: Text(sender.description),
-                      value: senders[sender]!,
+                      secondary: ProviderLogo(
+                        provider: institution.label,
+                        size: 40,
+                      ),
+                      title: Text(institution.label),
+                      subtitle: Text(
+                        '${institution.description}\n'
+                        'Texts from ${institution.senderNames}',
+                      ),
+                      isThreeLine: true,
+                      value: institution.isOn(senders),
                       onChanged: _loading || _saving != null
                           ? null
-                          : (enabled) => _setSender(sender, enabled),
+                          : (enabled) =>
+                                _setInstitution(institution, enabled),
                     ),
                   ],
                 ],
@@ -227,7 +243,7 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
             ),
             const SizedBox(height: TungaSpacing.base),
             const Text(
-              'Turning a sender off does not remove saved transactions or notices.',
+              'Turning one off doesn’t remove saved transactions or notices.',
             ),
             const SizedBox(height: TungaSpacing.screen),
             Card(
@@ -258,7 +274,7 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
                       ),
                       const SizedBox(height: TungaSpacing.base),
                       const Text(
-                        'tunga reads texts from the senders above, including '
+                        'tunga reads texts from the institutions above, including '
                         'ones that arrived while it was closed. They stay on '
                         'your phone.',
                       ),
@@ -294,8 +310,8 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
                     const SizedBox(height: TungaSpacing.base),
                     const Text(
                       'Android grants access to notifications broadly. tunga filters them '
-                      'to the sender IDs you select before processing message content. '
-                      'A selected sender is read only while notification access is enabled.',
+                      'to the institutions you turn on before reading anything. '
+                      'Without SMS access, they are read only while notification access is on.',
                     ),
                     const SizedBox(height: TungaSpacing.base),
                     OutlinedButton(
@@ -353,7 +369,7 @@ class _HistoryCard extends StatelessWidget {
                 history.failed
                     ? 'Couldn’t read your texts. Please try again.'
                     : last == null
-                    ? 'Records the last 6 months of texts from the senders above.'
+                    ? 'Records the last 6 months of texts from the institutions above.'
                     : 'Last imported ${formats.formatMediumDate(last.finishedAt.toLocal())}: '
                           '${last.recorded} recorded, ${last.already} already '
                           'there.',

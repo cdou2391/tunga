@@ -316,7 +316,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             leading: _IconTile(Icons.sms_outlined),
                             title: const Text('Read Messages'),
                             subtitle: Text(
-                              'Choose sender IDs',
+                              'MTN MoMo and Bank of Kigali',
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: TungaColors.secondaryText),
                             ),
