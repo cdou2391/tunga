@@ -1,4 +1,4 @@
-# SMS permissions declaration (draft)
+# SMS permissions declaration
 
 For the Permissions Declaration Form in Play Console: App content → Sensitive permissions → SMS and Call Log.
 
@@ -20,7 +20,7 @@ tunga is a personal finance app for Rwanda. Mobile money and bank activity there
 
 How tunga limits what it reads:
 - The user chooses which payment senders tunga reads, from a fixed list of exact sender IDs (M-Money, MoMo, BKeBANK, BK BANK, BKCardalert). tunga never reads texts from any other sender.
-- Even from those senders, only texts in a known transaction format are read. Others are ignored and never stored.
+- From the payment senders (M-Money, BKeBANK, BK BANK, BKCardalert), only texts in a known transaction format are read; others are ignored and never stored. Texts from MTN's MoMo sender that aren't transactions, such as service and loan notices, are kept with their wording on the phone, so the user can read them in tunga next to their transactions.
 - Everything stays on the device, in an encrypted database. No SMS content or derived data is sent to any server, shared or sold. tunga has no account, analytics or ads.
 - The user can turn this off at any time, in onboarding ("Not now") or in Profile. tunga then works with transactions entered by hand.
 
@@ -43,6 +43,8 @@ Use a test phone or made-up balances, so no real numbers are shown.
 
 ## Prominent disclosure (shown in the app before the permission prompt)
 
-Already in onboarding: "tunga reads texts only from the senders you turn on, and they stay on your phone. You can change this anytime in Profile." Google may want it to name the data and its use more directly. A stronger version:
+Onboarding shows this on the sender screen, before Android's prompt (from 0.60.0; plan step 2):
 
-> tunga reads payment texts from the senders you choose, such as MTN Mobile Money and Bank of Kigali, to record your transactions and balances. Other texts are never read. Everything stays encrypted on your phone and is never sent anywhere.
+> tunga reads payment texts from the senders you turn on, such as MTN Mobile Money and Bank of Kigali, to record your transactions and balances. Other texts are never read. Everything stays encrypted on your phone and is never sent anywhere. You can change this anytime in Profile.
+
+Before 0.60.0 it read: "tunga reads texts only from the senders you turn on, and they stay on your phone. You can change this anytime in Profile."
