@@ -1,6 +1,6 @@
 # Getting tunga onto Google Play
 
-**Status:** Started 27 Nov 2026. Step 1 done.
+**Status:** Started 27 Nov 2026. Steps 1 to 3 done.
 **Account:** personal developer account, so production needs a closed test with at least 12 testers opted in for 14 days in a row first.
 **Decided:** Play signs tunga with the **same key** as the GitHub releases (`android/release.jks`, alias `ranga`), so the GitHub APK and the Play version update each other, and Shorebird patches reach both.
 
@@ -11,8 +11,8 @@ Do the steps in order. Each says who does it and when it's done.
 | Step | What | Who | Status |
 |---|---|---|---|
 | 1 | Documents: privacy policy, listing, data safety, financial features, SMS declaration | Claude | Done |
-| 2 | App changes for Play, released as 0.60.0 | Claude | To do |
-| 3 | Publish the privacy policy on corecrest.tech | You | To do |
+| 2 | App changes for Play, released as 0.60.0 | Claude | Done |
+| 3 | Publish the privacy policy | You | Done, apart from the old-address redirect |
 | 4 | Screenshots and feature graphic | Claude | To do |
 | 5 | SMS declaration video | You | To do |
 | 6 | Create the app in Play Console, with the existing signing key | You, Claude for the key export | To do |
@@ -34,23 +34,23 @@ All in `playstore/`:
 
 Contact email: **info@corecrest.tech** (listing, policy, and About in step 2). App name approved: "tunga: Budget & money tracker". Policy effective 27 November 2026.
 
-## Step 2 — App changes for Play (0.60.0)
+## Step 2 — App changes for Play (0.60.0, done)
 
-1. Privacy policy link → `https://corecrest.tech/tunga/privacy-policy` (`lib/profile/web_links.dart`).
+1. Privacy policy link → `https://tunga.corecrest.tech/privacy-policy/` (`lib/profile/web_links.dart`; Android now also opens tunga.corecrest.tech pages).
 2. The stronger SMS disclosure on the onboarding sender screen (wording in `sms-declaration.md`). Google rejects SMS apps whose disclosure doesn't say what's read and why before the prompt.
-3. Check every permission prompt has an explanation before it: SMS, notification access, location (merchant places), camera, contacts, notifications.
+3. Check every permission prompt has an explanation before it. Checked: SMS has the onboarding disclosure; notifications, calls, camera and location are asked only when you turn on a reminder, pay, scan a QR code or turn on merchant places; contacts use Android's picker, which needs no permission.
 4. Contact email, info@corecrest.tech, in Profile → About.
 5. Release 0.60.0 the usual way (Shorebird release, GitHub release). The Play upload in step 8 is a later version built the same way.
 
 **Done when:** 0.60.0 is installed on your phone and you've checked onboarding on a fresh install.
 
-## Step 3 — Publish the privacy policy (you)
+## Step 3 — Publish the privacy policy (you, done)
 
-1. Put `privacy-policy.md` on the site at `https://corecrest.tech/tunga/privacy-policy` (being built in `~/projects/tunga-website` with Codex).
+1. Published at `https://tunga.corecrest.tech/privacy-policy/` (from `~/projects/tunga-website`, on Netlify).
 2. Redirect `https://corecrest.tech/ranga/privacy-policy` to it, because versions up to 0.59.0 open the old address.
 3. Open both on a phone. Play checks that the page loads, isn't a PDF, and names the app and developer.
 
-**Done when:** both addresses show the new policy.
+**Done when:** both addresses show the new policy. The new one is live. **Still to do:** on 27 Nov the old address showed the CoreCrest home page rather than redirecting; add a 301 there on the corecrest.tech site.
 
 ## Step 4 — Screenshots and feature graphic (Claude)
 

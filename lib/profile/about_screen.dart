@@ -26,7 +26,7 @@ class AboutScreen extends StatelessWidget {
       messenger.showSnackBar(
         const SnackBar(
           content: Text(
-            'Couldn’t open it. It’s at corecrest.tech/tunga/privacy-policy',
+            'Couldn’t open it. It’s at tunga.corecrest.tech/privacy-policy',
           ),
         ),
       );
@@ -65,7 +65,8 @@ class AboutScreen extends StatelessWidget {
     (
       'Need a hand?',
       'For a payment problem, check its details in Activities and contact your '
-          'mobile money provider or bank.',
+          'mobile money provider or bank. For anything about tunga, write to '
+          'info@corecrest.tech.',
     ),
   ];
 

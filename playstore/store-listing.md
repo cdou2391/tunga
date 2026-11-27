@@ -64,7 +64,7 @@ tunga is made in Kigali for the way money moves in Rwanda. It works with texts f
 - **Free or paid:** Free
 - **Contact email:** info@corecrest.tech (shown publicly on the listing)
 - **Website:** https://corecrest.tech/
-- **Privacy policy:** https://corecrest.tech/tunga/privacy-policy
+- **Privacy policy:** https://tunga.corecrest.tech/privacy-policy/
 
 ## Graphics
 

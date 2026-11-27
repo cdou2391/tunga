@@ -93,7 +93,10 @@ class MainActivity : FlutterFragmentActivity() {
             val url = call.argument<String>("url")
             when {
                 call.method != "open" -> result.notImplemented()
-                url == null || !url.startsWith("https://corecrest.tech/") ->
+                url == null || !(
+                    url.startsWith("https://corecrest.tech/") ||
+                        url.startsWith("https://tunga.corecrest.tech/")
+                ) ->
                     result.error("invalid_url", "Only tunga's own pages open here.", null)
                 else -> result.success(
                     try {

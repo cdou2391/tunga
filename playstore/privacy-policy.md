@@ -1,6 +1,6 @@
 # tunga privacy policy
 
-*Effective 27 November 2026. To be published at https://corecrest.tech/tunga/privacy-policy. The old address, https://corecrest.tech/ranga/privacy-policy, which versions up to 0.59.0 open, should redirect to it.*
+*Effective 27 November 2026. Published at https://tunga.corecrest.tech/privacy-policy/, which tunga opens from 0.60.0. Versions up to 0.59.0 open https://corecrest.tech/ranga/privacy-policy, which should redirect to it.*
 
 tunga is a personal finance app made by CoreCrest, in Kigali, Rwanda. This policy explains what tunga reads, what it keeps, and what leaves your phone.
 

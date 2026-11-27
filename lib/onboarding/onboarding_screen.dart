@@ -838,8 +838,11 @@ class _SendersStepState extends State<_SendersStep> {
         const _Reveal(
           delay: Duration(milliseconds: 250),
           child: _Message(
-            'tunga reads texts only from the senders you turn on, and they '
-            'stay on your phone. You can change this anytime in Profile.',
+            'tunga reads payment texts from the senders you turn on, such as '
+            'MTN Mobile Money and Bank of Kigali, to record your transactions '
+            'and balances. Other texts are never read. Everything stays '
+            'encrypted on your phone and is never sent anywhere. You can '
+            'change this anytime in Profile.',
           ),
         ),
         const SizedBox(height: 24),

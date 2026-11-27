@@ -41,7 +41,7 @@ void main() {
     await tester.tap(find.text('Privacy policy'));
     await tester.pumpAndSettle();
 
-    expect(links.opened, ['https://corecrest.tech/ranga/privacy-policy']);
+    expect(links.opened, ['https://tunga.corecrest.tech/privacy-policy/']);
     expect(find.byType(SnackBar), findsNothing);
   });
 
@@ -54,7 +54,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining('corecrest.tech/tunga/privacy-policy'),
+      find.textContaining('tunga.corecrest.tech/privacy-policy'),
       findsOne,
     );
   });
