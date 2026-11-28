@@ -64,7 +64,8 @@ void main() {
             monthStart = start;
             await pump(tester, Size(width, 800), scale);
 
-            final places = <(Rect, Rect, Rect)>[];
+            final places = <Rect>[];
+            final chrome = <(Rect, Rect)>[];
             for (final tab in InsightsTab.values) {
               await tester.tap(
                 find.descendant(
@@ -75,6 +76,20 @@ void main() {
               await tester.pumpAndSettle();
               expect(tester.takeException(), isNull, reason: tab.label);
 
+              final tabs = tester.getRect(find.byType(InsightsTabs));
+              final eye = tester.getRect(find.byTooltip('Hide amounts'));
+              final title = tester.getRect(find.text('Insights').first);
+              chrome.add((tabs, eye));
+              expect(tabs.top, greaterThanOrEqualTo(title.bottom));
+              // The eye is beside the title.
+              expect(eye.center.dy, closeTo(title.center.dy, 1));
+              expect(eye.right, lessThanOrEqualTo(width));
+              // To spend says its cycle beside its figure instead.
+              if (tab == InsightsTab.toSpend) {
+                expect(find.byType(SpanPill), findsNothing);
+                continue;
+              }
+
               final selector = tab == InsightsTab.month
                   ? find
                         .ancestor(
@@ -82,25 +97,17 @@ void main() {
                           matching: find.byType(DecoratedBox),
                         )
                         .first
-                  : tab == InsightsTab.toSpend
-                  ? find.byType(ToSpendCyclePill)
                   : find.byType(SpanPill);
               final at = tester.getRect(selector);
-              final tabs = tester.getRect(find.byType(InsightsTabs));
-              final eye = tester.getRect(find.byTooltip('Hide amounts'));
-              final title = tester.getRect(find.text('Insights').first);
-              places.add((at, tabs, eye));
+              places.add(at);
 
-              // The whole width, under the tabs, which are under the title.
+              // The whole width, under the tabs.
               expect(at.left, TungaSpacing.gutter);
               expect(at.right, width - TungaSpacing.gutter);
               expect(at.height, greaterThanOrEqualTo(TungaSpacing.touchTarget));
-              expect(tabs.top, greaterThanOrEqualTo(title.bottom));
               expect(at.top, greaterThan(tabs.bottom));
-              // The eye is beside the title.
-              expect(eye.center.dy, closeTo(title.center.dy, 1));
-              expect(eye.right, lessThanOrEqualTo(width));
             }
+            expect(chrome.toSet(), hasLength(1), reason: '$chrome');
             expect(places.toSet(), hasLength(1), reason: '$places');
           },
         );

@@ -191,19 +191,19 @@ void main() {
 
       await tester.fling(find.text('NET WORTH'), const Offset(-300, 0), 1000);
       await tester.pumpAndSettle();
-      expect(find.text('HOW IT ADDS UP'), findsWidgets);
+      expect(find.text('SAFE TO SPEND'), findsWidgets);
 
       // Past the last tab, nothing happens.
       await tester.fling(
-        find.text('HOW IT ADDS UP').first,
+        find.text('SAFE TO SPEND').first,
         const Offset(-300, 0),
         1000,
       );
       await tester.pumpAndSettle();
-      expect(find.text('HOW IT ADDS UP'), findsWidgets);
+      expect(find.text('SAFE TO SPEND'), findsWidgets);
 
       await tester.fling(
-        find.text('HOW IT ADDS UP').first,
+        find.text('SAFE TO SPEND').first,
         const Offset(300, 0),
         1000,
       );

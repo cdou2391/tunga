@@ -423,8 +423,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
       onPrevious: _canGoBack ? () => _move(-1) : null,
       onNext: _canGoOn ? () => _move(1) : null,
     );
-    // Month has its switcher; the others say the span they cover.
-    final Widget span = switch (_tab) {
+    // Month has its switcher; the others say the span they cover. To spend
+    // says its cycle beside its figure.
+    Widget? spanOf(InsightsTab tab) => switch (tab) {
       InsightsTab.month => month,
       InsightsTab.trends => SpanPill(
         months: _trendSpan,
@@ -442,7 +443,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
           _progress = null;
         }),
       ),
-      InsightsTab.toSpend => ToSpendCyclePill(toSpend: _toSpendData),
+      InsightsTab.toSpend => null,
     };
     return Scaffold(
       appBar: AppBar(
@@ -483,28 +484,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 ),
                 child: InsightsTabs(selected: _tab, onSelect: _selectTab),
               ),
-              // The full width, in the same place on every tab.
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  TungaSpacing.gutter,
-                  0,
-                  TungaSpacing.gutter,
-                  TungaSpacing.screen + 4,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: TungaSpacing.touchTarget,
-                  ),
-                  child: span,
-                ),
-              ),
               Expanded(
                 child: PageView(
                   controller: _pages,
                   onPageChanged: (index) =>
                       setState(() => _tab = InsightsTab.values[index]),
                   children: [
-                    for (final tab in InsightsTab.values) _page(tab, data),
+                    for (final tab in InsightsTab.values)
+                      _page(tab, data, spanOf(tab)),
                   ],
                 ),
               ),
@@ -516,7 +503,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
   }
 
   /// One tab's page, scrolling on its own.
-  Widget _page(InsightsTab tab, InsightsData data) => ListView(
+  /// [span], the full width, tops it and scrolls with it, so a tab without
+  /// one doesn't shift the others.
+  Widget _page(InsightsTab tab, InsightsData data, Widget? span) => ListView(
     // The tab shown takes the app's scroll-to-top.
     primary: tab == _tab,
     // Clear of the floating bar, with rows scrolling under it.
@@ -527,6 +516,16 @@ class _InsightsScreenState extends State<InsightsScreen> {
       MediaQuery.paddingOf(context).bottom + TungaSpacing.navClearance,
     ),
     children: [
+      if (span != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: TungaSpacing.screen + 4),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: TungaSpacing.touchTarget,
+            ),
+            child: span,
+          ),
+        ),
       KeyedSubtree(
         key: ValueKey(_contentKey(tab)),
         child: switch (tab) {
@@ -1841,39 +1840,6 @@ class _CategoryBar extends StatelessWidget {
       label: spokenAmount(spoken),
       excludeSemantics: true,
       child: onTap == null ? row : InkWell(onTap: onTap, child: row),
-    );
-  }
-}
-
-/// To spend's cycle: when it ends and how many days are left.
-class ToSpendCyclePill extends StatelessWidget {
-  const ToSpendCyclePill({super.key, required this.toSpend});
-
-  final ToSpend toSpend;
-
-  @override
-  Widget build(BuildContext context) {
-    final days = toSpend.daysLeft;
-    final label =
-        'To ${shortDay(lastDay(toSpend.bounds))} · '
-        '$days ${days == 1 ? 'day' : 'days'} left';
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        shape: StadiumBorder(side: BorderSide(color: TungaColors.border)),
-      ),
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: TungaSpacing.base),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              maxLines: 1,
-              style: TungaText.body.copyWith(fontWeight: FontWeight.w600),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
