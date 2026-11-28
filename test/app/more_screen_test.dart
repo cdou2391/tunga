@@ -100,14 +100,24 @@ void main() {
     expect(find.text('Check for updates'), findsNothing);
   });
 
-  testWidgets('the profile card opens Settings', (tester) async {
+  testWidgets('the profile card changes the name and number', (tester) async {
     await pump(tester);
 
-    await tester.tap(find.text('Add your name'));
+    await tester.tap(find.byTooltip('Edit profile'));
     await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextFormField, 'Your name'), findsOneWidget);
+    expect(find.byType(ProfileScreen), findsNothing);
+  });
+
+  testWidgets('Settings opens from its row', (tester) async {
+    await pump(tester);
+
+    await open(tester, 'Settings');
 
     expect(find.byType(ProfileScreen), findsOneWidget);
     expect(find.text('Fingerprint lock'), findsOneWidget);
+    expect(find.text('Add your name'), findsNothing);
   });
 
   testWidgets('Merchant places opens the saved places', (tester) async {

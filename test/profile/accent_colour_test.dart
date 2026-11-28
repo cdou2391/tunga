@@ -6,7 +6,6 @@ import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/fake_app_lock.dart';
 import '../support/fake_app_theme.dart';
-import '../support/fake_profile_store.dart';
 
 void main() {
   for (final dark in [false, true]) {
@@ -36,7 +35,6 @@ void main() {
               home: ProfileScreen(
                 appLock: unlockedAppLock(),
                 appTheme: appTheme,
-                profileStore: FakeProfileStore(),
               ),
             ),
           ),

@@ -15,6 +15,7 @@ import '../payments/payment_orchestrator.dart';
 import '../places/merchant_places_screen.dart';
 import '../planned/planned_payments_screen.dart';
 import '../profile/about_screen.dart';
+import '../profile/profile_card.dart';
 import '../profile/profile_screen.dart';
 import '../profile/user_profile.dart';
 import '../security/app_lock.dart';
@@ -26,7 +27,7 @@ import '../budgets/budgets_screen.dart';
 import 'home_screen.dart' show BalancePrivacyStore, SecureBalancePrivacyStore;
 
 /// The directory of secondary features, in groups of rows under hairlines,
-/// with who's using the app on top.
+/// under who's using the app, which can be changed here.
 class MoreScreen extends StatefulWidget {
   const MoreScreen({
     super.key,
@@ -104,7 +105,6 @@ class _MoreScreenState extends State<MoreScreen> {
         ProfileScreen(
           appLock: widget.appLock,
           appTheme: widget.appTheme,
-          profileStore: widget.profileStore,
           reportingCurrency: widget.reportingCurrency,
           monthStart: widget.monthStart,
           plans: ledger.plans,
@@ -113,8 +113,16 @@ class _MoreScreenState extends State<MoreScreen> {
           privacyStore: widget.privacyStore,
         ),
       );
-      // The name may have changed there.
-      _loadProfile();
+    }
+
+    Future<void> editProfile() async {
+      final saved = await Navigator.of(context).push<UserProfile>(
+        MaterialPageRoute(
+          builder: (_) =>
+              EditProfileScreen(store: widget.profileStore, profile: _profile),
+        ),
+      );
+      if (saved != null && mounted) setState(() => _profile = saved);
     }
 
     final updates = AppUpdateScope.maybeOf(context)?.updates;
@@ -259,11 +267,7 @@ class _MoreScreenState extends State<MoreScreen> {
             MediaQuery.paddingOf(context).bottom + TungaSpacing.base,
           ),
           children: [
-            ProfileCard(
-              profile: _profile,
-              onTap: openSettings,
-              opensSettings: true,
-            ),
+            ProfileCard(profile: _profile, onEdit: editProfile),
             for (final (title, rows) in groups) ...[
               const SizedBox(height: TungaSpacing.screen + 4),
               Padding(

@@ -286,7 +286,6 @@ class _AppShellState extends State<AppShell>
             builder: (_) => ProfileScreen(
               appLock: widget.appLock,
               appTheme: widget.appTheme,
-              profileStore: widget.profileStore,
               reportingCurrency: _reporting,
               monthStart: widget.monthStart,
               plans: widget.ledger.plans,

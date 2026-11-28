@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../accounts/accounts_screen.dart' show TungaBackButton;
 import '../app/home_screen.dart' show BalancePrivacyStore;
-import '../beneficiaries/beneficiary_types.dart';
 import '../fx/reporting_currency.dart';
 import '../insights/month_bounds.dart';
 import '../insights/month_start_setting.dart';
@@ -18,16 +17,14 @@ import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
 import '../theme/tunga_theme.dart';
 import 'message_settings_screen.dart';
-import 'user_profile.dart';
 
-/// Settings: who's using the app, and how the app behaves for them.
+/// Settings: how the app behaves. Who's using it is shown in More.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     super.key,
     required this.appLock,
     required this.appTheme,
     this.messages = const AndroidProviderMessages(),
-    this.profileStore = const SecureProfileStore(),
     this.reportingCurrency,
     this.monthStart,
     this.plans,
@@ -41,7 +38,6 @@ class ProfileScreen extends StatefulWidget {
   final AppLock appLock;
   final AppTheme appTheme;
   final ProviderMessages messages;
-  final ProfileStore profileStore;
 
   /// The currency totals are shown in, when it can be changed here.
   final ReportingCurrency? reportingCurrency;
@@ -72,12 +68,10 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _isChanging = false;
-  UserProfile? _profile;
 
   @override
   void initState() {
     super.initState();
-    _loadProfile();
     _loadBalancesHidden();
     _loadNotify();
   }
@@ -154,26 +148,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       builder: (_) => MessageSettingsScreen(messages: widget.messages),
     ),
   );
-
-  Future<void> _loadProfile() async {
-    UserProfile? profile;
-    try {
-      profile = await widget.profileStore.read();
-    } on Exception {
-      // It shows as not added yet, and saving it again puts it right.
-    }
-    if (mounted) setState(() => _profile = profile);
-  }
-
-  Future<void> _edit() async {
-    final saved = await Navigator.of(context).push<UserProfile>(
-      MaterialPageRoute(
-        builder: (_) =>
-            EditProfileScreen(store: widget.profileStore, profile: _profile),
-      ),
-    );
-    if (saved != null && mounted) setState(() => _profile = saved);
-  }
 
   /// Only changes what totals are shown in: no balance is converted.
   Future<void> _chooseReportingCurrency(ReportingCurrency reporting) async {
@@ -343,8 +317,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               TungaSpacing.screen,
             ),
             children: [
-              ProfileCard(profile: _profile, onTap: _edit),
-              gap,
               ListenableBuilder(
                 listenable: Listenable.merge([
                   widget.appLock,
@@ -797,190 +769,4 @@ class _SectionLabel extends StatelessWidget {
       child: Text(label, semanticsLabel: label, style: TungaText.overline),
     ),
   );
-}
-
-/// Who's using the app: an initial in an accent ring, the name and number,
-/// over a hairline. In Settings a pencil changes them; elsewhere a chevron
-/// opens Settings.
-class ProfileCard extends StatelessWidget {
-  const ProfileCard({
-    super.key,
-    required this.profile,
-    required this.onTap,
-    this.opensSettings = false,
-  });
-
-  final UserProfile? profile;
-  final VoidCallback onTap;
-
-  /// Whether tapping opens Settings rather than changing the details.
-  final bool opensSettings;
-
-  @override
-  Widget build(BuildContext context) {
-    final saved = profile;
-    return Column(
-      children: [
-        Semantics(
-          button: opensSettings,
-          label: opensSettings ? 'Profile and settings' : null,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: TungaSpacing.base),
-              child: Row(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: TungaColors.raised,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: TungaColors.primary),
-                    ),
-                    child: saved == null
-                        ? Icon(Icons.person_outline, color: TungaColors.primary)
-                        : Text(
-                            initialsOf(saved.name),
-                            style: TungaText.initials.copyWith(
-                              fontSize: 20,
-                              color: TungaColors.text,
-                            ),
-                          ),
-                  ),
-                  const SizedBox(width: TungaSpacing.screen),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          saved?.name ?? 'Add your name',
-                          style: TungaText.sectionTitle.copyWith(fontSize: 20),
-                        ),
-                        if (saved != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            formatDestination(saved.phone),
-                            style: TungaText.bodySmall,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (opensSettings)
-                    Icon(Icons.chevron_right, color: TungaColors.tertiaryText)
-                  else
-                    IconButton(
-                      onPressed: onTap,
-                      tooltip: 'Edit profile',
-                      color: TungaColors.secondaryText,
-                      icon: const Icon(Icons.edit_outlined),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: TungaSpacing.base),
-        Divider(color: TungaColors.border),
-      ],
-    );
-  }
-}
-
-/// Changes the name and number, and returns what was saved.
-class EditProfileScreen extends StatefulWidget {
-  const EditProfileScreen({super.key, required this.store, this.profile});
-
-  final ProfileStore store;
-  final UserProfile? profile;
-
-  @override
-  State<EditProfileScreen> createState() => _EditProfileScreenState();
-}
-
-class _EditProfileScreenState extends State<EditProfileScreen> {
-  final _formKey = GlobalKey<FormState>();
-  late final _name = TextEditingController(text: widget.profile?.name);
-  late final _phone = TextEditingController(
-    // As it's normally typed, rather than as it's stored.
-    text: widget.profile == null
-        ? null
-        : '0${widget.profile!.phone.substring(3)}',
-  );
-  bool _isSaving = false;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _phone.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (_isSaving || !_formKey.currentState!.validate()) return;
-    setState(() => _isSaving = true);
-    final profile = UserProfile(
-      name: _name.text.trim(),
-      phone: normalizeRwandaPhone(_phone.text.trim())!,
-    );
-    final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await widget.store.save(profile);
-      navigator.pop(profile);
-    } on Exception {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Couldn\'t save that. Try again.')),
-      );
-      if (mounted) setState(() => _isSaving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.profile == null ? 'Add your details' : 'Edit profile',
-          style: Theme.of(context).textTheme.titleLarge
-              ?.copyWith(fontWeight: FontWeight.w700),
-        ),
-      ),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(TungaSpacing.screen),
-            children: [
-              TextFormField(
-                controller: _name,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'Your name'),
-                validator: (value) =>
-                    (value ?? '').trim().isEmpty ? 'Enter your name.' : null,
-              ),
-              const SizedBox(height: TungaSpacing.screen),
-              TextFormField(
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Phone number'),
-                validator: (value) =>
-                    normalizeRwandaPhone((value ?? '').trim()) == null
-                    ? 'Enter a Rwandan mobile number, such as 0788 123 456.'
-                    : null,
-              ),
-              const SizedBox(height: TungaSpacing.screen),
-              FilledButton(
-                onPressed: _isSaving ? null : _save,
-                child: const Text('Save'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

@@ -14,7 +14,6 @@ import 'package:tunga/theme/tunga_theme.dart';
 import '../support/fake_app_lock.dart';
 import '../support/fake_app_theme.dart';
 import '../support/fake_message_source.dart';
-import '../support/fake_profile_store.dart';
 import '../support/test_database.dart';
 
 // All made up, in MTN's formats.
@@ -297,7 +296,6 @@ void main() {
             appLock: unlockedAppLock(),
             appTheme: AppTheme(store: FakeAppThemeStore()),
             messages: source,
-            profileStore: FakeProfileStore(),
           ),
         ),
       );
@@ -330,7 +328,6 @@ void main() {
             appLock: unlockedAppLock(),
             appTheme: AppTheme(store: FakeAppThemeStore()),
             messages: source,
-            profileStore: FakeProfileStore(),
           ),
         ),
       );
