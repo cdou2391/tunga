@@ -222,6 +222,92 @@ void main() {
       expect(find.text('1 payment still to go'), findsOneWidget);
     });
 
+    group('All, Expenses and Income', () {
+      Future<void> choose(WidgetTester tester, String label) async {
+        await tester.ensureVisible(find.text(label));
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('show each kind on its own, summary included', (
+        tester,
+      ) async {
+        salary();
+        rent();
+        await pump(
+          tester,
+          PlannedPaymentsScreen(ledger: ledger, now: () => now),
+        );
+        expect(find.text('Salary'), findsOneWidget);
+        expect(find.text('Rent'), findsOneWidget);
+
+        await choose(tester, 'Expenses');
+        expect(find.text('Rent'), findsOneWidget);
+        expect(find.text('Salary'), findsNothing);
+        expect(find.text('1 payment still to go'), findsOneWidget);
+        expect(find.text('+RWF 500,000 expected in'), findsNothing);
+
+        await choose(tester, 'Income');
+        expect(find.text('Salary'), findsOneWidget);
+        expect(find.text('Rent'), findsNothing);
+        expect(find.textContaining('EXPECTED '), findsOneWidget);
+        expect(find.text('1 payment still to come in'), findsOneWidget);
+
+        await choose(tester, 'All');
+        expect(find.text('Salary'), findsOneWidget);
+        expect(find.text('Rent'), findsOneWidget);
+      });
+
+      testWidgets('go with Upcoming and Done', (tester) async {
+        salary();
+        rent();
+        await pump(
+          tester,
+          PlannedPaymentsScreen(ledger: ledger, now: () => now),
+        );
+
+        await choose(tester, 'Income');
+        await choose(tester, 'Done');
+        expect(find.text('No income received yet.'), findsOneWidget);
+
+        await choose(tester, 'Expenses');
+        expect(find.text('No payments done yet.'), findsOneWidget);
+
+        // Each choice stays as the other changes.
+        await choose(tester, 'Upcoming');
+        expect(find.text('Rent'), findsOneWidget);
+        expect(find.text('Salary'), findsNothing);
+      });
+
+      testWidgets('keep Overdue while it\'s chosen, counting that kind', (
+        tester,
+      ) async {
+        salary();
+        ledger.plans.add(
+          title: 'Water',
+          amountMinor: 20000,
+          firstDueOn: day(2026, 11, 15),
+          repeat: Repeat.monthly,
+        );
+        await pump(
+          tester,
+          PlannedPaymentsScreen(ledger: ledger, now: () => now),
+        );
+        final overdue = find.bySemanticsLabel('Overdue, 1');
+        expect(overdue, findsOneWidget);
+
+        await choose(tester, 'Income');
+        expect(find.text('Overdue'), findsNothing);
+
+        await choose(tester, 'All');
+        await tester.tap(overdue);
+        await tester.pumpAndSettle();
+        await choose(tester, 'Income');
+        expect(find.text('Overdue'), findsOneWidget);
+        expect(find.text('No income overdue.'), findsOneWidget);
+      });
+    });
+
     testWidgets('it can be recorded, but not paid', (tester) async {
       final id = salary();
       await pump(

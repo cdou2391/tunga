@@ -39,7 +39,7 @@ Contact email: **info@corecrest.tech** (listing, policy, and About in step 2). A
 1. Privacy policy link → `https://tunga.corecrest.tech/privacy-policy/` (`lib/profile/web_links.dart`; Android now also opens tunga.corecrest.tech pages).
 2. The stronger SMS disclosure on the onboarding sender screen (wording in `sms-declaration.md`). Google rejects SMS apps whose disclosure doesn't say what's read and why before the prompt.
 3. Check every permission prompt has an explanation before it. Checked: SMS has the onboarding disclosure; notifications, calls, camera and location are asked only when you turn on a reminder, pay, scan a QR code or turn on merchant places; contacts use Android's picker, which needs no permission.
-4. Contact email, info@corecrest.tech, in Profile → About.
+4. Contact email, info@corecrest.tech, in More → About tunga.
 5. Release 0.60.0 the usual way (Shorebird release, GitHub release). The Play upload in step 8 is a later version built the same way.
 
 **Done when:** 0.60.0 is installed on your phone and you've checked onboarding on a fresh install.

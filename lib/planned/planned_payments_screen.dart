@@ -29,6 +29,24 @@ import 'subscription_marks.dart';
 
 enum _Show { upcoming, overdue, done, archived }
 
+/// Which plans show, by direction: both, only money going out, or only
+/// money coming in. Applies with whichever of [_Show] is chosen.
+enum _Type {
+  all('All'),
+  expenses('Expenses'),
+  income('Income');
+
+  const _Type(this.label);
+
+  final String label;
+
+  bool includes({required bool isIncome}) => switch (this) {
+    _Type.all => true,
+    _Type.expenses => !isIncome,
+    _Type.income => isIncome,
+  };
+}
+
 /// Planned payments: overdue ones called out, a week's or a month's calendar
 /// with a dot on each day something is due, then what's coming up, what's overdue, what's done, and plans put away.
 class PlannedPaymentsScreen extends StatefulWidget {
@@ -51,6 +69,7 @@ class PlannedPaymentsScreen extends StatefulWidget {
 
 class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
   _Show _show = _Show.upcoming;
+  _Type _type = _Type.all;
   List<Occurrence> _upcoming = const [];
   List<Occurrence> _overdue = const [];
   List<Occurrence> _done = const [];
@@ -136,7 +155,38 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
   void _reviewOverdue() => setState(() {
     _day = null;
     _show = _Show.overdue;
+    // The banner is about payments; income alone would hide them.
+    if (_type == _Type.income) _type = _Type.all;
   });
+
+  bool _shows(Occurrence occurrence) =>
+      _type.includes(isIncome: occurrence.isIncome);
+
+  List<Occurrence> _ofType(List<Occurrence> occurrences) => [
+    for (final occurrence in occurrences)
+      if (_shows(occurrence)) occurrence,
+  ];
+
+  /// What a list says when there's nothing in it for this choice.
+  String get _emptyLabel {
+    final what = switch (_type) {
+      _Type.all => null,
+      _Type.expenses => 'payments',
+      _Type.income => 'income',
+    };
+    return switch (_show) {
+      _Show.upcoming =>
+        what == null ? 'Nothing coming up.' : 'No $what coming up.',
+      _Show.overdue => what == null ? 'Nothing overdue.' : 'No $what overdue.',
+      _Show.done => switch (_type) {
+        _Type.all => 'Nothing done yet.',
+        _Type.expenses => 'No payments done yet.',
+        _Type.income => 'No income received yet.',
+      },
+      _Show.archived =>
+        what == null ? 'Nothing archived.' : 'No archived $what.',
+    };
+  }
 
   void _tapDay(DateTime day) => setState(() {
     final tapped = calendarDay(day.year, day.month, day.day);
@@ -148,6 +198,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
   Map<DateTime, Color> get _marks {
     final marks = <DateTime, Color>{};
     for (final occurrence in _inView) {
+      if (!_shows(occurrence)) continue;
       final day = occurrence.dueOn;
       final colour = switch (occurrence.status) {
         OccurrenceStatus.overdue => TungaColors.warningText,
@@ -191,12 +242,17 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
   Widget build(BuildContext context) {
     final today = rwandaToday(widget.now());
     final isEmpty = _plans.isEmpty;
-    final occurrences = switch (_show) {
+    final occurrences = _ofType(switch (_show) {
       _Show.upcoming => _upcoming,
       _Show.overdue => _overdue,
       _Show.done => _done,
       _Show.archived => const <Occurrence>[],
-    };
+    });
+    final overdue = _ofType(_overdue);
+    final archived = [
+      for (final plan in _archived)
+        if (_type.includes(isIncome: plan.isIncome)) plan,
+    ];
     return Scaffold(
       appBar: AppBar(
         leadingWidth: TungaSpacing.gutter - 2 + TungaSpacing.touchTarget,
@@ -251,6 +307,21 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                   const SizedBox(height: TungaSpacing.base),
                   Divider(color: TungaColors.border, height: 1),
                   const SizedBox(height: TungaSpacing.screen),
+                  // Which kind shows applies to the calendar, a chosen day and
+                  // each list, so it stays above them all.
+                  Wrap(
+                    spacing: TungaSpacing.base,
+                    runSpacing: TungaSpacing.base,
+                    children: [
+                      for (final type in _Type.values)
+                        PlanChip(
+                          label: type.label,
+                          isSelected: type == _type,
+                          onTap: () => setState(() => _type = type),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: TungaSpacing.screen),
                   if (_day case final day?)
                     ..._dayList(day, today)
                   else ...[
@@ -258,6 +329,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                       due: _thisMonth,
                       today: today,
                       ledger: widget.ledger,
+                      type: _type,
                     ),
                     const SizedBox(height: TungaSpacing.screen + 8),
                     Wrap(
@@ -266,8 +338,10 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                       children: [
                         for (final (show, label, count) in [
                           (_Show.upcoming, 'Upcoming', 0),
-                          if (_overdue.isNotEmpty)
-                            (_Show.overdue, 'Overdue', _overdue.length),
+                          // Kept while chosen, so changing the kind never
+                          // moves the list somewhere else.
+                          if (overdue.isNotEmpty || _show == _Show.overdue)
+                            (_Show.overdue, 'Overdue', overdue.length),
                           (_Show.done, 'Done', 0),
                           if (_archived.isNotEmpty)
                             (_Show.archived, 'Archived', 0),
@@ -281,8 +355,8 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                       ],
                     ),
                     const SizedBox(height: TungaSpacing.screen + 12),
-                    if (_show == _Show.archived)
-                      for (final plan in _archived) ...[
+                    if (_show == _Show.archived && archived.isNotEmpty)
+                      for (final plan in archived) ...[
                         Divider(color: TungaColors.border, height: 1),
                         _PlanRow(
                           plan: plan,
@@ -301,11 +375,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                         padding: const EdgeInsets.symmetric(
                           vertical: TungaSpacing.screen,
                         ),
-                        child: Text(switch (_show) {
-                          _Show.upcoming => 'Nothing coming up.',
-                          _Show.done => 'Nothing done yet.',
-                          _ => '',
-                        }, style: TungaText.bodySmall),
+                        child: Text(_emptyLabel, style: TungaText.bodySmall),
                       )
                     else if (_show == _Show.upcoming)
                       for (final (index, group) in _byDay(
@@ -370,7 +440,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
   List<Widget> _dayList(DateTime day, DateTime today) {
     final due = [
       for (final occurrence in _inView)
-        if (occurrence.dueOn == day) occurrence,
+        if (occurrence.dueOn == day && _shows(occurrence)) occurrence,
     ];
     return [
       _DayHeading(
@@ -668,17 +738,22 @@ class _MonthSummary extends StatelessWidget {
     required List<Occurrence> due,
     required this.today,
     required this.ledger,
+    this.type = _Type.all,
   }) : all = due;
 
   final List<Occurrence> all;
   final DateTime today;
   final Ledger ledger;
 
+  /// Income alone shows what's expected in; payments alone, what's due.
+  final _Type type;
+
   @override
   Widget build(BuildContext context) {
+    final isIncome = type == _Type.income;
     final due = [
       for (final occurrence in all)
-        if (!occurrence.isIncome) occurrence,
+        if (occurrence.isIncome == isIncome) occurrence,
     ];
     final coming = <String, int>{};
     for (final occurrence in all) {
@@ -729,19 +804,22 @@ class _MonthSummary extends StatelessWidget {
         ? 'in ${monthLabel(today, today)}'
         : 'by ${shortDay(_monthEnd(today))}';
     final figure = HeroFigure(
-      overline: 'Due $month',
+      overline: isIncome ? 'Expected $month' : 'Due $month',
       minor: combined?.total.minor ?? (main == null ? 0 : totals[main]!),
       currency: main ?? 'RWF',
       caption: due.isEmpty
-          ? 'Nothing else due'
+          ? (isIncome ? 'Nothing else expected' : 'Nothing else due')
           : [
-              due.length == 1
-                  ? '1 payment still to go'
-                  : '${due.length} payments still to go',
+              switch ((isIncome, due.length)) {
+                (true, 1) => '1 payment still to come in',
+                (true, final count) => '$count payments still to come in',
+                (false, 1) => '1 payment still to go',
+                (false, final count) => '$count payments still to go',
+              },
               if (others.isNotEmpty) 'plus ${others.join(', ')}',
             ].join(' · '),
     );
-    if (expected.isEmpty) return figure;
+    if (expected.isEmpty || type != _Type.all) return figure;
     // Income has a line of its own, so it's never read as owed.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
