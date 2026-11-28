@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../accounts/accounts_screen.dart' show TungaBackButton;
+import '../app/home_screen.dart' show BalancePrivacyStore;
 import '../beneficiaries/beneficiary_types.dart';
 import '../fx/reporting_currency.dart';
 import '../insights/month_bounds.dart';
 import '../insights/month_start_setting.dart';
 import '../ledger/currency.dart';
+import '../notifications/phone_notices.dart';
 import '../payments/provider_messages.dart';
+import '../payments/sms_history.dart';
 import '../places/merchant_places.dart';
-import '../places/merchant_places_screen.dart';
 import '../places/place_reader.dart';
+import '../planned/phone_reminders.dart';
 import '../planned/planned_book.dart';
 import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
@@ -17,7 +20,7 @@ import '../theme/tunga_theme.dart';
 import 'message_settings_screen.dart';
 import 'user_profile.dart';
 
-/// Who's using the app, and how the app behaves for them.
+/// Settings: who's using the app, and how the app behaves for them.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     super.key,
@@ -30,6 +33,9 @@ class ProfileScreen extends StatefulWidget {
     this.plans,
     this.places,
     this.placeReader,
+    this.privacyStore,
+    this.phoneNotices = const AndroidPhoneNotices(),
+    this.phoneReminders = const AndroidPhoneReminders(),
   });
 
   final AppLock appLock;
@@ -50,6 +56,16 @@ class ProfileScreen extends StatefulWidget {
   final MerchantPlaces? places;
   final PlaceReader? placeReader;
 
+  /// Whether balances are hidden, as chosen on Home, when it can be changed
+  /// here.
+  final BalancePrivacyStore? privacyStore;
+
+  /// Phone notifications for accounts found and MoMo notices.
+  final PhoneNotices phoneNotices;
+
+  /// Asks for permission to notify.
+  final PhoneReminders phoneReminders;
+
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
@@ -62,7 +78,82 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     _loadProfile();
+    _loadBalancesHidden();
+    _loadNotify();
   }
+
+  bool _balancesHidden = false;
+
+  Future<void> _loadBalancesHidden() async {
+    final store = widget.privacyStore;
+    if (store == null) return;
+    try {
+      final hidden = await store.isHidden();
+      if (mounted) setState(() => _balancesHidden = hidden);
+    } on Exception {
+      // Shown as off, as Home shows balances when it can't read the choice.
+    }
+  }
+
+  Future<void> _setBalancesHidden(bool hidden) async {
+    setState(() => _balancesHidden = hidden);
+    try {
+      await widget.privacyStore!.setHidden(hidden);
+    } on Exception {
+      if (!mounted) return;
+      setState(() => _balancesHidden = !hidden);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Couldn\'t save that. Try again.')),
+      );
+    }
+  }
+
+  bool _notify = false;
+
+  Future<void> _loadNotify() async {
+    try {
+      final notify = await widget.phoneNotices.isEnabled();
+      if (mounted) setState(() => _notify = notify);
+    } on Exception {
+      // Shown as off.
+    }
+  }
+
+  /// Turning them on asks for permission to notify, where Android asks.
+  Future<void> _setNotify(bool notify) async {
+    setState(() => _notify = notify);
+    try {
+      if (notify &&
+          await widget.phoneReminders.requestAccess() !=
+              NotificationAccess.granted) {
+        if (!mounted) return;
+        setState(() => _notify = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Notifications are off for tunga'),
+            action: SnackBarAction(
+              label: 'Settings',
+              onPressed: widget.phoneReminders.openSettings,
+            ),
+          ),
+        );
+        return;
+      }
+      await widget.phoneNotices.setEnabled(notify);
+    } on Exception {
+      if (!mounted) return;
+      setState(() => _notify = !notify);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Couldn\'t save that. Try again.')),
+      );
+    }
+  }
+
+  void _openMessages() => Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => MessageSettingsScreen(messages: widget.messages),
+    ),
+  );
 
   Future<void> _loadProfile() async {
     UserProfile? profile;
@@ -208,6 +299,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final secondary = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: TungaColors.secondaryText);
+    Widget detail(String text) => Text(text, style: secondary);
+    final chevron = Icon(Icons.chevron_right, color: TungaColors.tertiaryText);
+    Widget value(String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(text, style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(width: TungaSpacing.base),
+        chevron,
+      ],
+    );
+    final divider = Divider(color: TungaColors.border);
+    const gap = SizedBox(height: TungaSpacing.screen + 4);
+    final history = SmsHistoryScope.maybeOf(context);
+
     return Scaffold(
       appBar: AppBar(
         leadingWidth: TungaSpacing.gutter - 2 + TungaSpacing.touchTarget,
@@ -216,7 +323,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: TungaBackButton(),
         ),
         titleSpacing: 12,
-        title: Text('Profile', style: TungaText.screenTitle),
+        title: Text('Settings', style: TungaText.screenTitle),
       ),
       body: SafeArea(
         child: ListTileTheme(
@@ -224,7 +331,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             titleTextStyle: TungaText.body.copyWith(fontSize: 16),
             subtitleTextStyle: TungaText.bodySmall,
             contentPadding: EdgeInsets.zero,
-            minTileHeight: 64,
+            minTileHeight: 56,
             minLeadingWidth: 40,
             horizontalTitleGap: 14,
           ),
@@ -236,8 +343,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               TungaSpacing.screen,
             ),
             children: [
-              _ProfileCard(profile: _profile, onEdit: _edit),
-              const SizedBox(height: TungaSpacing.screen + 4),
+              ProfileCard(profile: _profile, onTap: _edit),
+              gap,
               ListenableBuilder(
                 listenable: Listenable.merge([
                   widget.appLock,
@@ -248,177 +355,123 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 builder: (context, _) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const _SectionLabel('SECURITY'),
-                    _Group(
-                      child: SwitchListTile(
-                        minTileHeight: 56,
-                        secondary: _IconTile(Icons.fingerprint),
-                        title: const Text('Fingerprint'),
-                        subtitle: Text(
-                          'Unlock with your fingerprint',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: TungaColors.secondaryText),
-                        ),
-                        value: widget.appLock.isEnabled,
-                        onChanged: _isChanging ? null : _change,
-                      ),
+                    const _SectionLabel('SECURITY & PRIVACY'),
+                    SwitchListTile(
+                      secondary: _IconTile(Icons.fingerprint),
+                      title: const Text('Fingerprint lock'),
+                      subtitle: detail('Unlock tunga with your fingerprint'),
+                      value: widget.appLock.isEnabled,
+                      onChanged: _isChanging ? null : _change,
                     ),
-                    const SizedBox(height: TungaSpacing.screen + 4),
-                    const _SectionLabel('APP PREFERENCES'),
-                    _Group(
-                      child: Column(
+                    if (widget.privacyStore != null) ...[
+                      divider,
+                      SwitchListTile(
+                        secondary: _IconTile(Icons.visibility_off_outlined),
+                        title: const Text('Hide balances'),
+                        subtitle: detail('Until you tap the eye on Home'),
+                        value: _balancesHidden,
+                        onChanged: _setBalancesHidden,
+                      ),
+                    ],
+                    gap,
+                    const _SectionLabel('APPEARANCE'),
+                    SwitchListTile(
+                      secondary: _IconTile(Icons.dark_mode_outlined),
+                      title: const Text('Dark mode'),
+                      subtitle: detail('Use a dark theme'),
+                      value: widget.appTheme.isDark,
+                      onChanged: widget.appTheme.setDark,
+                    ),
+                    divider,
+                    ListTile(
+                      leading: _IconTile(Icons.palette_outlined),
+                      title: const Text('Accent colour'),
+                      subtitle: detail(widget.appTheme.accent.label),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          SwitchListTile(
-                            minTileHeight: 56,
-                            secondary: _IconTile(Icons.dark_mode_outlined),
-                            title: const Text('Dark mode'),
-                            subtitle: Text(
-                              'Use a dark theme',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: TungaColors.secondaryText),
-                            ),
-                            value: widget.appTheme.isDark,
-                            onChanged: widget.appTheme.setDark,
-                          ),
-                          Divider(color: TungaColors.border),
-                          ListTile(
-                            minTileHeight: 56,
-                            leading: _IconTile(Icons.palette_outlined),
-                            title: const Text('Accent colour'),
-                            subtitle: Text(
-                              widget.appTheme.accent.label,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: TungaColors.secondaryText),
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 16,
-                                  height: 16,
-                                  decoration: BoxDecoration(
-                                    color: TungaColors.primary,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: TungaSpacing.base + 4),
-                                Icon(
-                                  Icons.chevron_right,
-                                  color: TungaColors.tertiaryText,
-                                ),
-                              ],
-                            ),
-                            onTap: _chooseAccent,
-                          ),
-                          Divider(color: TungaColors.border),
-                          ListTile(
-                            minTileHeight: 56,
-                            leading: _IconTile(Icons.sms_outlined),
-                            title: const Text('Read Messages'),
-                            subtitle: Text(
-                              'MTN MoMo and Bank of Kigali',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: TungaColors.secondaryText),
-                            ),
-                            trailing: Icon(
-                              Icons.chevron_right,
-                              color: TungaColors.tertiaryText,
-                            ),
-                            onTap: () => Navigator.of(context).push<void>(
-                              MaterialPageRoute(
-                                builder: (_) => MessageSettingsScreen(
-                                  messages: widget.messages,
-                                ),
-                              ),
+                          Container(
+                            width: 16,
+                            height: 16,
+                            decoration: BoxDecoration(
+                              color: TungaColors.primary,
+                              shape: BoxShape.circle,
                             ),
                           ),
-                          if (widget.reportingCurrency
-                              case final reporting?) ...[
-                            Divider(color: TungaColors.border),
-                            ListTile(
-                              minTileHeight: 56,
-                              leading: _IconTile(Icons.currency_exchange),
-                              title: const Text('Totals in'),
-                              subtitle: Text(
-                                'Currency for net worth and totals',
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(
-                                      color: TungaColors.secondaryText,
-                                    ),
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    reporting.code,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleSmall,
-                                  ),
-                                  const SizedBox(width: TungaSpacing.base),
-                                  Icon(
-                                    Icons.chevron_right,
-                                    color: TungaColors.tertiaryText,
-                                  ),
-                                ],
-                              ),
-                              onTap: () => _chooseReportingCurrency(reporting),
-                            ),
-                          ],
-                          if (widget.plans != null) ...[
-                            Divider(color: TungaColors.border),
-                            SwitchListTile(
-                              minTileHeight: 56,
-                              secondary: _IconTile(Icons.link),
-                              title: const Text('Link planned payments'),
-                              subtitle: Text(
-                                'When a text matches exactly',
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(
-                                      color: TungaColors.secondaryText,
-                                    ),
-                              ),
-                              value: _linksPlanned,
-                              onChanged: _setLinksPlanned,
-                            ),
-                          ],
-                          if (widget.monthStart case final setting?) ...[
-                            Divider(color: TungaColors.border),
-                            ListTile(
-                              minTileHeight: 56,
-                              leading: _IconTile(Icons.event_outlined),
-                              title: const Text('Month starts on'),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    setting.start.label,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleSmall,
-                                  ),
-                                  const SizedBox(width: TungaSpacing.base),
-                                  Icon(
-                                    Icons.chevron_right,
-                                    color: TungaColors.tertiaryText,
-                                  ),
-                                ],
-                              ),
-                              onTap: () => _chooseMonthStart(setting),
-                            ),
-                          ],
+                          const SizedBox(width: TungaSpacing.base + 4),
+                          chevron,
                         ],
                       ),
+                      onTap: _chooseAccent,
                     ),
+                    if (widget.reportingCurrency != null ||
+                        widget.monthStart != null ||
+                        widget.plans != null) ...[
+                      gap,
+                      const _SectionLabel('MONEY'),
+                      for (final (index, row) in [
+                        if (widget.reportingCurrency case final reporting?)
+                          ListTile(
+                            leading: _IconTile(Icons.currency_exchange),
+                            title: const Text('Totals in'),
+                            subtitle: detail(
+                              'Currency for net worth and totals',
+                            ),
+                            trailing: value(reporting.code),
+                            onTap: () => _chooseReportingCurrency(reporting),
+                          ),
+                        if (widget.monthStart case final setting?)
+                          ListTile(
+                            leading: _IconTile(Icons.event_outlined),
+                            title: const Text('Month starts on'),
+                            subtitle: detail('For budgets and insights'),
+                            trailing: value(setting.start.label),
+                            onTap: () => _chooseMonthStart(setting),
+                          ),
+                        if (widget.plans != null)
+                          SwitchListTile(
+                            secondary: _IconTile(Icons.link),
+                            title: const Text('Link planned payments'),
+                            subtitle: detail('When a text matches exactly'),
+                            value: _linksPlanned,
+                            onChanged: _setLinksPlanned,
+                          ),
+                      ].indexed) ...[if (index > 0) divider, row],
+                    ],
                   ],
                 ),
+              ),
+              gap,
+              const _SectionLabel('TEXTS & NOTIFICATIONS'),
+              ListTile(
+                leading: _IconTile(Icons.sms_outlined),
+                title: const Text('Read messages'),
+                subtitle: detail('MTN MoMo and Bank of Kigali'),
+                trailing: chevron,
+                onTap: _openMessages,
+              ),
+              if (history != null && history.isAvailable) ...[
+                divider,
+                _PastTextsRow(
+                  history: history,
+                  messages: widget.messages,
+                  onNeedsAccess: _openMessages,
+                ),
+              ],
+              divider,
+              SwitchListTile(
+                secondary: _IconTile(Icons.notifications_none),
+                title: const Text('Phone notifications'),
+                subtitle: detail('New accounts found and MoMo notices'),
+                value: _notify,
+                onChanged: _setNotify,
               ),
               if ((widget.places, widget.placeReader) case (
                 final places?,
                 final reader?,
               )) ...[
-                const SizedBox(height: TungaSpacing.screen + 4),
-                const _SectionLabel('MERCHANT PLACES'),
+                gap,
+                const _SectionLabel('LOCATION'),
                 _PlacesSettings(places: places, reader: reader),
               ],
             ],
@@ -427,6 +480,77 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
+}
+
+/// Records the last six months of texts, and says how the last import went.
+///
+/// Without SMS access it opens Read messages, where access is allowed.
+class _PastTextsRow extends StatelessWidget {
+  const _PastTextsRow({
+    required this.history,
+    required this.messages,
+    required this.onNeedsAccess,
+  });
+
+  final SmsHistoryController history;
+  final ProviderMessages messages;
+  final VoidCallback onNeedsAccess;
+
+  Future<void> _import() async {
+    final source = messages;
+    var allowed = false;
+    try {
+      allowed = source is SmsInbox && await (source as SmsInbox).hasSmsAccess();
+    } on Exception {
+      // Read messages says what's needed.
+    }
+    if (!allowed) {
+      onNeedsAccess();
+      return;
+    }
+    await history.run();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: history,
+    builder: (context, _) {
+      final last = history.last;
+      final formats = MaterialLocalizations.of(context);
+      final String detail;
+      if (history.isRunning) {
+        detail = history.total == 0
+            ? 'Reading your texts…'
+            : 'Importing ${history.done} of ${history.total}…';
+      } else if (history.failed) {
+        detail = 'Couldn’t read your texts. Please try again.';
+      } else if (last == null) {
+        detail = 'Record the last 6 months of texts';
+      } else {
+        detail =
+            'Last imported '
+            '${formats.formatMediumDate(last.finishedAt.toLocal())}: '
+            '${last.recorded} recorded, ${last.already} already there';
+      }
+      return ListTile(
+        leading: _IconTile(Icons.history),
+        title: Text(last == null ? 'Import past texts' : 'Import again'),
+        subtitle: Text(
+          detail,
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: TungaColors.secondaryText),
+        ),
+        trailing: history.isRunning
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : null,
+        onTap: history.isRunning ? null : _import,
+      );
+    },
+  );
 }
 
 /// Whether tunga remembers where merchants were paid, and forgetting them.
@@ -570,16 +694,6 @@ class _PlacesSettingsState extends State<_PlacesSettings> {
     if (confirmed == true && mounted) setState(widget.places.forget);
   }
 
-  Future<void> _view() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            MerchantPlacesScreen(places: widget.places, reader: widget.reader),
-      ),
-    );
-    if (mounted) setState(() {});
-  }
-
   @override
   Widget build(BuildContext context) {
     final places = widget.places;
@@ -630,19 +744,8 @@ class _PlacesSettingsState extends State<_PlacesSettings> {
             Divider(color: TungaColors.border),
             ListTile(
               minTileHeight: 56,
-              leading: _IconTile(Icons.storefront_outlined),
-              title: const Text('Saved places'),
-              trailing: Icon(
-                Icons.chevron_right,
-                color: TungaColors.tertiaryText,
-              ),
-              onTap: _view,
-            ),
-            Divider(color: TungaColors.border),
-            ListTile(
-              minTileHeight: 56,
               leading: _IconTile(Icons.location_off_outlined),
-              title: const Text('Forget places'),
+              title: const Text('Forget all places'),
               onTap: _forget,
             ),
           ],
@@ -697,69 +800,85 @@ class _SectionLabel extends StatelessWidget {
 }
 
 /// Who's using the app: an initial in an accent ring, the name and number,
-/// and a pencil to change them, over a hairline.
-class _ProfileCard extends StatelessWidget {
-  const _ProfileCard({required this.profile, required this.onEdit});
+/// over a hairline. In Settings a pencil changes them; elsewhere a chevron
+/// opens Settings.
+class ProfileCard extends StatelessWidget {
+  const ProfileCard({
+    super.key,
+    required this.profile,
+    required this.onTap,
+    this.opensSettings = false,
+  });
 
   final UserProfile? profile;
-  final VoidCallback onEdit;
+  final VoidCallback onTap;
+
+  /// Whether tapping opens Settings rather than changing the details.
+  final bool opensSettings;
 
   @override
   Widget build(BuildContext context) {
     final saved = profile;
     return Column(
       children: [
-        InkWell(
-          onTap: onEdit,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: TungaSpacing.base),
-            child: Row(
-              children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: TungaColors.raised,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: TungaColors.primary),
-                  ),
-                  child: saved == null
-                      ? Icon(Icons.person_outline, color: TungaColors.primary)
-                      : Text(
-                          initialsOf(saved.name),
-                          style: TungaText.initials.copyWith(
-                            fontSize: 20,
-                            color: TungaColors.text,
+        Semantics(
+          button: opensSettings,
+          label: opensSettings ? 'Profile and settings' : null,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: TungaSpacing.base),
+              child: Row(
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: TungaColors.raised,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: TungaColors.primary),
+                    ),
+                    child: saved == null
+                        ? Icon(Icons.person_outline, color: TungaColors.primary)
+                        : Text(
+                            initialsOf(saved.name),
+                            style: TungaText.initials.copyWith(
+                              fontSize: 20,
+                              color: TungaColors.text,
+                            ),
                           ),
-                        ),
-                ),
-                const SizedBox(width: TungaSpacing.screen),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        saved?.name ?? 'Add your name',
-                        style: TungaText.sectionTitle.copyWith(fontSize: 20),
-                      ),
-                      if (saved != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          formatDestination(saved.phone),
-                          style: TungaText.bodySmall,
-                        ),
-                      ],
-                    ],
                   ),
-                ),
-                IconButton(
-                  onPressed: onEdit,
-                  tooltip: 'Edit profile',
-                  color: TungaColors.secondaryText,
-                  icon: const Icon(Icons.edit_outlined),
-                ),
-              ],
+                  const SizedBox(width: TungaSpacing.screen),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          saved?.name ?? 'Add your name',
+                          style: TungaText.sectionTitle.copyWith(fontSize: 20),
+                        ),
+                        if (saved != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            formatDestination(saved.phone),
+                            style: TungaText.bodySmall,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (opensSettings)
+                    Icon(Icons.chevron_right, color: TungaColors.tertiaryText)
+                  else
+                    IconButton(
+                      onPressed: onTap,
+                      tooltip: 'Edit profile',
+                      color: TungaColors.secondaryText,
+                      icon: const Icon(Icons.edit_outlined),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

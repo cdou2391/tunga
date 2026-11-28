@@ -27,10 +27,11 @@ void main() {
     WidgetTester tester, {
     double textScale = 1,
     ReportingCurrency? reporting,
+    double height = 780,
   }) async {
     final updates = AppUpdates(FakeUpdater()..isAvailable = false);
     addTearDown(updates.dispose);
-    tester.view.physicalSize = const Size(360, 780);
+    tester.view.physicalSize = Size(360, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -76,28 +77,27 @@ void main() {
     expect(find.text('TP'), findsOneWidget);
   });
 
-  testWidgets('has the settings', (tester) async {
-    await pump(tester);
+  testWidgets('has the settings, in groups', (tester) async {
+    await pump(tester, height: 1600);
 
     expect(find.text('Dark mode'), findsOneWidget);
-    expect(find.text('Fingerprint'), findsOneWidget);
-    expect(find.text('Read Messages'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('SECURITY')).dy,
-      lessThan(tester.getTopLeft(find.text('Fingerprint')).dy),
-    );
-    expect(
-      tester.getTopLeft(find.text('APP PREFERENCES')).dy,
-      lessThan(tester.getTopLeft(find.text('Dark mode')).dy),
-    );
+    expect(find.text('Fingerprint lock'), findsOneWidget);
+    expect(find.text('Read messages'), findsOneWidget);
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('SECURITY & PRIVACY'), lessThan(top('Fingerprint lock')));
+    expect(top('Fingerprint lock'), lessThan(top('APPEARANCE')));
+    expect(top('APPEARANCE'), lessThan(top('Dark mode')));
+    expect(top('Accent colour'), lessThan(top('TEXTS & NOTIFICATIONS')));
+    expect(top('TEXTS & NOTIFICATIONS'), lessThan(top('Read messages')));
+    expect(top('Read messages'), lessThan(top('Phone notifications')));
   });
 
   testWidgets('Read Messages opens the supported sender choices', (
     tester,
   ) async {
     await pump(tester);
-    await tester.ensureVisible(find.text('Read Messages'));
-    await tester.tap(find.text('Read Messages'));
+    await tester.ensureVisible(find.text('Read messages'));
+    await tester.tap(find.text('Read messages'));
     await tester.pumpAndSettle();
     expect(find.byType(MessageSettingsScreen), findsOneWidget);
     expect(find.text('MTN MoMo'), findsOneWidget);

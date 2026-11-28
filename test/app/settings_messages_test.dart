@@ -25,8 +25,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Read Messages'));
-    await tester.tap(find.text('Read Messages'));
+    await tester.ensureVisible(find.text('Read messages'));
+    await tester.tap(find.text('Read messages'));
     await tester.pumpAndSettle();
   }
 
@@ -52,10 +52,7 @@ void main() {
       find.textContaining('Texts from BKeBANK, BK BANK and BKCardalert'),
       findsOneWidget,
     );
-    expect(
-      find.textContaining('Other texts are never read'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Other texts are never read'), findsOneWidget);
     expect(messages.opens, 0);
     await openAccess(tester);
     expect(
@@ -74,28 +71,29 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    expect(find.text('Profile'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
     expect(messages.opens, 0);
   });
 
-  testWidgets('turning one institution off stays in tunga and keeps the other', (
-    tester,
-  ) async {
-    final messages = FakeMessageSource()..access = true;
-    messages.senders.updateAll((sender, enabled) => true);
-    await pump(tester, messages);
-    final mtn = find.widgetWithText(SwitchListTile, 'MTN MoMo');
-    await tester.ensureVisible(mtn);
-    await tester.tap(mtn);
-    await tester.pumpAndSettle();
+  testWidgets(
+    'turning one institution off stays in tunga and keeps the other',
+    (tester) async {
+      final messages = FakeMessageSource()..access = true;
+      messages.senders.updateAll((sender, enabled) => true);
+      await pump(tester, messages);
+      final mtn = find.widgetWithText(SwitchListTile, 'MTN MoMo');
+      await tester.ensureVisible(mtn);
+      await tester.tap(mtn);
+      await tester.pumpAndSettle();
 
-    expect(messages.senders[MessageSender.mMoney], isFalse);
-    expect(messages.senders[MessageSender.momo], isFalse);
-    expect(messages.senders[MessageSender.bk], isTrue);
-    expect(messages.senders[MessageSender.bkBank], isTrue);
-    expect(messages.senders[MessageSender.bkCard], isTrue);
-    expect(messages.opens, 0);
-  });
+      expect(messages.senders[MessageSender.mMoney], isFalse);
+      expect(messages.senders[MessageSender.momo], isFalse);
+      expect(messages.senders[MessageSender.bk], isTrue);
+      expect(messages.senders[MessageSender.bkBank], isTrue);
+      expect(messages.senders[MessageSender.bkCard], isTrue);
+      expect(messages.opens, 0);
+    },
+  );
 
   testWidgets('it shows the new choice on coming back', (tester) async {
     final messages = FakeMessageSource();

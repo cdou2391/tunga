@@ -289,30 +289,30 @@ void main() {
       expect(
         tester
             .widget<SwitchListTile>(
-              find.widgetWithText(SwitchListTile, 'Fingerprint'),
+              find.widgetWithText(SwitchListTile, 'Fingerprint lock'),
             )
             .value,
         isFalse,
       );
 
-      await tester.tap(find.text('Fingerprint'));
+      await tester.tap(find.text('Fingerprint lock'));
       await tester.pumpAndSettle();
       expect(
         tester
             .widget<SwitchListTile>(
-              find.widgetWithText(SwitchListTile, 'Fingerprint'),
+              find.widgetWithText(SwitchListTile, 'Fingerprint lock'),
             )
             .value,
         isTrue,
       );
       expect(store.enabled, isTrue);
 
-      await tester.tap(find.text('Fingerprint'));
+      await tester.tap(find.text('Fingerprint lock'));
       await tester.pumpAndSettle();
       expect(
         tester
             .widget<SwitchListTile>(
-              find.widgetWithText(SwitchListTile, 'Fingerprint'),
+              find.widgetWithText(SwitchListTile, 'Fingerprint lock'),
             )
             .value,
         isFalse,
@@ -324,14 +324,14 @@ void main() {
       auth.fingerprint = false;
       await pumpSettings(tester, lock());
 
-      await tester.tap(find.text('Fingerprint'));
+      await tester.tap(find.text('Fingerprint lock'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Add a fingerprint'), findsOneWidget);
       expect(
         tester
             .widget<SwitchListTile>(
-              find.widgetWithText(SwitchListTile, 'Fingerprint'),
+              find.widgetWithText(SwitchListTile, 'Fingerprint lock'),
             )
             .value,
         isFalse,

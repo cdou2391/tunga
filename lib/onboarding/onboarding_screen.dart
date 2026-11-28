@@ -822,7 +822,7 @@ class _SendersStepState extends State<_SendersStep> {
             'MTN Mobile Money and Bank of Kigali, to record your transactions '
             'and balances. Other texts are never read. Everything stays '
             'encrypted on your phone and is never sent anywhere. You can '
-            'change this anytime in Profile.',
+            'change this anytime in Settings.',
           ),
         ),
         const SizedBox(height: 24),

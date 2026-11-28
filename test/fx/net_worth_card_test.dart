@@ -104,14 +104,20 @@ void main() {
     expect(find.text('USD 168.97'), findsWidgets);
   });
 
-  testWidgets('Profile through More changes Home reporting currency', (
+  testWidgets('Settings through More changes Home reporting currency', (
     tester,
   ) async {
     publish('1450');
     await pump(tester);
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Profile'));
+    await tester.scrollUntilVisible(
+      find.text('Settings'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Totals in'));
     await tester.tap(find.text('Totals in'));
@@ -124,7 +130,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('USD 168.97'), findsWidgets);
-    await tester.tap(find.byTooltip('Profile'));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(ListTile, 'Totals in'), findsOneWidget);
     expect(

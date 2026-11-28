@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../theme/tunga_theme.dart';
+import '../updates/app_restart.dart';
+import '../updates/app_update_scope.dart';
+import '../updates/app_updates.dart';
+import '../updates/app_updates_screen.dart';
 import 'web_links.dart';
 
 /// A short introduction to what tunga does and how it keeps records.
@@ -9,10 +13,16 @@ class AboutScreen extends StatelessWidget {
     super.key,
     this.version,
     this.links = const AndroidWebLinks(),
+    this.updates,
+    this.restarter,
   });
 
   final String? version;
   final WebLinks links;
+
+  /// What Check for updates checks with. Without them, the app's own.
+  final AppUpdates? updates;
+  final AppRestarter? restarter;
 
   Future<void> _openPrivacyPolicy(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -55,7 +65,7 @@ class AboutScreen extends StatelessWidget {
     (
       'Privacy on your phone',
       'Your financial records, and everything tunga reads from your texts, stay '
-          'encrypted on your phone. Turn on fingerprint access in Profile to protect '
+          'encrypted on your phone. Turn on fingerprint access in Settings to protect '
           'access to tunga. Reminders are set on your phone; nothing is sent anywhere. '
           'Picking a contact uses only that name and number. Merchant places, if '
           'you turn them on, are read only while you pay and stay on your phone; '
@@ -104,6 +114,12 @@ class AboutScreen extends StatelessWidget {
                   ),
                 ),
               ],
+              const SizedBox(height: TungaSpacing.base),
+              _UpdatesButton(
+                updates: updates ?? AppUpdateScope.maybeOf(context)?.updates,
+                restarter:
+                    restarter ?? AppUpdateScope.maybeOf(context)?.restarter,
+              ),
               const SizedBox(height: TungaSpacing.screen),
               const Text(
                 'tunga brings everyday payments and your financial records '
@@ -161,6 +177,48 @@ class AboutScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Opens App updates; says when an update is waiting to be applied.
+class _UpdatesButton extends StatelessWidget {
+  const _UpdatesButton({required this.updates, required this.restarter});
+
+  final AppUpdates? updates;
+  final AppRestarter? restarter;
+
+  void _open(BuildContext context) => Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => AppUpdatesScreen(
+        updates: updates,
+        restarter: restarter ?? const AndroidAppRestarter(),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final updates = this.updates;
+    return ListenableBuilder(
+      listenable: updates ?? const AlwaysStoppedAnimation(0),
+      builder: (context, _) {
+        final ready = updates?.state == AppUpdateState.restartRequired;
+        return Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: ready
+              ? FilledButton.icon(
+                  onPressed: () => _open(context),
+                  icon: const Icon(Icons.restart_alt),
+                  label: const Text('Update ready'),
+                )
+              : OutlinedButton.icon(
+                  onPressed: () => _open(context),
+                  icon: const Icon(Icons.system_update_alt),
+                  label: const Text('Check for updates'),
+                ),
+        );
+      },
     );
   }
 }

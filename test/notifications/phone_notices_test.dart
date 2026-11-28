@@ -6,10 +6,14 @@ import 'package:tunga/payments/account_finder.dart';
 import 'package:tunga/payments/payment_orchestrator.dart';
 import 'package:tunga/payments/payment_rail.dart';
 import 'package:tunga/planned/phone_reminders.dart';
-import 'package:tunga/profile/message_settings_screen.dart';
+import 'package:tunga/profile/profile_screen.dart';
+import 'package:tunga/theme/app_theme.dart';
 import 'package:tunga/theme/tunga_theme.dart';
 
+import '../support/fake_app_lock.dart';
+import '../support/fake_app_theme.dart';
 import '../support/fake_message_source.dart';
+import '../support/fake_profile_store.dart';
 import '../support/test_database.dart';
 
 class _Notices implements PhoneNotices {
@@ -104,7 +108,7 @@ void main() {
     });
   });
 
-  group('the switch in Read Messages', () {
+  group('the switch in Settings', () {
     Future<void> pump(
       WidgetTester tester,
       _Notices notices,
@@ -116,8 +120,11 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: buildTungaTheme(),
-          home: MessageSettingsScreen(
+          home: ProfileScreen(
+            appLock: unlockedAppLock(),
+            appTheme: AppTheme(store: FakeAppThemeStore()),
             messages: FakeMessageSource(),
+            profileStore: FakeProfileStore(),
             phoneNotices: notices,
             phoneReminders: reminders,
           ),

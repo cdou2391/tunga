@@ -54,7 +54,7 @@ void main() {
         expect(store.accent, AppAccent.steelBlue);
         expect(appTheme.isDark, dark);
         expect(find.widgetWithText(ListTile, 'Steel blue'), findsOneWidget);
-        final theme = Theme.of(tester.element(find.text('Profile')));
+        final theme = Theme.of(tester.element(find.text('Settings')));
         expect(
           theme.colorScheme.primary,
           paletteFor(isDark: dark, accent: AppAccent.steelBlue).primary,

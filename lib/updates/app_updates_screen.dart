@@ -42,7 +42,11 @@ class _AppUpdatesScreenState extends State<AppUpdatesScreen> {
   void initState() {
     super.initState();
     _loadVersion();
-    _updates.check();
+    // After the first frame: other screens listening to the same updates
+    // can't be told while this one is still being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _updates.check();
+    });
   }
 
   Future<void> _loadVersion() async {

@@ -599,6 +599,27 @@ void main() {
     expect(find.byTooltip('Show balances'), findsOneWidget);
   });
 
+  testWidgets('balances hidden in Settings are hidden on Home', (tester) async {
+    addWallet('MoMo');
+    final store = FakePrivacyStore();
+    await pump(tester, privacyStore: store);
+    await openTab(tester, 'Home');
+    expect(find.byTooltip('Hide balances'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    final hide = find.widgetWithText(SwitchListTile, 'Hide balances');
+    expect(tester.widget<SwitchListTile>(hide).value, isFalse);
+    await tester.tap(hide);
+    await tester.pumpAndSettle();
+    expect(store.hidden, isTrue);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Show balances'), findsOneWidget);
+    expect(find.textContaining('1,000'), findsNothing);
+  });
+
   testWidgets('quick send starts a payment to that person', (tester) async {
     addWallet('MoMo');
     addRecipient('Annette Mukamana');
@@ -766,14 +787,14 @@ void main() {
     expect(find.text('Someone else'), findsOneWidget);
   });
 
-  testWidgets('the profile button opens Profile', (tester) async {
+  testWidgets('the profile button opens Settings', (tester) async {
     await pump(tester);
     await openTab(tester, 'Home');
 
-    await tester.tap(find.byTooltip('Profile'));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Fingerprint'), findsOneWidget);
+    expect(find.text('Fingerprint lock'), findsOneWidget);
     expect(find.byType(TungaNavBar), findsNothing);
   });
 
@@ -788,16 +809,22 @@ void main() {
     expect(find.text('Spending pace'), findsNothing);
   });
 
-  testWidgets('More opens Profile, with the fingerprint switch', (
+  testWidgets('More opens Settings, with the fingerprint switch', (
     tester,
   ) async {
     await pump(tester);
     await openTab(tester, 'More');
 
-    await tester.tap(find.text('Profile'));
+    await tester.scrollUntilVisible(
+      find.text('Settings'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Fingerprint'), findsOneWidget);
+    expect(find.text('Fingerprint lock'), findsOneWidget);
   });
 
   testWidgets('More opens Accounts and data export', (tester) async {

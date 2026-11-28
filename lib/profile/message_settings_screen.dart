@@ -1,25 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../notifications/phone_notices.dart';
 import '../payments/message_senders.dart';
 import '../payments/provider_messages.dart';
-import '../payments/sms_history.dart';
-import '../planned/phone_reminders.dart';
 import '../theme/tunga_theme.dart';
 import '../widgets/provider_logo.dart';
 
 class MessageSettingsScreen extends StatefulWidget {
-  const MessageSettingsScreen({
-    super.key,
-    required this.messages,
-    this.phoneNotices = const AndroidPhoneNotices(),
-    this.phoneReminders = const AndroidPhoneReminders(),
-  });
+  const MessageSettingsScreen({super.key, required this.messages});
   final ProviderMessages messages;
-  final PhoneNotices phoneNotices;
-
-  /// Asks for permission to notify.
-  final PhoneReminders phoneReminders;
 
   @override
   State<MessageSettingsScreen> createState() => _MessageSettingsScreenState();
@@ -36,20 +24,11 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
   MessageInstitution? _saving;
   String? _error;
 
-  /// Phone notifications for accounts found and MoMo notices.
-  bool _notify = false;
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
-    _loadNotify();
-  }
-
-  Future<void> _loadNotify() async {
-    final notify = await widget.phoneNotices.isEnabled();
-    if (mounted) setState(() => _notify = notify);
   }
 
   @override
@@ -96,36 +75,6 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
       }
     } finally {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  /// Turning them on asks for permission to notify, where Android asks.
-  Future<void> _setNotify(bool notify) async {
-    setState(() => _notify = notify);
-    try {
-      if (notify &&
-          await widget.phoneReminders.requestAccess() !=
-              NotificationAccess.granted) {
-        if (!mounted) return;
-        setState(() => _notify = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Notifications are off for tunga'),
-            action: SnackBarAction(
-              label: 'Settings',
-              onPressed: widget.phoneReminders.openSettings,
-            ),
-          ),
-        );
-        return;
-      }
-      await widget.phoneNotices.setEnabled(notify);
-    } on Exception {
-      if (!mounted) return;
-      setState(() => _notify = !notify);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Couldn’t save that. Please try again.')),
-      );
     }
   }
 
@@ -192,7 +141,7 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Read Messages')),
+    appBar: AppBar(title: const Text('Read messages')),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(TungaSpacing.screen),
@@ -234,8 +183,7 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
                       value: institution.isOn(senders),
                       onChanged: _loading || _saving != null
                           ? null
-                          : (enabled) =>
-                                _setInstitution(institution, enabled),
+                          : (enabled) => _setInstitution(institution, enabled),
                     ),
                   ],
                 ],
@@ -245,21 +193,6 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
             const Text(
               'Turning one off doesn’t remove saved transactions or notices.',
             ),
-            const SizedBox(height: TungaSpacing.screen),
-            Card(
-              child: SwitchListTile(
-                title: const Text('Phone notifications'),
-                subtitle: const Text('New accounts found and MoMo notices'),
-                value: _notify,
-                onChanged: _setNotify,
-              ),
-            ),
-            if (_sms == true)
-              if (SmsHistoryScope.maybeOf(context) case final history?)
-                if (history.isAvailable) ...[
-                  const SizedBox(height: TungaSpacing.screen),
-                  _HistoryCard(history: history),
-                ],
             if (_sms case final sms?) ...[
               const SizedBox(height: TungaSpacing.screen),
               Card(
@@ -333,58 +266,4 @@ class _MessageSettingsScreenState extends State<MessageSettingsScreen>
       ),
     ),
   );
-}
-
-/// Imports the last six months of texts, and says how the last import went.
-class _HistoryCard extends StatelessWidget {
-  const _HistoryCard({required this.history});
-
-  final SmsHistoryController history;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final last = history.last;
-    final formats = MaterialLocalizations.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(TungaSpacing.screen),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Past texts', style: text.titleSmall),
-            const SizedBox(height: TungaSpacing.base),
-            if (history.isRunning) ...[
-              Text(
-                history.total == 0
-                    ? 'Reading your texts…'
-                    : 'Importing ${history.done} of ${history.total}…',
-              ),
-              const SizedBox(height: TungaSpacing.base),
-              LinearProgressIndicator(
-                value: history.total == 0 ? null : history.done / history.total,
-              ),
-            ] else ...[
-              Text(
-                history.failed
-                    ? 'Couldn’t read your texts. Please try again.'
-                    : last == null
-                    ? 'Records the last 6 months of texts from the institutions above.'
-                    : 'Last imported ${formats.formatMediumDate(last.finishedAt.toLocal())}: '
-                          '${last.recorded} recorded, ${last.already} already '
-                          'there.',
-              ),
-              const SizedBox(height: TungaSpacing.base),
-              OutlinedButton(
-                onPressed: history.run,
-                child: Text(
-                  last == null ? 'Import past texts' : 'Import again',
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
 }

@@ -8,6 +8,7 @@ import 'package:tunga/payments/payment_orchestrator.dart';
 import 'package:tunga/payments/payment_rail.dart';
 import 'package:tunga/payments/rails/ussd_rail.dart';
 import 'package:tunga/payments/send_money_screen.dart';
+import 'package:tunga/places/merchant_places_screen.dart';
 import 'package:tunga/places/place_reader.dart';
 import 'package:tunga/profile/profile_screen.dart';
 import 'package:tunga/theme/app_theme.dart';
@@ -236,7 +237,18 @@ void main() {
     });
   });
 
-  group('Profile', () {
+  group('Settings', () {
+    /// Saved places now live in More; open the same screen from here.
+    Future<void> openSavedPlaces(WidgetTester tester) async {
+      Navigator.of(tester.element(find.byType(ProfileScreen))).push<void>(
+        MaterialPageRoute(
+          builder: (_) =>
+              MerchantPlacesScreen(places: ledger.places, reader: reader),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
     Future<void> pumpProfile(WidgetTester tester) async {
       tester.view.physicalSize = const Size(360, 1400);
       tester.view.devicePixelRatio = 1;
@@ -294,11 +306,11 @@ void main() {
       await pumpProfile(tester);
       expect(find.text('1 place saved'), findsOneWidget);
 
-      await tap(tester, find.text('Forget places'));
+      await tap(tester, find.text('Forget all places'));
       await tap(tester, find.text('Forget'));
 
       expect(ledger.places.count, 0);
-      expect(find.text('Forget places'), findsNothing);
+      expect(find.text('Forget all places'), findsNothing);
       // Still on: new places are saved from the next payment.
       expect(ledger.places.isOn, isTrue);
     });
@@ -325,7 +337,7 @@ void main() {
       paidHere('000123');
       await pumpProfile(tester);
 
-      await tap(tester, find.text('Saved places'));
+      await openSavedPlaces(tester);
       expect(find.text('Merchant places'), findsOneWidget);
       expect(find.text('000123'), findsOneWidget);
 
@@ -355,7 +367,7 @@ void main() {
       expect(ledger.places.namesOn, isTrue);
       expect(find.text("From your phone's map service"), findsOneWidget);
 
-      await tap(tester, find.text('Saved places'));
+      await openSavedPlaces(tester);
       expect(find.textContaining('KG 7 Ave, Kimihurura'), findsOneWidget);
       await tap(tester, find.text('000123'));
       expect(find.text('KG 7 Ave, Kimihurura'), findsOneWidget);
@@ -418,10 +430,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      await tester.ensureVisible(find.text('Saved places'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Saved places'));
-      await tester.pumpAndSettle();
+      await openSavedPlaces(tester);
       await tester.tap(find.text('000123'));
       await tester.pumpAndSettle();
       expect(find.text('KG 7 Ave, Kimihurura'), findsOneWidget);
@@ -438,7 +447,7 @@ void main() {
       paidHere('000123');
       paidHere('000456');
       await pumpProfile(tester);
-      await tap(tester, find.text('Saved places'));
+      await openSavedPlaces(tester);
 
       await tap(tester, find.text('000123'));
       await tap(tester, find.text('Forget this merchant'));
@@ -451,11 +460,9 @@ void main() {
       await tap(tester, find.text('000456'));
       await tap(tester, find.text('Forget this merchant'));
       await tap(tester, find.text('Forget'));
-      expect(find.text('No places yet.'), findsOneWidget);
+      expect(find.textContaining('No places yet.'), findsOneWidget);
 
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.text('Saved places'), findsNothing);
+      expect(ledger.places.count, 0);
     });
   });
 }

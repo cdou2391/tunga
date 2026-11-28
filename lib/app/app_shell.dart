@@ -280,20 +280,25 @@ class _AppShellState extends State<AppShell>
       onPay: () => _openPay(isPaying: true),
       onScanQr: () => _openPay(isPaying: true, scans: true),
       onAirtime: () => _openPay(isAirtime: true),
-      onProfile: () => Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => ProfileScreen(
-            appLock: widget.appLock,
-            appTheme: widget.appTheme,
-            profileStore: widget.profileStore,
-            reportingCurrency: _reporting,
-            monthStart: widget.monthStart,
-            plans: widget.ledger.plans,
-            places: widget.ledger.places,
-            placeReader: widget.payments.placeReader,
+      onProfile: () async {
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => ProfileScreen(
+              appLock: widget.appLock,
+              appTheme: widget.appTheme,
+              profileStore: widget.profileStore,
+              reportingCurrency: _reporting,
+              monthStart: widget.monthStart,
+              plans: widget.ledger.plans,
+              places: widget.ledger.places,
+              placeReader: widget.payments.placeReader,
+              privacyStore: widget.privacyStore,
+            ),
           ),
-        ),
-      ),
+        );
+        // Balances may have been hidden or shown there.
+        if (mounted) _refreshTabs();
+      },
       onViewActivities: () => _select(_activitiesIndex),
       privacyStore: widget.privacyStore,
       refreshCount: _refreshCount,

@@ -242,7 +242,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(width: TungaSpacing.base),
           _HeaderButton(
             icon: Icons.person_outline,
-            tooltip: 'Profile',
+            tooltip: 'Settings',
             onPressed: widget.onProfile,
           ),
           const SizedBox(width: side),

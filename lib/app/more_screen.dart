@@ -12,6 +12,7 @@ import '../export/data_export_screen.dart';
 import '../ledger/ledger.dart';
 import '../loans/loans_screen.dart';
 import '../payments/payment_orchestrator.dart';
+import '../places/merchant_places_screen.dart';
 import '../planned/planned_payments_screen.dart';
 import '../profile/about_screen.dart';
 import '../profile/profile_screen.dart';
@@ -19,13 +20,13 @@ import '../profile/user_profile.dart';
 import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
 import '../theme/tunga_theme.dart';
-import '../updates/app_restart.dart';
 import '../updates/app_update_scope.dart';
-import '../updates/app_updates_screen.dart';
+import '../updates/app_updates.dart';
 import '../budgets/budgets_screen.dart';
 import 'home_screen.dart' show BalancePrivacyStore, SecureBalancePrivacyStore;
 
-/// The directory of secondary features, as flat rows under hairlines.
+/// The directory of secondary features, in groups of rows under hairlines,
+/// with who's using the app on top.
 class MoreScreen extends StatefulWidget {
   const MoreScreen({
     super.key,
@@ -63,11 +64,23 @@ class MoreScreen extends StatefulWidget {
 
 class _MoreScreenState extends State<MoreScreen> {
   String? _version;
+  UserProfile? _profile;
 
   @override
   void initState() {
     super.initState();
     _loadVersion();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    UserProfile? profile;
+    try {
+      profile = await widget.profileStore.read();
+    } on Exception {
+      // Shown as not added yet.
+    }
+    if (mounted) setState(() => _profile = profile);
   }
 
   Future<void> _loadVersion() async {
@@ -83,110 +96,152 @@ class _MoreScreenState extends State<MoreScreen> {
   Widget build(BuildContext context) {
     final ledger = widget.ledger;
     final payments = widget.payments;
-    void open(Widget screen) =>
+    Future<void> open(Widget screen) =>
         Navigator.of(context)
             .push<void>(MaterialPageRoute(builder: (_) => screen));
-    final rows = [
-      _MoreRow(
-        icon: Icons.account_balance_wallet_outlined,
-        label: 'Accounts',
-        onTap: () => open(AccountsScreen(ledger: ledger, payments: payments)),
-      ),
-      _MoreRow(
-        icon: Icons.category_outlined,
-        label: 'Categories',
-        onTap: () => open(CategoriesScreen(ledger: ledger)),
-      ),
-      _MoreRow(
-        icon: Icons.people_outline,
-        label: 'Beneficiaries',
-        onTap: () =>
-            open(BeneficiariesScreen(ledger: ledger, payments: payments)),
-      ),
-      _MoreRow(
-        icon: Icons.event_repeat,
-        label: 'Planned payments',
-        onTap: () =>
-            open(PlannedPaymentsScreen(ledger: ledger, payments: payments)),
-      ),
-      _MoreRow(
-        icon: Icons.account_balance_outlined,
-        label: 'Loans',
-        onTap: () => open(LoansScreen(ledger: ledger, payments: payments)),
-      ),
-      _MoreRow(
-        icon: Icons.flag_outlined,
-        label: 'Goals',
-        onTap: () => open(
-          GoalsScreen(
-            ledger: ledger,
-            payments: payments,
-            privacyStore: widget.privacyStore,
-          ),
+    Future<void> openSettings() async {
+      await open(
+        ProfileScreen(
+          appLock: widget.appLock,
+          appTheme: widget.appTheme,
+          profileStore: widget.profileStore,
+          reportingCurrency: widget.reportingCurrency,
+          monthStart: widget.monthStart,
+          plans: ledger.plans,
+          places: ledger.places,
+          placeReader: payments.placeReader,
+          privacyStore: widget.privacyStore,
         ),
-      ),
-      _MoreRow(
-        icon: Icons.pie_chart_outline,
-        label: 'Budgets',
-        onTap: () => open(
-          BudgetsScreen(
-            ledger: ledger,
-            payments: payments,
-            privacyStore: widget.privacyStore,
+      );
+      // The name may have changed there.
+      _loadProfile();
+    }
+
+    final updates = AppUpdateScope.maybeOf(context)?.updates;
+    final groups = <(String, List<Widget>)>[
+      (
+        'MONEY',
+        [
+          _MoreRow(
+            icon: Icons.account_balance_wallet_outlined,
+            label: 'Accounts',
+            onTap: () =>
+                open(AccountsScreen(ledger: ledger, payments: payments)),
           ),
-        ),
-      ),
-      _MoreRow(
-        icon: Icons.person_outline,
-        label: 'Profile',
-        onTap: () => open(
-          ProfileScreen(
-            appLock: widget.appLock,
-            appTheme: widget.appTheme,
-            profileStore: widget.profileStore,
-            reportingCurrency: widget.reportingCurrency,
-            monthStart: widget.monthStart,
-            plans: ledger.plans,
-            places: ledger.places,
-            placeReader: payments.placeReader,
-          ),
-        ),
-      ),
-      _MoreRow(
-        icon: Icons.file_upload_outlined,
-        label: 'Data export',
-        onTap: () => open(DataExportScreen(ledger: ledger)),
-      ),
-      _MoreRow(
-        icon: Icons.settings_backup_restore,
-        label: 'Backup',
-        onTap: () {
-          final restarter = AppUpdateScope.maybeOf(context)?.restarter;
-          open(
-            restarter == null
-                ? BackupScreen(ledger: ledger)
-                : BackupScreen(ledger: ledger, restarter: restarter),
-          );
-        },
-      ),
-      _MoreRow(
-        icon: Icons.system_update_alt,
-        label: 'Check for updates',
-        onTap: () {
-          final scope = AppUpdateScope.maybeOf(context);
-          open(
-            AppUpdatesScreen(
-              updates: scope?.updates,
-              restarter: scope?.restarter ?? const AndroidAppRestarter(),
+          _MoreRow(
+            icon: Icons.pie_chart_outline,
+            label: 'Budgets',
+            onTap: () => open(
+              BudgetsScreen(
+                ledger: ledger,
+                payments: payments,
+                privacyStore: widget.privacyStore,
+              ),
             ),
-          );
-        },
+          ),
+          _MoreRow(
+            icon: Icons.flag_outlined,
+            label: 'Goals',
+            onTap: () => open(
+              GoalsScreen(
+                ledger: ledger,
+                payments: payments,
+                privacyStore: widget.privacyStore,
+              ),
+            ),
+          ),
+          _MoreRow(
+            icon: Icons.account_balance_outlined,
+            label: 'Loans',
+            onTap: () => open(LoansScreen(ledger: ledger, payments: payments)),
+          ),
+          _MoreRow(
+            icon: Icons.event_repeat,
+            label: 'Planned payments',
+            onTap: () =>
+                open(PlannedPaymentsScreen(ledger: ledger, payments: payments)),
+          ),
+        ],
       ),
-      _MoreRow(
-        icon: Icons.info_outline,
-        label: 'About tunga',
-        detail: _version == null ? null : 'Version $_version',
-        onTap: () => open(AboutScreen(version: _version)),
+      (
+        'PEOPLE & LABELS',
+        [
+          _MoreRow(
+            icon: Icons.people_outline,
+            label: 'Beneficiaries',
+            onTap: () =>
+                open(BeneficiariesScreen(ledger: ledger, payments: payments)),
+          ),
+          _MoreRow(
+            icon: Icons.category_outlined,
+            label: 'Categories',
+            onTap: () => open(CategoriesScreen(ledger: ledger)),
+          ),
+          _MoreRow(
+            icon: Icons.storefront_outlined,
+            label: 'Merchant places',
+            onTap: () => open(
+              MerchantPlacesScreen(
+                places: ledger.places,
+                reader: payments.placeReader,
+              ),
+            ),
+          ),
+        ],
+      ),
+      (
+        'YOUR DATA',
+        [
+          _MoreRow(
+            icon: Icons.settings_backup_restore,
+            label: 'Backup',
+            onTap: () {
+              final restarter = AppUpdateScope.maybeOf(context)?.restarter;
+              open(
+                restarter == null
+                    ? BackupScreen(ledger: ledger)
+                    : BackupScreen(ledger: ledger, restarter: restarter),
+              );
+            },
+          ),
+          _MoreRow(
+            icon: Icons.file_upload_outlined,
+            label: 'Data export',
+            onTap: () => open(DataExportScreen(ledger: ledger)),
+          ),
+        ],
+      ),
+      (
+        'APP',
+        [
+          _MoreRow(
+            icon: Icons.settings_outlined,
+            label: 'Settings',
+            onTap: openSettings,
+          ),
+          ListenableBuilder(
+            listenable: updates ?? const AlwaysStoppedAnimation(0),
+            builder: (context, _) {
+              final ready = updates?.state == AppUpdateState.restartRequired;
+              final version = _version == null ? null : 'Version $_version';
+              return _MoreRow(
+                icon: Icons.info_outline,
+                label: 'About tunga',
+                detail: ready
+                    ? [?version, 'Update ready'].join(' · ')
+                    : version,
+                hasNews: ready,
+                onTap: () => open(
+                  AboutScreen(
+                    version: _version,
+                    updates: updates,
+                    restarter: AppUpdateScope.maybeOf(context)?.restarter,
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
     ];
     return Scaffold(
@@ -204,9 +259,24 @@ class _MoreScreenState extends State<MoreScreen> {
             MediaQuery.paddingOf(context).bottom + TungaSpacing.base,
           ),
           children: [
-            for (final (index, row) in rows.indexed) ...[
-              if (index > 0) Divider(color: TungaColors.border),
-              row,
+            ProfileCard(
+              profile: _profile,
+              onTap: openSettings,
+              opensSettings: true,
+            ),
+            for (final (title, rows) in groups) ...[
+              const SizedBox(height: TungaSpacing.screen + 4),
+              Padding(
+                padding: const EdgeInsets.only(bottom: TungaSpacing.fine),
+                child: Semantics(
+                  header: true,
+                  child: Text(title, style: TungaText.overline),
+                ),
+              ),
+              for (final (index, row) in rows.indexed) ...[
+                if (index > 0) Divider(color: TungaColors.border),
+                row,
+              ],
             ],
           ],
         ),
@@ -222,6 +292,7 @@ class _MoreRow extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.detail,
+    this.hasNews = false,
   });
 
   final IconData icon;
@@ -230,6 +301,9 @@ class _MoreRow extends StatelessWidget {
 
   /// A line under the name, such as the version.
   final String? detail;
+
+  /// Shows a dot, such as when an update is ready.
+  final bool hasNews;
 
   @override
   Widget build(BuildContext context) {
@@ -274,6 +348,16 @@ class _MoreRow extends StatelessWidget {
                   ],
                 ),
               ),
+              if (hasNews)
+                Container(
+                  width: 8,
+                  height: 8,
+                  margin: const EdgeInsets.only(right: TungaSpacing.base),
+                  decoration: BoxDecoration(
+                    color: TungaColors.primary,
+                    shape: BoxShape.circle,
+                  ),
+                ),
               Icon(Icons.chevron_right, color: TungaColors.tertiaryText),
             ],
           ),

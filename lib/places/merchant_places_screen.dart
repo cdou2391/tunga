@@ -73,10 +73,15 @@ class _MerchantPlacesScreenState extends State<MerchantPlacesScreen> {
       body: SafeArea(
         child: merchants.isEmpty
             ? Center(
-                child: Text(
-                  'No places yet.',
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: TungaColors.secondaryText),
+                child: Padding(
+                  padding: const EdgeInsets.all(TungaSpacing.screen),
+                  child: Text(
+                    'No places yet. Turn on Remember places in Settings, and '
+                    'Pay suggests the merchants you pay where you are.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: TungaColors.secondaryText),
+                  ),
                 ),
               )
             : ListView(

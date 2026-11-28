@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shorebird_code_push/shorebird_code_push.dart';
 import 'package:tunga/app/more_screen.dart';
 import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/payments/payment_orchestrator.dart';
 import 'package:tunga/payments/payment_rail.dart';
+import 'package:tunga/places/merchant_places_screen.dart';
 import 'package:tunga/profile/about_screen.dart';
+import 'package:tunga/profile/profile_screen.dart';
 import 'package:tunga/theme/app_theme.dart';
 import 'package:tunga/theme/tunga_theme.dart';
 import 'package:tunga/updates/app_update_scope.dart';
@@ -33,10 +36,13 @@ void main() {
     WidgetTester tester, {
     Future<String> Function()? readVersion,
     double textScale = 1,
+    FakeUpdater? updater,
+    Size size = const Size(320, 640),
   }) async {
-    final updates = AppUpdates(FakeUpdater()..isAvailable = false);
+    final updates = AppUpdates(updater ?? (FakeUpdater()..isAvailable = false));
     addTearDown(updates.dispose);
-    tester.view.physicalSize = const Size(320, 640);
+    if (updater != null) await updates.check();
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -79,18 +85,50 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('ends with updates, then About with the version', (tester) async {
+  testWidgets('groups features, with Settings and About last', (tester) async {
+    await pump(tester, size: const Size(320, 1600));
+
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(find.text('Add your name'), findsOneWidget);
+    expect(top('Add your name'), lessThan(top('MONEY')));
+    expect(top('MONEY'), lessThan(top('Accounts')));
+    expect(top('Planned payments'), lessThan(top('PEOPLE & LABELS')));
+    expect(top('Merchant places'), lessThan(top('YOUR DATA')));
+    expect(top('Data export'), lessThan(top('APP')));
+    expect(top('APP'), lessThan(top('Settings')));
+    expect(top('Settings'), lessThan(top('About tunga')));
+    expect(find.text('Check for updates'), findsNothing);
+  });
+
+  testWidgets('the profile card opens Settings', (tester) async {
     await pump(tester);
+
+    await tester.tap(find.text('Add your name'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(find.text('Fingerprint lock'), findsOneWidget);
+  });
+
+  testWidgets('Merchant places opens the saved places', (tester) async {
+    await pump(tester);
+
+    await open(tester, 'Merchant places');
+
+    expect(find.byType(MerchantPlacesScreen), findsOneWidget);
+    expect(find.textContaining('No places yet.'), findsOneWidget);
+  });
+
+  testWidgets('About shows a dot once an update is ready', (tester) async {
+    final updater = FakeUpdater()..next = const Patch(number: 2);
+    await pump(tester, updater: updater);
     await tester.scrollUntilVisible(
-      find.text('Version 1.2.3'),
+      find.text('Version 1.2.3 · Update ready'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
 
-    double top(String text) => tester.getTopLeft(find.text(text)).dy;
-    expect(top('Backup'), lessThan(top('Check for updates')));
-    expect(top('Check for updates'), lessThan(top('About tunga')));
-    expect(top('About tunga'), lessThan(top('Version 1.2.3')));
+    expect(find.text('Version 1.2.3 · Update ready'), findsOneWidget);
   });
 
   testWidgets('About opens with the version', (tester) async {
@@ -113,10 +151,12 @@ void main() {
     expect(find.textContaining('Version'), findsNothing);
   });
 
-  testWidgets('Check for updates opens the update checker', (tester) async {
+  testWidgets('About checks for updates', (tester) async {
     await pump(tester);
 
-    await open(tester, 'Check for updates');
+    await open(tester, 'About tunga');
+    await tester.tap(find.text('Check for updates'));
+    await tester.pumpAndSettle();
 
     expect(find.byType(AppUpdatesScreen), findsOneWidget);
     expect(find.text('Updates unavailable'), findsOneWidget);

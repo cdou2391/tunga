@@ -7,10 +7,14 @@ import 'package:tunga/payments/payment_rail.dart';
 import 'package:tunga/payments/provider_messages.dart';
 import 'package:tunga/payments/rails/mtn_messages.dart';
 import 'package:tunga/payments/sms_history.dart';
-import 'package:tunga/profile/message_settings_screen.dart';
+import 'package:tunga/profile/profile_screen.dart';
+import 'package:tunga/theme/app_theme.dart';
 import 'package:tunga/theme/tunga_theme.dart';
 
+import '../support/fake_app_lock.dart';
+import '../support/fake_app_theme.dart';
 import '../support/fake_message_source.dart';
+import '../support/fake_profile_store.dart';
 import '../support/test_database.dart';
 
 // All made up, in MTN's formats.
@@ -273,7 +277,7 @@ void main() {
       expect(controller.last!.recorded, 1);
     });
 
-    testWidgets('Read Messages offers it once SMS access is allowed', (
+    testWidgets('Settings imports them once SMS access is allowed', (
       tester,
     ) async {
       final source = FakeMessageSource()
@@ -281,7 +285,7 @@ void main() {
         ..history = [_received];
       final controller = SmsHistoryController()
         ..attach(inbox: source, importer: importer());
-      tester.view.physicalSize = const Size(400, 1400);
+      tester.view.physicalSize = const Size(400, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
@@ -289,7 +293,12 @@ void main() {
           theme: buildTungaTheme(),
           builder: (context, child) =>
               SmsHistoryScope(notifier: controller, child: child!),
-          home: MessageSettingsScreen(messages: source),
+          home: ProfileScreen(
+            appLock: unlockedAppLock(),
+            appTheme: AppTheme(store: FakeAppThemeStore()),
+            messages: source,
+            profileStore: FakeProfileStore(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -301,6 +310,38 @@ void main() {
 
       expect(find.textContaining('1 recorded'), findsOneWidget);
       expect(find.text('Import again'), findsOneWidget);
+    });
+
+    testWidgets('without SMS access, Settings opens Read messages', (
+      tester,
+    ) async {
+      final source = FakeMessageSource()..history = [_received];
+      final controller = SmsHistoryController()
+        ..attach(inbox: source, importer: importer());
+      tester.view.physicalSize = const Size(400, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTungaTheme(),
+          builder: (context, child) =>
+              SmsHistoryScope(notifier: controller, child: child!),
+          home: ProfileScreen(
+            appLock: unlockedAppLock(),
+            appTheme: AppTheme(store: FakeAppThemeStore()),
+            messages: source,
+            profileStore: FakeProfileStore(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Import past texts'));
+      await tester.tap(find.text('Import past texts'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Allow SMS access'), findsOneWidget);
+      expect(ledger.lastSmsImport(), isNull);
     });
   });
 }
