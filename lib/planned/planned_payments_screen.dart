@@ -921,18 +921,26 @@ class _BothSummary extends StatelessWidget {
               child: SizedBox(
                 height: 8,
                 child: Row(
+                  // Empty boxes are as tall as they're made to be.
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (out.minor > 0)
                       Expanded(
                         flex: _share(out.minor, out.minor + coming.minor),
-                        child: ColoredBox(color: TungaColors.text),
+                        child: ColoredBox(
+                          key: const ValueKey('bar-out'),
+                          color: TungaColors.text,
+                        ),
                       ),
                     if (out.minor > 0 && coming.minor > 0)
                       const SizedBox(width: 2),
                     if (coming.minor > 0)
                       Expanded(
                         flex: _share(coming.minor, out.minor + coming.minor),
-                        child: ColoredBox(color: TungaColors.primary),
+                        child: ColoredBox(
+                          key: const ValueKey('bar-in'),
+                          color: TungaColors.primary,
+                        ),
                       ),
                   ],
                 ),

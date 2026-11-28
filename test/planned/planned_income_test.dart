@@ -226,6 +226,12 @@ void main() {
         find.text('2 payments · net +RWF 350,000', findRichText: true),
         findsOneWidget,
       );
+      // The bar shows both, out RWF 150,000 against in RWF 500,000.
+      final out = tester.getSize(find.byKey(const ValueKey('bar-out')));
+      final coming = tester.getSize(find.byKey(const ValueKey('bar-in')));
+      expect(out.height, 8);
+      expect(coming.height, 8);
+      expect(out.width / (out.width + coming.width), closeTo(0.23, 0.02));
     });
 
     group('All, Expenses and Income', () {
