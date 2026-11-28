@@ -309,15 +309,32 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                   const SizedBox(height: TungaSpacing.screen),
                   // Which kind shows applies to the calendar, a chosen day and
                   // each list, so it stays above them all.
-                  Wrap(
+                  // One line when both fit; else the menu goes under the kinds.
+                  OverflowBar(
+                    alignment: MainAxisAlignment.spaceBetween,
                     spacing: TungaSpacing.base,
-                    runSpacing: TungaSpacing.base,
+                    overflowSpacing: TungaSpacing.base,
                     children: [
-                      for (final type in _Type.values)
-                        PlanChip(
-                          label: type.label,
-                          isSelected: type == _type,
-                          onTap: () => setState(() => _type = type),
+                      Wrap(
+                        spacing: TungaSpacing.base,
+                        runSpacing: TungaSpacing.base,
+                        children: [
+                          for (final type in _Type.values)
+                            PlanChip(
+                              label: type.label,
+                              isSelected: type == _type,
+                              onTap: () => setState(() => _type = type),
+                            ),
+                        ],
+                      ),
+                      // A chosen day shows everything due on it, whatever
+                      // became of it.
+                      if (_day == null)
+                        _StatusFilter(
+                          show: _show,
+                          overdue: overdue.length,
+                          hasArchived: _archived.isNotEmpty,
+                          onChanged: (show) => setState(() => _show = show),
                         ),
                     ],
                   ),
@@ -331,30 +348,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                       ledger: widget.ledger,
                       type: _type,
                     ),
-                    const SizedBox(height: TungaSpacing.screen + 8),
-                    Wrap(
-                      spacing: TungaSpacing.base,
-                      runSpacing: TungaSpacing.base,
-                      children: [
-                        for (final (show, label, count) in [
-                          (_Show.upcoming, 'Upcoming', 0),
-                          // Kept while chosen, so changing the kind never
-                          // moves the list somewhere else.
-                          if (overdue.isNotEmpty || _show == _Show.overdue)
-                            (_Show.overdue, 'Overdue', overdue.length),
-                          (_Show.done, 'Done', 0),
-                          if (_archived.isNotEmpty)
-                            (_Show.archived, 'Archived', 0),
-                        ])
-                          PlanChip(
-                            label: label,
-                            count: count,
-                            isSelected: show == _show,
-                            onTap: () => setState(() => _show = show),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: TungaSpacing.screen + 12),
+                    const SizedBox(height: TungaSpacing.screen + 4),
                     if (_show == _Show.archived && archived.isNotEmpty)
                       for (final plan in archived) ...[
                         Divider(color: TungaColors.border, height: 1),
@@ -745,92 +739,371 @@ class _MonthSummary extends StatelessWidget {
   final DateTime today;
   final Ledger ledger;
 
-  /// Income alone shows what's expected in; payments alone, what's due.
+  /// Payments alone show what's due; income alone, what's expected in; both,
+  /// how the two compare.
   final _Type type;
 
   @override
   Widget build(BuildContext context) {
-    final isIncome = type == _Type.income;
-    final due = [
+    final out = [
       for (final occurrence in all)
-        if (occurrence.isIncome == isIncome) occurrence,
+        if (!occurrence.isIncome) occurrence,
     ];
-    final coming = <String, int>{};
-    for (final occurrence in all) {
-      if (!occurrence.isIncome) continue;
-      coming[occurrence.currency] =
-          (coming[occurrence.currency] ?? 0) + occurrence.remainingMinor;
-    }
-    final comingCombined = combinedTotal(
-      coming,
-      ledger.reportingCurrency,
-      ledger.rates,
-    );
-    final expected = comingCombined != null
-        ? [
-            formatMoney(
-              comingCombined.total.minor,
-              comingCombined.total.currency,
-            ),
-          ]
-        : [
-            for (final MapEntry(key: currency, value: minor) in coming.entries)
-              formatMoney(minor, currency),
-          ];
-    final totals = <String, int>{};
-    for (final occurrence in due) {
-      totals[occurrence.currency] =
-          (totals[occurrence.currency] ?? 0) + occurrence.remainingMinor;
-    }
-    // Several currencies are added up in the reporting currency, if they can
-    // be; otherwise the main one leads and the rest follow.
-    final combined = combinedTotal(
-      totals,
-      ledger.reportingCurrency,
-      ledger.rates,
-    );
-    final main = combined != null
-        ? combined.total.currency
-        : totals.containsKey('RWF')
-        ? 'RWF'
-        : totals.keys.firstOrNull;
-    final others = [
-      if (combined == null)
-        for (final MapEntry(key: currency, value: minor) in totals.entries)
-          if (currency != main) formatMoney(minor, currency),
+    final coming = [
+      for (final occurrence in all)
+        if (occurrence.isIncome) occurrence,
     ];
     // From payday, the month is named by when it ends.
     final month = monthStart == MonthStart.first
         ? 'in ${monthLabel(today, today)}'
         : 'by ${shortDay(_monthEnd(today))}';
-    final figure = HeroFigure(
-      overline: isIncome ? 'Expected $month' : 'Due $month',
-      minor: combined?.total.minor ?? (main == null ? 0 : totals[main]!),
-      currency: main ?? 'RWF',
-      caption: due.isEmpty
-          ? (isIncome ? 'Nothing else expected' : 'Nothing else due')
-          : [
-              switch ((isIncome, due.length)) {
-                (true, 1) => '1 payment still to come in',
-                (true, final count) => '$count payments still to come in',
-                (false, 1) => '1 payment still to go',
-                (false, final count) => '$count payments still to go',
-              },
-              if (others.isNotEmpty) 'plus ${others.join(', ')}',
-            ].join(' · '),
-    );
-    if (expected.isEmpty || type != _Type.all) return figure;
-    // Income has a line of its own, so it's never read as owed.
+    final showsIncome = switch (type) {
+      _Type.income => true,
+      _Type.expenses => false,
+      // With only one kind planned, both reads as that kind.
+      _Type.all => out.isEmpty && coming.isNotEmpty,
+    };
+    if (type == _Type.all && out.isNotEmpty && coming.isNotEmpty) {
+      return _BothSummary(
+        overline: 'Still to come $month',
+        out: _sum(out, ledger),
+        coming: _sum(coming, ledger),
+        count: all.length,
+      );
+    }
+    final occurrences = showsIncome ? coming : out;
+    final total = _sum(occurrences, ledger);
+    final count = occurrences.length;
+    final label = switch ((showsIncome, count)) {
+      (true, 0) => 'Nothing else expected',
+      (true, 1) => '1 payment to come in',
+      (true, _) => '$count payments to come in',
+      (false, 0) => 'Nothing else due',
+      (false, 1) => '1 payment to go',
+      (false, _) => '$count payments to go',
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        figure,
+        _Overline(showsIncome ? 'Expected $month' : 'Due $month'),
         const SizedBox(height: TungaSpacing.fine),
-        Text(
-          '+${expected.join(' · +')} expected in',
-          style: TungaText.bodySmall.copyWith(color: TungaColors.primary),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(child: Text(label, style: TungaText.body)),
+            const SizedBox(width: TungaSpacing.base),
+            Text(
+              '${showsIncome && total.minor > 0 ? '+' : ''}'
+              '${formatMoney(total.minor, total.currency)}',
+              style: TungaText.sectionTitle.copyWith(
+                color: showsIncome ? TungaColors.primary : TungaColors.text,
+              ),
+            ),
+          ],
+        ),
+        if (total.others.isNotEmpty)
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              'plus ${total.others.join(', ')}',
+              style: TungaText.bodySmall.copyWith(
+                color: TungaColors.secondaryText,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// What some occurrences come to: in the reporting currency when they can be
+/// added up, else in the main currency with the rest listed.
+typedef _Total = ({int minor, String currency, List<String> others});
+
+_Total _sum(List<Occurrence> occurrences, Ledger ledger) {
+  final totals = <String, int>{};
+  for (final occurrence in occurrences) {
+    totals[occurrence.currency] =
+        (totals[occurrence.currency] ?? 0) + occurrence.remainingMinor;
+  }
+  final combined = combinedTotal(
+    totals,
+    ledger.reportingCurrency,
+    ledger.rates,
+  );
+  if (combined != null) {
+    return (
+      minor: combined.total.minor,
+      currency: combined.total.currency,
+      others: const [],
+    );
+  }
+  final main = totals.containsKey('RWF')
+      ? 'RWF'
+      : totals.keys.firstOrNull ?? 'RWF';
+  return (
+    minor: totals[main] ?? 0,
+    currency: main,
+    others: [
+      for (final MapEntry(key: currency, value: minor) in totals.entries)
+        if (currency != main) formatMoney(minor, currency),
+    ],
+  );
+}
+
+class _Overline extends StatelessWidget {
+  const _Overline(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(text.toUpperCase(), style: TungaText.overline),
+  );
+}
+
+/// Money going out and coming in, side by side: both amounts, a bar of how
+/// they compare, and what's left once both happen.
+class _BothSummary extends StatelessWidget {
+  const _BothSummary({
+    required this.overline,
+    required this.out,
+    required this.coming,
+    required this.count,
+  });
+
+  final String overline;
+  final _Total out;
+  final _Total coming;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    // Compared and netted only in one currency.
+    final comparable =
+        out.currency == coming.currency &&
+        out.others.isEmpty &&
+        coming.others.isEmpty;
+    final net = coming.minor - out.minor;
+    final strong = TungaText.body.copyWith(fontWeight: FontWeight.w700);
+    final secondary = TungaText.bodySmall.copyWith(
+      color: TungaColors.secondaryText,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Overline(overline),
+        const SizedBox(height: TungaSpacing.fine),
+        Text.rich(
+          TextSpan(
+            style: TungaText.body,
+            children: [
+              TextSpan(
+                text: formatMoney(out.minor, out.currency),
+                style: strong,
+              ),
+              const TextSpan(text: ' out  ·  '),
+              TextSpan(
+                text: '+${formatMoney(coming.minor, coming.currency)}',
+                style: strong.copyWith(color: TungaColors.primary),
+              ),
+              const TextSpan(text: ' in'),
+            ],
+          ),
+        ),
+        if (comparable && out.minor + coming.minor > 0) ...[
+          const SizedBox(height: TungaSpacing.base),
+          ExcludeSemantics(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: SizedBox(
+                height: 8,
+                child: Row(
+                  children: [
+                    if (out.minor > 0)
+                      Expanded(
+                        flex: _share(out.minor, out.minor + coming.minor),
+                        child: ColoredBox(color: TungaColors.text),
+                      ),
+                    if (out.minor > 0 && coming.minor > 0)
+                      const SizedBox(width: 2),
+                    if (coming.minor > 0)
+                      Expanded(
+                        flex: _share(coming.minor, out.minor + coming.minor),
+                        child: ColoredBox(color: TungaColors.primary),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: TungaSpacing.base),
+        Text.rich(
+          TextSpan(
+            style: secondary,
+            children: [
+              TextSpan(text: count == 1 ? '1 payment' : '$count payments'),
+              if (comparable) ...[
+                const TextSpan(text: ' · net '),
+                TextSpan(
+                  text:
+                      '${net >= 0 ? '+' : '−'}'
+                      '${formatMoney(net.abs(), out.currency)}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: net >= 0
+                        ? TungaColors.primary
+                        : TungaColors.warningText,
+                  ),
+                ),
+              ],
+              if (!comparable && [...out.others, ...coming.others].isNotEmpty)
+                TextSpan(
+                  text:
+                      ' · plus ${[...out.others, ...coming.others].join(', ')}',
+                ),
+            ],
+          ),
         ),
       ],
+    );
+  }
+
+  /// A part of the bar, out of 1,000, never so small it disappears.
+  static int _share(int part, int whole) =>
+      (part * 1000 / whole).round().clamp(20, 980);
+}
+
+/// Which occurrences the list shows: a menu on the right of the kinds, with
+/// a dot on it while something is overdue and not shown.
+class _StatusFilter extends StatelessWidget {
+  const _StatusFilter({
+    required this.show,
+    required this.overdue,
+    required this.hasArchived,
+    required this.onChanged,
+  });
+
+  final _Show show;
+
+  /// How many of the chosen kind are overdue.
+  final int overdue;
+  final bool hasArchived;
+  final ValueChanged<_Show> onChanged;
+
+  static String _label(_Show show) => switch (show) {
+    _Show.upcoming => 'Upcoming',
+    _Show.overdue => 'Overdue',
+    _Show.done => 'Done',
+    _Show.archived => 'Archived',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final options = [
+      _Show.upcoming,
+      // Kept while chosen, so changing the kind never moves the list.
+      if (overdue > 0 || show == _Show.overdue) _Show.overdue,
+      _Show.done,
+      if (hasArchived || show == _Show.archived) _Show.archived,
+    ];
+    final flagsOverdue = overdue > 0 && show != _Show.overdue;
+    final badge = BoxDecoration(
+      color: TungaColors.warningSurface,
+      borderRadius: BorderRadius.circular(999),
+    );
+    return PopupMenuButton<_Show>(
+      tooltip: 'Show',
+      initialValue: show,
+      onSelected: onChanged,
+      position: PopupMenuPosition.under,
+      itemBuilder: (context) => [
+        for (final option in options)
+          PopupMenuItem(
+            value: option,
+            child: Semantics(
+              label: option == _Show.overdue && overdue > 0
+                  ? 'Overdue, $overdue'
+                  : null,
+              excludeSemantics: option == _Show.overdue && overdue > 0,
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 28,
+                    child: option == show
+                        ? Icon(
+                            Icons.check,
+                            size: 18,
+                            color: TungaColors.primary,
+                          )
+                        : null,
+                  ),
+                  Text(_label(option)),
+                  if (option == _Show.overdue && overdue > 0) ...[
+                    const SizedBox(width: TungaSpacing.base),
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 22),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1,
+                      ),
+                      alignment: Alignment.center,
+                      decoration: badge,
+                      child: Text(
+                        '$overdue',
+                        style: TungaText.caption.copyWith(
+                          color: TungaColors.warningText,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+      ],
+      child: Semantics(
+        button: true,
+        label: flagsOverdue
+            ? 'Show ${_label(show)}, $overdue overdue'
+            : 'Show ${_label(show)}',
+        excludeSemantics: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: TungaSpacing.tapTarget),
+          child: Padding(
+            padding: const EdgeInsets.only(left: TungaSpacing.base),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _label(show),
+                  style: TungaText.chip.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: TungaColors.text,
+                  ),
+                ),
+                if (flagsOverdue) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: TungaColors.warningText,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ],
+                Icon(Icons.arrow_drop_down, color: TungaColors.secondaryText),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

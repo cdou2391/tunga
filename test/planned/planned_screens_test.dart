@@ -111,7 +111,10 @@ void main() {
     expect(find.text('Due 13 Nov'), findsNothing);
     expect(find.text('Fri 13 Nov · today', findRichText: true), findsOneWidget);
     expect(find.text('Monthly'), findsOneWidget);
-    expect(find.text('RWF 25,000'), findsNWidgets(2));
+    expect(
+      find.text('RWF 25,000'),
+      findsNWidgets(3),
+    ); // Row, day total, summary.
     final plan = ledger.plans.plans().single;
     expect(plan.schedule.repeat, Repeat.monthly);
     expect(plan.schedule.startsOn, day(2026, 11, 13));
@@ -131,7 +134,10 @@ void main() {
     expect(plan.currency, 'USD');
     expect(plan.schedule.amountMinor, 1100);
     // The row, and its month's total.
-    expect(find.text('USD 11.00'), findsNWidgets(2));
+    expect(
+      find.text('USD 11.00'),
+      findsNWidgets(3),
+    ); // Row, day total, summary.
   });
 
   testWidgets('cards, credit cards too, can be the account to pay from', (
@@ -205,12 +211,14 @@ void main() {
     rent();
     await pump(tester);
 
-    expect(find.bySemanticsLabel('Overdue, 1'), findsOneWidget);
+    expect(find.bySemanticsLabel('Show Upcoming, 1 overdue'), findsOneWidget);
     expect(
       find.text('Mon 30 Nov · in 17 days', findRichText: true),
       findsOneWidget,
     );
     expect(find.text('Rent and housing'), findsOneWidget);
+    await tap(tester, find.byTooltip('Show'));
+    expect(find.bySemanticsLabel('Overdue, 1'), findsOneWidget);
     await tap(tester, find.text('Overdue'));
     expect(find.text('Was due 31 Oct'), findsOneWidget);
   });
@@ -575,8 +583,8 @@ void main() {
 
     // What's overdue isn't in this month's total.
     expect(find.text('DUE IN NOVEMBER'), findsOneWidget);
-    expect(find.text('175,000'), findsOneWidget);
-    expect(find.text('2 payments still to go'), findsOneWidget);
+    expect(find.text('RWF 175,000'), findsOneWidget);
+    expect(find.text('2 payments to go'), findsOneWidget);
     expect(
       find.text('Fri 20 Nov · in 7 days', findRichText: true),
       findsOneWidget,

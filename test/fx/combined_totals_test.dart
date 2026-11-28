@@ -139,8 +139,8 @@ void main() {
       await pump(tester, PlannedPaymentsScreen(ledger: ledger, now: () => now));
 
       // RWF 100,000 and USD 11 at 1,400.
-      expect(find.text('115,400'), findsOneWidget);
-      expect(find.text('2 payments still to go'), findsOneWidget);
+      expect(find.text('RWF 115,400'), findsOneWidget);
+      expect(find.text('2 payments to go'), findsOneWidget);
     });
 
     testWidgets('Activity adds spending up', (tester) async {

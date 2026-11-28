@@ -218,14 +218,28 @@ void main() {
 
       // On its row and as its day's total.
       expect(find.text('+RWF 500,000'), findsNWidgets(2));
-      expect(find.text('+RWF 500,000 expected in'), findsOneWidget);
-      expect(find.text('1 payment still to go'), findsOneWidget);
+      expect(
+        find.text('RWF 150,000 out  ·  +RWF 500,000 in', findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        find.text('2 payments · net +RWF 350,000', findRichText: true),
+        findsOneWidget,
+      );
     });
 
     group('All, Expenses and Income', () {
       Future<void> choose(WidgetTester tester, String label) async {
         await tester.ensureVisible(find.text(label));
         await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      // Upcoming, Overdue, Done and Archived are in the menu beside them.
+      Future<void> showOnly(WidgetTester tester, String label) async {
+        await tester.tap(find.byTooltip('Show'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label).last);
         await tester.pumpAndSettle();
       }
 
@@ -244,14 +258,15 @@ void main() {
         await choose(tester, 'Expenses');
         expect(find.text('Rent'), findsOneWidget);
         expect(find.text('Salary'), findsNothing);
-        expect(find.text('1 payment still to go'), findsOneWidget);
-        expect(find.text('+RWF 500,000 expected in'), findsNothing);
+        expect(find.text('1 payment to go'), findsOneWidget);
+        expect(find.text('RWF 150,000'), findsWidgets);
+        expect(find.textContaining('net', findRichText: true), findsNothing);
 
         await choose(tester, 'Income');
         expect(find.text('Salary'), findsOneWidget);
         expect(find.text('Rent'), findsNothing);
         expect(find.textContaining('EXPECTED '), findsOneWidget);
-        expect(find.text('1 payment still to come in'), findsOneWidget);
+        expect(find.text('1 payment to come in'), findsOneWidget);
 
         await choose(tester, 'All');
         expect(find.text('Salary'), findsOneWidget);
@@ -267,14 +282,14 @@ void main() {
         );
 
         await choose(tester, 'Income');
-        await choose(tester, 'Done');
+        await showOnly(tester, 'Done');
         expect(find.text('No income received yet.'), findsOneWidget);
 
         await choose(tester, 'Expenses');
         expect(find.text('No payments done yet.'), findsOneWidget);
 
         // Each choice stays as the other changes.
-        await choose(tester, 'Upcoming');
+        await showOnly(tester, 'Upcoming');
         expect(find.text('Rent'), findsOneWidget);
         expect(find.text('Salary'), findsNothing);
       });
@@ -293,17 +308,24 @@ void main() {
           tester,
           PlannedPaymentsScreen(ledger: ledger, now: () => now),
         );
-        final overdue = find.bySemanticsLabel('Overdue, 1');
-        expect(overdue, findsOneWidget);
+        expect(
+          find.bySemanticsLabel('Show Upcoming, 1 overdue'),
+          findsOneWidget,
+        );
 
+        // Income alone has nothing overdue, so nothing is flagged.
         await choose(tester, 'Income');
+        expect(find.bySemanticsLabel('Show Upcoming'), findsOneWidget);
+        await tester.tap(find.byTooltip('Show'));
+        await tester.pumpAndSettle();
         expect(find.text('Overdue'), findsNothing);
+        await tester.tapAt(Offset.zero);
+        await tester.pumpAndSettle();
 
         await choose(tester, 'All');
-        await tester.tap(overdue);
-        await tester.pumpAndSettle();
+        await showOnly(tester, 'Overdue');
+        expect(find.text('Water'), findsOneWidget);
         await choose(tester, 'Income');
-        expect(find.text('Overdue'), findsOneWidget);
         expect(find.text('No income overdue.'), findsOneWidget);
       });
     });

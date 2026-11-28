@@ -826,7 +826,9 @@ void main() {
       text(150000, at(25));
       link();
       await pump(tester, PlannedPaymentsScreen(ledger: ledger, now: () => now));
-      await tester.tap(find.text('Done'));
+      await tester.tap(find.byTooltip('Show'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Rent').last);
       await tester.pumpAndSettle();
