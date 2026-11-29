@@ -18,6 +18,12 @@ class _SetupDone implements OnboardingStore {
 
   @override
   Future<void> markDone() async {}
+
+  @override
+  Future<bool> wasRestored() async => false;
+
+  @override
+  Future<void> markRestored() async {}
 }
 
 void main() {

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../accounts/accounts_found.dart';
+import '../backup/backup_screen.dart';
 import '../ledger/ledger.dart';
 import '../payments/account_finder.dart';
 import '../payments/message_senders.dart';
@@ -11,20 +12,28 @@ import '../payments/provider_messages.dart';
 import '../payments/sms_history.dart';
 import '../security/app_lock.dart';
 import '../theme/tunga_theme.dart';
+import '../updates/app_update_scope.dart';
 import '../widgets/provider_logo.dart';
 import '../widgets/tunga_wordmark.dart';
 
-/// Remembers that first-time setup is finished.
+/// Remembers that first-time setup is finished, or that a backup was restored
+/// partway through it.
 abstract class OnboardingStore {
   Future<bool> isDone();
 
   Future<void> markDone();
+
+  /// Whether setup restored a backup, so it carries on after the restart.
+  Future<bool> wasRestored();
+
+  Future<void> markRestored();
 }
 
 class SecureOnboardingStore implements OnboardingStore {
   const SecureOnboardingStore({this._storage = const FlutterSecureStorage()});
 
   static const String _key = 'tunga_onboarding_done_v1';
+  static const String _restoredKey = 'tunga_onboarding_restored_v1';
 
   final FlutterSecureStorage _storage;
 
@@ -33,10 +42,19 @@ class SecureOnboardingStore implements OnboardingStore {
 
   @override
   Future<void> markDone() => _storage.write(key: _key, value: 'yes');
+
+  @override
+  Future<bool> wasRestored() async =>
+      await _storage.read(key: _restoredKey) == 'yes';
+
+  @override
+  Future<void> markRestored() =>
+      _storage.write(key: _restoredKey, value: 'yes');
 }
 
 /// Shows first-time setup, then [child]. Someone who already has accounts has
-/// used the app before, so they go straight to [child].
+/// used the app before, so they go straight to [child], unless setup restored
+/// a backup: then it carries on from choosing whose messages to read.
 class OnboardingGate extends StatefulWidget {
   const OnboardingGate({
     super.key,
@@ -59,6 +77,7 @@ class OnboardingGate extends StatefulWidget {
 
 class _OnboardingGateState extends State<OnboardingGate> {
   bool? _isDone;
+  bool _wasRestored = false;
 
   @override
   void initState() {
@@ -68,13 +87,47 @@ class _OnboardingGateState extends State<OnboardingGate> {
 
   Future<void> _load() async {
     var isDone = true;
+    var wasRestored = false;
     try {
       isDone = await widget.store.isDone();
+      if (!isDone) wasRestored = await widget.store.wasRestored();
     } on Exception {
       // Setup is only a help, so a storage problem shouldn't stand in the way.
     }
     if (!mounted) return;
-    setState(() => _isDone = isDone || widget.ledger.accounts().isNotEmpty);
+    setState(() {
+      _wasRestored = wasRestored;
+      _isDone = isDone || (!wasRestored && widget.ledger.accounts().isNotEmpty);
+    });
+  }
+
+  Future<void> _restore() async {
+    final restarter = AppUpdateScope.maybeOf(context)?.restarter;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => restarter == null
+            ? BackupScreen(
+                ledger: widget.ledger,
+                isRestoreOnly: true,
+                onRestoring: _markRestored,
+              )
+            : BackupScreen(
+                ledger: widget.ledger,
+                isRestoreOnly: true,
+                onRestoring: _markRestored,
+                restarter: restarter,
+              ),
+      ),
+    );
+  }
+
+  Future<void> _markRestored() async {
+    try {
+      await widget.store.markRestored();
+    } on Exception {
+      // Without it, the restored accounts skip setup, as for anyone with
+      // accounts; texts can still be turned on in Settings.
+    }
   }
 
   Future<void> _finish() async {
@@ -96,6 +149,8 @@ class _OnboardingGateState extends State<OnboardingGate> {
         appLock: widget.appLock,
         messages: widget.messages,
         onFinished: _finish,
+        onRestore: _restore,
+        isAfterRestore: _wasRestored,
       ),
     };
   }
@@ -109,11 +164,20 @@ class OnboardingScreen extends StatefulWidget {
     required this.appLock,
     required this.messages,
     required this.onFinished,
+    this.onRestore,
+    this.isAfterRestore = false,
   });
 
   final AppLock appLock;
   final ProviderMessages messages;
   final VoidCallback onFinished;
+
+  /// Restores a backup instead of starting fresh; offered on the intro.
+  final VoidCallback? onRestore;
+
+  /// A backup was just restored: setup starts at the messages and skips
+  /// finding accounts, which came with the backup.
+  final bool isAfterRestore;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -122,7 +186,7 @@ class OnboardingScreen extends StatefulWidget {
 enum _Stage { intro, senders, accounts, fingerprint }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  _Stage _stage = _Stage.intro;
+  late _Stage _stage = widget.isAfterRestore ? _Stage.senders : _Stage.intro;
 
   /// Where the intro was left, so going back from the steps returns there.
   int _introPage = 0;
@@ -136,12 +200,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         initialPage: _introPage,
         onPageChanged: (page) => _introPage = page,
         onDone: () => _go(_Stage.senders),
+        onRestore: widget.onRestore,
       ),
       _Stage.senders => _SendersStep(
         messages: widget.messages,
         onBack: () => _go(_Stage.intro),
-        onDone: (canRead) =>
-            _go(canRead ? _Stage.accounts : _Stage.fingerprint),
+        onDone: (canRead) => _go(
+          canRead && !widget.isAfterRestore
+              ? _Stage.accounts
+              : _Stage.fingerprint,
+        ),
       ),
       _Stage.accounts => _AccountsStep(
         onBack: () => _go(_Stage.senders),
@@ -163,11 +231,13 @@ class _Intro extends StatefulWidget {
     required this.initialPage,
     required this.onPageChanged,
     required this.onDone,
+    this.onRestore,
   });
 
   final int initialPage;
   final ValueChanged<int> onPageChanged;
   final VoidCallback onDone;
+  final VoidCallback? onRestore;
 
   @override
   State<_Intro> createState() => _IntroState();
@@ -270,6 +340,16 @@ class _IntroState extends State<_Intro> {
                     hasArrow: true,
                     onPressed: _next,
                   ),
+                  if (widget.onRestore case final onRestore?)
+                    TextButton(
+                      onPressed: onRestore,
+                      style: TextButton.styleFrom(
+                        foregroundColor: TungaColors.primary,
+                        textStyle: TungaText.body,
+                        minimumSize: const Size(0, TungaSpacing.touchTarget),
+                      ),
+                      child: const Text('Restore from a backup'),
+                    ),
                 ],
               ),
             ),

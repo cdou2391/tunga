@@ -21,6 +21,12 @@ class _Done implements OnboardingStore {
   Future<bool> isDone() async => true;
   @override
   Future<void> markDone() async {}
+
+  @override
+  Future<bool> wasRestored() async => false;
+
+  @override
+  Future<void> markRestored() async {}
 }
 
 void main() {

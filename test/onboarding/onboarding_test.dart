@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunga/backup/backup_screen.dart';
 import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/ledger/ledger_types.dart';
 import 'package:tunga/onboarding/onboarding_screen.dart';
@@ -16,9 +17,10 @@ import '../support/fake_message_source.dart';
 import '../support/test_database.dart';
 
 class FakeOnboardingStore implements OnboardingStore {
-  FakeOnboardingStore({this.done = false});
+  FakeOnboardingStore({this.done = false, this.restored = false});
 
   bool done;
+  bool restored;
   Object? readError;
 
   @override
@@ -30,6 +32,12 @@ class FakeOnboardingStore implements OnboardingStore {
 
   @override
   Future<void> markDone() async => done = true;
+
+  @override
+  Future<bool> wasRestored() async => restored;
+
+  @override
+  Future<void> markRestored() async => restored = true;
 }
 
 void main() {
@@ -180,9 +188,8 @@ void main() {
     expect(find.text('STEP 2 OF 2'), findsOneWidget);
   });
 
-  testWidgets('accounts found in the texts can be added during setup', (
-    tester,
-  ) async {
+  /// Three made-up MoMo texts that show one wallet, read by a fresh history.
+  SmsHistoryController walletHistory() {
     // Made up, in MTN's format.
     messages.history = [
       for (final (amount, balance, id) in [
@@ -199,19 +206,24 @@ void main() {
           receivedAt: DateTime.parse('2026-10-0${id.substring(10)}T10:00:00Z'),
         ),
     ];
-    final history = SmsHistoryController()
-      ..attach(
-        inbox: messages,
-        importer: SmsHistoryImport(
-          ledger: ledger,
-          payments: PaymentOrchestrator(
-            database.db,
-            ledger,
-            const RailRegistry([]),
-          ),
-          now: () => DateTime.utc(2026, 11, 6),
+    return SmsHistoryController()..attach(
+      inbox: messages,
+      importer: SmsHistoryImport(
+        ledger: ledger,
+        payments: PaymentOrchestrator(
+          database.db,
+          ledger,
+          const RailRegistry([]),
         ),
-      );
+        now: () => DateTime.utc(2026, 11, 6),
+      ),
+    );
+  }
+
+  testWidgets('accounts found in the texts can be added during setup', (
+    tester,
+  ) async {
+    final history = walletHistory();
     addTearDown(history.dispose);
     await pump(tester, history: history);
     await pastIntro(tester);
@@ -376,6 +388,40 @@ void main() {
     await pump(tester);
 
     expect(find.text('The app'), findsOneWidget);
+  });
+
+  testWidgets('the intro offers restoring a backup instead', (tester) async {
+    await pump(tester);
+
+    await tap(tester, 'Restore from a backup');
+
+    expect(find.byType(BackupScreen), findsOneWidget);
+    expect(find.text('Choose backup file'), findsOneWidget);
+    expect(find.text('Save backup'), findsNothing);
+    expect(store.done, isFalse);
+  });
+
+  testWidgets('after a restore, setup carries on from the messages', (
+    tester,
+  ) async {
+    // The restored accounts, and texts that would otherwise offer them.
+    ledger.createAccount(
+      name: 'Wallet',
+      type: TrackedAccountType.mobileWallet,
+      institution: 'MTN MoMo',
+      openingBalanceMinor: 0,
+    );
+    store.restored = true;
+    final history = walletHistory();
+    addTearDown(history.dispose);
+    await pump(tester, history: history);
+
+    expect(find.text(sendersTitle), findsOneWidget);
+    await tap(tester, 'Allow message access');
+
+    expect(find.text('We found\nyour accounts.'), findsNothing);
+    expect(find.text(lockTitle), findsOneWidget);
+    expect(ledger.accounts(), hasLength(1));
   });
 
   testWidgets('a storage problem doesn\'t stand in the way', (tester) async {

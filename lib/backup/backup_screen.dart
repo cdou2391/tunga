@@ -35,6 +35,8 @@ class BackupScreen extends StatefulWidget {
     this.restarter = const AndroidAppRestarter(),
     this.workDirectory = getTemporaryDirectory,
     this.now = DateTime.now,
+    this.isRestoreOnly = false,
+    this.onRestoring,
   });
 
   final Ledger ledger;
@@ -51,6 +53,12 @@ class BackupScreen extends StatefulWidget {
   final AppRestarter restarter;
   final Future<Directory> Function() workDirectory;
   final DateTime Function() now;
+
+  /// Shows only Restore, for someone setting tunga up.
+  final bool isRestoreOnly;
+
+  /// Runs once a restore is confirmed, just before tunga restarts.
+  final Future<void> Function()? onRestoring;
 
   @override
   State<BackupScreen> createState() => _BackupScreenState();
@@ -225,6 +233,7 @@ class _BackupScreenState extends State<BackupScreen> {
       commitAttempted = true;
       await widget.commit();
       if (!mounted) return;
+      await widget.onRestoring?.call();
       await widget.restarter.restart();
       _restartRequested = true;
     } on BackupException catch (error) {
@@ -263,7 +272,10 @@ class _BackupScreenState extends State<BackupScreen> {
           child: TungaBackButton(),
         ),
         titleSpacing: 12,
-        title: Text('Backup', style: TungaText.screenTitle),
+        title: Text(
+          widget.isRestoreOnly ? 'Restore' : 'Backup',
+          style: TungaText.screenTitle,
+        ),
       ),
       body: SafeArea(
         child: ListView(
@@ -274,40 +286,52 @@ class _BackupScreenState extends State<BackupScreen> {
             TungaSpacing.screen,
           ),
           children: [
-            Semantics(
-              header: true,
-              child: Text('Back up', style: TungaText.sectionTitle),
-            ),
-            const SizedBox(height: TungaSpacing.fine),
-            Text(
-              'An encrypted copy of all your accounts and activity.',
-              style: TungaText.bodySmall,
-            ),
-            const SizedBox(height: TungaSpacing.screen),
-            FilledButton.icon(
-              onPressed: _busy || _restartRequested ? null : _backUp,
-              icon: const Icon(Icons.lock_outline),
-              label: const Text('Save backup'),
-            ),
-            const SizedBox(height: TungaSpacing.screen + 4),
-            Divider(color: TungaColors.border),
-            const SizedBox(height: TungaSpacing.screen),
+            if (!widget.isRestoreOnly) ...[
+              Semantics(
+                header: true,
+                child: Text('Back up', style: TungaText.sectionTitle),
+              ),
+              const SizedBox(height: TungaSpacing.fine),
+              Text(
+                'An encrypted copy of all your accounts and activity.',
+                style: TungaText.bodySmall,
+              ),
+              const SizedBox(height: TungaSpacing.screen),
+              FilledButton.icon(
+                onPressed: _busy || _restartRequested ? null : _backUp,
+                icon: const Icon(Icons.lock_outline),
+                label: const Text('Save backup'),
+              ),
+              const SizedBox(height: TungaSpacing.screen + 4),
+              Divider(color: TungaColors.border),
+              const SizedBox(height: TungaSpacing.screen),
+            ],
             Semantics(
               header: true,
               child: Text('Restore', style: TungaText.sectionTitle),
             ),
             const SizedBox(height: TungaSpacing.fine),
             Text(
-              'Replaces everything on this phone with a backup.',
+              widget.isRestoreOnly
+                  ? 'Bring back your accounts and activity from a tunga '
+                        'backup file. You’ll need its password.'
+                  : 'Replaces everything on this phone with a backup.',
               style: TungaText.bodySmall,
             ),
             const SizedBox(height: TungaSpacing.screen),
-            OutlinedButton.icon(
-              onPressed: _busy || _restartRequested ? null : _restore,
-              icon: const Icon(Icons.restore),
-              label: const Text('Restore from backup'),
-            ),
-            if (_canUndo) ...[
+            if (widget.isRestoreOnly)
+              FilledButton.icon(
+                onPressed: _busy || _restartRequested ? null : _restore,
+                icon: const Icon(Icons.restore),
+                label: const Text('Choose backup file'),
+              )
+            else
+              OutlinedButton.icon(
+                onPressed: _busy || _restartRequested ? null : _restore,
+                icon: const Icon(Icons.restore),
+                label: const Text('Restore from backup'),
+              ),
+            if (_canUndo && !widget.isRestoreOnly) ...[
               const SizedBox(height: TungaSpacing.base),
               TextButton(
                 onPressed: _busy || _restartRequested ? null : _undo,

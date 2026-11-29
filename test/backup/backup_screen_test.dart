@@ -95,12 +95,16 @@ void main() {
     StageRestore? stage,
     CommitRestore? commit,
     DiscardRestore? discard,
+    bool isRestoreOnly = false,
+    Future<void> Function()? onRestoring,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildTungaTheme(),
         home: BackupScreen(
           ledger: ledger,
+          isRestoreOnly: isRestoreOnly,
+          onRestoring: onRestoring,
           files: files,
           restarter: restarter,
           workDirectory: () async => work,
@@ -290,6 +294,34 @@ void main() {
     expect(File(stagedPath).existsSync(), isFalse);
     expect(restarter.restarts, 1);
     expect(discards, 0);
+  });
+
+  testWidgets('during setup it only restores, and says so before restarting', (
+    tester,
+  ) async {
+    await pump(tester);
+    await makeBackup(tester);
+    var marked = false;
+    await pump(
+      tester,
+      isRestoreOnly: true,
+      onRestoring: () async => marked = true,
+    );
+
+    expect(find.text('Save backup'), findsNothing);
+    expect(find.text('Restore'), findsWidgets);
+    files.toOpen = files.savedBytes;
+    await tapReal(tester, 'Choose backup file');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      _password,
+    );
+    await tapReal(tester, 'Continue');
+    expect(marked, isFalse);
+    restarter.onRestart = () => expect(marked, isTrue);
+    await tapReal(tester, 'Replace');
+
+    expect(restarter.restarts, 1);
   });
 
   testWidgets('cancelling the restore throws the staged copy away', (
