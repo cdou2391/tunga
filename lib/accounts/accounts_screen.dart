@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/figure_parts.dart' show AddButton;
 import '../widgets/motion.dart';
 import '../ledger/currency.dart';
 import '../fx/consolidated_total.dart';
@@ -158,6 +159,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
         titleSpacing: 12,
         title: Text('Accounts', style: TungaText.screenTitle),
       ),
+      floatingActionButton: isEmpty
+          ? null
+          : AddButton(tooltip: 'Add account', onPressed: _addAccount),
       body: SafeArea(
         child: isEmpty
             ? _EmptyState(
@@ -174,7 +178,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   TungaSpacing.gutter,
                   TungaSpacing.base,
                   TungaSpacing.gutter,
-                  TungaSpacing.screen,
+                  TungaSpacing.fabClearance,
                 ),
                 children: staggered([
                   if (_found.isNotEmpty) ...[
@@ -190,32 +194,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     ),
                   ),
                   const SizedBox(height: TungaSpacing.base + 4),
-                  // Wraps onto two lines rather than overflowing at large text.
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          'Your accounts',
-                          style: TungaText.sectionTitle,
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: _addAccount,
-                        style: TextButton.styleFrom(
-                          foregroundColor: TungaColors.primary,
-                          textStyle: TungaText.body,
-                          minimumSize: const Size(0, TungaSpacing.tapTarget),
-                          padding: const EdgeInsets.only(
-                            left: TungaSpacing.base,
-                          ),
-                        ),
-                        icon: const Icon(Icons.add, size: 20),
-                        label: const Text('Add account'),
-                      ),
-                    ],
+                  Semantics(
+                    header: true,
+                    child: Text('Your accounts', style: TungaText.sectionTitle),
                   ),
                   const SizedBox(height: TungaSpacing.fine),
                   if (_active.isEmpty)

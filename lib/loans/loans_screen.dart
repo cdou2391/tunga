@@ -148,15 +148,13 @@ class _LoansScreenState extends State<LoansScreen> {
         ),
         titleSpacing: 12,
         title: Text('Loans', style: TungaText.screenTitle),
-        actions: [
-          if (_loans.isNotEmpty)
-            AddButton(
+      ),
+      floatingActionButton: _loans.isEmpty
+          ? null
+          : AddButton(
               tooltip: _isLent ? 'Add money lent' : 'Add loan',
               onPressed: add,
             ),
-          const SizedBox(width: TungaSpacing.gutter - 4),
-        ],
-      ),
       body: SafeArea(
         child: _loans.isEmpty
             ? Center(
@@ -200,7 +198,7 @@ class _LoansScreenState extends State<LoansScreen> {
                   TungaSpacing.gutter,
                   TungaSpacing.base,
                   TungaSpacing.gutter,
-                  TungaSpacing.screen,
+                  TungaSpacing.fabClearance,
                 ),
                 children: staggered([
                   directionPicker,

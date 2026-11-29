@@ -165,13 +165,14 @@ class _HomeScreenState extends State<HomeScreen> {
     _next = plans.next();
     _nextPlan = _next == null ? null : plans.plan(_next!.planId);
     final book = widget.ledger.beneficiaries;
-    // The most recently paid, then anyone else who's saved.
-    final recent = book.recent(limit: _quickSendSize);
-    final recentIds = {for (final saved in recent) saved.id};
+    // The most paid this past month, then the most recently paid, then anyone
+    // else who's saved.
+    final seen = <String>{};
     _recipients = [
-      ...recent,
-      ...book.active().where((saved) => !recentIds.contains(saved.id)),
-    ].take(_quickSendSize).toList();
+      ...book.mostPaid(limit: _quickSendSize),
+      ...book.recent(limit: _quickSendSize),
+      ...book.active(),
+    ].where((saved) => seen.add(saved.id)).take(_quickSendSize).toList();
   }
 
   Future<void> _loadPrivacy() async {

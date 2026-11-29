@@ -49,7 +49,7 @@ void main() {
         expect(find.text('Expense categories'), findsOneWidget);
         expect(find.text('Salary'), findsNothing);
         expect(tester.takeException(), isNull);
-        await tester.tap(find.text('Add category'));
+        await tester.tap(find.byTooltip('Add category'));
         await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextFormField), 'Weekend trips');
         await reveal(tester, find.widgetWithText(ChoiceChip, 'Travel'));
@@ -102,6 +102,18 @@ void main() {
         await reveal(tester, find.text('Salary'));
         expect(find.text('Salary'), findsOneWidget);
         expect(find.text('Getaways'), findsNothing);
+
+        // On the Income tab, the add button adds an income category.
+        await tester.tap(find.byTooltip('Add category'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextFormField), 'Side gigs');
+        await reveal(tester, find.text('Save category'));
+        await tester.tap(find.text('Save category'));
+        await tester.pumpAndSettle();
+        expect(
+          ledger.categories(LedgerAccountKind.income).map((c) => c.name),
+          contains('Side gigs'),
+        );
       });
     }
   }

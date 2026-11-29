@@ -1129,6 +1129,50 @@ void main() {
         expect(less.bottom, lessThanOrEqualTo(keypad.dy));
       });
 
+      testWidgets('the most used this past month come first', (tester) async {
+        final byName = ledger
+            .categories(LedgerAccountKind.expense)
+            .where((c) => c.name != 'Uncategorized')
+            .toList();
+        final often = byName.last;
+        final once = byName[byName.length - 2];
+        final now = DateTime.now();
+        var key = 0;
+        void spend(String categoryId, {int daysAgo = 1}) =>
+            ledger.recordManualPayment(
+              accountId: wallet,
+              amountMinor: 100,
+              categoryId: categoryId,
+              idempotencyKey: 'use-${key++}',
+              occurredAt: now.subtract(Duration(days: daysAgo)),
+            );
+        spend(often.id);
+        spend(often.id);
+        spend(once.id);
+        // Too long ago to count.
+        for (var i = 0; i < 3; i++) {
+          spend(byName[1].id, daysAgo: 40);
+        }
+        await pump(tester);
+
+        // The most used is in the first row.
+        expect(find.text(often.name), findsOneWidget);
+        await tapButton(tester, 'More');
+
+        final pills = [
+          for (final text
+              in find
+                  .descendant(
+                    of: find.byType(Wrap).last,
+                    matching: find.byType(Text),
+                  )
+                  .evaluate())
+            (text.widget as Text).data,
+        ];
+        expect(pills.take(3), [often.name, once.name, byName.first.name]);
+        expect(ledger.categoryUse(), {often.id: 2, once.id: 1});
+      });
+
       testWidgets('choosing one outlines it in the accent', (tester) async {
         await pump(tester);
         final name = ledger.categories(LedgerAccountKind.expense).first.name;

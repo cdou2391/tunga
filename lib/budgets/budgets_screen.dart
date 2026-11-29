@@ -239,13 +239,13 @@ class _BudgetsScreenState extends State<BudgetsScreen> with HidesAmounts {
         titleSpacing: 12,
         title: Text('Budgets', style: TungaText.screenTitle),
         actions: [
-          if (_hasAny) ...[
-            privacyButton,
-            AddButton(tooltip: 'Create budget', onPressed: _add),
-          ],
+          if (_hasAny) privacyButton,
           const SizedBox(width: TungaSpacing.gutter - 4),
         ],
       ),
+      floatingActionButton: _hasAny
+          ? AddButton(tooltip: 'Create budget', onPressed: _add)
+          : null,
       body: SafeArea(
         child: !_hasAny
             ? Center(
@@ -286,7 +286,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> with HidesAmounts {
                   TungaSpacing.gutter,
                   TungaSpacing.base,
                   TungaSpacing.gutter,
-                  TungaSpacing.screen,
+                  TungaSpacing.fabClearance,
                 ),
                 children: staggered([
                   _cyclePicker(),

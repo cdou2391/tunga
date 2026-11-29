@@ -375,6 +375,53 @@ void main() {
         ['First', 'Second'],
       );
     });
+
+    test('lists the most paid this past month, ties by the latest', () {
+      ledger = Ledger(database.db, now: () => DateTime.utc(2026, 11, 29, 12));
+      book = ledger.beneficiaries;
+      final wallet = ledger.createAccount(
+        name: 'Wallet',
+        type: TrackedAccountType.cash,
+        openingBalanceMinor: 100000,
+      );
+      String pay(String id, int month, int day) => ledger.recordManualPayment(
+        accountId: wallet,
+        amountMinor: 100,
+        beneficiaryId: id,
+        idempotencyKey: '$id-$month-$day',
+        occurredAt: DateTime.utc(2026, month, day),
+      );
+      final old = add('Old', identifier: '0788000001');
+      final regular = add('Regular', identifier: '0788000002');
+      final tied = add('Tied', identifier: '0788000003');
+      final latest = add('Latest', identifier: '0788000004');
+      final refunded = add('Refunded', identifier: '0788000005');
+      final archived = add('Archived', identifier: '0788000006');
+      // Paid most, but more than 30 days ago.
+      for (final day in [1, 2, 3]) {
+        pay(old, 10, day);
+      }
+      pay(regular, 11, 10);
+      pay(regular, 11, 12);
+      pay(tied, 11, 20);
+      pay(latest, 11, 28);
+      pay(refunded, 11, 21);
+      for (final day in [22, 23]) {
+        ledger.reverse(
+          transactionId: pay(refunded, 11, day),
+          idempotencyKey: 'back-$day',
+        );
+      }
+      for (final day in [24, 25, 26]) {
+        pay(archived, 11, day);
+      }
+      book.archive(archived);
+
+      expect(
+        [for (final found in book.mostPaid()) found.displayName],
+        ['Regular', 'Latest', 'Refunded', 'Tied'],
+      );
+    });
   });
 
   group('changing', () {

@@ -240,7 +240,8 @@ class IconTile extends StatelessWidget {
   }
 }
 
-/// The round add button at the end of a screen's title.
+/// A screen's add button, floating at the bottom right. Lists under it leave
+/// [TungaSpacing.fabClearance] at the end, so it never covers the last row.
 class AddButton extends StatelessWidget {
   const AddButton({super.key, required this.tooltip, required this.onPressed});
 
@@ -248,18 +249,11 @@ class AddButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    return IconButton.filled(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      style: IconButton.styleFrom(
-        backgroundColor: TungaColors.primaryFill,
-        foregroundColor: TungaColors.onPrimaryFill,
-        fixedSize: const Size.square(TungaSpacing.tapTarget),
-      ),
-      icon: const Icon(Icons.add),
-    );
-  }
+  Widget build(BuildContext context) => FloatingActionButton(
+    tooltip: tooltip,
+    onPressed: onPressed,
+    child: const Icon(Icons.add),
+  );
 }
 
 /// How far off a due date is: `In 11 days`, `Today`, `3 days late`.

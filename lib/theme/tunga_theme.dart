@@ -392,6 +392,9 @@ abstract final class TungaSpacing {
 
   /// How far content scrolls clear of the floating bar.
   static const double navClearance = navHeight + navInset + base;
+
+  /// Room at the end of a list for the floating add button and its margin.
+  static const double fabClearance = buttonHeight + screen * 2;
 }
 
 /// The two typefaces: Space Grotesk for headings and large figures, Inter for

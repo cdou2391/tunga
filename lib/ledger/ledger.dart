@@ -747,6 +747,26 @@ class Ledger {
     return [for (final row in rows) _categoryFrom(row)];
   }
 
+  /// How many times each category was spent on in the last [days] days, by
+  /// category id. Payments reversed since don't count.
+  Map<String, int> categoryUse({int days = 30}) => {
+    for (final row in _db.select(
+      '''
+      SELECT c.id, COUNT(*) AS times
+      FROM transactions t
+      JOIN ledger_entries e ON e.transaction_id = t.id AND e.line = 'PRINCIPAL'
+      JOIN categories c ON c.ledger_account_id = e.ledger_account_id
+      WHERE t.type IN ('EXPENSE', 'PAYMENT')
+        AND t.occurred_at >= ?
+        AND NOT EXISTS (SELECT 1 FROM transactions r
+                        WHERE r.reverses_transaction_id = t.id)
+      GROUP BY c.id
+      ''',
+      [_now().toUtc().subtract(Duration(days: days)).toIso8601String()],
+    ))
+      row['id'] as String: row['times'] as int,
+  };
+
   /// Reads a category even when archived, so history can still display it.
   LedgerCategory category(String id) {
     final rows = _db.select(

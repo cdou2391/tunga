@@ -120,6 +120,34 @@ class BeneficiaryBook {
       .map(_fromRow)
       .toList();
 
+  /// The active beneficiaries sent money most often in the last [days] days,
+  /// the one paid most recently first when it's a tie. Payments reversed
+  /// since don't count.
+  List<Beneficiary> mostPaid({int limit = 5, int days = 30}) => _db
+      .select(
+        '''
+        $_select
+        JOIN (SELECT beneficiary_id, COUNT(*) AS times,
+                     MAX(occurred_at) AS last_paid
+              FROM transactions t
+              WHERE beneficiary_id IS NOT NULL
+                AND type IN ('EXPENSE', 'PAYMENT')
+                AND occurred_at >= ?
+                AND NOT EXISTS (SELECT 1 FROM transactions r
+                                WHERE r.reverses_transaction_id = t.id)
+              GROUP BY beneficiary_id) p ON p.beneficiary_id = b.id
+        WHERE b.archived_at IS NULL
+        ORDER BY p.times DESC, p.last_paid DESC, b.id
+        LIMIT ?
+        ''',
+        [
+          _now().toUtc().subtract(Duration(days: days)).toIso8601String(),
+          limit,
+        ],
+      )
+      .map(_fromRow)
+      .toList();
+
   Beneficiary byId(String id) {
     final rows = _db.select('$_select WHERE b.id = ?', [id]);
     if (rows.isEmpty) {

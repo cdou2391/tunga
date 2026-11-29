@@ -129,6 +129,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   ({String name, String number})? _contact;
   String? _sourceId;
   String? _categoryId;
+
+  /// How often each category was spent on this past month, read once so the
+  /// pills don't move while Pay is open.
+  late final Map<String, int> _categoryUse = widget.ledger.categoryUse();
   String? _recipientError;
   String? _amountError;
   SendChannel _channel = SendChannel.momo;
@@ -1022,7 +1026,18 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     }
     final source = _source;
     final canPay = source.fundingProvider != null;
-    final categories = widget.ledger.categories(LedgerAccountKind.expense);
+    // The most used first; the rest keep their order.
+    final byName = widget.ledger.categories(LedgerAccountKind.expense);
+    int uses(LedgerCategory category) => _categoryUse[category.id] ?? 0;
+    final categories = [
+      for (final (_, category)
+          in byName.indexed.toList()..sort(
+            (a, b) => uses(b.$2) != uses(a.$2)
+                ? uses(b.$2).compareTo(uses(a.$2))
+                : a.$1.compareTo(b.$1),
+          ))
+        category,
+    ];
     if (_categoryId != null && !categories.any((c) => c.id == _categoryId)) {
       _categoryId = null;
     }

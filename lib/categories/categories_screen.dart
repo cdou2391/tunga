@@ -5,6 +5,7 @@ import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../theme/tunga_theme.dart';
 import '../widgets/dashed_outline.dart';
+import '../widgets/figure_parts.dart' show AddButton;
 import 'category_form_screen.dart';
 import 'category_icons.dart';
 
@@ -50,32 +51,14 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         TungaSpacing.gutter,
         TungaSpacing.screen,
         TungaSpacing.gutter,
-        TungaSpacing.screen,
+        TungaSpacing.fabClearance,
       ),
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: TungaSpacing.base,
-          children: [
-            Text(
-              kind == LedgerAccountKind.expense
-                  ? 'Expense categories'
-                  : 'Income categories',
-              style: TungaText.sectionTitle,
-            ),
-            TextButton.icon(
-              onPressed: () => _edit(kind),
-              style: TextButton.styleFrom(
-                foregroundColor: TungaColors.primary,
-                textStyle: TungaText.body,
-                minimumSize: const Size(0, TungaSpacing.tapTarget),
-                padding: const EdgeInsets.only(left: TungaSpacing.base),
-              ),
-              icon: const Icon(Icons.add, size: 20),
-              label: const Text('Add category'),
-            ),
-          ],
+        Text(
+          kind == LedgerAccountKind.expense
+              ? 'Expense categories'
+              : 'Income categories',
+          style: TungaText.sectionTitle,
         ),
         const SizedBox(height: TungaSpacing.base),
         // The protected one, Uncategorized, comes last.
@@ -154,6 +137,17 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+      // Adds to the open tab's kind.
+      floatingActionButton: Builder(
+        builder: (context) => AddButton(
+          tooltip: 'Add category',
+          onPressed: () => _edit(
+            DefaultTabController.of(context).index == 0
+                ? LedgerAccountKind.expense
+                : LedgerAccountKind.income,
           ),
         ),
       ),

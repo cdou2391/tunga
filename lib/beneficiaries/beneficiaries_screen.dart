@@ -8,6 +8,7 @@ import 'beneficiary_detail_screen.dart';
 import 'beneficiary_form_screen.dart';
 import 'beneficiary_types.dart';
 import 'destination_picker.dart';
+import '../widgets/figure_parts.dart' show AddButton;
 
 /// The saved beneficiaries, searchable, with the most recently paid first.
 ///
@@ -110,6 +111,9 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
         titleSpacing: 12,
         title: Text(title, style: TungaText.screenTitle),
       ),
+      floatingActionButton: _hasAny
+          ? AddButton(tooltip: 'Add beneficiary', onPressed: _openForm)
+          : null,
       body: SafeArea(
         child: !_hasAny
             ? _EmptyState(onAdd: _openForm)
@@ -118,7 +122,7 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
                   TungaSpacing.gutter,
                   TungaSpacing.base,
                   TungaSpacing.gutter,
-                  TungaSpacing.screen,
+                  TungaSpacing.fabClearance,
                 ),
                 children: [
                   TextField(
@@ -145,29 +149,9 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
                     _RecentRow(beneficiaries: _recent, onTap: _tap),
                   ],
                   const SizedBox(height: TungaSpacing.screen + 4),
-                  // Wraps onto two lines rather than overflowing at large text.
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text('All beneficiaries', style: sectionStyle),
-                      ),
-                      TextButton.icon(
-                        onPressed: _openForm,
-                        style: TextButton.styleFrom(
-                          foregroundColor: TungaColors.primary,
-                          textStyle: TungaText.body,
-                          minimumSize: const Size(0, TungaSpacing.tapTarget),
-                          padding: const EdgeInsets.only(
-                            left: TungaSpacing.base,
-                          ),
-                        ),
-                        icon: const Icon(Icons.add, size: 20),
-                        label: const Text('Add'),
-                      ),
-                    ],
+                  Semantics(
+                    header: true,
+                    child: Text('All beneficiaries', style: sectionStyle),
                   ),
                   const SizedBox(height: TungaSpacing.fine),
                   if (_active.isEmpty)

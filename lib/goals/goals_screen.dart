@@ -180,13 +180,13 @@ class _GoalsScreenState extends State<GoalsScreen> with HidesAmounts {
         titleSpacing: 12,
         title: Text('Goals', style: TungaText.screenTitle),
         actions: [
-          if (!_isEmpty) ...[
-            privacyButton,
-            AddButton(tooltip: 'Add goal', onPressed: _add),
-          ],
+          if (!_isEmpty) privacyButton,
           const SizedBox(width: TungaSpacing.gutter - 4),
         ],
       ),
+      floatingActionButton: _isEmpty
+          ? null
+          : AddButton(tooltip: 'Add goal', onPressed: _add),
       body: SafeArea(
         child: _isEmpty
             ? Center(
@@ -219,7 +219,7 @@ class _GoalsScreenState extends State<GoalsScreen> with HidesAmounts {
                   TungaSpacing.gutter,
                   TungaSpacing.base,
                   TungaSpacing.gutter,
-                  TungaSpacing.screen,
+                  TungaSpacing.fabClearance,
                 ),
                 children: staggered([
                   if (reserved.isNotEmpty) ...[

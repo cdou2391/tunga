@@ -266,12 +266,10 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
           alignment: Alignment.centerLeft,
           child: Text('Planned payments', style: TungaText.screenTitle),
         ),
-        actions: [
-          if (!isEmpty)
-            AddButton(tooltip: 'Add planned payment', onPressed: _add),
-          const SizedBox(width: TungaSpacing.gutter - 4),
-        ],
       ),
+      floatingActionButton: isEmpty
+          ? null
+          : AddButton(tooltip: 'Add planned payment', onPressed: _add),
       body: SafeArea(
         child: isEmpty
             ? _Empty(onAdd: _add)
@@ -280,7 +278,7 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
                   TungaSpacing.gutter,
                   TungaSpacing.base,
                   TungaSpacing.gutter,
-                  TungaSpacing.screen,
+                  TungaSpacing.fabClearance,
                 ),
                 children: staggered([
                   if (_overdue.any((o) => !o.isIncome)) ...[

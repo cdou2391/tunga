@@ -633,6 +633,54 @@ void main() {
     expect(find.text('Annette Mukamana'), findsOneWidget);
   });
 
+  testWidgets('quick send shows the most paid this past month first', (
+    tester,
+  ) async {
+    final wallet = addWallet('MoMo');
+    // Its own numbers, so the shared count stays single-digit for others.
+    for (final (i, name) in [
+      'Ann A',
+      'Ben B',
+      'Cal C',
+      'Dee D',
+      'Eve E',
+      'Fay F',
+    ].indexed) {
+      ledger.beneficiaries.add(
+        name: name,
+        partyType: PartyType.person,
+        kind: DestinationKind.phone,
+        provider: 'MTN MoMo',
+        identifier: '078800000$i',
+      );
+    }
+    final now = DateTime.now();
+    var key = 0;
+    void pay(String name, int daysAgo) => ledger.recordManualPayment(
+      accountId: wallet,
+      amountMinor: 10,
+      beneficiaryId: ledger.beneficiaries
+          .active()
+          .firstWhere((saved) => saved.displayName == name)
+          .id,
+      idempotencyKey: 'quick-${key++}',
+      occurredAt: now.subtract(Duration(days: daysAgo)),
+    );
+    // Fay was paid least recently, but most often.
+    for (final daysAgo in [12, 11, 10]) {
+      pay('Fay F', daysAgo);
+    }
+    pay('Ann A', 2);
+    for (final name in ['Ann A', 'Ben B', 'Cal C', 'Dee D', 'Eve E']) {
+      pay(name, 1);
+    }
+    await pump(tester);
+    await openTab(tester, 'Home');
+
+    final fay = tester.getTopLeft(find.text('Fay'));
+    expect(fay.dx, lessThan(tester.getTopLeft(find.text('Ann')).dx));
+  });
+
   testWidgets('Home fits the eye button and quick send on a compact phone', (
     tester,
   ) async {
@@ -854,7 +902,7 @@ void main() {
     await tester.tap(find.text('Categories'));
     await tester.pumpAndSettle();
     expect(find.text('Expense categories'), findsOneWidget);
-    expect(find.text('Add category'), findsOneWidget);
+    expect(find.byTooltip('Add category'), findsOneWidget);
     await tester.tap(find.text('Income'));
     await tester.pumpAndSettle();
     expect(find.text('Salary'), findsOneWidget);

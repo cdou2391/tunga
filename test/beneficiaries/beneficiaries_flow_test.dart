@@ -239,7 +239,7 @@ void main() {
   testWidgets('asks before saving the same name twice', (tester) async {
     add('Annette');
     await pump(tester, BeneficiariesScreen(ledger: ledger));
-    await tester.tap(find.text('Add'));
+    await tester.tap(find.byTooltip('Add beneficiary'));
     await tester.pumpAndSettle();
     await tester.enterText(field('Name'), 'annette');
     await tester.enterText(field('Phone number'), '0788000000');
@@ -254,7 +254,7 @@ void main() {
   testWidgets('says who already has a number', (tester) async {
     add('Annette');
     await pump(tester, BeneficiariesScreen(ledger: ledger));
-    await tester.tap(find.text('Add'));
+    await tester.tap(find.byTooltip('Add beneficiary'));
     await tester.pumpAndSettle();
     await tester.enterText(field('Name'), 'Bosco');
     await tester.enterText(field('Phone number'), '0788123456');

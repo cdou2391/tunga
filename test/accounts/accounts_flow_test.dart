@@ -56,9 +56,12 @@ void main() {
     }
     // A form's title can share its button's text, so prefer the button.
     final button = find.widgetWithText(FilledButton, label);
+    // The floating add button has only a tooltip.
     final finder = button.evaluate().isNotEmpty
         ? button
-        : find.text(label).last;
+        : find.text(label).evaluate().isNotEmpty
+        ? find.text(label).last
+        : find.byTooltip(label);
     await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
     await tester.tap(finder);
@@ -688,16 +691,16 @@ void main() {
       );
     });
 
-    testWidgets('adds accounts from the section header, with no floating '
-        'button', (tester) async {
+    testWidgets('adds accounts from the floating button', (tester) async {
       await useCompactPhone(tester);
       addAccountDirectly();
       await pumpScreen(tester);
 
-      expect(find.byType(FloatingActionButton), findsNothing);
       expect(find.text('Your accounts'), findsOneWidget);
+      expect(find.text('Add account'), findsNothing);
 
-      await tapText(tester, 'Add account');
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
       expect(find.text('Account name'), findsOneWidget);
     });
 
