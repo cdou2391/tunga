@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -232,6 +233,12 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
         ? 'Waiting for ${intent.provider}\'s message'
         : state.title;
     final kind = intent.destinationKind;
+    final isDone = switch (intent.status) {
+      PaymentStatus.userReportedCompleted ||
+      PaymentStatus.confirmedByMessage ||
+      PaymentStatus.completed => true,
+      _ => false,
+    };
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -280,13 +287,20 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
               duration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
                   : const Duration(milliseconds: 300),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeOutCubic,
               transitionBuilder: (child, animation) => ScaleTransition(
-                scale: animation,
+                scale: Tween(begin: 0.95, end: 1.0).animate(animation),
                 child: FadeTransition(opacity: animation, child: child),
               ),
               child: isWaiting
                   ? _WaitingPicture(
                       key: const ValueKey('message-picture'),
+                      provider: intent.provider,
+                    )
+                  : isDone
+                  ? _DonePicture(
+                      key: const ValueKey('done-picture'),
                       provider: intent.provider,
                     )
                   : Icon(
@@ -300,8 +314,9 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
             Text(
               title,
               textAlign: TextAlign.center,
-              style: (isWaiting ? text.headlineSmall : text.titleLarge)
-                  ?.copyWith(fontWeight: FontWeight.w700),
+              style:
+                  (isWaiting || isDone ? text.headlineSmall : text.titleLarge)
+                      ?.copyWith(fontWeight: FontWeight.w700),
             ),
             if (isWaiting) ...[
               const SizedBox(height: TungaSpacing.base),
@@ -310,16 +325,6 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                 textAlign: TextAlign.center,
                 style: text.bodyMedium?.copyWith(
                   color: TungaColors.secondaryText,
-                ),
-              ),
-              const SizedBox(height: TungaSpacing.screen),
-              Center(
-                child: SizedBox.square(
-                  dimension: 36,
-                  child: CircularProgressIndicator(
-                    color: TungaColors.primary,
-                    semanticsLabel: title,
-                  ),
                 ),
               ),
               const SizedBox(height: TungaSpacing.screen),
@@ -499,20 +504,32 @@ List<Widget> _withDividers(List<Widget> rows) => [
   ],
 ];
 
-/// A phone showing the provider, while its prompt is open.
-class _WaitingPicture extends StatelessWidget {
-  const _WaitingPicture({super.key, required this.provider});
+/// The provider's chip on a tilted phone over a soft arch, with [badge] by
+/// the phone's top corner: what the payment screen shows while it waits for
+/// the provider's message, and once the payment is done.
+class _PhoneScene extends StatelessWidget {
+  const _PhoneScene({
+    required this.provider,
+    required this.badge,
+    this.lift = 0,
+  });
 
   final String provider;
+  final Widget badge;
+
+  /// How far the phone, its chip and the badge are raised, in pixels.
+  final double lift;
 
   static const Color _chipText = Color(0xFF14241D);
 
   @override
   Widget build(BuildContext context) {
     final hasLogo = logoAssetFor(provider) != null;
+    Widget lifted(Widget child) =>
+        Transform.translate(offset: Offset(0, -lift), child: child);
     return ExcludeSemantics(
       child: SizedBox(
-        height: 130,
+        height: 140,
         child: Stack(
           alignment: Alignment.bottomCenter,
           children: [
@@ -526,61 +543,61 @@ class _WaitingPicture extends StatelessWidget {
                 ),
               ),
             ),
-            Transform.rotate(
-              angle: 0.1,
-              child: Container(
-                width: 74,
-                height: 124,
-                decoration: BoxDecoration(
-                  color: TungaColors.background,
-                  border: Border.all(color: TungaColors.primary, width: 3),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                alignment: Alignment.topCenter,
-                padding: const EdgeInsets.only(top: TungaSpacing.base),
+            lifted(
+              Transform.rotate(
+                angle: 0.1,
                 child: Container(
-                  width: 26,
-                  height: 3,
+                  width: 74,
+                  height: 124,
                   decoration: BoxDecoration(
-                    color: TungaColors.primary,
-                    borderRadius: BorderRadius.circular(2),
+                    color: TungaColors.background,
+                    border: Border.all(color: TungaColors.primary, width: 3),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  alignment: Alignment.topCenter,
+                  padding: const EdgeInsets.only(top: TungaSpacing.base),
+                  child: Container(
+                    width: 26,
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: TungaColors.primary,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
               ),
             ),
             Align(
-              alignment: const Alignment(0.16, 0.05),
-              child: Container(
-                padding: const EdgeInsets.all(TungaSpacing.base),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(TungaSpacing.smallRadius),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (hasLogo) ...[
-                      ProviderLogo(provider: provider, size: 28),
-                      const SizedBox(width: TungaSpacing.base),
-                    ],
-                    Text(
-                      hasLogo ? provider.split(' ').last : provider,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: _chipText,
-                        fontWeight: FontWeight.w700,
-                      ),
+              alignment: const Alignment(0.16, 0.2),
+              child: lifted(
+                Container(
+                  padding: const EdgeInsets.all(TungaSpacing.base),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(
+                      TungaSpacing.smallRadius,
                     ),
-                  ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (hasLogo) ...[
+                        ProviderLogo(provider: provider, size: 28),
+                        const SizedBox(width: TungaSpacing.base),
+                      ],
+                      Text(
+                        hasLogo ? provider.split(' ').last : provider,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: _chipText,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-            Align(
-              alignment: const Alignment(0.42, -0.85),
-              child: CustomPaint(
-                size: const Size.square(26),
-                painter: _SparkPainter(TungaColors.primary),
-              ),
-            ),
+            Align(alignment: const Alignment(0.5, -1), child: lifted(badge)),
           ],
         ),
       ),
@@ -588,38 +605,243 @@ class _WaitingPicture extends StatelessWidget {
   }
 }
 
-/// Three short lines, as if the phone just buzzed.
-class _SparkPainter extends CustomPainter {
-  const _SparkPainter(this.color);
+/// While the provider's message is on its way: a message bubble typing by
+/// the phone, which bobs gently. Still, with animations off.
+class _WaitingPicture extends StatefulWidget {
+  const _WaitingPicture({super.key, required this.provider});
 
-  final Color color;
+  final String provider;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
-    canvas
-      ..drawLine(
-        Offset.zero,
-        Offset(size.width * 0.12, size.height * 0.42),
-        paint,
-      )
-      ..drawLine(
-        Offset(size.width * 0.72, size.height * 0.08),
-        Offset(size.width * 0.34, size.height * 0.54),
-        paint,
-      )
-      ..drawLine(
-        Offset(size.width, size.height * 0.62),
-        Offset(size.width * 0.5, size.height * 0.72),
-        paint,
-      );
+  State<_WaitingPicture> createState() => _WaitingPictureState();
+}
+
+class _WaitingPictureState extends State<_WaitingPicture>
+    with SingleTickerProviderStateMixin {
+  // One bob up and down, and the dots twice over.
+  late final _loop = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _loop
+        ..stop()
+        ..value = 0;
+    } else if (!_loop.isAnimating) {
+      _loop.repeat();
+    }
   }
 
   @override
-  bool shouldRepaint(_SparkPainter oldDelegate) => oldDelegate.color != color;
+  void dispose() {
+    _loop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _loop,
+    builder: (context, _) {
+      final t = _loop.value;
+      return _PhoneScene(
+        provider: widget.provider,
+        lift: _loop.isAnimating ? 3 * (1 - math.cos(t * 2 * math.pi)) / 2 : 0,
+        badge: _TypingBubble(phase: _loop.isAnimating ? (t * 2) % 1 : null),
+      );
+    },
+  );
+}
+
+/// A message bubble with three dots that rise and brighten in turn, through
+/// [phase] from 0 to 1. Without a phase, they sit still and half bright.
+class _TypingBubble extends StatelessWidget {
+  const _TypingBubble({required this.phase});
+
+  final double? phase;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = TungaColors.onPrimary;
+    return Container(
+      key: const ValueKey('typing-bubble'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: TungaColors.primary,
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(16),
+          topRight: Radius.circular(16),
+          bottomRight: Radius.circular(16),
+          bottomLeft: Radius.circular(4),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < 3; i++) ...[
+            if (i > 0) const SizedBox(width: 5),
+            Builder(
+              builder: (context) {
+                // Each dot's turn is a third of the way after the last.
+                final p = phase;
+                final pulse = p == null
+                    ? 0.5
+                    : math.max(0.0, math.sin(((p - i / 6) % 1) * 2 * math.pi));
+                return Transform.translate(
+                  offset: Offset(0, -3 * pulse),
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: ink.withValues(alpha: 0.45 + 0.55 * pulse),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Once the payment is done: the bubble's place taken by a check that draws
+/// itself as its badge settles, with one ring rippling out. It plays once;
+/// with animations off, it shows as it ends.
+class _DonePicture extends StatefulWidget {
+  const _DonePicture({super.key, required this.provider});
+
+  final String provider;
+
+  @override
+  State<_DonePicture> createState() => _DonePictureState();
+}
+
+class _DonePictureState extends State<_DonePicture>
+    with SingleTickerProviderStateMixin {
+  late final _play = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _play.value = 1;
+    } else if (_play.isDismissed) {
+      _play.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _play.dispose();
+    super.dispose();
+  }
+
+  double _part(double begin, double end) => Curves.easeOutCubic.transform(
+    ((_play.value - begin) / (end - begin)).clamp(0.0, 1.0),
+  );
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _play,
+    builder: (context, _) {
+      final settle = _part(0, 0.4);
+      return _PhoneScene(
+        provider: widget.provider,
+        badge: SizedBox.square(
+          key: const ValueKey('done-badge'),
+          dimension: 44,
+          child: CustomPaint(
+            painter: _CheckPainter(
+              fill: TungaColors.primaryFill,
+              ink: TungaColors.onPrimaryFill,
+              settle: settle,
+              draw: _part(0.25, 0.7),
+              ripple: _part(0.35, 1),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// A filled circle with a check in it. [settle] grows and fades it in from
+/// 85%, [draw] traces the check, and [ripple] sends one ring out as it fades.
+class _CheckPainter extends CustomPainter {
+  const _CheckPainter({
+    required this.fill,
+    required this.ink,
+    required this.settle,
+    required this.draw,
+    required this.ripple,
+  });
+
+  final Color fill;
+  final Color ink;
+  final double settle;
+  final double draw;
+  final double ripple;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide / 2;
+    if (ripple > 0 && ripple < 1) {
+      canvas.drawCircle(
+        center,
+        radius * (1 + 0.6 * ripple),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = fill.withValues(alpha: 0.5 * (1 - ripple)),
+      );
+    }
+    if (settle == 0) return;
+    canvas
+      ..save()
+      ..translate(center.dx, center.dy)
+      ..scale(0.85 + 0.15 * settle)
+      ..translate(-center.dx, -center.dy)
+      ..drawCircle(
+        center,
+        radius,
+        Paint()..color = fill.withValues(alpha: fill.a * settle),
+      );
+    if (draw > 0) {
+      final check = Path()
+        ..moveTo(size.width * 0.28, size.height * 0.52)
+        ..lineTo(size.width * 0.44, size.height * 0.67)
+        ..lineTo(size.width * 0.73, size.height * 0.37);
+      final metric = check.computeMetrics().single;
+      canvas.drawPath(
+        metric.extractPath(0, metric.length * draw),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.5
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = ink,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_CheckPainter old) =>
+      old.settle != settle ||
+      old.draw != draw ||
+      old.ripple != ripple ||
+      old.fill != fill ||
+      old.ink != ink;
 }
 
 class _ExpiryPill extends StatelessWidget {

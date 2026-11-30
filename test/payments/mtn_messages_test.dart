@@ -899,7 +899,8 @@ void main() {
         return intent.id;
       }
 
-      final loader = find.byType(CircularProgressIndicator);
+      // The bubble typing by the phone, in place of a spinner.
+      final loader = find.byKey(const ValueKey('typing-bubble'));
       const waiting = 'Waiting for MTN MoMo\'s message';
       const question = 'Did the payment go through?';
 
@@ -907,6 +908,7 @@ void main() {
         final id = await open(tester);
 
         expect(loader, findsOneWidget);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
         expect(find.text(waiting), findsOneWidget);
         expect(find.text('Yes, it went through'), findsNothing);
 
@@ -914,6 +916,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(loader, findsNothing);
+        expect(find.byKey(const ValueKey('done-badge')), findsOneWidget);
         expect(find.text('Payment confirmed'), findsOneWidget);
         expect(find.text('Done'), findsOneWidget);
         expect(payments.get(id).status, PaymentStatus.confirmedByMessage);

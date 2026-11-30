@@ -1294,6 +1294,7 @@ void main() {
       await tapButton(tester, 'Yes, it went through');
 
       expect(find.text('Payment recorded'), findsOneWidget);
+      expect(find.byKey(const ValueKey('done-badge')), findsOneWidget);
       expect(find.text('Yes, it went through'), findsNothing);
       expect(ledger.balanceOf(wallet), 94980);
       final item = ledger.activities(accountId: wallet).first;
