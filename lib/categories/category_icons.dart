@@ -10,6 +10,8 @@ const categoryIcons = <String, (String, IconData)>{
   'housing': ('Home', Icons.home_outlined),
   'transport': ('Transport', Icons.directions_car_outlined),
   'utilities': ('Utilities', Icons.lightbulb_outline),
+  'electricity': ('Electricity', Icons.bolt_outlined),
+  'water': ('Water', Icons.water_drop_outlined),
   'airtime': ('Internet', Icons.wifi_outlined),
   'health': ('Health', Icons.medical_services_outlined),
   'education': ('Education', Icons.school_outlined),

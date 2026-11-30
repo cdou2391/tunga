@@ -1340,14 +1340,35 @@ void main() {
       expect(movement.isUtility, isFalse);
     });
 
-    test('the water bill lands in Utilities', () {
+    test('the water bill lands in Water', () {
       addWallet();
       payments.receiveMessage(
         '*162*TxId:30000000003*S*Your payment of 5000 RWF to WASAC with '
         'token  and ET Id: 1 was completed at 2026-11-07 17:53:55. Fee 300 '
         'RWF. Balance: 1709 RWF .',
       );
-      expect(ledger.activities().first.categoryName, 'Utilities');
+      expect(ledger.activities().first.categoryName, 'Water');
+    });
+
+    test('the electricity bill lands in Electricity', () {
+      addWallet();
+      payments.receiveMessage(
+        '*162*TxId:30000000013*S*Your payment of 5000 RWF to EUCL Cash Power '
+        'with token  and ET Id: 1 was completed at 2026-11-07 17:53:55. Fee '
+        '300 RWF. Balance: 1709 RWF .',
+      );
+      expect(ledger.activities().first.categoryName, 'Electricity');
+    });
+
+    test('without Water, the water bill lands in Other utilities', () {
+      addWallet();
+      ledger.archiveCategory('category:water');
+      payments.receiveMessage(
+        '*162*TxId:30000000023*S*Your payment of 5000 RWF to WASAC with '
+        'token  and ET Id: 1 was completed at 2026-11-07 17:53:55. Fee 300 '
+        'RWF. Balance: 1709 RWF .',
+      );
+      expect(ledger.activities().first.categoryName, 'Other utilities');
     });
 
     test('a payment to a person, with no bank named', () {

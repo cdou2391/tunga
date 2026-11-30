@@ -155,14 +155,23 @@ void main() {
         ]).single,
         validFunding,
       );
-      // Version 31 adds the built-in Money lent and Loan repaid to you.
+      // Version 31 adds the built-in Money lent and Loan repaid to you, and
+      // version 35 Electricity and Water, renaming Utilities.
       const addedSince = {
         'category_account:loan_lent',
         'category_account:loan_collected',
+        'category_account:electricity',
+        'category_account:water',
       };
       for (final entry in before.entries) {
         expect(
-          rows(entry.key).where((row) => !addedSince.contains(row['id'])),
+          rows(entry.key)
+              .where((row) => !addedSince.contains(row['id']))
+              .map(
+                (row) => row['id'] == 'category_account:utilities'
+                    ? {...row, 'name': 'Utilities'}
+                    : row,
+              ),
           entry.value,
           reason: entry.key,
         );

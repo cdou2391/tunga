@@ -17,11 +17,28 @@ const Map<String, Set<String>> columnsAddedLater = {
 /// Built-in rows later migrations add, by table, as their IDs.
 const Map<String, Set<String>> rowsAddedLater = {
   // Version 31: Money lent and Loan repaid to you.
+  // Version 35: Electricity and Water.
   'ledger_accounts': {
     'category_account:loan_lent',
     'category_account:loan_collected',
+    'category_account:electricity',
+    'category_account:water',
   },
-  'categories': {'category:loan_lent', 'category:loan_collected'},
+  'categories': {
+    'category:loan_lent',
+    'category:loan_collected',
+    'category:electricity',
+    'category:water',
+  },
+};
+
+/// Values later migrations change in built-in rows, by table and ID, with
+/// what they were before.
+const Map<String, Map<String, Map<String, Object?>>> valuesChangedLater = {
+  // Version 35: Utilities becomes Other utilities.
+  'ledger_accounts': {
+    'category_account:utilities': {'name': 'Utilities'},
+  },
 };
 
 /// Tables whose definition later migrations change.
@@ -44,7 +61,9 @@ Map<String, String> rowsBeforeLaterMigrations(Database db) => {
           {
             for (final MapEntry(:key, :value) in found.entries)
               if (!(columnsAddedLater[row['name']]?.contains(key) ?? false))
-                key: value,
+                key:
+                    valuesChangedLater[row['name']]?[found['id']]?[key] ??
+                    value,
           },
     ].toString(),
 };

@@ -158,7 +158,7 @@ class MessageCapture {
       categoryId: movement.isAirtime
           ? _category(airtimeCategoryId)
           : movement.isUtility
-          ? _category(utilitiesCategoryId)
+          ? _utilityCategory(movement)
           : null,
       description: movement.description,
       // A message can be faked, so the person says whether it's theirs.
@@ -298,6 +298,15 @@ class MessageCapture {
       _ownAccount(_ledger.accounts(), movement);
 
   /// The category, if the person still has it.
+  /// Electricity or Water when the bill says which and that category is
+  /// still there, else Other utilities.
+  String? _utilityCategory(MoneyMovement movement) {
+    final id = utilityCategoryId(
+      '${movement.description ?? ''} ${movement.counterpartyName ?? ''}',
+    );
+    return _category(id) ?? _category(utilitiesCategoryId);
+  }
+
   String? _category(String id) => _ledger
       .categories(LedgerAccountKind.expense)
       .where((category) => category.id == id)

@@ -166,10 +166,10 @@ void main() {
       expect(find.text('15%'), findsOneWidget);
       expect(find.text('RWF 5,000 over'), findsOneWidget);
       expect(find.text('OUTSIDE BUDGETS'), findsOneWidget);
-      expect(find.text('Utilities'), findsOneWidget);
+      expect(find.text('Other utilities'), findsOneWidget);
       expect(find.text('Uncategorized'), findsOneWidget);
 
-      await tap(tester, find.text('Utilities'));
+      await tap(tester, find.text('Other utilities'));
       expect(find.byType(ActivitiesScreen), findsOneWidget);
     });
 

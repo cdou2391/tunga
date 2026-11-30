@@ -368,7 +368,7 @@ void main() {
         expect(all.uncategorizedMinor, 4000);
         expect(
           [for (final spend in all.unbudgeted!) (spend.name, spend.spentMinor)],
-          [('Utilities', 9000), ('Airtime and internet', 1000)],
+          [('Other utilities', 9000), ('Airtime and internet', 1000)],
         );
       });
 

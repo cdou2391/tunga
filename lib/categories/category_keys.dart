@@ -6,6 +6,8 @@ const categoryIconKeys = {
   'housing',
   'transport',
   'utilities',
+  'electricity',
+  'water',
   'airtime',
   'health',
   'education',
@@ -28,6 +30,22 @@ const categoryIconKeys = {
 
 const airtimeCategoryId = 'category:airtime';
 const utilitiesCategoryId = 'category:utilities';
+const electricityCategoryId = 'category:electricity';
+const waterCategoryId = 'category:water';
+
+final RegExp _electricity = RegExp(
+  r'\b(?:EUCL|REG|Cash ?Power|electricity)\b',
+  caseSensitive: false,
+);
+final RegExp _water = RegExp(r'\b(?:WASAC|water)\b', caseSensitive: false);
+
+/// The category for a utility bill, from what it says it paid: Electricity,
+/// Water, or else Other utilities.
+String utilityCategoryId(String text) => _electricity.hasMatch(text)
+    ? electricityCategoryId
+    : _water.hasMatch(text)
+    ? waterCategoryId
+    : utilitiesCategoryId;
 
 String uncategorizedCategoryId(bool income) =>
     income ? 'category:uncategorized_income' : 'category:uncategorized_expense';
@@ -39,6 +57,8 @@ String defaultCategoryIconKey(String? id) => switch (id) {
   'category:housing' ||
   'category:transport' ||
   'category:utilities' ||
+  'category:electricity' ||
+  'category:water' ||
   'category:airtime' ||
   'category:health' ||
   'category:education' ||

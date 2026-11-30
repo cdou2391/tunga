@@ -165,6 +165,21 @@ void main() {
         upgraded.select('PRAGMA user_version').single.values.single,
         appMigrations.length,
       );
+      // Version 35 renames Utilities and adds Electricity and Water; with
+      // that put back, every row is as it was.
+      upgraded
+        ..execute(
+          "UPDATE ledger_accounts SET name = 'Utilities' "
+          "WHERE id = 'category_account:utilities'",
+        )
+        ..execute(
+          "DELETE FROM categories WHERE id IN ('category:electricity', "
+          "'category:water')",
+        )
+        ..execute(
+          'DELETE FROM ledger_accounts WHERE id IN '
+          "('category_account:electricity', 'category_account:water')",
+        );
       for (final MapEntry(key: table, value: rows) in before.entries) {
         expect(
           upgraded.select('SELECT * FROM $table').toString(),
