@@ -173,9 +173,18 @@ class MessageCapture {
     return CaptureResult.recorded;
   }
 
+  /// How far a card's fallen balance can be from the published rate's amount
+  /// and still be taken as this purchase: room for the bank's markup and fees,
+  /// but not for another charge that sent no text.
+  static const double _dropTolerance = 0.15;
+
   /// A purchase with a card. Paid in another currency, the card's own amount is
-  /// how far its available balance fell since its last text, or else worked
-  /// out from the latest published rate. Null if neither can say.
+  /// how far its available balance fell since its last text, which includes
+  /// the bank's own rate and fees. That holds only while nothing else touched
+  /// the card in between, so it's checked against the latest published rate
+  /// and used only within [_dropTolerance] of it; otherwise the amount is
+  /// worked out from that rate. With no rate to check against, the fall is
+  /// kept as an estimate. Null if neither can say.
   CaptureResult? _recordCardPurchase(
     MoneyMovement movement,
     TrackedAccount card,
@@ -203,16 +212,26 @@ class MessageCapture {
     var isEstimate = false;
     if (paidHere) {
       amount = movement.amount;
-    } else if (before != null && available != null && before > available) {
-      amount = before - available;
     } else {
-      final cached = _ledger.rates.latest(movement.currency, card.currency);
-      if (cached == null) return null;
-      amount = cached.rate
+      final atRate = _ledger.rates
+          .latest(movement.currency, card.currency)
+          ?.rate
           .convert(Money(movement.amount, movement.currency))
           .minor;
-      if (amount <= 0) return null;
-      isEstimate = true;
+      final fell = before != null && available != null && before > available
+          ? before - available
+          : null;
+      if (fell != null &&
+          (atRate == null ||
+              (fell - atRate).abs() <= atRate * _dropTolerance)) {
+        amount = fell;
+        isEstimate = atRate == null;
+      } else if (atRate != null && atRate > 0) {
+        amount = atRate;
+        isEstimate = true;
+      } else {
+        return null;
+      }
     }
     final recorded = _ledger.recordFromMessage(
       fromAccountId: card.id,

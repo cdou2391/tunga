@@ -993,14 +993,23 @@ void main() {
       );
     }
 
+    void eurAt(String rate) => ledger.rates.save(
+      provider: 'Test',
+      base: 'EUR',
+      effectiveAt: DateTime.utc(2026, 11, 6, 6),
+      rates: {'RWF': rate},
+    );
+
     test('abroad, it\'s how far the available balance fell', () {
       final card = addCard();
+      eurAt('1600');
       payments.receiveMessage(
         purchase(paid: 'RWF5 000', time: '16:00', available: 'RWF215 000'),
       );
 
       payments.receiveMessage(purchase(available: 'RWF136 757'));
 
+      // 78,243 is within 15% of 78,400 at the published rate: the bank's own.
       expect(ledger.balanceOf(card).abs(), 5000 + 78243);
       final item = ledger.activities(accountId: card).first;
       expect(item.description, 'EUR 49.00');
@@ -1009,6 +1018,35 @@ void main() {
       expect(item.conversion!.settled, const Money(78243, 'RWF'));
       expect(item.conversion!.kind, RateKind.actual);
       expect(ledger.integrityProblems(), isEmpty);
+    });
+
+    test('a fall that takes in more than this purchase isn\'t taken', () {
+      final card = addCard();
+      eurAt('1650');
+      payments.receiveMessage(
+        purchase(paid: 'RWF5 000', time: '16:00', available: 'RWF415 065'),
+      );
+
+      // About twice what EUR 49 costs: something else left the card too.
+      payments.receiveMessage(purchase(available: 'RWF256 950'));
+
+      final conversion = ledger.activities(accountId: card).first.conversion!;
+      expect(conversion.settled, const Money(80850, 'RWF'));
+      expect(conversion.kind, RateKind.reference);
+      expect(ledger.balanceOf(card).abs(), 5000 + 80850);
+    });
+
+    test('with no rate to check the fall against, it\'s an estimate', () {
+      final card = addCard();
+      payments.receiveMessage(
+        purchase(paid: 'RWF5 000', time: '16:00', available: 'RWF215 000'),
+      );
+
+      payments.receiveMessage(purchase(available: 'RWF136 757'));
+
+      final conversion = ledger.activities(accountId: card).first.conversion!;
+      expect(conversion.settled, const Money(78243, 'RWF'));
+      expect(conversion.kind, RateKind.reference);
     });
 
     test('abroad with no text before, it\'s worked out from the rate', () {
