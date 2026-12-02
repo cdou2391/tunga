@@ -43,9 +43,14 @@ class RecurringCost {
     required this.monthlyMinor,
     required this.isPlanned,
     this.repeat,
+    this.payeeKey,
   });
 
   final String name;
+
+  /// Who it's paid to, for one spotted in the records: a saved recipient's id
+  /// or the name in the texts. It stays the same from one look to the next.
+  final String? payeeKey;
 
   /// What it comes to in a month, in the reporting currency.
   final int monthlyMinor;
@@ -304,7 +309,12 @@ Progress loadProgress({
       );
       if (!steady) continue;
       spotted.add(
-        RecurringCost(name: names[key]!, monthlyMinor: usual, isPlanned: false),
+        RecurringCost(
+          name: names[key]!,
+          monthlyMinor: usual,
+          isPlanned: false,
+          payeeKey: key,
+        ),
       );
     }
     spotted.sort((a, b) => b.monthlyMinor.compareTo(a.monthlyMinor));

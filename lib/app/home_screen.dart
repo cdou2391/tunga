@@ -15,12 +15,14 @@ import '../beneficiaries/beneficiaries_screen.dart';
 import '../beneficiaries/beneficiary_form_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../beneficiaries/destination_picker.dart';
+import '../discovery/suggestions.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../notifications/service_notices_screen.dart';
 import '../payments/account_finder.dart';
 import '../payments/payment_orchestrator.dart';
+import '../planned/plan_form_screen.dart';
 import '../planned/planned_labels.dart';
 import '../planned/planned_payments_screen.dart';
 import '../planned/planned_types.dart';
@@ -117,6 +119,9 @@ class _HomeScreenState extends State<HomeScreen> {
   ConsolidatedTotal? _assets;
   bool _isHidden = false;
 
+  /// What tunga noticed that a feature could help with, if anything.
+  Suggestion? _suggestion;
+
   @override
   void initState() {
     super.initState();
@@ -173,6 +178,36 @@ class _HomeScreenState extends State<HomeScreen> {
       ...book.recent(limit: _quickSendSize),
       ...book.active(),
     ].where((saved) => seen.add(saved.id)).take(_quickSendSize).toList();
+    _suggestion = homeSuggestion(
+      widget.ledger,
+      now: DateTime.now(),
+      currency: currency,
+    );
+  }
+
+  /// Plans the payment [suggestion] spotted; saving it settles the suggestion.
+  Future<void> _plan(Suggestion suggestion) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => PlanFormScreen(
+          ledger: widget.ledger,
+          initialTitle: suggestion.cost.name,
+          initialAmountMinor: suggestion.cost.monthlyMinor,
+          initialCurrency: suggestion.currency,
+        ),
+      ),
+    );
+    if (saved == true) widget.ledger.discovery.resolve(suggestion.key);
+    if (mounted) setState(_load);
+  }
+
+  /// Puts away the suggestion showing, after [answer] records why. The next
+  /// one waits its turn rather than taking its place straight away.
+  void _answer(void Function(String key) answer) {
+    final suggestion = _suggestion;
+    if (suggestion == null) return;
+    answer(suggestion.key);
+    setState(() => _suggestion = null);
   }
 
   Future<void> _loadPrivacy() async {
@@ -359,6 +394,18 @@ class _HomeScreenState extends State<HomeScreen> {
               },
               onAdd: () => _push(BeneficiaryFormScreen(ledger: widget.ledger)),
             ),
+            if (_suggestion case final suggestion?) ...[
+              gap,
+              inset(
+                SuggestionBanner(
+                  suggestion: suggestion,
+                  isHidden: _isHidden,
+                  onAct: () => _plan(suggestion),
+                  onSnooze: () => _answer(widget.ledger.discovery.snooze),
+                  onDismiss: () => _answer(widget.ledger.discovery.dismiss),
+                ),
+              ),
+            ],
             gap,
             inset(
               _SectionHeading(

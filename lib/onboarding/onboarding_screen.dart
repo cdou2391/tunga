@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../accounts/accounts_found.dart';
 import '../backup/backup_screen.dart';
+import '../discovery/suggestions.dart';
 import '../ledger/ledger.dart';
 import '../payments/account_finder.dart';
 import '../payments/message_senders.dart';
@@ -79,6 +81,10 @@ class _OnboardingGateState extends State<OnboardingGate> {
   bool? _isDone;
   bool _wasRestored = false;
 
+  /// Setup just finished and past texts are being brought in, so Getting
+  /// ready shows before the app.
+  bool _isPreparing = false;
+
   @override
   void initState() {
     super.initState();
@@ -131,7 +137,12 @@ class _OnboardingGateState extends State<OnboardingGate> {
   }
 
   Future<void> _finish() async {
-    setState(() => _isDone = true);
+    final prepares = await _canReadPastTexts();
+    if (!mounted) return;
+    setState(() {
+      _isDone = true;
+      _isPreparing = prepares;
+    });
     try {
       await widget.store.markDone();
     } on Exception {
@@ -140,10 +151,34 @@ class _OnboardingGateState extends State<OnboardingGate> {
     }
   }
 
+  /// Whether past texts can come in: tunga may read them and there's an
+  /// account for them to go to.
+  Future<bool> _canReadPastTexts() async {
+    final history = SmsHistoryScope.maybeOf(context);
+    if (history == null ||
+        !history.isAvailable ||
+        widget.ledger.accounts().isEmpty) {
+      return false;
+    }
+    if (widget.messages case final SmsInbox inbox) {
+      try {
+        return await inbox.hasSmsAccess();
+      } on Exception {
+        return false;
+      }
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     return switch (_isDone) {
       null => const Scaffold(body: SizedBox.shrink()),
+      true when _isPreparing => GettingReadyScreen(
+        ledger: widget.ledger,
+        history: SmsHistoryScope.maybeOf(context)!,
+        onDone: () => setState(() => _isPreparing = false),
+      ),
       true => widget.child,
       false => OnboardingScreen(
         appLock: widget.appLock,
@@ -221,6 +256,198 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         onDone: widget.onFinished,
       ),
     };
+  }
+}
+
+/// Right after setup: past texts come in, then tunga looks through them for
+/// what it could help with, so Home opens with everything in place. Start now
+/// leaves it to finish in the background.
+class GettingReadyScreen extends StatefulWidget {
+  const GettingReadyScreen({
+    super.key,
+    required this.ledger,
+    required this.history,
+    required this.onDone,
+    this.minimum = const Duration(milliseconds: 2400),
+  });
+
+  final Ledger ledger;
+  final SmsHistoryController history;
+  final VoidCallback onDone;
+
+  /// Shown at least this long, so it can be read rather than flash by.
+  final Duration minimum;
+
+  @override
+  State<GettingReadyScreen> createState() => _GettingReadyScreenState();
+}
+
+class _GettingReadyScreenState extends State<GettingReadyScreen> {
+  bool _isLooking = false;
+  bool _hasLeft = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_prepare());
+  }
+
+  Future<void> _prepare() async {
+    final shown = Stopwatch()..start();
+    final history = widget.history;
+    await history.runIfNeverRun();
+    await _untilImported(history);
+    if (!mounted || _hasLeft) return;
+    setState(() => _isLooking = true);
+    // Let it say so before the looking holds up the next frame.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    if (!mounted || _hasLeft) return;
+    // Picks the one Home will show, if there's anything worth suggesting.
+    homeSuggestion(
+      widget.ledger,
+      now: DateTime.now(),
+      currency: widget.ledger.reportingCurrency,
+    );
+    final rest = widget.minimum - shown.elapsed;
+    if (rest > Duration.zero) await Future<void>.delayed(rest);
+    _leave();
+  }
+
+  Future<void> _untilImported(SmsHistoryController history) async {
+    if (!history.isRunning) return;
+    final done = Completer<void>();
+    void check() {
+      if (!history.isRunning && !done.isCompleted) done.complete();
+    }
+
+    history.addListener(check);
+    await done.future;
+    history.removeListener(check);
+  }
+
+  void _leave() {
+    if (_hasLeft || !mounted) return;
+    _hasLeft = true;
+    widget.onDone();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: _FillOrScroll(
+                children: [
+                  const Expanded(
+                    child: Center(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 24),
+                        child: _Reveal(
+                          from: Offset.zero,
+                          scale: 0.8,
+                          child: _Rings(
+                            icon: Icons.auto_awesome_outlined,
+                            outer: 220,
+                            tile: 104,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const _Reveal(
+                    delay: Duration(milliseconds: 200),
+                    child: _Headline('You\'re ready to\nstart using tunga.'),
+                  ),
+                  const SizedBox(height: 14),
+                  const _Reveal(
+                    delay: Duration(milliseconds: 300),
+                    child: _Message(
+                      'Let\'s put a few things together, then you\'ll jump '
+                      'right in.',
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  _Reveal(
+                    delay: const Duration(milliseconds: 400),
+                    child: ListenableBuilder(
+                      listenable: widget.history,
+                      builder: (context, _) => _ReadyProgress(
+                        label: _isLooking
+                            ? 'Looking for what could help'
+                            : 'Bringing in your past texts',
+                        value: _isLooking
+                            ? null
+                            : widget.history.total == 0
+                            ? null
+                            : widget.history.done / widget.history.total,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                TungaSpacing.gutter,
+                0,
+                TungaSpacing.gutter,
+                TungaSpacing.base,
+              ),
+              child: TextButton(
+                onPressed: _leave,
+                style: TextButton.styleFrom(
+                  foregroundColor: TungaColors.secondaryText,
+                  minimumSize: const Size.fromHeight(TungaSpacing.tapTarget),
+                  textStyle: TungaText.body.copyWith(fontSize: 16),
+                ),
+                child: const Text('Start now'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What's being done, over a thin bar: filling as texts come in, moving
+/// while the rest happens.
+class _ReadyProgress extends StatelessWidget {
+  const _ReadyProgress({required this.label, required this.value});
+
+  final String label;
+  final double? value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            label,
+            style: TungaText.bodySmall.copyWith(
+              color: TungaColors.secondaryText,
+            ),
+          ),
+        ),
+        const SizedBox(height: TungaSpacing.base),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            // Still, without animation, when motion is turned down.
+            value: value ?? (_isStill(context) ? 0 : null),
+            minHeight: 4,
+            color: TungaColors.primary,
+            backgroundColor: TungaColors.raised,
+          ),
+        ),
+      ],
+    );
   }
 }
 

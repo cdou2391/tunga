@@ -16,6 +16,7 @@ import 'package:tunga/payments/merchant_qr.dart';
 import 'package:tunga/payments/payment_orchestrator.dart';
 import 'package:tunga/payments/payment_rail.dart';
 import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/planned/plan_form_screen.dart';
 import 'package:tunga/planned/planned_types.dart';
 import 'package:tunga/theme/app_theme.dart';
 import 'package:tunga/theme/tunga_theme.dart';
@@ -823,9 +824,7 @@ void main() {
     },
   );
 
-  testWidgets('overdue planned income doesn\'t light the bell', (
-    tester,
-  ) async {
+  testWidgets('overdue planned income doesn\'t light the bell', (tester) async {
     final wallet = addWallet('MoMo');
     final today = rwandaToday(DateTime.now());
     ledger.plans.add(
@@ -839,6 +838,76 @@ void main() {
     await pump(tester);
     await openTab(tester, 'Home');
     expect(find.byType(Badge), findsNothing);
+  });
+
+  /// Pays a made-up internet company about the same in each of the last
+  /// five months, so it looks like a monthly bill.
+  void payInternetMonthly() {
+    final wallet = addWallet('MoMo');
+    final now = DateTime.now();
+    for (var back = 1; back <= 5; back++) {
+      ledger.recordFromMessage(
+        fromAccountId: wallet,
+        feeAccountId: wallet,
+        amountMinor: 35000,
+        idempotencyKey: 'message:internet:$back',
+        occurredAt: DateTime(now.year, now.month - back, 5, 9),
+        counterpartyName: 'Test Internet',
+      );
+    }
+  }
+
+  /// Scrolls Home until [target] is at the top, clear of the floating bar.
+  Future<void> scrollHomeTo(WidgetTester tester, Finder target) async {
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Home suggests planning a monthly payment, and can put it off', (
+    tester,
+  ) async {
+    payInternetMonthly();
+    await pump(tester);
+    await openTab(tester, 'Home');
+
+    final banner = find.byKey(const ValueKey('suggestion-banner'));
+    await scrollHomeTo(tester, banner);
+    expect(
+      find.text('You pay Test Internet about RWF 35,000 every month.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip('Hide suggestion'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remind me later'));
+    await tester.pumpAndSettle();
+    expect(banner, findsNothing);
+    expect(ledger.discovery.pick(['plan:name:Test Internet']), isNull);
+  });
+
+  testWidgets('Home\'s suggestion opens a plan filled in from it', (
+    tester,
+  ) async {
+    payInternetMonthly();
+    await pump(tester);
+    await openTab(tester, 'Home');
+
+    final act = find.text('Plan this payment');
+    await scrollHomeTo(tester, act);
+    await tester.tap(act);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PlanFormScreen), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Test Internet'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, '35,000'), findsOneWidget);
+  });
+
+  testWidgets('no suggestion on Home when they\'re turned off', (tester) async {
+    payInternetMonthly();
+    ledger.discovery.setOn(false);
+    await pump(tester);
+    await openTab(tester, 'Home');
+    expect(find.byKey(const ValueKey('suggestion-banner')), findsNothing);
   });
 
   testWidgets('Home\'s Airtime opens buying airtime', (tester) async {

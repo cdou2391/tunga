@@ -246,6 +246,73 @@ void main() {
     expect(ledger.balanceOf(wallet.id), 16000);
   });
 
+  /// Through setup with SMS access, adding the wallet found in the texts,
+  /// and the import finished, to the fingerprint step.
+  Future<SmsHistoryController> throughSetupWithTexts(
+    WidgetTester tester,
+  ) async {
+    final history = walletHistory();
+    addTearDown(history.dispose);
+    await pump(tester, history: history);
+    await pastIntro(tester);
+    await tap(tester, 'Allow message access');
+    await tester.enterText(find.byType(TextField), 'Wallet');
+    await tap(tester, 'Add 1 account');
+    await tester.runAsync(() async {
+      while (history.isRunning) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    });
+    await tester.pumpAndSettle();
+    return history;
+  }
+
+  const readyTitle = 'You\'re ready to\nstart using tunga.';
+
+  testWidgets('with texts, Getting ready shows before the app', (tester) async {
+    await throughSetupWithTexts(tester);
+    await tap(tester, 'Not now');
+
+    expect(find.text(readyTitle), findsOneWidget);
+    expect(
+      find.text(
+        'Let\'s put a few things together, then you\'ll jump right in.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('The app'), findsNothing);
+    expect(store.done, isTrue);
+
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text(readyTitle), findsNothing);
+    expect(find.text('The app'), findsOneWidget);
+  });
+
+  testWidgets('Start now leaves Getting ready straight away', (tester) async {
+    await throughSetupWithTexts(tester);
+    await tap(tester, 'Not now');
+    expect(find.text(readyTitle), findsOneWidget);
+
+    await tap(tester, 'Start now');
+    expect(find.text('The app'), findsOneWidget);
+    // Its timer runs out without leaving twice.
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('The app'), findsOneWidget);
+  });
+
+  testWidgets('without texts, the app opens straight after setup', (
+    tester,
+  ) async {
+    await pump(tester);
+    await pastIntro(tester);
+    await tap(tester, 'Not now');
+    await tap(tester, 'Not now');
+
+    expect(find.text(readyTitle), findsNothing);
+    expect(find.text('The app'), findsOneWidget);
+  });
+
   testWidgets('without SMS access, notification access is offered instead', (
     tester,
   ) async {
@@ -492,5 +559,38 @@ void main() {
     await tap(tester, 'Not now');
     expect(find.text(lockTitle), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Getting ready fits a compact phone at large text', (
+    tester,
+  ) async {
+    final history = walletHistory();
+    addTearDown(history.dispose);
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTungaTheme(),
+        home: MediaQuery.withClampedTextScaling(
+          minScaleFactor: 2,
+          maxScaleFactor: 2,
+          child: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: GettingReadyScreen(
+                ledger: ledger,
+                history: history,
+                onDone: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text(readyTitle), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 3));
   });
 }

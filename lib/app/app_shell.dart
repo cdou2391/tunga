@@ -289,6 +289,7 @@ class _AppShellState extends State<AppShell>
               reportingCurrency: _reporting,
               monthStart: widget.monthStart,
               plans: widget.ledger.plans,
+              discovery: widget.ledger.discovery,
               places: widget.ledger.places,
               placeReader: widget.payments.placeReader,
               privacyStore: widget.privacyStore,

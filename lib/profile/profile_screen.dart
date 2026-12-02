@@ -12,6 +12,7 @@ import '../payments/sms_history.dart';
 import '../places/merchant_places.dart';
 import '../places/place_reader.dart';
 import '../planned/phone_reminders.dart';
+import '../discovery/discovery_book.dart';
 import '../planned/planned_book.dart';
 import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
@@ -28,6 +29,7 @@ class ProfileScreen extends StatefulWidget {
     this.reportingCurrency,
     this.monthStart,
     this.plans,
+    this.discovery,
     this.places,
     this.placeReader,
     this.privacyStore,
@@ -47,6 +49,9 @@ class ProfileScreen extends StatefulWidget {
 
   /// Planned payments, when linking them can be changed here.
   final PlannedBook? plans;
+
+  /// Suggestions on Home, when they can be turned off here.
+  final DiscoveryBook? discovery;
 
   /// Merchant places and how they're read, when they can be changed here.
   final MerchantPlaces? places;
@@ -186,6 +191,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _setLinksPlanned(bool on) {
     widget.plans!.setLinksAutomatically(on);
     setState(() => _linksPlanned = on);
+  }
+
+  late bool _suggests = widget.discovery?.isOn ?? false;
+
+  void _setSuggests(bool on) {
+    widget.discovery!.setOn(on);
+    setState(() => _suggests = on);
   }
 
   /// Only changes how money is grouped into months.
@@ -378,7 +390,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     if (widget.reportingCurrency != null ||
                         widget.monthStart != null ||
-                        widget.plans != null) ...[
+                        widget.plans != null ||
+                        widget.discovery != null) ...[
                       gap,
                       const _SectionLabel('MONEY'),
                       for (final (index, row) in [
@@ -407,6 +420,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             subtitle: detail('When a text matches exactly'),
                             value: _linksPlanned,
                             onChanged: _setLinksPlanned,
+                          ),
+                        if (widget.discovery != null)
+                          SwitchListTile(
+                            secondary: _IconTile(Icons.lightbulb_outline),
+                            title: const Text('Suggestions'),
+                            subtitle: detail(
+                              'Ideas from your records, on Home',
+                            ),
+                            value: _suggests,
+                            onChanged: _setSuggests,
                           ),
                       ].indexed) ...[if (index > 0) divider, row],
                     ],

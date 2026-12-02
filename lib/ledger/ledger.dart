@@ -11,6 +11,7 @@ import '../backup/backup.dart' as backup;
 import '../beneficiaries/beneficiary_book.dart';
 import '../budgets/budget_book.dart';
 import '../categories/category_habits.dart';
+import '../discovery/discovery_book.dart';
 import '../notifications/service_notice_book.dart';
 import '../places/merchant_places.dart';
 import '../planned/due_dates.dart';
@@ -110,6 +111,9 @@ class Ledger {
   /// Planned payments. They never post anything; they're settled only by
   /// linking transactions posted on their own.
   late final PlannedBook plans = PlannedBook(_db, now: _now, newId: _newId);
+
+  /// The person's answers to suggestions, and which one Home shows.
+  late final DiscoveryBook discovery = DiscoveryBook(_db, now: _now);
 
   /// Categories from habit, for Uncategorized transactions with someone.
   late final CategoryHabits categoryHabits = CategoryHabits(_db, this);
