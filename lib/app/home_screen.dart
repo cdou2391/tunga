@@ -226,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   widget.ledger.countNeedingReview() +
                   newAccountAlerts(widget.ledger).length +
                   widget.ledger.plans
-                      .openUpTo(widget.ledger.plans.today)
+                      .paymentsOpenUpTo(widget.ledger.plans.today)
                       .length +
                   widget.ledger.plans.suggestions().length +
                   widget.ledger.loanPayouts().length +

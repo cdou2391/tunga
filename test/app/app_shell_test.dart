@@ -16,6 +16,7 @@ import 'package:tunga/payments/merchant_qr.dart';
 import 'package:tunga/payments/payment_orchestrator.dart';
 import 'package:tunga/payments/payment_rail.dart';
 import 'package:tunga/planned/due_dates.dart';
+import 'package:tunga/planned/planned_types.dart';
 import 'package:tunga/theme/app_theme.dart';
 import 'package:tunga/theme/tunga_theme.dart';
 import 'package:tunga/transactions/activity_tile.dart';
@@ -821,6 +822,24 @@ void main() {
       expect(find.byType(Badge), findsNothing);
     },
   );
+
+  testWidgets('overdue planned income doesn\'t light the bell', (
+    tester,
+  ) async {
+    final wallet = addWallet('MoMo');
+    final today = rwandaToday(DateTime.now());
+    ledger.plans.add(
+      title: 'From Jess',
+      amountMinor: 250000,
+      firstDueOn: today.subtract(const Duration(days: 1)),
+      repeat: Repeat.once,
+      sourceAccountId: wallet,
+      direction: PlanDirection.income,
+    );
+    await pump(tester);
+    await openTab(tester, 'Home');
+    expect(find.byType(Badge), findsNothing);
+  });
 
   testWidgets('Home\'s Airtime opens buying airtime', (tester) async {
     addWallet('MoMo');
