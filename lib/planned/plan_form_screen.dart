@@ -28,12 +28,18 @@ class PlanFormScreen extends StatefulWidget {
     this.initialTitle,
     this.initialAmountMinor,
     this.initialCurrency,
+    this.initialDirection = PlanDirection.payment,
+    this.initialDueOn,
   });
 
   /// For a new plan, what it starts with, such as a cost Insights spotted.
   final String? initialTitle;
   final int? initialAmountMinor;
   final String? initialCurrency;
+  final PlanDirection initialDirection;
+
+  /// A Rwanda calendar day, on or after today.
+  final DateTime? initialDueOn;
 
   final Ledger ledger;
   final PhoneReminders phoneReminders;
@@ -65,7 +71,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
   late final DateTime _today = rwandaToday(widget.now());
 
   Repeat _repeat = Repeat.monthly;
-  late DateTime _dueOn = _today;
+  late DateTime _dueOn = widget.initialDueOn ?? _today;
   DateTime? _endsOn;
   String? _categoryId;
   Beneficiary? _beneficiary;
@@ -85,7 +91,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
 
   /// Out or in. Chosen only for a new plan.
   late PlanDirection _direction =
-      widget.plan?.direction ?? PlanDirection.payment;
+      widget.plan?.direction ?? widget.initialDirection;
 
   bool get _isIncome => _direction == PlanDirection.income;
 

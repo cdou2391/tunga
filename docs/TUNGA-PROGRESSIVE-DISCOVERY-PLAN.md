@@ -473,8 +473,8 @@ Implement in order. Each milestone must remain independently usable and pass cur
 - [x] Integrate the initial non-blocking analysis after committed historical import completion.
 - [ ] Support manual entry, notification-only use, interrupted/resumed import, repeat import and restored backups.
 - [ ] Implement incremental invalidation and stable deduplication across imports and restarts.
-- [ ] Implement beneficiary, recurring expense and recurring income rules, with prefilled existing flows.
-- [ ] Introduce payday-related cycle review only after income confirmation.
+- [x] Implement beneficiary, recurring expense and recurring income rules, with prefilled existing flows.
+- [x] Introduce payday-related cycle review only after income confirmation.
 - [ ] Integrate contextual prompts in transaction details and Insights, sharing candidate state.
 - [ ] Improve relevant empty states without adding onboarding questions.
 
@@ -609,6 +609,13 @@ Agreed with the product owner on 2 December 2026: a cut-down first version rathe
 - Dismissing on Home doesn't hide the cost from Insights' Recurring list: that list is a factual list with a monthly total, and hiding entries would change the total. Planning it in either place removes it from both.
 - The rules run synchronously on the UI isolate, as Home's other queries do; profile before moving them off it.
 
+### Second piece
+
+- Regular income: money received from the same sender in at least 3 of the last 4 whole months, within 20% of the usual amount, without active planned income of that name. It reuses the Insights detector (`spotRegularIncome` beside `loadProgress`), so own-account moves, loan payouts, money paid back and refunds don't count. The CTA opens the plan form set to Income, with the amount and the next usual day filled in.
+- Payday month: after that income plan is saved, if the income usually arrives between the 25th and the 28th and months start on the 1st, a dialog offers starting months on the 25th. The month-start setting only has the 1st and the 25th, so income on other days gets no offer.
+- Save recipient: a Rwandan phone number sent money at least 3 times in the last 90 days, not linked to a beneficiary and not saved for anyone (archived included). Reversed payments, airtime and masked numbers don't count. The CTA opens the beneficiary form with the name and number filled in. Merchant codes and bank accounts are left out, since the form can only start with a phone.
+- Order: regular income, then regular payments (biggest first), then numbers paid often. Still one at a time, at most one new one a day.
+
 ### Next piece
 
-Frequently paid unsaved recipients leading to Save beneficiary; regular income leading to planned income, then an offer to align the month start with payday.
+Not yet chosen. Candidates: the contextual prompts in transaction details and Insights (M2), and budgets from completed months (M3).

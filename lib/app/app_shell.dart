@@ -303,6 +303,7 @@ class _AppShellState extends State<AppShell>
       privacyStore: widget.privacyStore,
       refreshCount: _refreshCount,
       reportingCurrency: _reporting.code,
+      monthStart: widget.monthStart,
     ),
     InsightsScreen(
       ledger: widget.ledger,

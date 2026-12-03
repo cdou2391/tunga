@@ -5,9 +5,12 @@ import 'package:tunga/app/app_shell.dart';
 import 'package:tunga/app/tunga_nav_bar.dart';
 import 'package:tunga/app/home_screen.dart';
 import 'package:tunga/app/more_screen.dart';
+import 'package:tunga/beneficiaries/beneficiary_form_screen.dart';
 import 'package:tunga/beneficiaries/beneficiary_types.dart';
 import 'package:tunga/export/data_export_screen.dart';
 import 'package:tunga/insights/insights_screen.dart';
+import 'package:tunga/insights/month_bounds.dart';
+import 'package:tunga/insights/month_start_setting.dart';
 import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/ledger/ledger_types.dart';
 import 'package:tunga/notifications/service_notice_book.dart';
@@ -55,6 +58,7 @@ void main() {
     double height = 1000,
     BalancePrivacyStore? privacyStore,
     QrScanner? scanner,
+    MonthStartSetting? monthStart,
   }) async {
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
@@ -76,6 +80,7 @@ void main() {
             appTheme: AppTheme(store: FakeAppThemeStore()),
             privacyStore: privacyStore ?? FakePrivacyStore(),
             scanner: scanner ?? _FakeScanner(),
+            monthStart: monthStart,
           ),
         ),
       ),
@@ -900,6 +905,83 @@ void main() {
     expect(find.byType(PlanFormScreen), findsOneWidget);
     expect(find.widgetWithText(TextFormField, 'Test Internet'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, '35,000'), findsOneWidget);
+  });
+
+  testWidgets('Home suggests planning regular income, then payday months', (
+    tester,
+  ) async {
+    addTearDown(() => monthStart = MonthStart.first);
+    final wallet = addWallet('MoMo');
+    final now = DateTime.now();
+    for (var back = 1; back <= 5; back++) {
+      ledger.recordFromMessage(
+        toAccountId: wallet,
+        feeAccountId: wallet,
+        amountMinor: 500000,
+        idempotencyKey: 'message:salary:$back',
+        occurredAt: DateTime(now.year, now.month - back, 25, 9),
+        counterpartyName: 'Test Employer',
+      );
+    }
+    final setting = MonthStartSetting();
+    await pump(tester, monthStart: setting);
+    await openTab(tester, 'Home');
+
+    final act = find.text('Plan this income');
+    await scrollHomeTo(tester, act);
+    expect(
+      find.text(
+        'You receive about RWF 500,000 from Test Employer around the 25th '
+        'each month.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(act);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextFormField, 'Test Employer'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, '500,000'), findsOneWidget);
+
+    final add = find.text('Add planned income');
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.text('Start your months on payday?'), findsOneWidget);
+    await tester.tap(find.text('Start on the 25th'));
+    await tester.pumpAndSettle();
+
+    expect(setting.start, MonthStart.payday);
+    final plan = ledger.plans.plans().single;
+    expect(plan.isIncome, isTrue);
+    expect(plan.schedule.startsOn.day, 25);
+    expect(find.text('Plan this income'), findsNothing);
+  });
+
+  testWidgets('Home suggests saving a number paid often', (tester) async {
+    final wallet = addWallet('MoMo');
+    final now = DateTime.now();
+    for (var back = 1; back <= 3; back++) {
+      ledger.recordFromMessage(
+        fromAccountId: wallet,
+        feeAccountId: wallet,
+        amountMinor: 5000,
+        idempotencyKey: 'message:jess:$back',
+        occurredAt: now.subtract(Duration(days: back * 7)),
+        counterpartyName: 'Test Jess',
+        counterpartyIdentifier: '0788123456',
+      );
+    }
+    await pump(tester);
+    await openTab(tester, 'Home');
+
+    final act = find.text('Save recipient');
+    await scrollHomeTo(tester, act);
+    expect(find.text('Pay Test Jess faster next time'), findsOneWidget);
+    await tester.tap(act);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BeneficiaryFormScreen), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Test Jess'), findsOneWidget);
+    expect(find.text('+250 788 123 456'), findsOneWidget);
   });
 
   testWidgets('no suggestion on Home when they\'re turned off', (tester) async {

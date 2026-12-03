@@ -148,6 +148,54 @@ class BeneficiaryBook {
       .map(_fromRow)
       .toList();
 
+  /// Phone numbers sent money at least [times] times in the last [days]
+  /// days that aren't saved for anyone, even someone archived, most paid
+  /// first. Each comes with the name the latest payment gave. Payments
+  /// reversed since, airtime, and masked numbers don't count.
+  List<({String phone, String? name, int times})> unsavedOftenPaid({
+    int times = 3,
+    int days = 90,
+  }) {
+    final saved = {
+      for (final row in _db.select(
+        "SELECT identifier FROM beneficiary_destinations WHERE kind = 'PHONE'",
+      ))
+        normalizeRwandaPhone(row['identifier'] as String),
+    };
+    final counts = <String, int>{};
+    final names = <String, String?>{};
+    for (final row in _db.select(
+      '''
+      SELECT counterparty_identifier, counterparty_name
+      FROM transactions t
+      WHERE beneficiary_id IS NULL
+        AND type IN ('EXPENSE', 'PAYMENT')
+        AND counterparty_identifier IS NOT NULL
+        AND occurred_at >= ?
+        AND NOT EXISTS (SELECT 1 FROM transactions r
+                        WHERE r.reverses_transaction_id = t.id)
+        AND NOT EXISTS (SELECT 1 FROM payment_intents i
+                        WHERE i.id = t.payment_intent_id
+                          AND i.destination_kind = 'AIRTIME')
+      ORDER BY occurred_at, id
+      ''',
+      [_now().toUtc().subtract(Duration(days: days)).toIso8601String()],
+    )) {
+      final phone = normalizeRwandaPhone(
+        row['counterparty_identifier'] as String,
+      );
+      if (phone == null || saved.contains(phone)) continue;
+      counts[phone] = (counts[phone] ?? 0) + 1;
+      final name = (row['counterparty_name'] as String?)?.trim();
+      if (name != null && name.isNotEmpty) names[phone] = name;
+    }
+    final often = [
+      for (final MapEntry(key: phone, value: count) in counts.entries)
+        if (count >= times) (phone: phone, name: names[phone], times: count),
+    ]..sort((a, b) => b.times.compareTo(a.times));
+    return often;
+  }
+
   Beneficiary byId(String id) {
     final rows = _db.select('$_select WHERE b.id = ?', [id]);
     if (rows.isEmpty) {
