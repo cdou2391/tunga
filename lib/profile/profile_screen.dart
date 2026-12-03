@@ -274,6 +274,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final message = switch (result) {
       AppLockChange.noFingerprint =>
         'Add a fingerprint in your phone\'s settings first.',
+      AppLockChange.lockedOut =>
+        'Too many tries. Wait a moment, then try again.',
       AppLockChange.notSaved => 'Couldn\'t save that. Try again.',
       AppLockChange.changed || AppLockChange.refused => null,
     };

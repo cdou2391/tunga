@@ -372,6 +372,18 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+            if (_suggestion case final suggestion?) ...[
+              gap,
+              inset(
+                SuggestionBanner(
+                  suggestion: suggestion,
+                  isHidden: _isHidden,
+                  onAct: () => _act(suggestion),
+                  onSnooze: () => _answer(widget.ledger.discovery.snooze),
+                  onDismiss: () => _answer(widget.ledger.discovery.dismiss),
+                ),
+              ),
+            ],
             gap,
             inset(
               _SectionHeading(
@@ -394,18 +406,6 @@ class _HomeScreenState extends State<HomeScreen> {
               },
               onAdd: () => _push(BeneficiaryFormScreen(ledger: widget.ledger)),
             ),
-            if (_suggestion case final suggestion?) ...[
-              gap,
-              inset(
-                SuggestionBanner(
-                  suggestion: suggestion,
-                  isHidden: _isHidden,
-                  onAct: () => _act(suggestion),
-                  onSnooze: () => _answer(widget.ledger.discovery.snooze),
-                  onDismiss: () => _answer(widget.ledger.discovery.dismiss),
-                ),
-              ),
-            ],
             gap,
             inset(
               _SectionHeading(

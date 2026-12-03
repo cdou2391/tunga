@@ -177,6 +177,7 @@ void main() {
       await tester.pumpWidget(
         app(
           OnboardingScreen(
+            ledger: ledger,
             appLock: AppLock(auth: FakeDeviceAuth(), store: FakeAppLockStore()),
             messages: FakeMessageSource(),
             onFinished: () {},
@@ -187,6 +188,10 @@ void main() {
       await expectReachable(tester);
 
       await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+      await expectReachable(tester);
+
+      await tester.tap(find.text('Find accounts automatically'));
       await tester.pumpAndSettle();
       await expectReachable(tester);
       handle.dispose();

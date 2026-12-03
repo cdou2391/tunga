@@ -461,6 +461,7 @@ void main() {
               child: SmsHistoryScope(
                 notifier: history,
                 child: OnboardingScreen(
+                  ledger: ledger,
                   appLock: AppLock(
                     auth: FakeDeviceAuth(),
                     store: FakeAppLockStore(),
@@ -487,8 +488,10 @@ void main() {
     await tap('Next');
     await _shot(tester, boundary, 'onboarding-3-spending');
     await tap('Set up tunga');
+    await _shot(tester, boundary, 'onboarding-4-setup');
+    await tap('Find accounts automatically');
     await _shot(tester, boundary, 'onboarding-4-senders');
-    await tap('Allow message access');
+    await tap('Allow SMS access');
     await _shot(tester, boundary, 'onboarding-5-accounts');
     await tap('Not now');
     await _shot(tester, boundary, 'onboarding-6-fingerprint');

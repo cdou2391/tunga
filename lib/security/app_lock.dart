@@ -9,6 +9,9 @@ enum DeviceAuthResult {
 
   /// The phone has no screen lock at all, so nothing can be checked.
   notSetUp,
+
+  /// Too many failed tries: the phone won't check again for a while.
+  lockedOut,
 }
 
 /// The phone's own fingerprint and screen lock.
@@ -43,6 +46,14 @@ class LocalDeviceAuth implements DeviceAuth {
       return await _auth.authenticate(localizedReason: 'Unlock tunga')
           ? DeviceAuthResult.passed
           : DeviceAuthResult.refused;
+    } on LocalAuthException catch (error) {
+      return switch (error.code) {
+        LocalAuthExceptionCode.temporaryLockout ||
+        LocalAuthExceptionCode.biometricLockout ||
+        LocalAuthExceptionCode.biometricHardwareTemporarilyUnavailable =>
+          DeviceAuthResult.lockedOut,
+        _ => DeviceAuthResult.refused,
+      };
     } on Exception {
       return DeviceAuthResult.refused;
     }
@@ -74,7 +85,15 @@ class SecureAppLockStore implements AppLockStore {
 }
 
 /// What came of turning the lock on or off.
-enum AppLockChange { changed, refused, noFingerprint, notSaved }
+enum AppLockChange {
+  changed,
+  refused,
+  noFingerprint,
+
+  /// Too many failed tries; it can be tried again in a while.
+  lockedOut,
+  notSaved,
+}
 
 /// Whether the app is locked, and the rules for when it locks.
 class AppLock extends ChangeNotifier {
@@ -122,7 +141,9 @@ class AppLock extends ChangeNotifier {
   Future<void> unlock() async {
     if (!_isLocked || _isAuthenticating) return;
     final result = await _authenticate();
-    if (result != DeviceAuthResult.refused) {
+    // Locked out stays locked, as refused does.
+    if (result == DeviceAuthResult.passed ||
+        result == DeviceAuthResult.notSetUp) {
       _isLocked = false;
       notifyListeners();
     }
@@ -158,6 +179,7 @@ class AppLock extends ChangeNotifier {
     }
     final result = await _authenticate();
     if (result == DeviceAuthResult.refused) return AppLockChange.refused;
+    if (result == DeviceAuthResult.lockedOut) return AppLockChange.lockedOut;
     if (enabled && result == DeviceAuthResult.notSetUp) {
       return AppLockChange.noFingerprint;
     }

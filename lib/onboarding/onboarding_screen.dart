@@ -4,10 +4,15 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../accounts/account_form_screen.dart';
+import '../accounts/account_labels.dart';
 import '../accounts/accounts_found.dart';
+import '../accounts/accounts_screen.dart' show AccountIcon;
 import '../backup/backup_screen.dart';
 import '../discovery/suggestions.dart';
+import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
+import '../ledger/ledger_types.dart';
 import '../payments/account_finder.dart';
 import '../payments/message_senders.dart';
 import '../payments/provider_messages.dart';
@@ -18,12 +23,26 @@ import '../updates/app_update_scope.dart';
 import '../widgets/provider_logo.dart';
 import '../widgets/tunga_wordmark.dart';
 
-/// Remembers that first-time setup is finished, or that a backup was restored
-/// partway through it.
+/// Where setup was left, so it carries on there if the app closes partway.
+enum OnboardingCheckpoint {
+  /// In step 1, setting up accounts.
+  accounts,
+
+  /// Step 1 is behind them; the fingerprint is next.
+  security,
+}
+
+/// Remembers that first-time setup is finished, where it was left, or that a
+/// backup was restored partway through it.
 abstract class OnboardingStore {
   Future<bool> isDone();
 
   Future<void> markDone();
+
+  /// Where setup was left, or null if it hasn't reached the steps.
+  Future<OnboardingCheckpoint?> checkpoint();
+
+  Future<void> saveCheckpoint(OnboardingCheckpoint at);
 
   /// Whether setup restored a backup, so it carries on after the restart.
   Future<bool> wasRestored();
@@ -36,6 +55,7 @@ class SecureOnboardingStore implements OnboardingStore {
 
   static const String _key = 'tunga_onboarding_done_v1';
   static const String _restoredKey = 'tunga_onboarding_restored_v1';
+  static const String _checkpointKey = 'tunga_onboarding_checkpoint_v1';
 
   final FlutterSecureStorage _storage;
 
@@ -46,6 +66,16 @@ class SecureOnboardingStore implements OnboardingStore {
   Future<void> markDone() => _storage.write(key: _key, value: 'yes');
 
   @override
+  Future<OnboardingCheckpoint?> checkpoint() async =>
+      OnboardingCheckpoint.values.asNameMap()[await _storage.read(
+        key: _checkpointKey,
+      )];
+
+  @override
+  Future<void> saveCheckpoint(OnboardingCheckpoint at) =>
+      _storage.write(key: _checkpointKey, value: at.name);
+
+  @override
   Future<bool> wasRestored() async =>
       await _storage.read(key: _restoredKey) == 'yes';
 
@@ -54,9 +84,10 @@ class SecureOnboardingStore implements OnboardingStore {
       _storage.write(key: _restoredKey, value: 'yes');
 }
 
-/// Shows first-time setup, then [child]. Someone who already has accounts has
-/// used the app before, so they go straight to [child], unless setup restored
-/// a backup: then it carries on from choosing whose messages to read.
+/// Shows first-time setup, then [child]. Setup that was left partway carries
+/// on where it was left. Someone with accounts who never started it used the
+/// app before setup existed, so they go straight to [child]. After a backup is
+/// restored, setup carries on from choosing whose messages to read.
 class OnboardingGate extends StatefulWidget {
   const OnboardingGate({
     super.key,
@@ -80,6 +111,7 @@ class OnboardingGate extends StatefulWidget {
 class _OnboardingGateState extends State<OnboardingGate> {
   bool? _isDone;
   bool _wasRestored = false;
+  OnboardingCheckpoint? _checkpoint;
 
   /// Setup just finished and past texts are being brought in, so Getting
   /// ready shows before the app.
@@ -94,17 +126,35 @@ class _OnboardingGateState extends State<OnboardingGate> {
   Future<void> _load() async {
     var isDone = true;
     var wasRestored = false;
+    OnboardingCheckpoint? checkpoint;
     try {
       isDone = await widget.store.isDone();
-      if (!isDone) wasRestored = await widget.store.wasRestored();
+      if (!isDone) {
+        wasRestored = await widget.store.wasRestored();
+        checkpoint = await widget.store.checkpoint();
+      }
     } on Exception {
       // Setup is only a help, so a storage problem shouldn't stand in the way.
     }
     if (!mounted) return;
     setState(() {
       _wasRestored = wasRestored;
-      _isDone = isDone || (!wasRestored && widget.ledger.accounts().isNotEmpty);
+      _checkpoint = checkpoint;
+      _isDone =
+          isDone ||
+          (!wasRestored &&
+              checkpoint == null &&
+              widget.ledger.accounts().isNotEmpty);
     });
+  }
+
+  Future<void> _saveCheckpoint(OnboardingCheckpoint at) async {
+    try {
+      await widget.store.saveCheckpoint(at);
+    } on Exception {
+      // Then an unfinished setup starts again from the beginning, or is
+      // skipped if accounts were added, which loses nothing.
+    }
   }
 
   Future<void> _restore() async {
@@ -181,28 +231,36 @@ class _OnboardingGateState extends State<OnboardingGate> {
       ),
       true => widget.child,
       false => OnboardingScreen(
+        ledger: widget.ledger,
         appLock: widget.appLock,
         messages: widget.messages,
         onFinished: _finish,
         onRestore: _restore,
         isAfterRestore: _wasRestored,
+        resumeAt: _checkpoint,
+        onCheckpoint: _saveCheckpoint,
       ),
     };
   }
 }
 
-/// First-time setup: three pages on what tunga does, then choosing whose
-/// messages it reads, then the fingerprint. Both steps can be done later.
+/// First-time setup: three pages on what tunga does, then step 1, setting up
+/// accounts, from texts or by hand, then step 2, the fingerprint. Both steps
+/// can be done later.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
     super.key,
+    required this.ledger,
     required this.appLock,
     required this.messages,
     required this.onFinished,
     this.onRestore,
     this.isAfterRestore = false,
+    this.resumeAt,
+    this.onCheckpoint,
   });
 
+  final Ledger ledger;
   final AppLock appLock;
   final ProviderMessages messages;
   final VoidCallback onFinished;
@@ -211,22 +269,79 @@ class OnboardingScreen extends StatefulWidget {
   final VoidCallback? onRestore;
 
   /// A backup was just restored: setup starts at the messages and skips
-  /// finding accounts, which came with the backup.
+  /// setting up accounts, which came with the backup.
   final bool isAfterRestore;
+
+  /// Where setup was left last time, to carry on there.
+  final OnboardingCheckpoint? resumeAt;
+
+  /// Told when setup reaches a step, to carry on there if the app closes.
+  final ValueChanged<OnboardingCheckpoint>? onCheckpoint;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-enum _Stage { intro, senders, accounts, fingerprint }
+enum _Stage {
+  intro,
+  setup,
+  senders,
+  accounts,
+  manual,
+  notifications,
+  fingerprint,
+}
+
+/// Why accounts are being added by hand.
+enum _ManualReason {
+  /// They chose to.
+  chosen,
+
+  /// They went on without SMS access.
+  noSms,
+
+  /// SMS access is on, but no accounts were found in the texts.
+  noneFound,
+}
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  late _Stage _stage = widget.isAfterRestore ? _Stage.senders : _Stage.intro;
+  late _Stage _stage = widget.isAfterRestore
+      ? _Stage.senders
+      : switch (widget.resumeAt) {
+          null => _Stage.intro,
+          OnboardingCheckpoint.accounts => _Stage.setup,
+          OnboardingCheckpoint.security => _Stage.fingerprint,
+        };
 
   /// Where the intro was left, so going back from the steps returns there.
   int _introPage = 0;
 
-  void _go(_Stage stage) => setState(() => _stage = stage);
+  _ManualReason _manualReason = _ManualReason.chosen;
+
+  /// Senders chosen without SMS access, saved only if notification access is
+  /// turned on to use them.
+  Map<MessageInstitution, bool>? _unsavedSenders;
+
+  bool get _restored => widget.isAfterRestore;
+
+  void _go(_Stage stage) {
+    setState(() => _stage = stage);
+    if (stage == _Stage.setup) {
+      widget.onCheckpoint?.call(OnboardingCheckpoint.accounts);
+    } else if (stage == _Stage.fingerprint) {
+      widget.onCheckpoint?.call(OnboardingCheckpoint.security);
+    }
+  }
+
+  void _addByHand(_ManualReason reason) {
+    _manualReason = reason;
+    _go(_Stage.manual);
+  }
+
+  /// Notification access can stand in for SMS access, when there are senders
+  /// to read.
+  bool get _canOfferNotifications =>
+      _unsavedSenders?.values.any((isOn) => isOn) ?? true;
 
   @override
   Widget build(BuildContext context) {
@@ -234,25 +349,61 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _Stage.intro => _Intro(
         initialPage: _introPage,
         onPageChanged: (page) => _introPage = page,
-        onDone: () => _go(_Stage.senders),
+        onDone: () => _go(_restored ? _Stage.senders : _Stage.setup),
         onRestore: widget.onRestore,
+      ),
+      _Stage.setup => _SetupStep(
+        onBack: () => _go(_Stage.intro),
+        onAutomatic: () => _go(_Stage.senders),
+        onManual: () => _addByHand(_ManualReason.chosen),
+        onNotNow: () => _go(_Stage.fingerprint),
       ),
       _Stage.senders => _SendersStep(
         messages: widget.messages,
-        onBack: () => _go(_Stage.intro),
-        onDone: (canRead) => _go(
-          canRead && !widget.isAfterRestore
-              ? _Stage.accounts
-              : _Stage.fingerprint,
-        ),
+        onBack: () => _go(_restored ? _Stage.intro : _Stage.setup),
+        onAllowed: () =>
+            _go(_restored ? _Stage.fingerprint : _Stage.accounts),
+        onWithout: (unsaved) {
+          _unsavedSenders = unsaved;
+          if (_restored) {
+            _go(
+              _canOfferNotifications
+                  ? _Stage.notifications
+                  : _Stage.fingerprint,
+            );
+          } else {
+            _addByHand(_ManualReason.noSms);
+          }
+        },
       ),
       _Stage.accounts => _AccountsStep(
         onBack: () => _go(_Stage.senders),
         onDone: () => _go(_Stage.fingerprint),
+        onNoneFound: () => _addByHand(_ManualReason.noneFound),
+      ),
+      _Stage.manual => _ManualStep(
+        ledger: widget.ledger,
+        reason: _manualReason,
+        onBack: () => _go(
+          _manualReason == _ManualReason.chosen
+              ? _Stage.setup
+              : _Stage.senders,
+        ),
+        onDone: () => _go(_Stage.fingerprint),
+        onNotifications:
+            _manualReason == _ManualReason.noSms && _canOfferNotifications
+            ? () => _go(_Stage.notifications)
+            : null,
+      ),
+      _Stage.notifications => _NotificationsStep(
+        messages: widget.messages,
+        unsavedSenders: _unsavedSenders,
+        onBack: () => _go(_restored ? _Stage.senders : _Stage.manual),
+        onDone: () => _go(_Stage.fingerprint),
       ),
       _Stage.fingerprint => _FingerprintStep(
         appLock: widget.appLock,
-        onBack: () => _go(_Stage.senders),
+        onBack: () => _go(_restored ? _Stage.senders : _Stage.setup),
         onDone: widget.onFinished,
       ),
     };
@@ -260,23 +411,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 }
 
 /// Right after setup: past texts come in, then tunga looks through them for
-/// what it could help with, so Home opens with everything in place. Start now
-/// leaves it to finish in the background.
+/// what it could help with, so Home opens with everything in place. It leaves
+/// as soon as that's done; Go to Home leaves it to finish in the background.
 class GettingReadyScreen extends StatefulWidget {
   const GettingReadyScreen({
     super.key,
     required this.ledger,
     required this.history,
     required this.onDone,
-    this.minimum = const Duration(milliseconds: 2400),
   });
 
   final Ledger ledger;
   final SmsHistoryController history;
   final VoidCallback onDone;
-
-  /// Shown at least this long, so it can be read rather than flash by.
-  final Duration minimum;
 
   @override
   State<GettingReadyScreen> createState() => _GettingReadyScreenState();
@@ -293,7 +440,6 @@ class _GettingReadyScreenState extends State<GettingReadyScreen> {
   }
 
   Future<void> _prepare() async {
-    final shown = Stopwatch()..start();
     final history = widget.history;
     await history.runIfNeverRun();
     await _untilImported(history);
@@ -308,8 +454,6 @@ class _GettingReadyScreenState extends State<GettingReadyScreen> {
       now: DateTime.now(),
       currency: widget.ledger.reportingCurrency,
     );
-    final rest = widget.minimum - shown.elapsed;
-    if (rest > Duration.zero) await Future<void>.delayed(rest);
     _leave();
   }
 
@@ -358,14 +502,14 @@ class _GettingReadyScreenState extends State<GettingReadyScreen> {
                   ),
                   const _Reveal(
                     delay: Duration(milliseconds: 200),
-                    child: _Headline('You\'re ready to\nstart using tunga.'),
+                    child: _Headline('Getting your money\norganised.'),
                   ),
                   const SizedBox(height: 14),
                   const _Reveal(
                     delay: Duration(milliseconds: 300),
                     child: _Message(
-                      'Let\'s put a few things together, then you\'ll jump '
-                      'right in.',
+                      'We\'re bringing your transactions together and finding '
+                      'useful ways to help you manage your money.',
                     ),
                   ),
                   const SizedBox(height: 26),
@@ -375,8 +519,8 @@ class _GettingReadyScreenState extends State<GettingReadyScreen> {
                       listenable: widget.history,
                       builder: (context, _) => _ReadyProgress(
                         label: _isLooking
-                            ? 'Looking for what could help'
-                            : 'Bringing in your past texts',
+                            ? 'Finding useful suggestions'
+                            : 'Importing your transactions',
                         value: _isLooking
                             ? null
                             : widget.history.total == 0
@@ -403,7 +547,7 @@ class _GettingReadyScreenState extends State<GettingReadyScreen> {
                   minimumSize: const Size.fromHeight(TungaSpacing.tapTarget),
                   textStyle: TungaText.body.copyWith(fontSize: 16),
                 ),
-                child: const Text('Start now'),
+                child: const Text('Go to Home'),
               ),
             ),
           ],
@@ -1030,18 +1174,101 @@ class _PageDots extends StatelessWidget {
 
 // The steps.
 
+/// Step 1 begins with how to set up accounts: from texts, or by hand.
+class _SetupStep extends StatelessWidget {
+  const _SetupStep({
+    required this.onBack,
+    required this.onAutomatic,
+    required this.onManual,
+    required this.onNotNow,
+  });
+
+  final VoidCallback onBack;
+  final VoidCallback onAutomatic;
+  final VoidCallback onManual;
+  final VoidCallback onNotNow;
+
+  @override
+  Widget build(BuildContext context) {
+    return _StepScaffold(
+      step: 1,
+      onBack: onBack,
+      onNotNow: onNotNow,
+      children: [
+        const SizedBox(height: 28),
+        const _Reveal(child: _Headline('Set up your\naccounts.')),
+        const SizedBox(height: 14),
+        const _Reveal(
+          delay: Duration(milliseconds: 100),
+          child: _Message('Choose how you want to start tracking your money.'),
+        ),
+        const SizedBox(height: 28),
+        _Reveal(
+          delay: const Duration(milliseconds: 200),
+          child: _Choice(
+            icon: Icons.sms_outlined,
+            title: 'Find accounts automatically',
+            description:
+                'Use your payment messages to find your accounts and record '
+                'your transactions.',
+            isRecommended: true,
+            onTap: onAutomatic,
+          ),
+        ),
+        const SizedBox(height: 12),
+        _Reveal(
+          delay: const Duration(milliseconds: 300),
+          child: _Choice(
+            icon: Icons.account_balance_wallet_outlined,
+            title: 'Add accounts yourself',
+            description:
+                'Enter your accounts and balances without giving access to '
+                'your messages.',
+            onTap: onManual,
+          ),
+        ),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+}
+
+/// Saves which senders tunga reads; false if that failed.
+Future<bool> _saveSenders(
+  ProviderMessages messages,
+  Map<MessageInstitution, bool> isOn,
+) async {
+  if (messages is! MessageSenderSettings) return true;
+  final settings = messages as MessageSenderSettings;
+  try {
+    for (final group in MessageInstitution.values) {
+      for (final sender in group.senders) {
+        await settings.setSenderEnabled(sender, isOn[group] ?? false);
+      }
+    }
+  } on Exception {
+    return false;
+  }
+  return true;
+}
+
 class _SendersStep extends StatefulWidget {
   const _SendersStep({
     required this.messages,
     required this.onBack,
-    required this.onDone,
+    required this.onAllowed,
+    required this.onWithout,
   });
 
   final ProviderMessages messages;
   final VoidCallback onBack;
 
-  /// Called with whether tunga can now read the texts already on the phone.
-  final ValueChanged<bool> onDone;
+  /// The senders are saved and tunga can read the texts on the phone.
+  final VoidCallback onAllowed;
+
+  /// Going on without SMS access, with the senders chosen if they weren't
+  /// saved, or null if they were.
+  final ValueChanged<Map<MessageInstitution, bool>?> onWithout;
 
   @override
   State<_SendersStep> createState() => _SendersStepState();
@@ -1053,49 +1280,30 @@ class _SendersStepState extends State<_SendersStep> {
   };
   bool _isSaving = false;
 
-  /// Saves the choice, then asks for SMS access with Android's own dialog,
-  /// falling back to notification access in Android's settings.
+  /// Saves the choice, then asks for SMS access with Android's own dialog.
+  /// Refusing is respected: nothing else is asked for.
   Future<void> _allow() async {
     if (_isSaving) return;
     setState(() => _isSaving = true);
     final messenger = ScaffoldMessenger.of(context);
-    try {
-      final source = widget.messages;
-      if (source is MessageSenderSettings) {
-        final settings = source as MessageSenderSettings;
-        for (final group in MessageInstitution.values) {
-          for (final sender in group.senders) {
-            await settings.setSenderEnabled(sender, _isOn[group]!);
-          }
-        }
-      }
-    } on Exception {
+    if (!await _saveSenders(widget.messages, _isOn)) {
       if (mounted) setState(() => _isSaving = false);
       messenger.showSnackBar(
         const SnackBar(content: Text('Couldn\'t save that. Try again.')),
       );
       return;
     }
-    // SMS access first, with Android's own dialog. Without it, notification
-    // access still lets tunga read new texts.
     var allowed = false;
     if (widget.messages case final SmsInbox inbox) {
       try {
         allowed = await inbox.requestSmsAccess() == SmsAccess.granted;
       } on Exception {
-        // Then notification access below.
-      }
-    }
-    if (!allowed) {
-      try {
-        await widget.messages.openSettings();
-      } on Exception {
-        // It can be allowed later in Profile.
+        // Taken as refused.
       }
     }
     if (!mounted) return;
     setState(() => _isSaving = false);
-    widget.onDone(allowed);
+    allowed ? widget.onAllowed() : widget.onWithout(null);
   }
 
   @override
@@ -1104,39 +1312,55 @@ class _SendersStepState extends State<_SendersStep> {
     return _StepScaffold(
       step: 1,
       onBack: widget.onBack,
-      actionLabel: 'Allow message access',
+      actionLabel: 'Allow SMS access',
       onAction: anyOn && !_isSaving ? _allow : null,
-      onNotNow: () => widget.onDone(false),
+      notNowLabel: 'Continue without SMS access',
+      onNotNow: _isSaving ? null : () => widget.onWithout(Map.of(_isOn)),
       children: [
         const SizedBox(height: 28),
-        const Center(
-          child: _Reveal(
-            from: Offset.zero,
-            scale: 0.8,
-            child: _Rings(icon: Icons.sms_outlined, outer: 168, tile: 72),
-          ),
-        ),
-        const SizedBox(height: 32),
-        const _Reveal(
-          delay: Duration(milliseconds: 150),
-          child: _Headline('Choose who\ntunga can read.'),
-        ),
+        const _Reveal(child: _Headline('Track your money\nautomatically.')),
         const SizedBox(height: 14),
         const _Reveal(
-          delay: Duration(milliseconds: 250),
+          delay: Duration(milliseconds: 100),
           child: _Message(
-            'tunga reads payment texts from the senders you turn on, such as '
-            'MTN Mobile Money and Bank of Kigali, to record your transactions '
-            'and balances. Other texts are never read. Everything stays '
-            'encrypted on your phone and is never sent anywhere. You can '
-            'change this anytime in Settings.',
+            'Choose the payment messages tunga should use to update your '
+            'balances and transactions.',
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
+        const _Reveal(
+          delay: Duration(milliseconds: 200),
+          child: _Disclosure(
+            title: 'How tunga uses your SMS',
+            points: [
+              (
+                Icons.sms_outlined,
+                'With your permission, tunga checks your SMS from the last 6 '
+                    'months, and new ones as they arrive, even when the app '
+                    'is closed, to find payment messages from the providers '
+                    'you turn on.',
+              ),
+              (
+                Icons.filter_alt_outlined,
+                'Texts from other senders are ignored and never kept.',
+              ),
+              (
+                Icons.lock_outline,
+                'Your financial information stays encrypted on your phone. '
+                    'Your messages are not sent to a server.',
+              ),
+              (
+                Icons.tune,
+                'You can change this anytime in Settings.',
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
         Divider(height: 1, color: TungaColors.border),
         for (final (index, group) in MessageInstitution.values.indexed) ...[
           _Reveal(
-            delay: Duration(milliseconds: 380 + index * 120),
+            delay: Duration(milliseconds: 300 + index * 100),
             from: const Offset(24, 0),
             child: MergeSemantics(
               child: Padding(
@@ -1157,6 +1381,13 @@ class _SendersStepState extends State<_SendersStep> {
                           Text(
                             group.description,
                             style: TungaText.bodySmall.copyWith(fontSize: 13),
+                          ),
+                          Text(
+                            'Texts from ${group.senderNames}',
+                            style: TungaText.bodySmall.copyWith(
+                              fontSize: 13,
+                              color: TungaColors.tertiaryText,
+                            ),
                           ),
                         ],
                       ),
@@ -1182,12 +1413,17 @@ class _SendersStepState extends State<_SendersStep> {
 }
 
 /// The accounts found in the texts already on the phone, to add the ones the
-/// person ticks. With none found, setup carries straight on.
+/// person ticks. With none found, they can add accounts by hand.
 class _AccountsStep extends StatefulWidget {
-  const _AccountsStep({required this.onBack, required this.onDone});
+  const _AccountsStep({
+    required this.onBack,
+    required this.onDone,
+    required this.onNoneFound,
+  });
 
   final VoidCallback onBack;
   final VoidCallback onDone;
+  final VoidCallback onNoneFound;
 
   @override
   State<_AccountsStep> createState() => _AccountsStepState();
@@ -1213,7 +1449,7 @@ class _AccountsStepState extends State<_AccountsStep> {
         : await history.findAccounts();
     if (!mounted) return;
     if (found.isEmpty) {
-      widget.onDone();
+      widget.onNoneFound();
       return;
     }
     setState(() => _choices = FoundAccountChoices(found));
@@ -1235,31 +1471,46 @@ class _AccountsStepState extends State<_AccountsStep> {
   Widget build(BuildContext context) {
     final choices = _choices;
     if (choices == null) {
-      return const Scaffold(
+      return Scaffold(
         body: Center(
-          child: _Rings(
-            icon: Icons.account_balance_wallet_outlined,
-            outer: 168,
-            tile: 72,
+          child: Semantics(
+            liveRegion: true,
+            label: 'Looking for your accounts',
+            child: const _Rings(
+              icon: Icons.account_balance_wallet_outlined,
+              outer: 168,
+              tile: 72,
+            ),
           ),
         ),
       );
     }
+    final count = choices.found.length;
     return ListenableBuilder(
       listenable: choices,
       builder: (context, _) {
         return _StepScaffold(
+          step: 1,
           onBack: widget.onBack,
           actionLabel: addLabel(choices),
           onAction: choices.chosen.isEmpty ? null : _add,
           onNotNow: widget.onDone,
           children: [
             const SizedBox(height: 28),
-            const _Reveal(child: _Headline('We found\nyour accounts.')),
+            _Reveal(
+              child: _Headline(
+                count == 1
+                    ? 'We found\n1 account.'
+                    : 'We found\n$count accounts.',
+              ),
+            ),
             const SizedBox(height: 14),
             const _Reveal(
               delay: Duration(milliseconds: 100),
-              child: _Message('From your texts. Tick the ones to add.'),
+              child: _Message(
+                'Choose the accounts you want to add. Balances are the latest '
+                'ones in your texts, not live from your bank.',
+              ),
             ),
             const SizedBox(height: 24),
             _Reveal(
@@ -1270,6 +1521,303 @@ class _AccountsStepState extends State<_AccountsStep> {
           ],
         );
       },
+    );
+  }
+}
+
+/// Adding accounts by hand, with the account form used everywhere else, and
+/// each added account shown as it will appear.
+class _ManualStep extends StatefulWidget {
+  const _ManualStep({
+    required this.ledger,
+    required this.reason,
+    required this.onBack,
+    required this.onDone,
+    this.onNotifications,
+  });
+
+  final Ledger ledger;
+  final _ManualReason reason;
+  final VoidCallback onBack;
+  final VoidCallback onDone;
+
+  /// Offers notification access instead of SMS access.
+  final VoidCallback? onNotifications;
+
+  @override
+  State<_ManualStep> createState() => _ManualStepState();
+}
+
+class _ManualStepState extends State<_ManualStep> {
+  late List<(TrackedAccount, int)> _accounts = _read();
+
+  List<(TrackedAccount, int)> _read() => [
+    for (final account in widget.ledger.accounts())
+      (account, widget.ledger.balanceOf(account.id)),
+  ];
+
+  Future<void> _add() async {
+    final added = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AccountFormScreen(ledger: widget.ledger),
+      ),
+    );
+    if (added == true && mounted) setState(() => _accounts = _read());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasAccounts = _accounts.isNotEmpty;
+    final (title, message) = switch (widget.reason) {
+      _ when hasAccounts => (
+        _accounts.length == 1
+            ? 'Your first account\nis ready.'
+            : 'Your accounts\nare ready.',
+        'You can add more now, or anytime from Accounts.',
+      ),
+      _ManualReason.noneFound => (
+        'No accounts found\nin your texts.',
+        'You can add your accounts yourself, with the balance each holds '
+            'today.',
+      ),
+      _ => (
+        'Add your first\naccount.',
+        'You can track your money without giving tunga access to your '
+            'messages.',
+      ),
+    };
+    return _StepScaffold(
+      step: 1,
+      onBack: widget.onBack,
+      actionLabel: hasAccounts ? 'Continue' : 'Add an account',
+      onAction: hasAccounts ? widget.onDone : _add,
+      notNowLabel: hasAccounts ? 'Add another account' : 'Not now',
+      onNotNow: hasAccounts ? _add : widget.onDone,
+      children: [
+        const SizedBox(height: 28),
+        if (!hasAccounts) ...[
+          const Center(
+            child: _Reveal(
+              from: Offset.zero,
+              scale: 0.8,
+              child: _Rings(
+                icon: Icons.account_balance_wallet_outlined,
+                outer: 168,
+                tile: 72,
+              ),
+            ),
+          ),
+          const SizedBox(height: 32),
+        ],
+        _Reveal(
+          key: ValueKey(title),
+          child: _Headline(title),
+        ),
+        const SizedBox(height: 14),
+        _Reveal(
+          key: ValueKey(message),
+          delay: const Duration(milliseconds: 100),
+          child: _Message(message),
+        ),
+        const SizedBox(height: 24),
+        for (final (index, (account, balance)) in _accounts.indexed) ...[
+          if (index > 0) const SizedBox(height: 8),
+          _Reveal(
+            key: ValueKey(account.id),
+            delay: const Duration(milliseconds: 150),
+            scale: 0.94,
+            child: _AddedAccount(account: account, balanceMinor: balance),
+          ),
+        ],
+        if (!hasAccounts && widget.onNotifications != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: widget.onNotifications,
+              style: TextButton.styleFrom(
+                foregroundColor: TungaColors.primary,
+                textStyle: TungaText.body,
+                minimumSize: const Size(0, TungaSpacing.touchTarget),
+                padding: EdgeInsets.zero,
+              ),
+              child: const Text('Use payment notifications instead'),
+            ),
+          ),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+}
+
+/// An account just added, as a row with its balance and a tick.
+class _AddedAccount extends StatelessWidget {
+  const _AddedAccount({required this.account, required this.balanceMinor});
+
+  final TrackedAccount account;
+  final int balanceMinor;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: _Panel(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: Row(
+          children: [
+            AccountIcon(account: account, background: TungaColors.raised),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    account.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TungaText.body.copyWith(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    accountSubtitle(account),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TungaText.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              formatMoney(balanceMinor, account.currency),
+              style: TungaText.figure.copyWith(fontSize: 16),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              Icons.check_circle,
+              size: 20,
+              color: TungaColors.positive,
+              semanticLabel: 'Added',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Notification access, explained, as a separate choice for someone who went
+/// on without SMS access. Never opened without them asking.
+class _NotificationsStep extends StatefulWidget {
+  const _NotificationsStep({
+    required this.messages,
+    required this.unsavedSenders,
+    required this.onBack,
+    required this.onDone,
+  });
+
+  final ProviderMessages messages;
+
+  /// Senders chosen but not yet saved, saved when this is turned on.
+  final Map<MessageInstitution, bool>? unsavedSenders;
+  final VoidCallback onBack;
+  final VoidCallback onDone;
+
+  @override
+  State<_NotificationsStep> createState() => _NotificationsStepState();
+}
+
+class _NotificationsStepState extends State<_NotificationsStep> {
+  bool _isBusy = false;
+
+  Future<void> _turnOn() async {
+    if (_isBusy) return;
+    setState(() => _isBusy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final unsaved = widget.unsavedSenders;
+    if (unsaved != null && !await _saveSenders(widget.messages, unsaved)) {
+      if (mounted) setState(() => _isBusy = false);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Couldn\'t save that. Try again.')),
+      );
+      return;
+    }
+    try {
+      await widget.messages.openSettings();
+    } on Exception {
+      // It can be turned on later in Settings.
+    }
+    if (!mounted) return;
+    setState(() => _isBusy = false);
+    widget.onDone();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _StepScaffold(
+      step: 1,
+      onBack: widget.onBack,
+      actionLabel: 'Open notification settings',
+      onAction: _isBusy ? null : _turnOn,
+      onNotNow: widget.onDone,
+      children: const [
+        SizedBox(height: 28),
+        Center(
+          child: _Reveal(
+            from: Offset.zero,
+            scale: 0.8,
+            child: _Rings(
+              icon: Icons.notifications_none_outlined,
+              outer: 168,
+              tile: 72,
+            ),
+          ),
+        ),
+        SizedBox(height: 32),
+        _Reveal(
+          delay: Duration(milliseconds: 150),
+          child: _Headline('Use payment\nnotifications instead.'),
+        ),
+        SizedBox(height: 14),
+        _Reveal(
+          delay: Duration(milliseconds: 250),
+          child: _Message(
+            'tunga can record new payments from the notifications your SMS '
+            'app shows, for the providers you chose.',
+          ),
+        ),
+        SizedBox(height: 20),
+        _Reveal(
+          delay: Duration(milliseconds: 350),
+          child: _Disclosure(
+            title: 'Before you turn it on',
+            points: [
+              (
+                Icons.history,
+                'Texts you received before can\'t be read this way, so past '
+                    'transactions won\'t be added.',
+              ),
+              (
+                Icons.notifications_outlined,
+                'Android lets tunga see your notifications. tunga ignores '
+                    'everything except messages from the providers you chose '
+                    'in your SMS app.',
+              ),
+              (
+                Icons.schedule,
+                'Payments are recorded while tunga is running. Ones that '
+                    'arrive while it\'s fully closed may be missed.',
+              ),
+              (
+                Icons.tune,
+                'You can turn this off anytime in your phone\'s settings.',
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: 24),
+      ],
     );
   }
 }
@@ -1299,21 +1847,19 @@ class _FingerprintStepState extends State<_FingerprintStep> {
     final result = await widget.appLock.setEnabled(true);
     if (!mounted) return;
     setState(() => _isAsking = false);
-    switch (result) {
-      case AppLockChange.changed:
-        widget.onDone();
-      case AppLockChange.noFingerprint:
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('Add a fingerprint in your phone\'s settings first.'),
-          ),
-        );
-      case AppLockChange.notSaved:
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Couldn\'t save that. Try again.')),
-        );
-      case AppLockChange.refused:
-        break;
+    final problem = switch (result) {
+      AppLockChange.changed || AppLockChange.refused => null,
+      AppLockChange.noFingerprint =>
+        'This phone has no fingerprint set up. Add one in your phone\'s '
+            'settings, or choose Not now.',
+      AppLockChange.lockedOut =>
+        'Too many tries. Wait a moment, then try again.',
+      AppLockChange.notSaved => 'Couldn\'t save that. Try again.',
+    };
+    if (result == AppLockChange.changed) {
+      widget.onDone();
+    } else if (problem != null) {
+      messenger.showSnackBar(SnackBar(content: Text(problem)));
     }
   }
 
@@ -1322,7 +1868,7 @@ class _FingerprintStepState extends State<_FingerprintStep> {
     return _StepScaffold(
       step: 2,
       onBack: widget.onBack,
-      actionLabel: 'Turn on fingerprint',
+      actionLabel: 'Enable fingerprint lock',
       onAction: _isAsking ? null : _turnOn,
       onNotNow: widget.onDone,
       children: const [
@@ -1340,13 +1886,15 @@ class _FingerprintStepState extends State<_FingerprintStep> {
         ),
         _Reveal(
           delay: Duration(milliseconds: 200),
-          child: _Headline('Lock it to you.'),
+          child: _Headline('Keep your money\nprivate.'),
         ),
         SizedBox(height: 14),
         _Reveal(
           delay: Duration(milliseconds: 300),
           child: _Message(
-            'Use your fingerprint to open tunga, so your balances stay private.',
+            'Use your fingerprint to protect access to tunga. Your data is '
+            'already encrypted on your phone; this stops other people '
+            'opening the app.',
           ),
         ),
         SizedBox(height: 26),
@@ -1355,14 +1903,15 @@ class _FingerprintStepState extends State<_FingerprintStep> {
   }
 }
 
-/// A setup step: back and the step number above, the main action and Not now
-/// below.
+/// A setup step: back and the step number above, the main action, if there
+/// is one, and a quieter way on below.
 class _StepScaffold extends StatelessWidget {
   const _StepScaffold({
     this.step,
     required this.onBack,
-    required this.actionLabel,
-    required this.onAction,
+    this.actionLabel,
+    this.onAction,
+    this.notNowLabel = 'Not now',
     required this.onNotNow,
     required this.children,
   });
@@ -1370,13 +1919,15 @@ class _StepScaffold extends StatelessWidget {
   /// Which numbered step it is, when it is one.
   final int? step;
   final VoidCallback onBack;
-  final String actionLabel;
+  final String? actionLabel;
   final VoidCallback? onAction;
-  final VoidCallback onNotNow;
+  final String notNowLabel;
+  final VoidCallback? onNotNow;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
+    final actionLabel = this.actionLabel;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -1409,8 +1960,10 @@ class _StepScaffold extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _MainButton(label: actionLabel, onPressed: onAction),
-                  const SizedBox(height: TungaSpacing.base),
+                  if (actionLabel != null) ...[
+                    _MainButton(label: actionLabel, onPressed: onAction),
+                    const SizedBox(height: TungaSpacing.base),
+                  ],
                   TextButton(
                     onPressed: onNotNow,
                     style: TextButton.styleFrom(
@@ -1420,13 +1973,131 @@ class _StepScaffold extends StatelessWidget {
                       ),
                       textStyle: TungaText.body.copyWith(fontSize: 16),
                     ),
-                    child: const Text('Not now'),
+                    child: Text(notNowLabel, textAlign: TextAlign.center),
                   ),
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// One way to set up, as a card to tap.
+class _Choice extends StatelessWidget {
+  const _Choice({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.onTap,
+    this.isRecommended = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final VoidCallback onTap;
+  final bool isRecommended;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: TungaColors.card,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: isRecommended ? TungaColors.primary : TungaColors.border,
+        ),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              _IconTile(icon, size: 44),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (isRecommended) ...[
+                      Text(
+                        'RECOMMENDED',
+                        semanticsLabel: 'Recommended.',
+                        style: TungaText.overline.copyWith(
+                          color: TungaColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                    ],
+                    Text(
+                      title,
+                      style: TungaText.body.copyWith(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(description, style: TungaText.bodySmall),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.chevron_right, color: TungaColors.secondaryText),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What a permission lets tunga do, point by point, before it's asked for.
+class _Disclosure extends StatelessWidget {
+  const _Disclosure({required this.title, required this.points});
+
+  final String title;
+  final List<(IconData, String)> points;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: TungaColors.raised,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: TungaText.body.copyWith(fontWeight: FontWeight.w600),
+          ),
+          for (final (icon, text) in points) ...[
+            const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, size: 18, color: TungaColors.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: TungaText.bodySmall.copyWith(
+                      color: TungaColors.softText,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -1818,6 +2489,7 @@ class _EntranceState extends State<_Entrance>
 /// Fades in while moving from [from] and growing from [scale] into place.
 class _Reveal extends StatelessWidget {
   const _Reveal({
+    super.key,
     this.delay = Duration.zero,
     this.from = const Offset(0, 18),
     this.scale = 1,

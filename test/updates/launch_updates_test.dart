@@ -27,6 +27,12 @@ class _Done implements OnboardingStore {
 
   @override
   Future<void> markRestored() async {}
+
+  @override
+  Future<OnboardingCheckpoint?> checkpoint() async => null;
+
+  @override
+  Future<void> saveCheckpoint(OnboardingCheckpoint at) async {}
 }
 
 void main() {

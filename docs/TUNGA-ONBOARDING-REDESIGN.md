@@ -1,0 +1,87 @@
+# tunga: onboarding redesign
+
+The goal is for the first open to say three things: know your money, move it, stay in control. It should then reach the person's own money as fast as possible. Other features come later, through suggestions where they apply (see `TUNGA-PROGRESSIVE-DISCOVERY-PLAN.md`), not through more intro pages.
+
+## Decisions (3 Dec 2026)
+
+- **Three releases**, tested between each:
+  1. Trust and correctness.
+  2. Intro animations.
+  3. Setup pictures, Getting ready with real counts, Home without accounts.
+- **Notification access** is a separate, explained choice. It's offered only to someone who went on without SMS access. It's never opened automatically.
+- **No translation setup yet.** Strings stay in the code like the rest of the app. Move the whole app at once when Kinyarwanda is planned.
+- **Page 3 uses "To spend"**, the app's real figure and name. The spec called it "Safe to Spend". Headline: "Know what you can afford."
+
+## What existed (0.71.1)
+
+- **Sending money:** MoMo goes through USSD and stays unconfirmed until its text arrives. BK payments open BK's own app.
+- **To spend:** `lib/insights/to_spend.dart`. It's provisional without a cushion or an essential budget.
+- **Built:** suggestions (M2), budgets, goals, loans and planned payments.
+- **Accounts:** found in texts, or added by hand with the account form.
+- **Database:** encrypted with SQLCipher. The fingerprint lock doesn't do the encrypting.
+- **Reading texts:**
+  - Past SMS: the inbox query asks Android only for the chosen senders.
+  - New SMS: all of them reach tunga's receiver, and texts from other senders are thrown away.
+  - Notifications: only the SMS app's notifications from chosen senders are processed. When tunga is closed, only MoMo notices are kept, so payment notifications that arrive then are missed.
+- **Past-text import:** runs on the main isolate in chunks. It counts as done only once it finishes, so an interrupted import runs again on the next start. Unique keys mean nothing is recorded twice.
+- **No translation setup, no Kinyarwanda.**
+
+## Release 1: trust and correctness (built)
+
+- Step 1 starts with a choice: "Find accounts automatically" (recommended) or "Add accounts yourself". Nothing is asked for until one is chosen.
+- **SMS screen:**
+  - It explains what tunga does with texts, above the providers and before the request.
+  - Each provider shows its sender IDs.
+  - The button reads "Allow SMS access". The other way on is "Continue without SMS access".
+- **Refusing SMS access** leads to adding accounts by hand. Nothing else is asked for or opened.
+- **"Continue without"** saves no senders. They're saved only if notification access is then turned on to use them.
+- **Notification opt-in:** its own explanation, covering:
+  - No past texts.
+  - Notifications are visible to tunga, and only the chosen providers' messages are used.
+  - Payments can be missed while tunga is fully closed.
+  - How to turn it off.
+- **No accounts found in texts** offers adding them by hand, instead of carrying on to an empty app.
+- **Adding by hand** uses the existing account form, which asks for a balance or 0, so an unknown balance is never treated as zero. Each added account is shown, with "Continue" or "Add another account".
+- **Found accounts** say "We found N accounts." and explain that balances are the latest in texts, not live from the bank. Every part of step 1 says "STEP 1 OF 2".
+- **Where setup was left is saved** (`OnboardingCheckpoint`): in step 1, or step 1 done.
+  - Setup left partway carries on there, even if accounts were added.
+  - Someone with accounts and no checkpoint used the app before setup existed, and skips it as before.
+- **Fingerprint step:**
+  - Says "Keep your money private." and makes clear the data is already encrypted.
+  - Too many tries says to wait. The lock stays locked in that case, as for a refusal.
+- **Getting ready** has no set wait. It's titled "Getting your money organised.", its labels are "Importing your transactions" and "Finding useful suggestions", and its button is "Go to Home".
+- **Home's suggestion** moves between Accounts and Quick send.
+
+## Release 2: intro animations (next)
+
+The three pages get new pictures, each telling one story with made-up figures that add up:
+1. **Know:** three accounts, then a total balance (not net worth), then a payment text turning into a transaction, updating its account and the total.
+2. **Move:** pick a person, an amount and the MoMo account to pay from, then a "started" state. It must not say paid until the text arrives, as in the app.
+3. **Control:** available money, minus plans, loans, goals and budgets, leaves the amount To spend, with no double counting.
+
+How they behave:
+- Tapping a picture replays it, without touching real data.
+- A picture plays when its page shows and stops when the page doesn't. Nothing loops.
+- With reduced motion, each picture shows its final frame.
+- Built from widgets and the existing tokens, with no new animation dependency.
+- The intro copy changes together with these pictures.
+
+## Release 3: setup pictures, Getting ready, Home without accounts
+
+- Small pictures for the two setup choices, the account search (moving only with real progress) and the fingerprint (a card getting a lock).
+- Getting ready shows real counts: accounts added and transactions imported. Steps that can't report progress get a progress bar without a percentage.
+- Home with no accounts says "Your money starts here.", with "Add an account" and "Find accounts from SMS", and shows no zero net worth.
+- Home shows that an import is still running while it runs, and doesn't present partial totals as final.
+
+## Open: Play policy
+
+- **SMS:** the explanation and an explicit button come before Android's dialog. `playstore/sms-declaration.md` covers the exception for money-management apps. Approval hasn't been confirmed here.
+- **Notification access:** I didn't find it among Play's restricted permissions. The User Data policy's rules (an in-app explanation first, then an explicit tap to agree) apply, and the opt-in screen follows them. I couldn't confirm against Google's current pages whether a declaration is needed. Check before release in Play Console under "Permissions and APIs that Access Sensitive Information".
+
+## Not possible from here
+
+- Screen recordings.
+- Measuring smoothness on low-end phones.
+- Checking everything on a real phone.
+
+The rendered screenshots (`playstore/screenshots/onboarding-*`) are light mode only.

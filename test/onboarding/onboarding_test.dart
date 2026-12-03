@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunga/accounts/account_form_screen.dart';
 import 'package:tunga/backup/backup_screen.dart';
 import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/ledger/ledger_types.dart';
@@ -11,6 +12,7 @@ import 'package:tunga/payments/provider_messages.dart';
 import 'package:tunga/payments/sms_history.dart';
 import 'package:tunga/security/app_lock.dart';
 import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/widgets/tunga_dropdown_field.dart';
 
 import '../support/fake_app_lock.dart';
 import '../support/fake_message_source.dart';
@@ -21,7 +23,14 @@ class FakeOnboardingStore implements OnboardingStore {
 
   bool done;
   bool restored;
+  OnboardingCheckpoint? saved;
   Object? readError;
+
+  @override
+  Future<OnboardingCheckpoint?> checkpoint() async => saved;
+
+  @override
+  Future<void> saveCheckpoint(OnboardingCheckpoint at) async => saved = at;
 
   @override
   Future<bool> isDone() async {
@@ -117,8 +126,17 @@ void main() {
     await tap(tester, 'Set up tunga');
   }
 
-  const sendersTitle = 'Choose who\ntunga can read.';
-  const lockTitle = 'Lock it to you.';
+  /// To choosing the senders, for setting up from texts.
+  Future<void> toSenders(WidgetTester tester) async {
+    await pastIntro(tester);
+    await tap(tester, 'Find accounts automatically');
+  }
+
+  const setupTitle = 'Set up your\naccounts.';
+  const sendersTitle = 'Track your money\nautomatically.';
+  const manualTitle = 'Add your first\naccount.';
+  const noneFoundTitle = 'No accounts found\nin your texts.';
+  const lockTitle = 'Keep your money\nprivate.';
 
   testWidgets('the first open shows what tunga does, a page at a time', (
     tester,
@@ -157,22 +175,51 @@ void main() {
 
     await tap(tester, 'Skip');
 
+    expect(find.text(setupTitle), findsOneWidget);
+    expect(find.text('STEP 1 OF 2'), findsOneWidget);
+  });
+
+  testWidgets('the first step offers setting up from texts or by hand, '
+      'asking for nothing yet', (tester) async {
+    await pump(tester);
+    await pastIntro(tester);
+
+    expect(find.text('Find accounts automatically'), findsOneWidget);
+    expect(find.text('Add accounts yourself'), findsOneWidget);
+    expect(find.text('RECOMMENDED'), findsOneWidget);
+    expect(messages.smsRequests, 0);
+    expect(messages.opens, 0);
+  });
+
+  testWidgets('the senders step explains SMS access before asking', (
+    tester,
+  ) async {
+    await pump(tester);
+    await toSenders(tester);
+
     expect(find.text(sendersTitle), findsOneWidget);
     expect(find.text('STEP 1 OF 2'), findsOneWidget);
+    expect(find.text('How tunga uses your SMS'), findsOneWidget);
+    expect(
+      find.text('Texts from other senders are ignored and never kept.'),
+      findsOneWidget,
+    );
+    expect(find.text('Texts from M-Money and MoMo'), findsOneWidget);
+    expect(messages.smsRequests, 0);
   });
 
   testWidgets('allowing saves the chosen senders and asks for SMS access', (
     tester,
   ) async {
     await pump(tester);
-    await pastIntro(tester);
+    await toSenders(tester);
 
     // Bank of Kigali off; MTN MoMo stays on.
     await tester.ensureVisible(find.byType(Switch).last);
     await tester.pumpAndSettle();
     await tester.tap(find.byType(Switch).last);
     await tester.pumpAndSettle();
-    await tap(tester, 'Allow message access');
+    await tap(tester, 'Allow SMS access');
 
     expect(messages.senders, {
       MessageSender.mMoney: true,
@@ -182,10 +229,12 @@ void main() {
       MessageSender.bkCard: false,
     });
     expect(messages.smsRequests, 1);
-    // Allowed, so notification access isn't needed.
     expect(messages.opens, 0);
-    expect(find.text(lockTitle), findsOneWidget);
-    expect(find.text('STEP 2 OF 2'), findsOneWidget);
+    // No texts here, so no accounts were found: they can be added by hand,
+    // still in step 1.
+    expect(find.text(noneFoundTitle), findsOneWidget);
+    expect(find.text('STEP 1 OF 2'), findsOneWidget);
+    expect(find.text('Use payment notifications instead'), findsNothing);
   });
 
   /// Three made-up MoMo texts that show one wallet, read by a fresh history.
@@ -226,10 +275,11 @@ void main() {
     final history = walletHistory();
     addTearDown(history.dispose);
     await pump(tester, history: history);
-    await pastIntro(tester);
-    await tap(tester, 'Allow message access');
+    await toSenders(tester);
+    await tap(tester, 'Allow SMS access');
 
-    expect(find.text('We found\nyour accounts.'), findsOneWidget);
+    expect(find.text('We found\n1 account.'), findsOneWidget);
+    expect(find.text('STEP 1 OF 2'), findsOneWidget);
     expect(find.text('RWF 16,000 · as of Oct 3'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Wallet');
     await tap(tester, 'Add 1 account');
@@ -254,8 +304,8 @@ void main() {
     final history = walletHistory();
     addTearDown(history.dispose);
     await pump(tester, history: history);
-    await pastIntro(tester);
-    await tap(tester, 'Allow message access');
+    await toSenders(tester);
+    await tap(tester, 'Allow SMS access');
     await tester.enterText(find.byType(TextField), 'Wallet');
     await tap(tester, 'Add 1 account');
     await tester.runAsync(() async {
@@ -267,37 +317,37 @@ void main() {
     return history;
   }
 
-  const readyTitle = 'You\'re ready to\nstart using tunga.';
+  const readyTitle = 'Getting your money\norganised.';
 
-  testWidgets('with texts, Getting ready shows before the app', (tester) async {
+  testWidgets('with texts, Getting ready shows, then leaves once done', (
+    tester,
+  ) async {
     await throughSetupWithTexts(tester);
-    await tap(tester, 'Not now');
+    await tester.tap(find.text('Not now'));
+    await tester.pump();
 
     expect(find.text(readyTitle), findsOneWidget);
-    expect(
-      find.text(
-        'Let\'s put a few things together, then you\'ll jump right in.',
-      ),
-      findsOneWidget,
-    );
     expect(find.text('The app'), findsNothing);
     expect(store.done, isTrue);
 
-    await tester.pump(const Duration(seconds: 3));
+    // No set wait: it leaves as soon as the work is done.
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpAndSettle();
     expect(find.text(readyTitle), findsNothing);
     expect(find.text('The app'), findsOneWidget);
   });
 
-  testWidgets('Start now leaves Getting ready straight away', (tester) async {
+  testWidgets('Go to Home leaves Getting ready straight away', (tester) async {
     await throughSetupWithTexts(tester);
-    await tap(tester, 'Not now');
+    await tester.tap(find.text('Not now'));
+    await tester.pump();
     expect(find.text(readyTitle), findsOneWidget);
 
-    await tap(tester, 'Start now');
+    await tester.tap(find.text('Go to Home'));
+    await tester.pumpAndSettle();
     expect(find.text('The app'), findsOneWidget);
-    // Its timer runs out without leaving twice.
-    await tester.pump(const Duration(seconds: 3));
+    // The work finishes without leaving twice.
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text('The app'), findsOneWidget);
   });
 
@@ -313,17 +363,105 @@ void main() {
     expect(find.text('The app'), findsOneWidget);
   });
 
-  testWidgets('without SMS access, notification access is offered instead', (
+  testWidgets('refusing SMS access offers adding accounts by hand, and opens '
+      'nothing', (tester) async {
+    messages.smsAnswer = SmsAccess.denied;
+    await pump(tester);
+    await toSenders(tester);
+
+    await tap(tester, 'Allow SMS access');
+
+    expect(messages.smsRequests, 1);
+    expect(messages.opens, 0);
+    expect(find.text(manualTitle), findsOneWidget);
+    expect(find.text('STEP 1 OF 2'), findsOneWidget);
+  });
+
+  testWidgets('notification access is a separate, explained choice', (
     tester,
   ) async {
     messages.smsAnswer = SmsAccess.denied;
     await pump(tester);
-    await pastIntro(tester);
+    await toSenders(tester);
+    await tap(tester, 'Allow SMS access');
 
-    await tap(tester, 'Allow message access');
+    await tap(tester, 'Use payment notifications instead');
+    expect(find.text('Use payment\nnotifications instead.'), findsOneWidget);
+    expect(find.text('Before you turn it on'), findsOneWidget);
+    expect(messages.opens, 0);
 
-    expect(messages.smsRequests, 1);
+    await tap(tester, 'Open notification settings');
     expect(messages.opens, 1);
+    expect(find.text(lockTitle), findsOneWidget);
+  });
+
+  testWidgets('going on without SMS access saves no senders, unless '
+      'notifications are turned on to use them', (tester) async {
+    await pump(tester);
+    await toSenders(tester);
+    // Bank of Kigali off; MTN MoMo stays on.
+    await tester.ensureVisible(find.byType(Switch).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Switch).last);
+    await tester.pumpAndSettle();
+
+    await tap(tester, 'Continue without SMS access');
+    expect(messages.smsRequests, 0);
+    expect(messages.senders.values, everyElement(isFalse));
+    expect(find.text(manualTitle), findsOneWidget);
+
+    await tap(tester, 'Use payment notifications instead');
+    await tap(tester, 'Open notification settings');
+    expect(messages.senders, {
+      MessageSender.mMoney: true,
+      MessageSender.momo: true,
+      MessageSender.bk: false,
+      MessageSender.bkBank: false,
+      MessageSender.bkCard: false,
+    });
+    expect(messages.opens, 1);
+  });
+
+  Finder dropdownField(String label) => find.byWidgetPredicate(
+    (widget) => widget is TungaDropdownField && widget.label == label,
+  );
+
+  testWidgets('accounts can be added by hand, each shown once added', (
+    tester,
+  ) async {
+    await pump(tester);
+    await pastIntro(tester);
+    await tap(tester, 'Add accounts yourself');
+
+    expect(find.text(manualTitle), findsOneWidget);
+    // Chosen, so notifications aren't pushed as a way round it.
+    expect(find.text('Use payment notifications instead'), findsNothing);
+
+    await tap(tester, 'Add an account');
+    expect(find.byType(AccountFormScreen), findsOneWidget);
+    await tester.tap(dropdownField('Account type'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(MenuItemButton, 'Cash').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Account name'),
+      'Pocket',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Opening balance'),
+      '12,000',
+    );
+    final save = find.widgetWithText(FilledButton, 'Add account');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your first account\nis ready.'), findsOneWidget);
+    expect(find.text('Pocket'), findsOneWidget);
+    expect(find.text('RWF 12,000'), findsOneWidget);
+    expect(ledger.accounts().single.balanceMinor, 12000);
+
+    await tap(tester, 'Continue');
     expect(find.text(lockTitle), findsOneWidget);
   });
 
@@ -331,7 +469,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await pastIntro(tester);
+    await toSenders(tester);
 
     for (final toggle in find.byType(Switch).evaluate().toList()) {
       await tester.ensureVisible(find.byWidget(toggle.widget));
@@ -342,7 +480,7 @@ void main() {
 
     final allow = tester.widget<FilledButton>(
       find.ancestor(
-        of: find.text('Allow message access'),
+        of: find.text('Allow SMS access'),
         matching: find.byType(FilledButton),
       ),
     );
@@ -352,9 +490,9 @@ void main() {
   testWidgets('a problem saving senders stays on the step', (tester) async {
     messages.failSave = true;
     await pump(tester);
-    await pastIntro(tester);
+    await toSenders(tester);
 
-    await tap(tester, 'Allow message access');
+    await tap(tester, 'Allow SMS access');
 
     expect(find.text('Couldn\'t save that. Try again.'), findsOneWidget);
     expect(find.text(sendersTitle), findsOneWidget);
@@ -365,8 +503,8 @@ void main() {
     await pump(tester);
     await pastIntro(tester);
 
-    await tap(tester, 'Allow message access');
-    await tap(tester, 'Turn on fingerprint');
+    await tap(tester, 'Not now');
+    await tap(tester, 'Enable fingerprint lock');
 
     expect(appLock.isEnabled, isTrue);
     expect(lockStore.enabled, isTrue);
@@ -397,7 +535,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text(sendersTitle), findsOneWidget);
+    expect(find.text(setupTitle), findsOneWidget);
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
@@ -412,9 +550,9 @@ void main() {
     await pastIntro(tester);
     await tap(tester, 'Not now');
 
-    await tap(tester, 'Turn on fingerprint');
+    await tap(tester, 'Enable fingerprint lock');
 
-    expect(find.textContaining('Add a fingerprint'), findsOneWidget);
+    expect(find.textContaining('no fingerprint set up'), findsOneWidget);
     expect(find.text(lockTitle), findsOneWidget);
     expect(appLock.isEnabled, isFalse);
 
@@ -431,10 +569,53 @@ void main() {
     await pastIntro(tester);
     await tap(tester, 'Not now');
 
-    await tap(tester, 'Turn on fingerprint');
+    await tap(tester, 'Enable fingerprint lock');
 
     expect(find.text(lockTitle), findsOneWidget);
     expect(appLock.isEnabled, isFalse);
+  });
+
+  testWidgets('too many fingerprint tries says to wait', (tester) async {
+    auth.result = DeviceAuthResult.lockedOut;
+    await pump(tester);
+    await pastIntro(tester);
+    await tap(tester, 'Not now');
+
+    await tap(tester, 'Enable fingerprint lock');
+
+    expect(find.textContaining('Too many tries'), findsOneWidget);
+    expect(appLock.isEnabled, isFalse);
+  });
+
+  testWidgets('where setup was left is saved as it goes', (tester) async {
+    await pump(tester);
+    expect(store.saved, isNull);
+    await pastIntro(tester);
+    expect(store.saved, OnboardingCheckpoint.accounts);
+    await tap(tester, 'Not now');
+    expect(store.saved, OnboardingCheckpoint.security);
+  });
+
+  testWidgets('accounts added before setup was left don\'t skip the rest', (
+    tester,
+  ) async {
+    ledger.createAccount(
+      name: 'Pocket',
+      type: TrackedAccountType.cash,
+      openingBalanceMinor: 0,
+    );
+    store.saved = OnboardingCheckpoint.security;
+    await pump(tester);
+
+    expect(find.text(lockTitle), findsOneWidget);
+    expect(find.text('The app'), findsNothing);
+  });
+
+  testWidgets('setup left in step 1 carries on there', (tester) async {
+    store.saved = OnboardingCheckpoint.accounts;
+    await pump(tester);
+
+    expect(find.text(setupTitle), findsOneWidget);
   });
 
   testWidgets('it doesn\'t show again once finished', (tester) async {
@@ -484,9 +665,9 @@ void main() {
     await pump(tester, history: history);
 
     expect(find.text(sendersTitle), findsOneWidget);
-    await tap(tester, 'Allow message access');
+    await tap(tester, 'Allow SMS access');
 
-    expect(find.text('We found\nyour accounts.'), findsNothing);
+    expect(find.text('We found\n1 account.'), findsNothing);
     expect(find.text(lockTitle), findsOneWidget);
     expect(ledger.accounts(), hasLength(1));
   });
@@ -522,7 +703,10 @@ void main() {
 
     await tester.tap(find.text('Skip'));
     await tester.pump(const Duration(seconds: 2));
-    expect(find.text(sendersTitle), findsOneWidget);
+    expect(find.text(setupTitle), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text(lockTitle), findsOneWidget);
     expect(tester.binding.hasScheduledFrame, isTrue);
 
     // Gone, so nothing is left running.
@@ -553,9 +737,19 @@ void main() {
     await tap(tester, 'Next');
     expect(tester.takeException(), isNull);
     await tap(tester, 'Set up tunga');
+    expect(find.text(setupTitle), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tap(tester, 'Find accounts automatically');
     expect(find.text(sendersTitle), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    await tap(tester, 'Continue without SMS access');
+    expect(find.text(manualTitle), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tap(tester, 'Use payment notifications instead');
+    expect(tester.takeException(), isNull);
     await tap(tester, 'Not now');
     expect(find.text(lockTitle), findsOneWidget);
     expect(tester.takeException(), isNull);
