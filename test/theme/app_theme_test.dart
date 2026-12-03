@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:tunga/theme/app_theme.dart';
@@ -22,6 +22,9 @@ bool _isNeutral(Color color) {
 }
 
 void main() {
+  // The secure store talks to the platform.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   tearDown(() => TungaColors.use(lightPalette));
 
   test('it starts light', () async {
@@ -157,6 +160,24 @@ void main() {
       expect(reopened.accent, AppAccent.green);
     },
   );
+
+  test('the secure store tells Android, for its launch screen', () async {
+    const channel = MethodChannel('tech.corecrest.tunga/theme');
+    final told = <Object?>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'setDark') told.add(call.arguments);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    FlutterSecureStorage.setMockInitialValues({'tunga_dark_mode_v1': 'yes'});
+
+    final theme = AppTheme();
+    await theme.load();
+    await theme.setDark(false);
+    expect(told, [true, false]);
+  });
 
   test('dark mode\'s black has no tint', () {
     expect(_isNeutral(darkPalette.background), isTrue);

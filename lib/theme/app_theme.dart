@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'tunga_theme.dart';
@@ -21,12 +22,19 @@ class SecureAppThemeStore implements AppThemeStore {
 
   final FlutterSecureStorage _storage;
 
+  /// Also tells Android, so a choice made before it was told matches too.
   @override
-  Future<bool> isDark() async => await _storage.read(key: _key) == 'yes';
+  Future<bool> isDark() async {
+    final isDark = await _storage.read(key: _key) == 'yes';
+    await _matchLaunchScreen(isDark);
+    return isDark;
+  }
 
   @override
-  Future<void> setDark(bool isDark) =>
-      _storage.write(key: _key, value: isDark ? 'yes' : 'no');
+  Future<void> setDark(bool isDark) async {
+    await _matchLaunchScreen(isDark);
+    await _storage.write(key: _key, value: isDark ? 'yes' : 'no');
+  }
 
   @override
   Future<AppAccent> readAccent() async {
@@ -87,5 +95,17 @@ class AppTheme extends ChangeNotifier {
   void _apply(bool isDark, AppAccent accent) {
     TungaColors.use(paletteFor(isDark: isDark, accent: accent));
     notifyListeners();
+  }
+}
+
+const MethodChannel _theme = MethodChannel('tech.corecrest.tunga/theme');
+
+/// Tells Android whether tunga is dark, so its launch screen, shown before
+/// the app can draw, matches next time. Android 12 and later only.
+Future<void> _matchLaunchScreen(bool isDark) async {
+  try {
+    await _theme.invokeMethod<void>('setDark', isDark);
+  } on Exception {
+    // Not on Android, or too old: the launch screen follows the phone.
   }
 }

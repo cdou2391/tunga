@@ -91,15 +91,14 @@ class _SplashGateState extends State<SplashGate> {
   }
 }
 
-/// The splash animation in the light theme, played once. In the dark theme,
-/// or with animations turned off, the wordmark stays still on the app's own
-/// background instead, so nothing flashes bright.
+/// The splash animation, played once, in the theme's colours. With
+/// animations turned off, the wordmark stays still instead.
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    if (!TungaColors.isDark && !MediaQuery.disableAnimationsOf(context)) {
+    if (!MediaQuery.disableAnimationsOf(context)) {
       return const _AnimatedSplash();
     }
     return const _StillSplash();

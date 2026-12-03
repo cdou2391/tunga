@@ -2,14 +2,22 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../theme/tunga_theme.dart';
 import '../widgets/tunga_wordmark.dart';
 
 /// The splash animation's cream, which the native splash's background is
-/// close enough to that one follows the other without a jump.
+/// close enough to that one follows the other without a jump. In the dark
+/// theme, it's the app's own dark background, as the native splash's is.
 const Color splashCream = Color(0xFFFBF7ED);
 
-const Color _ink = Color(0xFF1E7A4F);
-const Color _tint = Color(0xFFD6ECDD);
+Color get _ground => TungaColors.isDark ? TungaColors.background : splashCream;
+
+/// Lines, and the fill inside them: a deep green on cream, a light one on
+/// dark.
+Color get _ink =>
+    TungaColors.isDark ? const Color(0xFF6FD0A3) : const Color(0xFF1E7A4F);
+Color get _tint =>
+    TungaColors.isDark ? const Color(0xFF1E3A2E) : const Color(0xFFD6ECDD);
 
 /// How long the animation runs, after which the wordmark stays.
 const Duration splashAnimationLength = Duration(milliseconds: 1600);
@@ -46,7 +54,7 @@ class _TungaSplashAnimationState extends State<TungaSplashAnimation>
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: splashCream,
+      color: _ground,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final side =

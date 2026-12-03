@@ -118,12 +118,25 @@ void main() {
       expect(dots, findsNWidgets(3));
     });
 
-    testWidgets('in the dark theme, the wordmark stays still', (tester) async {
+    testWidgets('in the dark theme, it plays on the dark background', (
+      tester,
+    ) async {
       TungaColors.use(darkPalette);
       addTearDown(() => TungaColors.use(lightPalette));
       await show(tester);
 
-      expect(find.byType(TungaSplashAnimation), findsNothing);
+      expect(find.byType(TungaSplashAnimation), findsOneWidget);
+      final ground = tester.widget<ColoredBox>(
+        find
+            .descendant(
+              of: find.byType(TungaSplashAnimation),
+              matching: find.byType(ColoredBox),
+            )
+            .first,
+      );
+      expect(ground.color, darkPalette.background);
+      await tester.pump(splashAnimationLength);
+      await tester.pump();
       expect(find.byType(TungaWordmark), findsOneWidget);
     });
 

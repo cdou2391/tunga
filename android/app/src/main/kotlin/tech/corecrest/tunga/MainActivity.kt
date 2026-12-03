@@ -1,6 +1,7 @@
 package tech.corecrest.tunga
 
 import android.Manifest
+import android.app.UiModeManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -64,6 +65,24 @@ class MainActivity : FlutterFragmentActivity() {
                         result.error("restart_failed", "Could not restart tunga.", null)
                     }
                 }
+            }
+        }
+        // The launch screen is drawn before Flutter starts, so Android is told
+        // whether tunga is dark for it to match.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "tech.corecrest.tunga/theme",
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "setDark") {
+                result.notImplemented()
+            } else {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    getSystemService(UiModeManager::class.java)?.setApplicationNightMode(
+                        if (call.arguments == true) UiModeManager.MODE_NIGHT_YES
+                        else UiModeManager.MODE_NIGHT_NO,
+                    )
+                }
+                result.success(null)
             }
         }
         // While the app lock is on, keep balances out of the app switcher's
