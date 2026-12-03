@@ -337,6 +337,52 @@ void main() {
     expect(find.text('The app'), findsOneWidget);
   });
 
+  testWidgets('what Getting ready finds is offered to approve before the app', (
+    tester,
+  ) async {
+    // Setup left before the fingerprint, with a wallet that has received a
+    // salary on the 25th of each of the last four months.
+    final wallet = ledger.createAccount(
+      name: 'Wallet',
+      type: TrackedAccountType.mobileWallet,
+      institution: 'MTN MoMo',
+      // Records from long enough ago for a monthly pattern to count.
+      openingBalanceMinor: 100000,
+      openedAt: DateTime.utc(2020),
+    );
+    final today = DateTime.now();
+    for (var back = 1; back <= 4; back++) {
+      ledger.recordFromMessage(
+        toAccountId: wallet,
+        feeAccountId: wallet,
+        amountMinor: 500000,
+        idempotencyKey: 'message:salary:$back',
+        occurredAt: DateTime.utc(today.year, today.month - back, 25, 9),
+        counterpartyName: 'Test Employer',
+      );
+    }
+    store.saved = OnboardingCheckpoint.security;
+    messages.smsAllowed = true;
+    final history = walletHistory();
+    addTearDown(history.dispose);
+    await pump(tester, history: history);
+
+    await tester.tap(find.text('Not now'));
+    await tester.pump();
+    expect(find.text(readyTitle), findsOneWidget);
+    // The import and the look run on the test's clock.
+    for (var i = 0; i < 50 && find.text(readyTitle).evaluate().isNotEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your regular\nincome.'), findsOneWidget);
+    expect(find.text('Test Employer'), findsOneWidget);
+    await tap(tester, 'Add 1 plan');
+    expect(find.text('The app'), findsOneWidget);
+    expect(ledger.plans.plans().single.title, 'Test Employer');
+  });
+
   testWidgets('Go to Home leaves Getting ready straight away', (tester) async {
     await throughSetupWithTexts(tester);
     await tester.tap(find.text('Not now'));
@@ -775,7 +821,7 @@ void main() {
               child: GettingReadyScreen(
                 ledger: ledger,
                 history: history,
-                onDone: () {},
+                onDone: (_) {},
               ),
             ),
           ),

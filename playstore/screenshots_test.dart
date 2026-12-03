@@ -12,6 +12,8 @@ import 'package:tunga/app/app_shell.dart';
 import 'package:tunga/app/tunga_nav_bar.dart';
 import 'package:tunga/beneficiaries/beneficiary_types.dart';
 import 'package:tunga/budgets/budget_types.dart';
+import 'package:tunga/discovery/suggestions.dart';
+import 'package:tunga/insights/progress.dart';
 import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/ledger/ledger_types.dart';
 import 'package:tunga/onboarding/onboarding_screen.dart';
@@ -495,6 +497,68 @@ void main() {
     await _shot(tester, boundary, 'onboarding-5-accounts');
     await tap('Not now');
     await _shot(tester, boundary, 'onboarding-6-fingerprint');
+
+    // What setup found in the texts, made up, to approve.
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: boundary,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: buildTungaTheme(),
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: FoundInTextsScreen(
+                ledger: ledger,
+                onDone: () {},
+                found: [
+                  Suggestion.income(
+                    const RecurringCost(
+                      name: 'Test Employer',
+                      monthlyMinor: 450000,
+                      isPlanned: false,
+                      payeeKey: 'name:Test Employer',
+                      usualDay: 25,
+                    ),
+                    'RWF',
+                  ),
+                  for (final (name, amount, day) in [
+                    ('Test Landlord', 150000, 1),
+                    ('Test Internet', 35000, 5),
+                    ('Test School', 60000, 10),
+                  ])
+                    Suggestion.payment(
+                      RecurringCost(
+                        name: name,
+                        monthlyMinor: amount,
+                        isPlanned: false,
+                        payeeKey: 'name:$name',
+                        usualDay: day,
+                      ),
+                      'RWF',
+                    ),
+                  Suggestion.recipient(
+                    phone: '250788123456',
+                    name: 'Test Jess',
+                    times: 4,
+                  ),
+                  Suggestion.recipient(
+                    phone: '250788654321',
+                    name: null,
+                    times: 3,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _shot(tester, boundary, 'onboarding-8-income');
+    await tap('Not now');
+    await _shot(tester, boundary, 'onboarding-9-payments');
+    await tap('Not now');
+    await _shot(tester, boundary, 'onboarding-10-people');
     history.dispose();
     database.dispose();
   });

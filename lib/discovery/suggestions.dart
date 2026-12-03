@@ -8,6 +8,7 @@ import '../insights/progress.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import '../ledger/wallet_funding.dart';
 import '../planned/due_dates.dart';
 import '../planned/plan_form_screen.dart';
 import '../planned/planned_types.dart';
@@ -362,6 +363,48 @@ Suggestion? planSuggestion(
             ledger.discovery.isOpen(s.key),
       )
       .firstOrNull;
+}
+
+/// Adds what [suggestion] offers straight from the records, as approved
+/// during setup: a monthly plan from its next usual day, or a saved
+/// recipient with their past payments linked. Settles the suggestion.
+void addSuggestion(
+  Ledger ledger,
+  Suggestion suggestion, {
+  DateTime Function() now = DateTime.now,
+}) {
+  final s = suggestion;
+  switch (s.kind) {
+    case SuggestionKind.planIncome || SuggestionKind.planPayment:
+      final today = rwandaToday(now());
+      const payee = 'plan:beneficiary:';
+      ledger.plans.add(
+        title: s.name,
+        amountMinor: s.amountMinor!,
+        currency: s.currency!,
+        firstDueOn: s.usualDay == null
+            ? today
+            : nextDayOfMonth(today, s.usualDay!),
+        repeat: Repeat.monthly,
+        direction: s.kind == SuggestionKind.planIncome
+            ? PlanDirection.income
+            : PlanDirection.payment,
+        beneficiaryId: s.key.startsWith(payee)
+            ? s.key.substring(payee.length)
+            : null,
+      );
+    case SuggestionKind.saveRecipient:
+      final book = ledger.beneficiaries;
+      final id = book.add(
+        name: s.name,
+        partyType: PartyType.person,
+        kind: DestinationKind.phone,
+        provider: providerForPhone(s.phone!) ?? supportedPaymentProvider,
+        identifier: s.phone!,
+      );
+      book.linkTransactions(id);
+  }
+  ledger.discovery.resolve(s.key);
 }
 
 /// Opens what [suggestion] offers, filled in from the records. Saving it

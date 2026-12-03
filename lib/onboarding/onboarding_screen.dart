@@ -9,6 +9,7 @@ import '../accounts/account_labels.dart';
 import '../accounts/accounts_found.dart';
 import '../accounts/accounts_screen.dart' show AccountIcon;
 import '../backup/backup_screen.dart';
+import '../beneficiaries/beneficiary_types.dart' show formatDestination;
 import '../discovery/suggestions.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
@@ -116,6 +117,9 @@ class _OnboardingGateState extends State<OnboardingGate> {
   /// Setup just finished and past texts are being brought in, so Getting
   /// ready shows before the app.
   bool _isPreparing = false;
+
+  /// What Getting ready found in the texts, to approve before the app.
+  List<Suggestion> _found = const [];
 
   @override
   void initState() {
@@ -227,7 +231,15 @@ class _OnboardingGateState extends State<OnboardingGate> {
       true when _isPreparing => GettingReadyScreen(
         ledger: widget.ledger,
         history: SmsHistoryScope.maybeOf(context)!,
-        onDone: () => setState(() => _isPreparing = false),
+        onDone: (found) => setState(() {
+          _isPreparing = false;
+          _found = found;
+        }),
+      ),
+      true when _found.isNotEmpty => FoundInTextsScreen(
+        ledger: widget.ledger,
+        found: _found,
+        onDone: () => setState(() => _found = const []),
       ),
       true => widget.child,
       false => OnboardingScreen(
@@ -411,8 +423,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 }
 
 /// Right after setup: past texts come in, then tunga looks through them for
-/// what it could help with, so Home opens with everything in place. It leaves
-/// as soon as that's done; Go to Home leaves it to finish in the background.
+/// regular income, regular payments and people paid often. It leaves with
+/// what it found as soon as that's done; Go to Home leaves at once, with
+/// nothing, for the import to finish in the background and Home to suggest
+/// what's found.
 class GettingReadyScreen extends StatefulWidget {
   const GettingReadyScreen({
     super.key,
@@ -423,7 +437,9 @@ class GettingReadyScreen extends StatefulWidget {
 
   final Ledger ledger;
   final SmsHistoryController history;
-  final VoidCallback onDone;
+
+  /// Called once, with what was found to approve.
+  final ValueChanged<List<Suggestion>> onDone;
 
   @override
   State<GettingReadyScreen> createState() => _GettingReadyScreenState();
@@ -448,13 +464,15 @@ class _GettingReadyScreenState extends State<GettingReadyScreen> {
     // Let it say so before the looking holds up the next frame.
     await Future<void>.delayed(const Duration(milliseconds: 50));
     if (!mounted || _hasLeft) return;
-    // Picks the one Home will show, if there's anything worth suggesting.
-    homeSuggestion(
-      widget.ledger,
-      now: DateTime.now(),
-      currency: widget.ledger.reportingCurrency,
-    );
-    _leave();
+    final ledger = widget.ledger;
+    _leave([
+      for (final found in findSuggestions(
+        ledger,
+        now: DateTime.now(),
+        currency: ledger.reportingCurrency,
+      ))
+        if (ledger.discovery.isOpen(found.key)) found,
+    ]);
   }
 
   Future<void> _untilImported(SmsHistoryController history) async {
@@ -469,10 +487,10 @@ class _GettingReadyScreenState extends State<GettingReadyScreen> {
     history.removeListener(check);
   }
 
-  void _leave() {
+  void _leave([List<Suggestion> found = const []]) {
     if (_hasLeft || !mounted) return;
     _hasLeft = true;
-    widget.onDone();
+    widget.onDone(found);
   }
 
   @override
@@ -541,7 +559,7 @@ class _GettingReadyScreenState extends State<GettingReadyScreen> {
                 TungaSpacing.base,
               ),
               child: TextButton(
-                onPressed: _leave,
+                onPressed: () => _leave(),
                 style: TextButton.styleFrom(
                   foregroundColor: TungaColors.secondaryText,
                   minimumSize: const Size.fromHeight(TungaSpacing.tapTarget),
@@ -591,6 +609,297 @@ class _ReadyProgress extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+// What was found in the texts.
+
+/// After Getting ready: what was found in the texts, a screen for each kind,
+/// regular income, regular payments and people paid often. Each starts
+/// ticked, to add with one tap, or can be opened to change first. Unticked
+/// ones, and screens put off, are left for Home to suggest later.
+class FoundInTextsScreen extends StatefulWidget {
+  const FoundInTextsScreen({
+    super.key,
+    required this.ledger,
+    required this.found,
+    required this.onDone,
+    this.now = DateTime.now,
+  });
+
+  final Ledger ledger;
+  final List<Suggestion> found;
+  final VoidCallback onDone;
+  final DateTime Function() now;
+
+  @override
+  State<FoundInTextsScreen> createState() => _FoundInTextsScreenState();
+}
+
+class _FoundInTextsScreenState extends State<FoundInTextsScreen> {
+  late final List<SuggestionKind> _kinds = [
+    for (final kind in SuggestionKind.values)
+      if (widget.found.any((found) => found.kind == kind)) kind,
+  ];
+  int _page = 0;
+
+  void _next() {
+    if (_page == _kinds.length - 1) {
+      widget.onDone();
+    } else {
+      setState(() => _page++);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = _kinds[_page];
+    return _FoundPage(
+      key: ValueKey(kind),
+      ledger: widget.ledger,
+      kind: kind,
+      found: [
+        for (final found in widget.found)
+          if (found.kind == kind) found,
+      ],
+      now: widget.now,
+      onDone: _next,
+    );
+  }
+}
+
+class _FoundPage extends StatefulWidget {
+  const _FoundPage({
+    super.key,
+    required this.ledger,
+    required this.kind,
+    required this.found,
+    required this.now,
+    required this.onDone,
+  });
+
+  final Ledger ledger;
+  final SuggestionKind kind;
+  final List<Suggestion> found;
+  final DateTime Function() now;
+  final VoidCallback onDone;
+
+  @override
+  State<_FoundPage> createState() => _FoundPageState();
+}
+
+class _FoundPageState extends State<_FoundPage> {
+  late final Set<String> _ticked = {
+    for (final found in widget.found) found.key,
+  };
+
+  /// Added through the form, changed first.
+  final Set<String> _added = {};
+
+  bool get _isPeople => widget.kind == SuggestionKind.saveRecipient;
+
+  List<Suggestion> get _toAdd => [
+    for (final found in widget.found)
+      if (_ticked.contains(found.key) && !_added.contains(found.key)) found,
+  ];
+
+  Future<void> _change(Suggestion found) async {
+    if (_added.contains(found.key)) return;
+    final saved = await openSuggestion(
+      context,
+      widget.ledger,
+      found,
+      now: widget.now,
+    );
+    if (saved && mounted) setState(() => _added.add(found.key));
+  }
+
+  void _add() {
+    var failed = 0;
+    for (final found in _toAdd) {
+      try {
+        addSuggestion(widget.ledger, found, now: widget.now);
+      } on Exception {
+        // Left as a suggestion, for Home to offer later.
+        failed++;
+      }
+    }
+    if (failed > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            failed == 1
+                ? 'Couldn\'t add 1 of them. tunga will suggest it later.'
+                : 'Couldn\'t add $failed of them. tunga will suggest them '
+                      'later.',
+          ),
+        ),
+      );
+    }
+    widget.onDone();
+  }
+
+  String get _actionLabel {
+    final count = _toAdd.length;
+    if (count == 0 && _added.isNotEmpty) return 'Continue';
+    if (_isPeople) return count == 1 ? 'Save 1 person' : 'Save $count people';
+    return count == 1 ? 'Add 1 plan' : 'Add $count plans';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (title, message) = switch (widget.kind) {
+      SuggestionKind.planIncome => (
+        'Your regular\nincome.',
+        'We found money you receive every month. Plan it to know what\'s '
+            'coming, and when.',
+      ),
+      SuggestionKind.planPayment => (
+        'Your regular\npayments.',
+        'We found payments you make every month. Plan them to get a '
+            'reminder before each is due.',
+      ),
+      SuggestionKind.saveRecipient => (
+        'People you\npay often.',
+        'Save them to pay them faster next time.',
+      ),
+    };
+    final toAdd = _toAdd;
+    return _StepScaffold(
+      actionLabel: _actionLabel,
+      onAction: toAdd.isNotEmpty
+          ? _add
+          : _added.isNotEmpty
+          ? widget.onDone
+          : null,
+      onNotNow: widget.onDone,
+      children: [
+        const SizedBox(height: 28),
+        _Reveal(child: _Headline(title)),
+        const SizedBox(height: 14),
+        _Reveal(
+          delay: const Duration(milliseconds: 100),
+          child: _Message('$message Tap one to change it first.'),
+        ),
+        const SizedBox(height: 20),
+        Divider(height: 1, color: TungaColors.border),
+        for (final (index, found) in widget.found.indexed) ...[
+          _Reveal(
+            delay: Duration(milliseconds: 200 + index * 80),
+            from: const Offset(24, 0),
+            child: _FoundRow(
+              found: found,
+              isTicked: _ticked.contains(found.key),
+              isAdded: _added.contains(found.key),
+              onTicked: (isTicked) => setState(
+                () => isTicked
+                    ? _ticked.add(found.key)
+                    : _ticked.remove(found.key),
+              ),
+              onTap: () => _change(found),
+            ),
+          ),
+          Divider(height: 1, color: TungaColors.border),
+        ],
+        if (!_isPeople) ...[
+          const SizedBox(height: 16),
+          Text(
+            'Amounts and days are estimates from your texts. You can change '
+            'them anytime.',
+            style: TungaText.bodySmall.copyWith(
+              color: TungaColors.tertiaryText,
+            ),
+          ),
+        ],
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+}
+
+/// One thing found, with what was seen, and a tick or, once added, a check.
+class _FoundRow extends StatelessWidget {
+  const _FoundRow({
+    required this.found,
+    required this.isTicked,
+    required this.isAdded,
+    required this.onTicked,
+    required this.onTap,
+  });
+
+  final Suggestion found;
+  final bool isTicked;
+  final bool isAdded;
+  final ValueChanged<bool> onTicked;
+  final VoidCallback onTap;
+
+  String get _detail {
+    final times = found.times;
+    if (times != null) {
+      final number = formatDestination(found.phone!);
+      final paid = 'Paid $times times lately';
+      return found.name == number ? paid : '$number · ${paid.toLowerCase()}';
+    }
+    final about = 'About ${formatMoney(found.amountMinor!, found.currency!)}';
+    final day = found.usualDay;
+    return day == null ? about : '$about · around the ${ordinalDay(day)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = switch (found.kind) {
+      SuggestionKind.planIncome => Icons.south_west,
+      SuggestionKind.planPayment => Icons.event_repeat_outlined,
+      SuggestionKind.saveRecipient => Icons.person_outline,
+    };
+    return MergeSemantics(
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            children: [
+              _IconTile(icon, size: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      found.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TungaText.body.copyWith(fontSize: 17),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _detail,
+                      style: TungaText.bodySmall.copyWith(fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (isAdded)
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Icon(
+                    Icons.check_circle,
+                    color: TungaColors.positive,
+                    semanticLabel: 'Added',
+                  ),
+                )
+              else
+                Checkbox(
+                  value: isTicked,
+                  semanticLabel: 'Add ${found.name}',
+                  onChanged: (isTicked) => onTicked(isTicked ?? false),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1908,7 +2217,7 @@ class _FingerprintStepState extends State<_FingerprintStep> {
 class _StepScaffold extends StatelessWidget {
   const _StepScaffold({
     this.step,
-    required this.onBack,
+    this.onBack,
     this.actionLabel,
     this.onAction,
     this.notNowLabel = 'Not now',
@@ -1918,7 +2227,7 @@ class _StepScaffold extends StatelessWidget {
 
   /// Which numbered step it is, when it is one.
   final int? step;
-  final VoidCallback onBack;
+  final VoidCallback? onBack;
   final String? actionLabel;
   final VoidCallback? onAction;
   final String notNowLabel;

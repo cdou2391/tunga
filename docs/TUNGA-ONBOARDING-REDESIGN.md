@@ -52,6 +52,23 @@ The goal is for the first open to say three things: know your money, move it, st
 - **Getting ready** has no set wait. It's titled "Getting your money organised.", its labels are "Importing your transactions" and "Finding useful suggestions", and its button is "Go to Home".
 - **Home's suggestion** moves between Accounts and Quick send.
 
+## 0.73.0: approve what was found in the texts (built)
+
+What setup does now:
+- **Getting ready** imports the past texts, then looks for regular income, regular payments and people paid often (the same detection as Home's suggestions).
+- **Then up to three screens** appear before Home, one per kind, each only if something was found: "Your regular income.", "Your regular payments.", "People you pay often."
+- **Rows start ticked**, so approving is one tap.
+- **The buttons:**
+  - "Add N plans" or "Save N people" creates them straight away (`addSuggestion`): a monthly plan from its next usual day, or a saved person with their past payments linked.
+  - Tapping a row opens the usual form, filled in, so it can be changed first.
+- **Anything unticked, or a whole screen answered "Not now",** stays a suggestion for Home to offer later (user's decision).
+- **"Go to Home" on Getting ready skips the review screens.** Home suggests what was found instead.
+
+Known gaps:
+- Approving income here doesn't offer to start months on payday, as Home's suggestion does.
+- Plans get no category and no account.
+- Spotting needs records going back at least four whole months.
+
 ## Release 2: intro animations (next)
 
 The three pages get new pictures, each telling one story with made-up figures that add up:
