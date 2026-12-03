@@ -261,7 +261,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> with HidesAmounts {
                       ),
                       const SizedBox(height: TungaSpacing.screen),
                       Text(
-                        'No budgets yet',
+                        'Give your money limits',
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       const SizedBox(height: TungaSpacing.base),

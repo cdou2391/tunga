@@ -7,6 +7,7 @@ import '../categories/category_icons.dart';
 import '../ledger/currency.dart';
 import '../fx/consolidated_total.dart';
 import '../insights/month_bounds.dart';
+import '../discovery/suggestions.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../loans/loans_screen.dart';
@@ -119,6 +120,25 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
     ];
     if (_show == _Show.overdue && _overdue.isEmpty) _show = _Show.upcoming;
     if (_show == _Show.archived && _archived.isEmpty) _show = _Show.upcoming;
+    // In RWF, what mobile money moves in.
+    _suggestion = _plans.isEmpty
+        ? planSuggestion(widget.ledger, now: widget.now(), currency: 'RWF')
+        : null;
+  }
+
+  /// A regular payment or income spotted in the records, to plan first.
+  Suggestion? _suggestion;
+
+  Future<void> _plan(Suggestion suggestion) async {
+    await openSuggestion(context, widget.ledger, suggestion, now: widget.now);
+    _reload();
+  }
+
+  void _answer(void Function(String key) answer) {
+    final suggestion = _suggestion;
+    if (suggestion == null) return;
+    answer(suggestion.key);
+    setState(() => _suggestion = null);
   }
 
   void _reload() {
@@ -272,7 +292,19 @@ class _PlannedPaymentsScreenState extends State<PlannedPaymentsScreen> {
           : AddButton(tooltip: 'Add planned payment', onPressed: _add),
       body: SafeArea(
         child: isEmpty
-            ? _Empty(onAdd: _add)
+            ? _Empty(
+                onAdd: _add,
+                spotted: switch (_suggestion) {
+                  final suggestion? => SuggestionBanner(
+                    suggestion: suggestion,
+                    isHidden: false,
+                    onAct: () => _plan(suggestion),
+                    onSnooze: () => _answer(widget.ledger.discovery.snooze),
+                    onDismiss: () => _answer(widget.ledger.discovery.dismiss),
+                  ),
+                  null => null,
+                },
+              )
             : ListView(
                 padding: const EdgeInsets.fromLTRB(
                   TungaSpacing.gutter,
@@ -1115,9 +1147,12 @@ class _StatusFilter extends StatelessWidget {
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty({required this.onAdd});
+  const _Empty({required this.onAdd, this.spotted});
 
   final VoidCallback onAdd;
+
+  /// Something regular found in the records, ready to plan.
+  final Widget? spotted;
 
   @override
   Widget build(BuildContext context) {
@@ -1130,15 +1165,26 @@ class _Empty extends StatelessWidget {
             Icon(Icons.event_repeat, size: 48, color: TungaColors.primary),
             const SizedBox(height: TungaSpacing.screen),
             Text(
-              'No planned payments yet',
+              'Stay ahead of bills',
               style: Theme.of(context).textTheme.titleLarge,
               textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: TungaSpacing.base),
+            Text(
+              'Plan rent, bills and income you expect, and get a reminder '
+              'before each is due.',
+              textAlign: TextAlign.center,
+              style: TungaText.bodySmall,
             ),
             const SizedBox(height: TungaSpacing.screen),
             FilledButton(
               onPressed: onAdd,
               child: const Text('Add a planned payment'),
             ),
+            if (spotted case final spotted?) ...[
+              const SizedBox(height: TungaSpacing.screen + 8),
+              spotted,
+            ],
           ],
         ),
       ),

@@ -471,12 +471,12 @@ Implement in order. Each milestone must remain independently usable and pass cur
 ### M2 — First-install import and early feature discovery
 
 - [x] Integrate the initial non-blocking analysis after committed historical import completion.
-- [ ] Support manual entry, notification-only use, interrupted/resumed import, repeat import and restored backups.
-- [ ] Implement incremental invalidation and stable deduplication across imports and restarts.
+- [x] Support manual entry, notification-only use, interrupted/resumed import, repeat import and restored backups.
+- [x] Implement incremental invalidation and stable deduplication across imports and restarts.
 - [x] Implement beneficiary, recurring expense and recurring income rules, with prefilled existing flows.
 - [x] Introduce payday-related cycle review only after income confirmation.
-- [ ] Integrate contextual prompts in transaction details and Insights, sharing candidate state.
-- [ ] Improve relevant empty states without adding onboarding questions.
+- [x] Integrate contextual prompts in transaction details and Insights, sharing candidate state.
+- [x] Improve relevant empty states without adding onboarding questions.
 
 **Exit criteria:** a first-time user with sufficient historical evidence can receive a relevant Home banner on their first session without waiting days or completing extra setup. Multiple detections result in one banner, with no unsolicited creation of records.
 
@@ -616,6 +616,13 @@ Agreed with the product owner on 2 December 2026: a cut-down first version rathe
 - Save recipient: a Rwandan phone number sent money at least 3 times in the last 90 days, not linked to a beneficiary and not saved for anyone (archived included). Reversed payments, airtime and masked numbers don't count. The CTA opens the beneficiary form with the name and number filled in. Merchant codes and bank accounts are left out, since the form can only start with a phone.
 - Order: regular income, then regular payments (biggest first), then numbers paid often. Still one at a time, at most one new one a day.
 
+### Third piece (finishes M2)
+
+- On a transaction's details: the suggestion about it, if one is open (saving who a payment went to, or planning the regular payment or income it's part of), below the receipt. It skips Home's one-a-day limit, since the person opened it, but respects Remind me later, Don't suggest this and the Suggestions setting (`DiscoveryBook.isOpen`). Planning income here doesn't offer payday months; Home does.
+- Insights: Plan it on a spotted cost settles Home's suggestion for it.
+- Empty states: Budgets "Give your money limits", Goals "Make plans happen", Loans "Know what you owe", Planned "Stay ahead of bills", each with a line on what it's for. With no plans, Planned also shows the most important regular payment or income spotted, ready to plan. No budget, goal or loan rules exist yet, so those show no evidence.
+- Sources and restarts: suggestions are worked out afresh from the records on each look and keyed by payee or number, so typed-in payments count like texts, a repeated import (same idempotency keys) changes nothing, and a restored backup brings its answers with it. There's no incremental invalidation; that waits on profiling.
+
 ### Next piece
 
-Not yet chosen. Candidates: the contextual prompts in transaction details and Insights (M2), and budgets from completed months (M3).
+The product owner is using M2 on a phone for a few days first. Then: budgets from completed months (M3).

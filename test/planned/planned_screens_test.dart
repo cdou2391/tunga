@@ -100,7 +100,7 @@ void main() {
 
   testWidgets('adding one shows it as coming up', (tester) async {
     await pump(tester);
-    expect(find.text('No planned payments yet'), findsOneWidget);
+    expect(find.text('Stay ahead of bills'), findsOneWidget);
 
     await tap(tester, find.text('Add a planned payment'));
     await tester.enterText(field('Name'), 'Internet');

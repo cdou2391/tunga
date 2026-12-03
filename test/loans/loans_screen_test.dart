@@ -59,7 +59,7 @@ void main() {
 
   testWidgets('adding a loan already had', (tester) async {
     await pump(tester, LoansScreen(ledger: ledger, now: () => now));
-    expect(find.text('No loans yet'), findsOneWidget);
+    expect(find.text('Know what you owe'), findsOneWidget);
 
     await tap(tester, find.text('Add a loan'));
     await tester.enterText(field('Name'), 'Staff loan');

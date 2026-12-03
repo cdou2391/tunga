@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../beneficiaries/beneficiary_form_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../insights/month_bounds.dart';
 import '../insights/month_start_setting.dart';
 import '../insights/progress.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
+import '../ledger/ledger_types.dart';
 import '../planned/due_dates.dart';
+import '../planned/plan_form_screen.dart';
+import '../planned/planned_types.dart';
 import '../theme/tunga_theme.dart';
 import '../widgets/hidden_amount.dart';
 
@@ -303,4 +307,103 @@ Future<void> offerPaydayMonth(
     ),
   );
   if (chosen == true) await setting.set(MonthStart.payday);
+}
+
+/// The suggestion about [item], if one is open: saving who it went to, or
+/// planning the regular payment or income it's part of. Home's one-a-day
+/// limit doesn't apply, since the person opened it themselves.
+Suggestion? suggestionFor(
+  Ledger ledger,
+  ActivityItem item, {
+  required DateTime now,
+  required String currency,
+}) {
+  final isOut =
+      item.type == TransactionType.expense ||
+      item.type == TransactionType.payment;
+  final isIn = item.type == TransactionType.income;
+  if (!(isOut || isIn) || item.reversesTransactionId != null) return null;
+  if (!ledger.discovery.isOn) return null;
+  final payees = [
+    if (item.counterpartyName?.trim() case final name? when name.isNotEmpty)
+      'name:$name',
+    if (ledger.beneficiariesBetween(
+          item.occurredAt,
+          item.occurredAt.add(const Duration(microseconds: 1)),
+        )[item.id]
+        case final saved?)
+      'beneficiary:${saved.id}',
+  ];
+  final phone = item.counterpartyIdentifier == null
+      ? null
+      : normalizeRwandaPhone(item.counterpartyIdentifier!);
+  final keys = {
+    for (final payee in payees) isIn ? 'income:$payee' : 'plan:$payee',
+    if (isOut && phone != null) 'save:$phone',
+  };
+  if (keys.isEmpty) return null;
+  return findSuggestions(ledger, now: now, currency: currency)
+      .where((s) => keys.contains(s.key) && ledger.discovery.isOpen(s.key))
+      .firstOrNull;
+}
+
+/// The most important open suggestion to plan a regular payment or income,
+/// for where plans are made.
+Suggestion? planSuggestion(
+  Ledger ledger, {
+  required DateTime now,
+  required String currency,
+}) {
+  if (!ledger.discovery.isOn) return null;
+  return findSuggestions(ledger, now: now, currency: currency)
+      .where(
+        (s) =>
+            s.kind != SuggestionKind.saveRecipient &&
+            ledger.discovery.isOpen(s.key),
+      )
+      .firstOrNull;
+}
+
+/// Opens what [suggestion] offers, filled in from the records. Saving it
+/// settles the suggestion and returns true; planned income then offers
+/// payday months, when [monthStart] can be changed.
+Future<bool> openSuggestion(
+  BuildContext context,
+  Ledger ledger,
+  Suggestion suggestion, {
+  MonthStartSetting? monthStart,
+  DateTime Function() now = DateTime.now,
+}) async {
+  final s = suggestion;
+  final Widget form = switch (s.kind) {
+    SuggestionKind.planIncome || SuggestionKind.planPayment => PlanFormScreen(
+      ledger: ledger,
+      now: now,
+      initialTitle: s.name,
+      initialAmountMinor: s.amountMinor,
+      initialCurrency: s.currency,
+      initialDirection: s.kind == SuggestionKind.planIncome
+          ? PlanDirection.income
+          : PlanDirection.payment,
+      initialDueOn: s.kind == SuggestionKind.planIncome
+          ? nextDayOfMonth(rwandaToday(now()), s.usualDay!)
+          : null,
+    ),
+    SuggestionKind.saveRecipient => BeneficiaryFormScreen(
+      ledger: ledger,
+      // Without a name from the texts, it's named by its number.
+      startName: s.name == formatDestination(s.phone!) ? null : s.name,
+      startPhone: s.phone,
+    ),
+  };
+  final saved = await Navigator.of(context)
+      .push<bool>(MaterialPageRoute(builder: (_) => form));
+  if (saved != true) return false;
+  ledger.discovery.resolve(s.key);
+  if (s.kind == SuggestionKind.planIncome &&
+      monthStart != null &&
+      context.mounted) {
+    await offerPaydayMonth(context, monthStart, s.usualDay!);
+  }
+  return true;
 }

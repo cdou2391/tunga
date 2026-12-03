@@ -140,6 +140,6 @@ void main() {
 
     await tap(tester, find.text('You owe'));
     expect(tester.takeException(), isNull);
-    expect(find.text('No loans yet'), findsOneWidget);
+    expect(find.text('Know what you owe'), findsOneWidget);
   });
 }

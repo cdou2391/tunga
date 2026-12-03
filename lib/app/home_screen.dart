@@ -23,8 +23,6 @@ import '../ledger/ledger_types.dart';
 import '../notifications/service_notices_screen.dart';
 import '../payments/account_finder.dart';
 import '../payments/payment_orchestrator.dart';
-import '../planned/due_dates.dart';
-import '../planned/plan_form_screen.dart';
 import '../planned/planned_labels.dart';
 import '../planned/planned_payments_screen.dart';
 import '../planned/planned_types.dart';
@@ -192,40 +190,14 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Opens what [suggestion] offers, filled in from the records; saving it
-  /// settles the suggestion.
+  /// Opens what [suggestion] offers; saving it settles the suggestion.
   Future<void> _act(Suggestion suggestion) async {
-    final s = suggestion;
-    final Widget form = switch (s.kind) {
-      SuggestionKind.planIncome || SuggestionKind.planPayment => PlanFormScreen(
-        ledger: widget.ledger,
-        initialTitle: s.name,
-        initialAmountMinor: s.amountMinor,
-        initialCurrency: s.currency,
-        initialDirection: s.kind == SuggestionKind.planIncome
-            ? PlanDirection.income
-            : PlanDirection.payment,
-        initialDueOn: s.kind == SuggestionKind.planIncome
-            ? nextDayOfMonth(rwandaToday(DateTime.now()), s.usualDay!)
-            : null,
-      ),
-      SuggestionKind.saveRecipient => BeneficiaryFormScreen(
-        ledger: widget.ledger,
-        // Without a name from the texts, it's named by its number.
-        startName: s.name == formatDestination(s.phone!) ? null : s.name,
-        startPhone: s.phone,
-      ),
-    };
-    final saved = await Navigator.of(context)
-        .push<bool>(MaterialPageRoute(builder: (_) => form));
-    if (saved == true) {
-      widget.ledger.discovery.resolve(s.key);
-      if (s.kind == SuggestionKind.planIncome && mounted) {
-        if (widget.monthStart case final setting?) {
-          await offerPaydayMonth(context, setting, s.usualDay!);
-        }
-      }
-    }
+    await openSuggestion(
+      context,
+      widget.ledger,
+      suggestion,
+      monthStart: widget.monthStart,
+    );
     if (mounted) setState(_load);
   }
 

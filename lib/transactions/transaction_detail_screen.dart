@@ -5,6 +5,7 @@ import '../accounts/account_labels.dart';
 import '../accounts/accounts_screen.dart' show TungaBackButton;
 import '../beneficiaries/beneficiary_types.dart';
 import '../categories/category_icons.dart';
+import '../discovery/suggestions.dart';
 import '../fx/exchange_rate.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
@@ -44,6 +45,9 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   late CorrectionOptions _options;
   List<ActivityItem> _corrections = const [];
 
+  /// Saving who it went to, or planning what it's part of, if that applies.
+  Suggestion? _suggestion;
+
   @override
   void initState() {
     super.initState();
@@ -54,6 +58,24 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     _item = widget.ledger.activityItem(widget.transactionId);
     _options = widget.ledger.correctionOptions(widget.transactionId);
     _corrections = widget.ledger.correctionsOf(widget.transactionId);
+    _suggestion = suggestionFor(
+      widget.ledger,
+      _item,
+      now: widget.now(),
+      currency: _options.currency,
+    );
+  }
+
+  Future<void> _act(Suggestion suggestion) async {
+    await openSuggestion(context, widget.ledger, suggestion, now: widget.now);
+    if (mounted) _reload();
+  }
+
+  void _answer(void Function(String key) answer) {
+    final suggestion = _suggestion;
+    if (suggestion == null) return;
+    answer(suggestion.key);
+    setState(() => _suggestion = null);
   }
 
   void _reload() => setState(_load);
@@ -546,6 +568,16 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                 ),
               ),
             ),
+            if (_suggestion case final suggestion?) ...[
+              const SizedBox(height: TungaSpacing.screen),
+              SuggestionBanner(
+                suggestion: suggestion,
+                isHidden: false,
+                onAct: () => _act(suggestion),
+                onSnooze: () => _answer(widget.ledger.discovery.snooze),
+                onDismiss: () => _answer(widget.ledger.discovery.dismiss),
+              ),
+            ],
             if (_corrections.isNotEmpty) ...[
               const SizedBox(height: TungaSpacing.screen + 4),
               Semantics(

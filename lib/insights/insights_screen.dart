@@ -18,6 +18,7 @@ import '../transactions/month_calendar.dart';
 import '../widgets/figure_parts.dart' show dueIn;
 import '../widgets/hidden_amount.dart';
 import '../planned/plan_form_screen.dart';
+import '../discovery/suggestions.dart';
 import 'insights_data.dart';
 import 'insights_tabs.dart';
 import '../widgets/motion.dart';
@@ -265,26 +266,35 @@ class _InsightsScreenState extends State<InsightsScreen> {
     });
   }
 
-  Future<void> _push(Widget screen) async {
-    await Navigator.of(context)
-        .push<void>(MaterialPageRoute(builder: (_) => screen));
-    if (!mounted) return;
+  Future<T?> _push<T>(Widget screen) async {
+    final result = await Navigator.of(context)
+        .push<T>(MaterialPageRoute(builder: (_) => screen));
+    if (!mounted) return result;
     setState(() {
       _forget();
       _load();
     });
+    return result;
   }
 
   /// A new planned payment for a cost spotted in the records.
-  void _planCost(RecurringCost cost) => _push(
-    PlanFormScreen(
-      ledger: widget.ledger,
-      now: widget.now,
-      initialTitle: cost.name,
-      initialAmountMinor: cost.monthlyMinor,
-      initialCurrency: widget.reportingCurrency,
-    ),
-  );
+  /// Saving it settles Home's suggestion for the same cost.
+  Future<void> _planCost(RecurringCost cost) async {
+    final saved = await _push<bool>(
+      PlanFormScreen(
+        ledger: widget.ledger,
+        now: widget.now,
+        initialTitle: cost.name,
+        initialAmountMinor: cost.monthlyMinor,
+        initialCurrency: widget.reportingCurrency,
+      ),
+    );
+    if (saved == true && cost.payeeKey != null) {
+      widget.ledger.discovery.resolve(
+        Suggestion.payment(cost, widget.reportingCurrency).key,
+      );
+    }
+  }
 
   /// The month shown, for Activity: from payday, exactly its days, since
   /// Activity's calendar shows calendar months.

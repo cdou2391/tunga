@@ -202,8 +202,15 @@ class _GoalsScreenState extends State<GoalsScreen> with HidesAmounts {
                       ),
                       const SizedBox(height: TungaSpacing.screen),
                       Text(
-                        'No goals yet',
+                        'Make plans happen',
                         style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: TungaSpacing.base),
+                      Text(
+                        'Save towards something, such as school fees or a '
+                        'phone, or clear a debt, and see how close you are.',
+                        textAlign: TextAlign.center,
+                        style: TungaText.bodySmall,
                       ),
                       const SizedBox(height: TungaSpacing.screen),
                       FilledButton(

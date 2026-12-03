@@ -43,15 +43,7 @@ class DiscoveryBook {
       for (final row in _db.select('SELECT * FROM discovery_suggestions'))
         row['key'] as String: row,
     };
-    bool isOpen(String key) {
-      final row = rows[key];
-      if (row == null) return true;
-      return switch (row['state']) {
-        'SHOWN' => true,
-        'SNOOZED' => !DateTime.parse(row['until'] as String).isAfter(now),
-        _ => false,
-      };
-    }
+    bool isOpen(String key) => _isOpen(rows[key], now);
 
     final open = keys.where(isOpen).toList();
     for (final key in open) {
@@ -70,6 +62,27 @@ class DiscoveryBook {
     final key = open.first;
     _set(key, 'SHOWN', shownAt: now);
     return key;
+  }
+
+  /// Whether [key] may be suggested where it applies, such as on the
+  /// transaction it's about: suggestions are on, and it isn't turned down,
+  /// acted on, or put off for now. Home's one-a-day limit doesn't apply.
+  bool isOpen(String key) {
+    if (!isOn) return false;
+    final rows = _db.select(
+      'SELECT * FROM discovery_suggestions WHERE key = ?',
+      [key],
+    );
+    return _isOpen(rows.firstOrNull, _now().toUtc());
+  }
+
+  static bool _isOpen(Row? row, DateTime now) {
+    if (row == null) return true;
+    return switch (row['state']) {
+      'SHOWN' => true,
+      'SNOOZED' => !DateTime.parse(row['until'] as String).isAfter(now),
+      _ => false,
+    };
   }
 
   /// Puts [key] off for [snoozeFor].

@@ -94,7 +94,7 @@ void main() {
   group('the list', () {
     testWidgets('starts empty, and a budget can be created', (tester) async {
       await pump(tester, list());
-      expect(find.text('No budgets yet'), findsOneWidget);
+      expect(find.text('Give your money limits'), findsOneWidget);
 
       await tap(tester, find.text('Create budget'));
       expect(find.byType(BudgetFormScreen), findsOneWidget);

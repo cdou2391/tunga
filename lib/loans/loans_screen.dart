@@ -172,18 +172,19 @@ class _LoansScreenState extends State<LoansScreen> {
                       ),
                       const SizedBox(height: TungaSpacing.screen),
                       Text(
-                        _isLent ? 'Nobody owes you yet' : 'No loans yet',
+                        _isLent ? 'Nobody owes you yet' : 'Know what you owe',
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
-                      if (_isLent) ...[
-                        const SizedBox(height: TungaSpacing.base),
-                        Text(
-                          'Add money you lent, and texts of them repaying '
-                          'you are offered to count towards it.',
-                          textAlign: TextAlign.center,
-                          style: TungaText.bodySmall,
-                        ),
-                      ],
+                      const SizedBox(height: TungaSpacing.base),
+                      Text(
+                        _isLent
+                            ? 'Add money you lent, and texts of them repaying '
+                                  'you are offered to count towards it.'
+                            : 'Add a loan to see what you still owe as you '
+                                  'pay it back.',
+                        textAlign: TextAlign.center,
+                        style: TungaText.bodySmall,
+                      ),
                       const SizedBox(height: TungaSpacing.screen),
                       FilledButton(
                         onPressed: add,
