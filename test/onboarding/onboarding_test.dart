@@ -149,15 +149,15 @@ void main() {
     expect(find.text('The app'), findsNothing);
 
     await tap(tester, 'Get started');
-    expect(find.text('It tracks itself.'), findsOneWidget);
+    expect(find.text('Make payments\nmore easily.'), findsOneWidget);
     expect(find.byTooltip('Back'), findsOneWidget);
 
     await tap(tester, 'Next');
-    expect(find.text('See where it goes.'), findsOneWidget);
+    expect(find.text('Know what you\ncan afford.'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('It tracks itself.'), findsOneWidget);
+    expect(find.text('Make payments\nmore easily.'), findsOneWidget);
     expect(store.done, isFalse);
   });
 
@@ -167,7 +167,7 @@ void main() {
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
 
-    expect(find.text('It tracks itself.'), findsOneWidget);
+    expect(find.text('Make payments\nmore easily.'), findsOneWidget);
   });
 
   testWidgets('Skip goes straight to the first step', (tester) async {
@@ -371,7 +371,11 @@ void main() {
     await tester.pump();
     expect(find.text(readyTitle), findsOneWidget);
     // The import and the look run on the test's clock.
-    for (var i = 0; i < 50 && find.text(readyTitle).evaluate().isNotEmpty; i++) {
+    for (
+      var i = 0;
+      i < 50 && find.text(readyTitle).evaluate().isNotEmpty;
+      i++
+    ) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     await tester.pumpAndSettle();
@@ -585,7 +589,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('See where it goes.'), findsOneWidget);
+    expect(find.text('Know what you\ncan afford.'), findsOneWidget);
   });
 
   testWidgets('with no fingerprint on the phone, it says so and can skip', (
@@ -745,7 +749,7 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(opacityOf(tester, 'Cash'), 1);
-    expect(find.text('754,602'), findsOneWidget);
+    expect(find.text('746,102'), findsOneWidget);
 
     await tester.tap(find.text('Skip'));
     await tester.pump(const Duration(seconds: 2));
@@ -766,10 +770,86 @@ void main() {
     await tester.pump();
 
     expect(opacityOf(tester, 'Cash'), 1);
-    expect(find.text('754,602'), findsOneWidget);
+    expect(find.text('746,102'), findsOneWidget);
 
     await tap(tester, 'Skip');
     expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('each picture ends on figures that add up', (tester) async {
+    await pump(tester);
+
+    // 512,400 + 230,000 + 12,202, less the 8,500 paid at City Market.
+    expect(find.text('RWF 503,900'), findsOneWidget);
+    expect(find.text('746,102'), findsOneWidget);
+    expect(find.text('Groceries · City Market'), findsOneWidget);
+
+    await tap(tester, 'Get started');
+    expect(find.text('Payment confirmed'), findsOneWidget);
+    expect(find.text('M-Money\'s message says Eric was paid.'), findsOneWidget);
+    // Tapping someone else chooses them, and nothing real happens.
+    await tester.tap(find.text('Aline'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('M-Money\'s message says Aline was paid.'),
+      findsOneWidget,
+    );
+
+    await tap(tester, 'Next');
+    // 750,000 less 300,000, 150,000, 120,000 and 55,000.
+    expect(find.text('SAFE TO SPEND'), findsOneWidget);
+    expect(find.text('125,000'), findsOneWidget);
+    expect(ledger.accounts(), isEmpty);
+  });
+
+  testWidgets('a payment shows as confirmed only after waiting for the text', (
+    tester,
+  ) async {
+    await pump(tester, still: false, settle: false);
+    await tester.pump();
+    await tester.tap(find.text('Get started'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    // The page has arrived; its story starts.
+    await tester.pump(const Duration(milliseconds: 1800));
+
+    expect(opacityOf(tester, 'Waiting for MTN MoMo\'s message'), 1);
+    expect(opacityOf(tester, 'Payment confirmed'), 0);
+
+    await tester.pump(const Duration(seconds: 2));
+    expect(opacityOf(tester, 'Payment confirmed'), 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('every picture lays out at each moment of its story', (
+    tester,
+  ) async {
+    await pump(tester, still: false, settle: false);
+    for (final next in ['Get started', 'Next', null]) {
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.takeException(), isNull);
+      }
+      if (next != null) {
+        await tester.tap(find.text(next));
+        await tester.pump();
+      }
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('tapping a picture plays it again', (tester) async {
+    await pump(tester, still: false);
+    expect(opacityOf(tester, 'Cash'), 1);
+
+    await tester.tap(find.text('TOTAL BALANCE'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(opacityOf(tester, 'Cash'), lessThan(1));
+
+    await tester.pumpAndSettle();
+    expect(opacityOf(tester, 'Cash'), 1);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('every screen fits a compact phone at large text', (

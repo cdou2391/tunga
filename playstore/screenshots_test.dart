@@ -484,11 +484,11 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await _shot(tester, boundary, 'onboarding-1-net-worth');
+    await _shot(tester, boundary, 'onboarding-1-know');
     await tap('Get started');
-    await _shot(tester, boundary, 'onboarding-2-tracks-itself');
+    await _shot(tester, boundary, 'onboarding-2-move');
     await tap('Next');
-    await _shot(tester, boundary, 'onboarding-3-spending');
+    await _shot(tester, boundary, 'onboarding-3-control');
     await tap('Set up tunga');
     await _shot(tester, boundary, 'onboarding-4-setup');
     await tap('Find accounts automatically');

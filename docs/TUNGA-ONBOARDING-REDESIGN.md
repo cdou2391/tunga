@@ -10,7 +10,7 @@ The goal is for the first open to say three things: know your money, move it, st
   3. Setup pictures, Getting ready with real counts, Home without accounts.
 - **Notification access** is a separate, explained choice. It's offered only to someone who went on without SMS access. It's never opened automatically.
 - **No translation setup yet.** Strings stay in the code like the rest of the app. Move the whole app at once when Kinyarwanda is planned.
-- **Page 3 uses "To spend"**, the app's real figure and name. The spec called it "Safe to Spend". Headline: "Know what you can afford."
+- **Page 3 shows "Safe to spend"**, the label the app itself uses (the code calls it To spend). Headline: "Know what you can afford."
 
 ## What existed (0.71.1)
 
@@ -69,12 +69,12 @@ Known gaps:
 - Plans get no category and no account.
 - Spotting needs records going back at least four whole months.
 
-## Release 2: intro animations (next)
+## Release 2: intro animations (built)
 
 The three pages get new pictures, each telling one story with made-up figures that add up:
 1. **Know:** three accounts, then a total balance (not net worth), then a payment text turning into a transaction, updating its account and the total.
 2. **Move:** pick a person, an amount and the MoMo account to pay from, then a "started" state. It must not say paid until the text arrives, as in the app.
-3. **Control:** available money, minus plans, loans, goals and budgets, leaves the amount To spend, with no double counting.
+3. **Control:** available money, minus plans, loans, goals and budgets, leaves the amount Safe to spend, with no double counting.
 
 How they behave:
 - Tapping a picture replays it, without touching real data.
@@ -82,6 +82,14 @@ How they behave:
 - With reduced motion, each picture shows its final frame.
 - Built from widgets and the existing tokens, with no new animation dependency.
 - The intro copy changes together with these pictures.
+
+As built:
+- **Page 1:** 512,400 + 230,000 + 12,202 = 754,602. Paying 8,500 at City Market brings MoMo to 503,900 and the total to 746,102.
+- **Page 2:** RWF 25,000 to Eric from MTN MoMo. It shows "Waiting for MTN MoMo's message", then "Payment confirmed", matching the app's statuses. Tapping another person chooses them.
+- **Page 3:** 750,000 less rent (300,000), a loan repayment (150,000), food (120,000) and school fees (55,000) leaves 125,000 safe to spend. Tapping a commitment picks out its share of the bar.
+- **The engine:** each story is one `_Story` clock, under 3 s, with no loops. A page that leaves stops; it replays on its return or on a tap.
+- **Fit:** pictures are drawn at full width and scale down only when the screen is short.
+- **Checked:** rendered in light and dark mode, and stepped through every 100 ms in tests. Smoothness on real low-end phones is still unmeasured.
 
 ## Release 3: setup pictures, Getting ready, Home without accounts
 
