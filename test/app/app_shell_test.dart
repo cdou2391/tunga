@@ -128,7 +128,7 @@ void main() {
 
     final bar = tester.widget<TungaNavBar>(find.byType(TungaNavBar));
     expect(bar.selectedIndex, 0);
-    expect(find.text('NET WORTH'), findsOneWidget);
+    expect(find.text('Your money\nstarts here.'), findsOneWidget);
   });
 
   group('the Pay button in the bar', () {
@@ -529,15 +529,19 @@ void main() {
     expect(find.text('Your accounts'), findsOneWidget);
   });
 
-  testWidgets('Home with no accounts asks for one', (tester) async {
+  testWidgets('Home with no accounts says where to start, not a zero', (
+    tester,
+  ) async {
     await pump(tester);
     await openTab(tester, 'Home');
 
-    expect(find.text('Add your first account'), findsOneWidget);
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('RWF 0'), findsNWidgets(2));
+    expect(find.text('Your money\nstarts here.'), findsOneWidget);
+    expect(find.text('Find accounts from SMS'), findsOneWidget);
+    expect(find.text('NET WORTH'), findsNothing);
+    expect(find.text('0'), findsNothing);
+    expect(find.text('Accounts'), findsNothing);
 
-    await tester.tap(find.text('Add account'));
+    await tester.tap(find.text('Add an account'));
     await tester.pumpAndSettle();
     expect(find.byType(TungaNavBar), findsNothing);
   });
@@ -1158,7 +1162,7 @@ void main() {
 
     final bar = tester.widget<TungaNavBar>(find.byType(TungaNavBar));
     expect(bar.selectedIndex, 0);
-    expect(find.text('NET WORTH'), findsOneWidget);
+    expect(find.text('Your money\nstarts here.'), findsOneWidget);
   });
 
   testWidgets('every tab fits a compact phone at large text', (tester) async {

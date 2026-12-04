@@ -913,4 +913,60 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 3));
   });
+
+  testWidgets('Getting ready counts what\'s really done', (tester) async {
+    ledger.createAccount(
+      name: 'Cash',
+      type: TrackedAccountType.cash,
+      openingBalanceMinor: 0,
+    );
+    final history = SmsHistoryController()
+      ..isRunning = true
+      ..total = 200
+      ..done = 50
+      ..recorded = 12;
+    addTearDown(history.dispose);
+    final accounts = ledger.accounts().length;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTungaTheme(),
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: GettingReadyScreen(
+            ledger: ledger,
+            history: history,
+            onDone: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.text('$accounts ${accounts == 1 ? 'account' : 'accounts'} added'),
+      findsOneWidget,
+    );
+    expect(find.text('Importing your transactions'), findsOneWidget);
+    expect(find.text('12 so far'), findsOneWidget);
+    final bar = tester.widget<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect(bar.value, 0.25);
+
+    history
+      ..recorded = 31
+      ..last = SmsImportSummary(
+        finishedAt: DateTime.utc(2026, 12, 4),
+        texts: 200,
+        recorded: 31,
+        already: 0,
+        notRead: 0,
+      )
+      ..isRunning = false
+      ..notifyListeners();
+    await tester.pump();
+
+    expect(find.text('31 transactions imported'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+  });
 }

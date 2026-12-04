@@ -9,6 +9,7 @@ import '../fx/consolidated_total.dart';
 import '../accounts/account_detail_screen.dart';
 import '../accounts/account_form_screen.dart';
 import '../accounts/account_labels.dart';
+import '../accounts/accounts_found.dart';
 import '../accounts/accounts_screen.dart';
 import '../accounts/amount_row.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
@@ -23,6 +24,9 @@ import '../ledger/ledger_types.dart';
 import '../notifications/service_notices_screen.dart';
 import '../payments/account_finder.dart';
 import '../payments/payment_orchestrator.dart';
+import '../payments/provider_messages.dart';
+import '../payments/sms_history.dart';
+import '../profile/message_settings_screen.dart';
 import '../planned/planned_labels.dart';
 import '../planned/planned_payments_screen.dart';
 import '../planned/planned_types.dart';
@@ -79,6 +83,7 @@ class HomeScreen extends StatefulWidget {
     this.refreshCount = 0,
     this.reportingCurrency = 'RWF',
     this.monthStart,
+    this.messages = const AndroidProviderMessages(),
   });
 
   final Ledger ledger;
@@ -103,6 +108,9 @@ class HomeScreen extends StatefulWidget {
   /// The day months start on, which planning regular income can offer to
   /// move to payday.
   final MonthStartSetting? monthStart;
+
+  /// For allowing SMS access, when accounts are to be found in texts.
+  final ProviderMessages messages;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -132,6 +140,54 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _load();
     _loadPrivacy();
+  }
+
+  /// Whether past texts were being imported when last heard.
+  bool _wasImporting = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Home depends on the import, so this runs as it moves along. Once it's
+    // done, the totals are final, so they're shown again.
+    final isImporting = SmsHistoryScope.maybeOf(context)?.isRunning ?? false;
+    if (_wasImporting && !isImporting) _load();
+    _wasImporting = isImporting;
+  }
+
+  /// Accounts in the person's texts: found straight away where SMS access is
+  /// allowed, otherwise after allowing it in message settings.
+  Future<void> _findAccounts() async {
+    final history = SmsHistoryScope.maybeOf(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    var found = await history?.findAccounts() ?? const <FoundAccount>[];
+    if (found.isEmpty) {
+      await navigator.push<void>(
+        MaterialPageRoute(
+          builder: (_) => MessageSettingsScreen(messages: widget.messages),
+        ),
+      );
+      found = await history?.findAccounts() ?? const <FoundAccount>[];
+    }
+    if (!mounted) return;
+    if (found.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No accounts found in your texts yet. You can add one yourself.',
+          ),
+        ),
+      );
+      return;
+    }
+    await navigator.push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            AccountsFoundScreen(found: found, ledger: widget.ledger),
+      ),
+    );
+    if (mounted) setState(_load);
   }
 
   @override
@@ -294,14 +350,27 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           children: staggered([
             inset(const AppUpdateNotice()),
-            inset(
-              _NetWorthHero(
-                netWorth: _netWorth!,
-                assets: _assets!,
-                isHidden: _isHidden,
-                onTogglePrivacy: _togglePrivacy,
+            // No net worth of zero before there's anything to add up.
+            if (_accounts.isEmpty)
+              inset(
+                _StartsHere(
+                  onAdd: () => _push(AccountFormScreen(ledger: widget.ledger)),
+                  onFind: _findAccounts,
+                ),
+              )
+            else ...[
+              inset(
+                _NetWorthHero(
+                  netWorth: _netWorth!,
+                  assets: _assets!,
+                  isHidden: _isHidden,
+                  onTogglePrivacy: _togglePrivacy,
+                ),
               ),
-            ),
+              if (SmsHistoryScope.maybeOf(context) case final history?
+                  when history.isRunning)
+                inset(_StillImporting(history: history)),
+            ],
             const SizedBox(height: 22),
             inset(
               Row(
@@ -337,26 +406,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-            gap,
-            inset(
-              _SectionHeading(
-                'Accounts',
-                onViewAll: () => _push(
-                  AccountsScreen(
-                    ledger: widget.ledger,
-                    payments: widget.payments,
+            if (_accounts.isNotEmpty) ...[
+              gap,
+              inset(
+                _SectionHeading(
+                  'Accounts',
+                  onViewAll: () => _push(
+                    AccountsScreen(
+                      ledger: widget.ledger,
+                      payments: widget.payments,
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: TungaSpacing.base + 4),
-            if (_accounts.isEmpty)
-              inset(
-                _NoAccounts(
-                  onAdd: () => _push(AccountFormScreen(ledger: widget.ledger)),
-                ),
-              )
-            else
+              const SizedBox(height: TungaSpacing.base + 4),
               Padding(
                 padding: const EdgeInsets.only(left: side),
                 child: _AccountCarousel(
@@ -372,6 +435,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+            ],
             if (_suggestion case final suggestion?) ...[
               gap,
               inset(
@@ -713,29 +777,75 @@ class _FitLine extends StatelessWidget {
   );
 }
 
-class _NoAccounts extends StatelessWidget {
-  const _NoAccounts({required this.onAdd});
+/// Home before there are any accounts: where to begin, rather than a net
+/// worth of zero.
+class _StartsHere extends StatelessWidget {
+  const _StartsHere({required this.onAdd, required this.onFind});
 
   final VoidCallback onAdd;
+  final VoidCallback onFind;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(TungaSpacing.screen),
-      decoration: BoxDecoration(
-        color: TungaColors.card,
-        border: Border.all(color: TungaColors.border),
-        borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: TungaSpacing.base),
+        Text('Your money\nstarts here.', style: TungaText.screenTitle),
+        const SizedBox(height: 10),
+        Text(
+          'Add the accounts you use, or let tunga find them in your payment '
+          'texts.',
+          style: TungaText.body.copyWith(color: TungaColors.secondaryText),
+        ),
+        const SizedBox(height: TungaSpacing.screen),
+        FilledButton(onPressed: onAdd, child: const Text('Add an account')),
+        const SizedBox(height: TungaSpacing.base),
+        OutlinedButton(
+          onPressed: onFind,
+          child: const Text('Find accounts from SMS'),
+        ),
+      ],
+    );
+  }
+}
+
+/// While past texts are still being imported: totals will change, so they
+/// aren't taken as final.
+class _StillImporting extends StatelessWidget {
+  const _StillImporting({required this.history});
+
+  final SmsHistoryController history;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = history.total;
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Add your first account',
-            textAlign: TextAlign.center,
-            style: TungaText.body,
+            total == 0
+                ? 'Still importing your texts. Totals will change until '
+                      'it\'s done.'
+                : 'Still importing your texts: ${_count(history.done)} '
+                      'of ${_count(total)}. Totals will change until '
+                      'it\'s done.',
+            style: TungaText.caption.copyWith(color: TungaColors.secondaryText),
           ),
-          const SizedBox(height: TungaSpacing.screen),
-          OutlinedButton(onPressed: onAdd, child: const Text('Add account')),
+          const SizedBox(height: TungaSpacing.fine),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: total == 0
+                  ? (MediaQuery.disableAnimationsOf(context) ? 0 : null)
+                  : history.done / total,
+              minHeight: 3,
+              color: TungaColors.primary,
+              backgroundColor: TungaColors.raised,
+            ),
+          ),
         ],
       ),
     );
@@ -1355,3 +1465,7 @@ class _ComingUp extends StatelessWidget {
     );
   }
 }
+
+/// A count, such as `1,240`.
+String _count(int n) =>
+    '$n'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');

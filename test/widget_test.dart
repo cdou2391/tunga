@@ -48,8 +48,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('NET WORTH'), findsOneWidget);
-    expect(find.text('Add your first account'), findsOneWidget);
+    expect(find.text('Your money\nstarts here.'), findsOneWidget);
+    expect(find.text('Add an account'), findsOneWidget);
   });
 
   testWidgets('after a restore, the backup\'s settings are put back once', (

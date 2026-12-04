@@ -91,7 +91,17 @@ As built in 0.74.0 the pictures were drawings. **0.75.0 replaces them with the a
 - **Fit:** a picture takes the space the words leave (at least 220 high, scrolling below that), so a short phone shows it smaller.
 - **Checked:** rendered in light and dark mode, frames captured mid-story, and stepped through every 100 ms in tests. Smoothness on real low-end phones is still unmeasured.
 
-## Release 3: setup pictures, Getting ready, Home without accounts
+## Release 3: setup pictures, Getting ready, Home without accounts (built)
+
+As built:
+- **Setup choices** each have a small picture that plays once after its card lands: a text passing along to an account that's ticked as found, and an account's name and balance being typed in.
+- **Account search** shows the texts beside an account. It moves only when the texts have really been read, then says how many it's looking through. The bar under it shows no share, as the search can't report one.
+- **Fingerprint:** an account card, then a lock coming down on its corner as its balance turns to dots. It shrinks to fit a short phone.
+- **Getting ready** is a checklist with real counts: accounts added, transactions recorded so far (with a bar that fills as texts are read), then "Finding useful suggestions". Each is ticked once done.
+- **Home with no accounts** says "Your money starts here." with "Add an account" and "Find accounts from SMS", and shows no net worth or Accounts section. Finding goes straight to the accounts found, or first to message settings to allow SMS access.
+- **Home while texts import** says so under the totals, with how far along it is, and refreshes once the import is done.
+
+Planned:
 
 - Small pictures for the two setup choices, the account search (moving only with real progress) and the fingerprint (a card getting a lock).
 - Getting ready shows real counts: accounts added and transactions imported. Steps that can't report progress get a progress bar without a percentage.

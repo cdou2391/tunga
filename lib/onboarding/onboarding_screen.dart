@@ -487,6 +487,44 @@ class _GettingReadyScreenState extends State<GettingReadyScreen> {
     history.removeListener(check);
   }
 
+  /// What's done and what's happening, with the real counts: the accounts
+  /// added, the transactions recorded from the texts so far, then the looking.
+  Widget _readySteps() {
+    final history = widget.history;
+    final accounts = widget.ledger.accounts().length;
+    final isImporting = history.isRunning && !_isLooking;
+    final recorded = history.recorded;
+    final imports = history.isRunning || history.last != null;
+    String count(int n, String one, String many) =>
+        '${_grouped(n)} ${n == 1 ? one : many}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ReadyStep(
+          label: '${count(accounts, 'account', 'accounts')} added',
+          isDone: true,
+        ),
+        if (imports)
+          isImporting
+              ? _ReadyStep(
+                  label: 'Importing your transactions',
+                  detail: recorded == 0 ? null : '${_grouped(recorded)} so far',
+                  progress: history.total == 0
+                      ? null
+                      : history.done / history.total,
+                  isActive: true,
+                )
+              : _ReadyStep(
+                  label:
+                      '${count(recorded, 'transaction', 'transactions')} '
+                      'imported',
+                  isDone: true,
+                ),
+        _ReadyStep(label: 'Finding useful suggestions', isActive: _isLooking),
+      ],
+    );
+  }
+
   void _leave([List<Suggestion> found = const []]) {
     if (_hasLeft || !mounted) return;
     _hasLeft = true;
@@ -535,16 +573,7 @@ class _GettingReadyScreenState extends State<GettingReadyScreen> {
                     delay: const Duration(milliseconds: 400),
                     child: ListenableBuilder(
                       listenable: widget.history,
-                      builder: (context, _) => _ReadyProgress(
-                        label: _isLooking
-                            ? 'Finding useful suggestions'
-                            : 'Importing your transactions',
-                        value: _isLooking
-                            ? null
-                            : widget.history.total == 0
-                            ? null
-                            : widget.history.done / widget.history.total,
-                      ),
+                      builder: (context, _) => _readySteps(),
                     ),
                   ),
                   const SizedBox(height: 26),
@@ -575,40 +604,93 @@ class _GettingReadyScreenState extends State<GettingReadyScreen> {
   }
 }
 
-/// What's being done, over a thin bar: filling as texts come in, moving
-/// while the rest happens.
-class _ReadyProgress extends StatelessWidget {
-  const _ReadyProgress({required this.label, required this.value});
+/// One line of Getting ready: ticked once done, with a thin bar under it
+/// while it's happening, filling as texts come in, or moving, without a
+/// share, where there's nothing to count. Waiting ones are quieter.
+class _ReadyStep extends StatelessWidget {
+  const _ReadyStep({
+    required this.label,
+    this.detail,
+    this.progress,
+    this.isDone = false,
+    this.isActive = false,
+  });
 
   final String label;
-  final double? value;
+  final String? detail;
+  final double? progress;
+  final bool isDone;
+  final bool isActive;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            label,
-            style: TungaText.bodySmall.copyWith(
-              color: TungaColors.secondaryText,
+    final isWaiting = !isDone && !isActive;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            liveRegion: isActive,
+            child: Row(
+              children: [
+                SizedBox.square(
+                  dimension: 20,
+                  child: isDone
+                      ? Icon(
+                          Icons.check_circle,
+                          size: 20,
+                          color: TungaColors.primary,
+                        )
+                      : Icon(
+                          Icons.radio_button_unchecked,
+                          size: 20,
+                          color: isActive
+                              ? TungaColors.primary
+                              : TungaColors.tertiaryText,
+                        ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TungaText.bodySmall.copyWith(
+                      color: isWaiting
+                          ? TungaColors.tertiaryText
+                          : isDone
+                          ? TungaColors.text
+                          : TungaColors.secondaryText,
+                    ),
+                  ),
+                ),
+                if (detail case final detail?)
+                  Text(
+                    detail,
+                    style: TungaText.bodySmall.copyWith(
+                      color: TungaColors.secondaryText,
+                    ),
+                  ),
+              ],
             ),
           ),
-        ),
-        const SizedBox(height: TungaSpacing.base),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            // Still, without animation, when motion is turned down.
-            value: value ?? (_isStill(context) ? 0 : null),
-            minHeight: 4,
-            color: TungaColors.primary,
-            backgroundColor: TungaColors.raised,
-          ),
-        ),
-      ],
+          if (isActive) ...[
+            const SizedBox(height: TungaSpacing.base),
+            Padding(
+              padding: const EdgeInsets.only(left: 30),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  // Still, without animation, when motion is turned down.
+                  value: progress ?? (_isStill(context) ? 0 : null),
+                  minHeight: 4,
+                  color: TungaColors.primary,
+                  backgroundColor: TungaColors.raised,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -2774,7 +2856,7 @@ class _SetupStep extends StatelessWidget {
         _Reveal(
           delay: const Duration(milliseconds: 200),
           child: _Choice(
-            icon: Icons.sms_outlined,
+            picture: const _AutomaticPicture(),
             title: 'Find accounts automatically',
             description:
                 'Use your payment messages to find your accounts and record '
@@ -2787,7 +2869,7 @@ class _SetupStep extends StatelessWidget {
         _Reveal(
           delay: const Duration(milliseconds: 300),
           child: _Choice(
-            icon: Icons.account_balance_wallet_outlined,
+            picture: const _ManualPicture(),
             title: 'Add accounts yourself',
             description:
                 'Enter your accounts and balances without giving access to '
@@ -2998,6 +3080,9 @@ class _AccountsStepState extends State<_AccountsStep> {
   FoundAccountChoices? _choices;
   bool _hasLooked = false;
 
+  /// How many texts there are, once they've been read.
+  int? _texts;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -3011,7 +3096,11 @@ class _AccountsStepState extends State<_AccountsStep> {
     final history = SmsHistoryScope.maybeOf(context);
     final found = history == null
         ? const <FoundAccount>[]
-        : await history.findAccounts();
+        : await history.findAccounts(
+            onTexts: (count) {
+              if (mounted) setState(() => _texts = count);
+            },
+          );
     if (!mounted) return;
     if (found.isEmpty) {
       widget.onNoneFound();
@@ -3036,15 +3125,28 @@ class _AccountsStepState extends State<_AccountsStep> {
   Widget build(BuildContext context) {
     final choices = _choices;
     if (choices == null) {
+      final texts = _texts;
       return Scaffold(
-        body: Center(
-          child: Semantics(
-            liveRegion: true,
-            label: 'Looking for your accounts',
-            child: const _Rings(
-              icon: Icons.account_balance_wallet_outlined,
-              outer: 168,
-              tile: 72,
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: TungaSpacing.gutter,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _SearchPicture(hasRead: texts != null),
+                  const SizedBox(height: 28),
+                  _ReadyStep(
+                    label: texts == null
+                        ? 'Looking for your accounts'
+                        : 'Looking through ${_grouped(texts)} '
+                              '${texts == 1 ? 'text' : 'texts'}',
+                    isActive: true,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -3441,7 +3543,7 @@ class _FingerprintStepState extends State<_FingerprintStep> {
               child: _Reveal(
                 from: Offset.zero,
                 scale: 0.8,
-                child: _Rings(icon: Icons.fingerprint, outer: 220, tile: 104),
+                child: FittedBox(fit: BoxFit.scaleDown, child: _LockPicture()),
               ),
             ),
           ),
@@ -3550,14 +3652,14 @@ class _StepScaffold extends StatelessWidget {
 /// One way to set up, as a card to tap.
 class _Choice extends StatelessWidget {
   const _Choice({
-    required this.icon,
+    required this.picture,
     required this.title,
     required this.description,
     required this.onTap,
     this.isRecommended = false,
   });
 
-  final IconData icon;
+  final Widget picture;
   final String title;
   final String description;
   final VoidCallback onTap;
@@ -3580,7 +3682,7 @@ class _Choice extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              _IconTile(icon, size: 44),
+              picture,
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -4072,5 +4174,377 @@ class _Reveal extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+// Setup pictures. Each plays once, after its card or step has come in, and
+// shows its end with less motion asked for.
+
+/// The frame of a choice's picture.
+class _ChoiceFrame extends StatelessWidget {
+  const _ChoiceFrame({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 72,
+    height: 56,
+    decoration: BoxDecoration(
+      color: TungaColors.raised,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: TungaColors.border),
+    ),
+    child: child,
+  );
+}
+
+/// "Find accounts automatically": a payment text passes along to an account,
+/// which is ticked as found.
+class _AutomaticPicture extends StatelessWidget {
+  const _AutomaticPicture();
+
+  @override
+  Widget build(BuildContext context) => _Story(
+    length: 1500,
+    builder: (context, clock) {
+      // After the card has landed.
+      final dots = [for (var i = 0; i < 3; i++) clock.part(600 + i * 110, 200)];
+      final account = clock.part(920, 360, Curves.easeOutBack);
+      final tick = clock.part(1180, 300, Curves.easeOutBack);
+      return _ChoiceFrame(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.sms_outlined, size: 20, color: TungaColors.softText),
+            const SizedBox(width: 3),
+            for (final dot in dots)
+              Container(
+                width: 3,
+                height: 3,
+                margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Color.lerp(
+                    TungaColors.border,
+                    TungaColors.primary,
+                    dot,
+                  ),
+                ),
+              ),
+            const SizedBox(width: 3),
+            SizedBox.square(
+              dimension: 26,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Transform.scale(
+                    scale: 0.7 + 0.3 * account,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Color.lerp(
+                          TungaColors.card,
+                          TungaColors.iconTint,
+                          account.clamp(0, 1),
+                        ),
+                        border: Border.all(color: TungaColors.border),
+                      ),
+                      child: Icon(
+                        Icons.account_balance_wallet_outlined,
+                        size: 14,
+                        color: TungaColors.primary,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: -4,
+                    bottom: -3,
+                    child: Transform.scale(
+                      scale: tick,
+                      child: Icon(
+                        Icons.check_circle,
+                        size: 13,
+                        color: TungaColors.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// "Add accounts yourself": an account's name and balance are typed in.
+class _ManualPicture extends StatelessWidget {
+  const _ManualPicture();
+
+  @override
+  Widget build(BuildContext context) => _Story(
+    length: 1500,
+    builder: (context, clock) {
+      final name = clock.part(700, 380, Curves.easeOut);
+      final balance = clock.part(1050, 380, Curves.easeOut);
+      Widget field(double typed, double width) => Container(
+        width: 46,
+        height: 13,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        alignment: Alignment.centerLeft,
+        decoration: BoxDecoration(
+          color: TungaColors.card,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: TungaColors.border),
+        ),
+        child: Container(
+          width: width * typed,
+          height: 3,
+          decoration: BoxDecoration(
+            color: TungaColors.softText,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+      );
+      return _ChoiceFrame(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                field(name, 30),
+                const SizedBox(height: 5),
+                field(balance, 20),
+              ],
+            ),
+            const SizedBox(width: 5),
+            Icon(Icons.edit_outlined, size: 14, color: TungaColors.primary),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// The texts, waiting to be read, then, once they have been, passing into
+/// an account. It moves only when the reading is really done.
+class _SearchPicture extends StatelessWidget {
+  const _SearchPicture({required this.hasRead});
+
+  final bool hasRead;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = _isStill(context);
+    Widget bubble(double width) => Container(
+      width: width,
+      height: 16,
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      decoration: BoxDecoration(
+        color: TungaColors.card,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: TungaColors.border),
+      ),
+    );
+    return ExcludeSemantics(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: hasRead ? 1 : 0),
+        duration: still ? Duration.zero : const Duration(milliseconds: 700),
+        curve: Curves.easeInOutCubic,
+        builder: (context, t, _) => SizedBox(
+          width: 200,
+          height: 96,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Opacity(
+                opacity: 1 - 0.6 * t,
+                child: Transform.translate(
+                  offset: Offset(18 * t, 0),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [bubble(64), bubble(48), bubble(56)],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 22),
+              Transform.scale(
+                scale: 0.9 + 0.1 * t,
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color.lerp(
+                      TungaColors.raised,
+                      TungaColors.iconTint,
+                      t,
+                    ),
+                    border: Border.all(
+                      color: Color.lerp(
+                        TungaColors.border,
+                        TungaColors.primary,
+                        t,
+                      )!,
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.account_balance_wallet_outlined,
+                    size: 28,
+                    color: TungaColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// An account card, then a lock coming down on it, and its balance hidden.
+class _LockPicture extends StatelessWidget {
+  const _LockPicture();
+
+  @override
+  Widget build(BuildContext context) => _Story(
+    length: 1700,
+    // A picture: its sample text keeps its size, and the picture shrinks to
+    // fit instead.
+    builder: (context, clock) =>
+        MediaQuery.withNoTextScaling(child: _lockFrame(clock)),
+  );
+
+  Widget _lockFrame(_Clock clock) {
+    {
+      // The step brings the card in; the lock comes once it's there.
+      final lock = clock.part(600, 450, Curves.easeOutBack);
+      final hidden = clock.part(900, 300);
+      final ring = clock.part(1050, 600, Curves.easeOut);
+      return SizedBox(
+        width: 240,
+        height: 170,
+        child: Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: 220,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: TungaColors.card,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: TungaColors.border),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: TungaColors.iconTint,
+                      border: Border.all(color: TungaColors.border),
+                    ),
+                    child: Icon(
+                      Icons.account_balance_wallet_outlined,
+                      size: 20,
+                      color: TungaColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'MoMo',
+                          style: TungaText.body.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Stack(
+                          children: [
+                            Opacity(
+                              opacity: 1 - hidden,
+                              child: Text(
+                                _rwf(503900),
+                                style: TungaText.bodySmall,
+                              ),
+                            ),
+                            Opacity(
+                              opacity: hidden,
+                              child: Text(
+                                'RWF ••••••',
+                                style: TungaText.bodySmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              right: 0,
+              top: 8,
+              child: Opacity(
+                opacity: lock.clamp(0, 1),
+                child: Transform.translate(
+                  offset: Offset(0, -28 * (1 - lock)),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    clipBehavior: Clip.none,
+                    children: [
+                      // One ripple as it lands.
+                      if (ring > 0 && ring < 1)
+                        Container(
+                          width: 52 + 40 * ring,
+                          height: 52 + 40 * ring,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: TungaColors.primary.withValues(
+                                alpha: 0.4 * (1 - ring),
+                              ),
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                      Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: TungaColors.primary,
+                          border: Border.all(
+                            color: TungaColors.background,
+                            width: 3,
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.lock_outline,
+                          size: 24,
+                          color: TungaColors.onPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
   }
 }

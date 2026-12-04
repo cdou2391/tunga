@@ -40,7 +40,7 @@ class SmsHistoryImport {
 
   Future<SmsImportSummary> run(
     List<SmsText> texts, {
-    void Function(int done, int total)? onProgress,
+    void Function(int done, int total, int recorded)? onProgress,
   }) async {
     final chain = BalanceChain(ledger);
     final notes = texts.where((text) => text.isNotice).toList();
@@ -116,7 +116,7 @@ class SmsHistoryImport {
         }
         _followBalance(chain, part.movement, gaps);
         if (i % 25 == 0) {
-          onProgress?.call(i, parts.length);
+          onProgress?.call(i, parts.length, recorded);
           // Lets the screen draw between batches.
           await Future<void>.delayed(Duration.zero);
         }
@@ -134,7 +134,7 @@ class SmsHistoryImport {
       notRead: notRead,
     );
     ledger.recordSmsImport(summary);
-    onProgress?.call(parts.length, parts.length);
+    onProgress?.call(parts.length, parts.length, recorded);
     return summary;
   }
 
@@ -185,6 +185,9 @@ class SmsHistoryController extends ChangeNotifier {
   bool isRunning = false;
   int done = 0;
   int total = 0;
+
+  /// Transactions recorded so far by the import running, or the last one.
+  int recorded = 0;
   SmsImportSummary? last;
   bool failed = false;
 
@@ -206,6 +209,7 @@ class SmsHistoryController extends ChangeNotifier {
     isRunning = true;
     done = 0;
     total = 0;
+    recorded = 0;
     failed = false;
     notifyListeners();
     try {
@@ -216,9 +220,10 @@ class SmsHistoryController extends ChangeNotifier {
       notifyListeners();
       last = await importer.run(
         texts,
-        onProgress: (sofar, all) {
+        onProgress: (sofar, all, sofarRecorded) {
           done = sofar;
           total = all;
+          recorded = sofarRecorded;
           notifyListeners();
         },
       );
@@ -232,7 +237,8 @@ class SmsHistoryController extends ChangeNotifier {
 
   /// The accounts the last six months of texts are about that tunga doesn't
   /// track yet, and the person hasn't turned down.
-  Future<List<FoundAccount>> findAccounts() async {
+  /// [onTexts] hears how many texts there are, once they're read.
+  Future<List<FoundAccount>> findAccounts({ValueChanged<int>? onTexts}) async {
     final inbox = _inbox;
     final importer = _importer;
     if (inbox == null || importer == null) return const [];
@@ -241,6 +247,7 @@ class SmsHistoryController extends ChangeNotifier {
       final texts = await inbox.smsSince(
         importer.now().subtract(smsHistoryWindow),
       );
+      onTexts?.call(texts.length);
       return accountsInTexts(
         texts,
         importer.ledger,
