@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../backup/device_settings.dart';
 import '../widgets/motion.dart';
 import '../fx/reporting_currency.dart';
 import '../insights/insights_screen.dart';
@@ -36,6 +37,7 @@ class AppShell extends StatefulWidget {
     this.reportingCurrency,
     this.monthStart,
     this.ratesUpdated,
+    this.settings,
     this.phoneReminders = const AndroidPhoneReminders(),
     this.scanner = const AndroidQrScanner(),
   });
@@ -47,6 +49,9 @@ class AppShell extends StatefulWidget {
 
   /// Remembers whether Home hides balances. Tests can provide their own.
   final BalancePrivacyStore privacyStore;
+
+  /// The settings kept on the phone, for backups to carry.
+  final DeviceSettings? settings;
   final ProfileStore profileStore;
 
   /// The currency totals are shown in. Without one, totals are in RWF.
@@ -91,6 +96,9 @@ class _AppShellState extends State<AppShell>
   bool _payScans = false;
   Beneficiary? _payBeneficiary;
   int _payStartCount = 0;
+
+  /// Each time Pay is shown.
+  int _payShownCount = 0;
 
   @override
   void initState() {
@@ -174,6 +182,7 @@ class _AppShellState extends State<AppShell>
       _tabFrom = index > _index ? 1 : -1;
       _index = index;
       _refreshCount++;
+      if (index == _payIndex) _payShownCount++;
     });
     if (MediaQuery.disableAnimationsOf(context)) {
       _tabIn.value = 1;
@@ -323,6 +332,7 @@ class _AppShellState extends State<AppShell>
       scanner: widget.scanner,
       profileStore: widget.profileStore,
       startCount: _payStartCount,
+      shownCount: _payShownCount,
     ),
     ActivitiesScreen(
       showsCalendar: true,
@@ -339,6 +349,7 @@ class _AppShellState extends State<AppShell>
       reportingCurrency: _reporting,
       monthStart: widget.monthStart,
       privacyStore: widget.privacyStore,
+      settings: widget.settings,
     ),
   ];
 }

@@ -73,9 +73,12 @@ class Ledger {
   final String Function() _newReference;
 
   /// Writes an encrypted copy of all the data to [path], opened with
-  /// [password] instead of this device's key.
-  void writeBackup(String path, String password) =>
-      backup.writeBackup(_db, path, password);
+  /// [password] instead of this device's key, with the phone's [settings].
+  void writeBackup(
+    String path,
+    String password, {
+    Map<String, String> settings = const {},
+  }) => backup.writeBackup(_db, path, password, settings: settings);
 
   /// Published exchange rates, cached for reporting in one currency. They never
   /// change what's been posted.

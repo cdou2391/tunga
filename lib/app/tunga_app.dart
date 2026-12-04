@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../backup/backup.dart' show forgetRestoredSettings, restoredSettings;
+import '../backup/device_settings.dart';
 import '../data/database/app_database.dart';
 import '../data/database/database_key.dart';
 import '../fx/rate_provider.dart';
@@ -15,6 +17,7 @@ import '../onboarding/onboarding_screen.dart';
 import '../payments/payment_orchestrator.dart';
 import '../places/place_reader.dart';
 import '../payments/payment_rail.dart';
+import '../payments/message_senders.dart' show MessageSenderSettings;
 import '../payments/provider_messages.dart';
 import '../payments/rails/bk_app_rail.dart';
 import '../payments/rails/ussd_rail.dart';
@@ -27,6 +30,7 @@ import '../theme/tunga_theme.dart';
 import '../updates/app_restart.dart';
 import '../updates/app_update_scope.dart';
 import '../updates/app_updates.dart';
+import 'home_screen.dart' show BalancePrivacyStore, SecureBalancePrivacyStore;
 import 'app_shell.dart';
 import 'splash_gate.dart';
 
@@ -43,6 +47,7 @@ class TungaApp extends StatefulWidget {
     this.profileStore = const SecureProfileStore(),
     this.reportingCurrency,
     this.monthStart,
+    this.privacyStore = const SecureBalancePrivacyStore(),
     this.rateProvider,
     this.updates,
     this.restarter = const AndroidAppRestarter(),
@@ -76,6 +81,9 @@ class TungaApp extends StatefulWidget {
   /// The day months start on, already loaded.
   final MonthStartSetting? monthStart;
 
+  /// Whether balances are hidden on Home. Tests can provide their own.
+  final BalancePrivacyStore privacyStore;
+
   /// Where exchange rates come from. Without one, only cached rates are used.
   final RateProvider? rateProvider;
   final AppUpdates? updates;
@@ -86,7 +94,36 @@ class TungaApp extends StatefulWidget {
 }
 
 class _TungaAppState extends State<TungaApp> {
-  late final Future<Database> _database = widget.openDatabase();
+  late final Future<Database> _database = widget.openDatabase().then(
+    _putBackRestoredSettings,
+  );
+
+  /// The settings kept on the phone, which backups carry.
+  late final DeviceSettings _settings = DeviceSettings(
+    appTheme: _appTheme,
+    reportingCurrency: _reporting,
+    privacyStore: widget.privacyStore,
+    monthStart: widget.monthStart,
+    senders: widget.messages is MessageSenderSettings
+        ? widget.messages as MessageSenderSettings
+        : null,
+  );
+
+  /// After a restore, puts back the settings its backup carried, before
+  /// anything is shown. They're forgotten once put back, so it's only once.
+  Future<Database> _putBackRestoredSettings(Database database) async {
+    try {
+      final settings = restoredSettings(database);
+      if (settings.isNotEmpty) {
+        await _settings.apply(settings);
+        forgetRestoredSettings(database);
+      }
+    } on Exception {
+      // The data is restored either way; the settings stay as they were.
+    }
+    return database;
+  }
+
   late final AppLock _appLock =
       widget.appLock ??
       AppLock(auth: LocalDeviceAuth(), store: const SecureAppLockStore());
@@ -234,6 +271,8 @@ class _TungaAppState extends State<TungaApp> {
               profileStore: profiles,
               reportingCurrency: _reporting,
               monthStart: widget.monthStart,
+              privacyStore: widget.privacyStore,
+              settings: _settings,
               ratesUpdated: _rates?.updated,
             ),
           );

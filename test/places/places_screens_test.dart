@@ -217,6 +217,48 @@ void main() {
       expect(find.byKey(const ValueKey('nearby-000123')), findsNothing);
     });
 
+    testWidgets('a rough reading doesn\'t stop it looking again', (
+      tester,
+    ) async {
+      paidHere('000123');
+      // Indoors, at first only the mobile network's rough guess.
+      reader.place = const Place(
+        latitude: -1.95,
+        longitude: 30.06,
+        accuracyM: 900,
+      );
+      await openPay(tester);
+      expect(find.byKey(const ValueKey('nearby-000123')), findsNothing);
+
+      reader.place = _here;
+      await tap(tester, find.byKey(const ValueKey('payment-type-Send money')));
+      await tap(tester, find.byKey(const ValueKey('payment-type-Pay')));
+
+      expect(find.byKey(const ValueKey('nearby-000123')), findsOneWidget);
+    });
+
+    testWidgets('coming back to Pay looks again', (tester) async {
+      paidHere('000123');
+      reader.place = null;
+      await openPay(tester);
+      expect(find.byKey(const ValueKey('nearby-000123')), findsNothing);
+
+      reader.place = _here;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTungaTheme(),
+          home: SendMoneyScreen(
+            ledger: ledger,
+            payments: payments,
+            shownCount: 1,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('nearby-000123')), findsOneWidget);
+    });
+
     testWidgets('with places off, nothing is read', (tester) async {
       paidHere('000123');
       ledger.places.setOn(false);

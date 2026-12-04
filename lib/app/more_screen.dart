@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../accounts/accounts_screen.dart';
+import '../backup/device_settings.dart';
 import '../backup/backup_screen.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
 import '../categories/categories_screen.dart';
@@ -39,6 +40,7 @@ class MoreScreen extends StatefulWidget {
     this.reportingCurrency,
     this.monthStart,
     this.privacyStore = const SecureBalancePrivacyStore(),
+    this.settings,
     this.readVersion = _installedVersion,
   });
 
@@ -55,6 +57,9 @@ class MoreScreen extends StatefulWidget {
 
   /// Whether amounts are hidden, as chosen on Home.
   final BalancePrivacyStore privacyStore;
+
+  /// The settings kept on the phone, for backups to carry.
+  final DeviceSettings? settings;
 
   /// How the installed version is found. Tests can provide their own.
   final Future<String> Function() readVersion;
@@ -207,8 +212,12 @@ class _MoreScreenState extends State<MoreScreen> {
               final restarter = AppUpdateScope.maybeOf(context)?.restarter;
               open(
                 restarter == null
-                    ? BackupScreen(ledger: ledger)
-                    : BackupScreen(ledger: ledger, restarter: restarter),
+                    ? BackupScreen(ledger: ledger, settings: widget.settings)
+                    : BackupScreen(
+                        ledger: ledger,
+                        restarter: restarter,
+                        settings: widget.settings,
+                      ),
               );
             },
           ),

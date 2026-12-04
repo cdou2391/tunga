@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunga/app/tunga_app.dart';
 import 'package:tunga/app/tunga_nav_bar.dart';
+import 'package:tunga/backup/backup.dart' show restoredSettings;
 import 'package:tunga/data/database/app_database.dart';
 import 'package:tunga/onboarding/onboarding_screen.dart';
 import 'package:tunga/theme/app_theme.dart';
 import 'package:tunga/theme/tunga_theme.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import 'app/app_shell_test.dart' show FakePrivacyStore;
 import 'support/fake_app_lock.dart';
 import 'support/fake_app_theme.dart';
 import 'support/test_database.dart';
@@ -48,6 +50,38 @@ void main() {
 
     expect(find.text('NET WORTH'), findsOneWidget);
     expect(find.text('Add your first account'), findsOneWidget);
+  });
+
+  testWidgets('after a restore, the backup\'s settings are put back once', (
+    tester,
+  ) async {
+    final database = TestDatabase();
+    addTearDown(database.dispose);
+    addTearDown(() => TungaColors.use(lightPalette));
+    // What a restored backup leaves in its data.
+    database.db.execute(
+      "INSERT INTO app_settings (key, value) VALUES "
+      "('backup.setting.darkMode', 'yes'), "
+      "('backup.setting.balancesHidden', 'yes')",
+    );
+    final themeStore = FakeAppThemeStore();
+    final privacy = FakePrivacyStore();
+
+    await tester.pumpWidget(
+      TungaApp(
+        openDatabase: () async => database.db,
+        appLock: unlockedAppLock(),
+        onboardingStore: _SetupDone(),
+        appTheme: AppTheme(store: themeStore),
+        privacyStore: privacy,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+
+    expect(themeStore.dark, isTrue);
+    expect(privacy.hidden, isTrue);
+    expect(restoredSettings(database.db), isEmpty);
   });
 
   testWidgets('Settings switches dark mode and stays on the same screen', (

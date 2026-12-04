@@ -34,9 +34,19 @@ String confirmedRestorePath(String livePath) => '$livePath.restore-confirmed';
 /// Where the data replaced by a restore is kept.
 String beforeRestorePath(String livePath) => '$livePath.before-restore.bak';
 
+/// Where a backup keeps the settings that live on the phone rather than in
+/// the data, in its app_settings, so a restore can put them back.
+const String _settingPrefix = 'backup.setting.';
+
 /// Writes the whole of [db] to [path], encrypted with [password] rather than
-/// the device's key, so it can be opened on another phone.
-void writeBackup(Database db, String path, String password) {
+/// the device's key, so it can be opened on another phone. [settings], those
+/// kept on the phone, go into the backup only; [db] is left as it is.
+void writeBackup(
+  Database db,
+  String path,
+  String password, {
+  Map<String, String> settings = const {},
+}) {
   if (password.length < backupMinPasswordLength) {
     throw ArgumentError('The password is too short.');
   }
@@ -47,10 +57,31 @@ void writeBackup(Database db, String path, String password) {
   try {
     db.select("SELECT sqlcipher_export('backup')");
     db.execute('PRAGMA backup.user_version = $version');
+    for (final MapEntry(:key, :value) in settings.entries) {
+      db.execute(
+        'INSERT INTO backup.app_settings (key, value) VALUES (?, ?) '
+        'ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+        ['$_settingPrefix$key', value],
+      );
+    }
   } finally {
     db.execute('DETACH DATABASE backup');
   }
 }
+
+/// The phone's settings a restored backup brought, waiting to be put back.
+/// Empty if there's been no restore since, or the backup had none.
+Map<String, String> restoredSettings(Database db) => {
+  for (final row in db.select(
+    "SELECT key, value FROM app_settings WHERE key LIKE '$_settingPrefix%'",
+  ))
+    (row['key'] as String).substring(_settingPrefix.length):
+        row['value'] as String,
+};
+
+/// Once they're put back, so they're only put back once.
+void forgetRestoredSettings(Database db) =>
+    db.execute("DELETE FROM app_settings WHERE key LIKE '$_settingPrefix%'");
 
 /// Opens the backup at [backupPath] with [password], checks it, and writes it
 /// to [stagedPath] encrypted with the device key [keyHex]. The live data isn't

@@ -367,6 +367,47 @@ void main() {
     expect(Ledger(aside).accounts().single.name, 'Old');
   });
 
+  test('the phone\'s settings travel in the backup, to be put back once', () {
+    writeBackup(
+      source.db,
+      backupPath,
+      _password,
+      settings: {'darkMode': 'yes', 'monthStart': 'payday'},
+    );
+    // Only the backup has them.
+    expect(restoredSettings(source.db), isEmpty);
+
+    final livePath = p.join(other.path, 'tunga.db');
+    stageRestore(
+      backupPath: backupPath,
+      password: _password,
+      stagedPath: stagedRestorePath(livePath),
+      keyHex: _otherKey,
+    );
+    commitStagedRestore(livePath);
+    applyStagedRestore(livePath, keyHex: _otherKey);
+
+    final restored = openAppDatabase(path: livePath, keyHex: _otherKey);
+    addTearDown(restored.close);
+    expect(restoredSettings(restored), {
+      'darkMode': 'yes',
+      'monthStart': 'payday',
+    });
+    forgetRestoredSettings(restored);
+    expect(restoredSettings(restored), isEmpty);
+  });
+
+  test('a backup made without settings brings none', () {
+    final livePath = p.join(other.path, 'tunga.db');
+    stageCandidate(livePath);
+    commitStagedRestore(livePath);
+    applyStagedRestore(livePath, keyHex: _otherKey);
+
+    final restored = openAppDatabase(path: livePath, keyHex: _otherKey);
+    addTearDown(restored.close);
+    expect(restoredSettings(restored), isEmpty);
+  });
+
   test('a backup is not readable with the device key', () {
     writeBackup(source.db, backupPath, _password);
     expect(

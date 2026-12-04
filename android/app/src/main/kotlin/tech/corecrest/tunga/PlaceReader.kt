@@ -136,10 +136,15 @@ internal class PlaceReader(
             return
         }
         try {
-            // A recent enough reading saves waiting for a new one.
+            // A recent, precise enough reading saves waiting for a new one. A
+            // rough one, such as from the mobile network indoors, would be
+            // turned down anyway, so a fresh reading is taken instead.
             val recent = providers
                 .mapNotNull { manager.getLastKnownLocation(it) }
-                .filter { ageMs(it) <= maxAgeMs }
+                .filter {
+                    ageMs(it) <= maxAgeMs && it.hasAccuracy() &&
+                        it.accuracy <= RECENT_ACCURACY_M
+                }
                 .minByOrNull { it.accuracy }
             if (recent != null) {
                 result.success(recent.toMap())
@@ -256,5 +261,8 @@ internal class PlaceReader(
     private companion object {
         const val REQUEST = 4104
         const val NAME_TIMEOUT_MS = 15_000L
+
+        /** As MerchantPlaces.maxAccuracyM: anything rougher isn't kept. */
+        const val RECENT_ACCURACY_M = 100f
     }
 }

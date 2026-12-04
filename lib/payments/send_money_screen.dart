@@ -51,6 +51,7 @@ class SendMoneyScreen extends StatefulWidget {
     required this.payments,
     this.beneficiary,
     this.refreshCount = 0,
+    this.shownCount = 0,
     this.isPaying = false,
     this.startBeneficiary,
     this.startsAirtime = false,
@@ -78,6 +79,9 @@ class SendMoneyScreen extends StatefulWidget {
 
   /// When this changes, the screen loads its data again.
   final int refreshCount;
+
+  /// Changes each time Pay is shown, to look for merchants nearby again.
+  final int shownCount;
 
   /// When [startCount] changes, the screen switches to [startBeneficiary], or
   /// without one, to this kind of payment.
@@ -151,6 +155,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   /// Merchants paid near here, found when Pay opens on Merchant.
   List<NearbyMerchant> _nearby = const [];
   DateTime? _lookedNearbyAt;
+  bool _isLookingNearby = false;
   List<PaymentIntent> _waiting = const [];
 
   @override
@@ -228,26 +233,33 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     _findNearby();
   }
 
-  /// Merchants paid near where the phone is, when places are on. One reading
-  /// does for two minutes.
+  /// Merchants paid near where the phone is, when places are on. One usable
+  /// reading does for two minutes; with none, or one too rough, it looks
+  /// again next time.
   Future<void> _findNearby() async {
     final reader = widget.payments.placeReader;
     final places = widget.ledger.places;
     final looked = _lookedNearbyAt;
     if (!_isMerchant ||
+        _isLookingNearby ||
         reader == null ||
         !places.isOn ||
         looked != null &&
             DateTime.now().difference(looked) < const Duration(minutes: 2)) {
       return;
     }
-    _lookedNearbyAt = DateTime.now();
+    _isLookingNearby = true;
     List<NearbyMerchant> nearby;
     try {
       final here = await reader.read();
+      if (here != null && MerchantPlaces.isUsable(here)) {
+        _lookedNearbyAt = DateTime.now();
+      }
       nearby = here == null ? const [] : places.near(here);
     } catch (_) {
       nearby = const [];
+    } finally {
+      _isLookingNearby = false;
     }
     if (mounted) setState(() => _nearby = nearby);
   }
@@ -352,6 +364,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     if (oldWidget.refreshCount != widget.refreshCount) {
       _load();
     }
+    // Shown again, perhaps somewhere else.
+    if (oldWidget.shownCount != widget.shownCount) _findNearby();
     if (oldWidget.startCount != widget.startCount) {
       final beneficiary = widget.startBeneficiary;
       if (beneficiary == null) {

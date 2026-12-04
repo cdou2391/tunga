@@ -11,6 +11,7 @@ import '../theme/tunga_theme.dart';
 import '../updates/app_restart.dart';
 import 'backup.dart';
 import 'backup_files.dart';
+import 'device_settings.dart';
 
 /// Checks a backup and prepares an inactive restore candidate.
 typedef StageRestore = Future<int> Function(String backupPath, String password);
@@ -36,6 +37,7 @@ class BackupScreen extends StatefulWidget {
     this.workDirectory = getTemporaryDirectory,
     this.now = DateTime.now,
     this.isRestoreOnly = false,
+    this.settings,
     this.onRestoring,
   });
 
@@ -56,6 +58,9 @@ class BackupScreen extends StatefulWidget {
 
   /// Shows only Restore, for someone setting tunga up.
   final bool isRestoreOnly;
+
+  /// The settings kept on the phone, to go into a backup too.
+  final DeviceSettings? settings;
 
   /// Runs once a restore is confirmed, just before tunga restarts.
   final Future<void> Function()? onRestoring;
@@ -170,7 +175,8 @@ class _BackupScreenState extends State<BackupScreen> {
       // Paint the busy state before the copy blocks.
       await Future<void>.delayed(Duration.zero);
       file = await _workFile('backup.tmp');
-      widget.ledger.writeBackup(file.path, password);
+      final settings = await widget.settings?.read() ?? const {};
+      widget.ledger.writeBackup(file.path, password, settings: settings);
       final stamp = widget
           .now()
           .toIso8601String()
@@ -293,7 +299,7 @@ class _BackupScreenState extends State<BackupScreen> {
               ),
               const SizedBox(height: TungaSpacing.fine),
               Text(
-                'An encrypted copy of all your accounts and activity.',
+                'An encrypted copy of all your accounts, activity and settings.',
                 style: TungaText.bodySmall,
               ),
               const SizedBox(height: TungaSpacing.screen),
