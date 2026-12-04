@@ -232,7 +232,7 @@ class IconTile extends StatelessWidget {
       height: 40,
       decoration: BoxDecoration(
         color: TungaColors.raised,
-        borderRadius: BorderRadius.circular(12),
+        shape: BoxShape.circle,
         border: Border.all(color: TungaColors.border),
       ),
       child: Icon(icon, size: 20, color: TungaColors.softText),

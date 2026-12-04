@@ -775,7 +775,7 @@ class _IconTile extends StatelessWidget {
     decoration: BoxDecoration(
       color: TungaColors.iconTint,
       border: Border.all(color: TungaColors.border),
-      borderRadius: BorderRadius.circular(TungaSpacing.smallRadius),
+      shape: BoxShape.circle,
     ),
     child: Icon(icon, size: 20, color: TungaColors.primary),
   );

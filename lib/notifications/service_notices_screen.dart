@@ -636,7 +636,7 @@ class _NoticeRow extends StatelessWidget {
               height: 40,
               decoration: BoxDecoration(
                 color: TungaColors.raised,
-                borderRadius: BorderRadius.circular(12),
+                shape: BoxShape.circle,
                 border: Border.all(color: TungaColors.border),
               ),
               child: Icon(
@@ -819,7 +819,7 @@ class _NoNotifications extends StatelessWidget {
                       height: 64,
                       decoration: BoxDecoration(
                         color: TungaColors.raised,
-                        borderRadius: BorderRadius.circular(20),
+                        shape: BoxShape.circle,
                         border: Border.all(color: TungaColors.border),
                       ),
                       child: Icon(

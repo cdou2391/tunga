@@ -16,7 +16,7 @@ class RowIcon extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         color: TungaColors.iconTint,
-        borderRadius: BorderRadius.circular(TungaSpacing.smallRadius),
+        shape: BoxShape.circle,
       ),
       child: Icon(icon, color: TungaColors.primary, size: size * 0.55),
     );

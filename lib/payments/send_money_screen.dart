@@ -1558,7 +1558,7 @@ class _RowTile extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
       color: color ?? TungaColors.iconTint,
-      borderRadius: BorderRadius.circular(10),
+      shape: BoxShape.circle,
     ),
     child: child,
   );

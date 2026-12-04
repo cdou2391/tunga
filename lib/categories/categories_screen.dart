@@ -183,7 +183,7 @@ class _CategoryRow extends StatelessWidget {
     final tile = category.isProtected
         ? DashedOutline(
             color: TungaColors.tertiaryText,
-            radius: TungaSpacing.smallRadius,
+            radius: 20,
             child: SizedBox.square(dimension: 40, child: icon),
           )
         : Container(
@@ -192,7 +192,7 @@ class _CategoryRow extends StatelessWidget {
             decoration: BoxDecoration(
               color: TungaColors.iconTint,
               border: Border.all(color: TungaColors.border),
-              borderRadius: BorderRadius.circular(TungaSpacing.smallRadius),
+              shape: BoxShape.circle,
             ),
             child: icon,
           );

@@ -629,7 +629,7 @@ class _ReceiptHeader extends StatelessWidget {
           decoration: BoxDecoration(
             color: TungaColors.iconTint,
             border: Border.all(color: TungaColors.border),
-            borderRadius: BorderRadius.circular(TungaSpacing.tileRadius),
+            shape: BoxShape.circle,
           ),
           child: Icon(itemIcon(item), size: 24, color: TungaColors.primary),
         ),

@@ -1591,7 +1591,7 @@ class _MiniAction extends StatelessWidget {
         decoration: BoxDecoration(
           color: TungaColors.iconTint,
           border: Border.all(color: TungaColors.border),
-          borderRadius: BorderRadius.circular(TungaSpacing.tileRadius),
+          shape: BoxShape.circle,
         ),
         child: Icon(icon, size: 22, color: TungaColors.primary),
       ),
@@ -2094,10 +2094,7 @@ class _MiniTile extends StatelessWidget {
     width: 36,
     height: 36,
     alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(10),
-    ),
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     child: child,
   );
 }
@@ -3856,7 +3853,7 @@ class _IconTile extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         color: TungaColors.raised,
-        borderRadius: BorderRadius.circular(size * 0.3),
+        shape: BoxShape.circle,
         border: Border.all(color: TungaColors.border),
       ),
       child: Icon(icon, size: size * 0.55, color: TungaColors.softText),
@@ -3945,7 +3942,7 @@ class _RingsState extends State<_Rings> with SingleTickerProviderStateMixin {
                     height: tile,
                     decoration: BoxDecoration(
                       color: TungaColors.raised,
-                      borderRadius: BorderRadius.circular(tile * 0.3),
+                      shape: BoxShape.circle,
                       border: Border.all(color: TungaColors.border),
                     ),
                     child: Icon(

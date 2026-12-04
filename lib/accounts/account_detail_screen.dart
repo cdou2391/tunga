@@ -585,7 +585,7 @@ class _IconTile extends StatelessWidget {
       height: _logoSize,
       decoration: BoxDecoration(
         color: TungaColors.iconTint,
-        borderRadius: BorderRadius.circular(TungaSpacing.base),
+        shape: BoxShape.circle,
       ),
       child: Icon(icon, size: 18, color: TungaColors.primary),
     );
@@ -683,7 +683,7 @@ class _ActionTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: TungaColors.iconTint,
         border: Border.all(color: TungaColors.border),
-        borderRadius: radius,
+        shape: BoxShape.circle,
       ),
       child: Icon(icon, size: 22, color: TungaColors.primary),
     );

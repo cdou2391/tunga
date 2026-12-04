@@ -401,9 +401,7 @@ class _IconCard extends StatelessWidget {
                     height: 44,
                     decoration: BoxDecoration(
                       color: TungaColors.darkEvergreen,
-                      borderRadius: BorderRadius.circular(
-                        TungaSpacing.smallRadius,
-                      ),
+                      shape: BoxShape.circle,
                     ),
                     child: Icon(icon, color: Colors.white),
                   )

@@ -519,10 +519,7 @@ class AccountIcon extends StatelessWidget {
     return Container(
       width: 44,
       height: 44,
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(TungaSpacing.smallRadius),
-      ),
+      decoration: BoxDecoration(color: background, shape: BoxShape.circle),
       child: Icon(account.type.icon, color: TungaColors.primary),
     );
   }

@@ -370,7 +370,7 @@ class _Number extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: TungaColors.iconTint,
-        borderRadius: BorderRadius.circular(TungaSpacing.smallRadius),
+        shape: BoxShape.circle,
       ),
       child: FittedBox(
         child: Text(

@@ -209,7 +209,7 @@ class SuggestionBanner extends StatelessWidget {
             height: 40,
             decoration: BoxDecoration(
               color: TungaColors.raised,
-              borderRadius: BorderRadius.circular(TungaSpacing.smallRadius),
+              shape: BoxShape.circle,
             ),
             child: Icon(icon, size: 22, color: TungaColors.primary),
           ),

@@ -1267,13 +1267,13 @@ class _QuickAction extends StatelessWidget {
             decoration: BoxDecoration(
               color: TungaColors.iconTint,
               border: Border.all(color: TungaColors.border),
-              borderRadius: radius,
+              shape: BoxShape.circle,
             ),
             child: glyph,
           )
         : DashedOutline(
             color: TungaColors.tertiaryText,
-            radius: TungaSpacing.tileRadius,
+            radius: _tile / 2,
             child: SizedBox.square(dimension: _tile, child: glyph),
           );
     return Expanded(

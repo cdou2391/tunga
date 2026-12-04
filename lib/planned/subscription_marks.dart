@@ -128,7 +128,7 @@ class SubscriptionTile extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: mark.color,
-          borderRadius: BorderRadius.circular(TungaSpacing.smallRadius),
+          shape: BoxShape.circle,
           border: Border.all(color: TungaColors.border),
         ),
         child: Text(
