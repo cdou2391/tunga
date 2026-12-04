@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../accounts/account_form_screen.dart';
@@ -9,7 +10,8 @@ import '../accounts/account_labels.dart';
 import '../accounts/accounts_found.dart';
 import '../accounts/accounts_screen.dart' show AccountIcon;
 import '../backup/backup_screen.dart';
-import '../beneficiaries/beneficiary_types.dart' show formatDestination;
+import '../beneficiaries/beneficiary_types.dart'
+    show formatDestination, initialsOf;
 import '../discovery/suggestions.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
@@ -21,7 +23,8 @@ import '../payments/sms_history.dart';
 import '../security/app_lock.dart';
 import '../theme/tunga_theme.dart';
 import '../updates/app_update_scope.dart';
-import '../widgets/person_avatar.dart';
+import '../widgets/detail_rows.dart' show DetailRow;
+import '../widgets/person_avatar.dart' show personColorsOf;
 import '../widgets/provider_logo.dart';
 import '../widgets/tunga_wordmark.dart';
 
@@ -1068,22 +1071,24 @@ class _IntroPageState extends State<_IntroPage> {
         Expanded(
           child: Center(
             child: MediaQuery.withNoTextScaling(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                onTap: () => setState(() => _plays++),
-                child: RepaintBoundary(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: SizedBox(
-                      width: math.min(
-                        MediaQuery.sizeOf(context).width -
-                            2 * TungaSpacing.gutter,
-                        420,
-                      ),
-                      child: KeyedSubtree(
-                        key: ValueKey(_plays),
-                        child: widget.picture,
+              child: _PictureSpace(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTap: () => setState(() => _plays++),
+                  child: RepaintBoundary(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(
+                        width: math.min(
+                          MediaQuery.sizeOf(context).width -
+                              2 * TungaSpacing.gutter,
+                          420,
+                        ),
+                        child: KeyedSubtree(
+                          key: ValueKey(_plays),
+                          child: widget.picture,
+                        ),
                       ),
                     ),
                   ),
@@ -1106,6 +1111,27 @@ class _IntroPageState extends State<_IntroPage> {
       ],
     );
   }
+}
+
+/// Asks the page for only [_least] height, so the picture takes the space
+/// the words leave, scaled down to fit, rather than pushing them off the
+/// screen. The page scrolls once even that much won't fit, as at large text.
+class _PictureSpace extends SingleChildRenderObjectWidget {
+  const _PictureSpace({super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderPictureSpace();
+}
+
+class _RenderPictureSpace extends RenderProxyBox {
+  static const double _least = 220;
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _least;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _least;
 }
 
 /// Where a picture's story is, in milliseconds from its start.
@@ -1185,682 +1211,1502 @@ class _In extends StatelessWidget {
 
 String _rwf(int amount) => 'RWF ${_grouped(amount)}';
 
-/// Page one: three balances add up to one total, then a payment text turns
-/// into a transaction and both the account and the total follow it.
+/// A tunga screen in miniature: laid out at a phone's width with the app's
+/// own styles, then scaled into the picture. Its top shows, [scroll] pixels
+/// down, and the rest fades out as if it carried on below.
+class _MiniScreen extends StatelessWidget {
+  const _MiniScreen({required this.child, this.scroll = 0, this.over});
+
+  final Widget child;
+  final double scroll;
+
+  /// Drawn above the screen, such as a notification.
+  final Widget? over;
+
+  static const double width = 360;
+  static const double height = 480;
+
+  @override
+  Widget build(BuildContext context) {
+    final ground = TungaColors.background;
+    // A set size, so nothing inside is asked how big it would like to be.
+    return AspectRatio(
+      aspectRatio: width / height,
+      child: FittedBox(
+        child: Container(
+          width: width,
+          height: height,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: ground,
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(color: TungaColors.border, width: 1.5),
+          ),
+          child: Stack(
+            children: [
+              OverflowBox(
+                alignment: Alignment.topCenter,
+                minHeight: 0,
+                maxHeight: double.infinity,
+                child: Transform.translate(
+                  offset: Offset(0, -scroll),
+                  child: child,
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 48,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [ground.withValues(alpha: 0), ground],
+                    ),
+                  ),
+                ),
+              ),
+              ?over,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The screen's own padding, as in the app.
+Widget _inset(Widget child) => Padding(
+  padding: const EdgeInsets.symmetric(horizontal: TungaSpacing.gutter),
+  child: child,
+);
+
+/// Where a tap lands: a ring spreading out and fading, [t] of the way.
+class _Tap extends StatelessWidget {
+  const _Tap(this.t, {required this.child});
+
+  final double t;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.center,
+    clipBehavior: Clip.none,
+    children: [
+      child,
+      if (t > 0 && t < 1)
+        Opacity(
+          opacity: 0.3 * (1 - t),
+          child: Transform.scale(
+            scale: 0.4 + 0.9 * t,
+            child: Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: TungaColors.primary,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+/// A screen's main figure, as on Home: the amount large, its currency small.
+class _MiniHero extends StatelessWidget {
+  const _MiniHero(this.amount);
+
+  final int amount;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: Alignment.centerLeft,
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 8, right: 6),
+          child: Text('RWF', style: TungaText.currencyPrefix),
+        ),
+        Text(_grouped(amount), maxLines: 1, style: TungaText.hero),
+      ],
+    ),
+  );
+}
+
+/// A round outlined button, as in the screens' headers.
+class _MiniRoundButton extends StatelessWidget {
+  const _MiniRoundButton(this.icon, {this.size = TungaSpacing.tapTarget});
+
+  final IconData icon;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      border: Border.all(color: TungaColors.border),
+    ),
+    child: Icon(icon, size: 20, color: TungaColors.text),
+  );
+}
+
+/// Page one: Home. Net worth counts up, then MTN's text about a payment
+/// arrives, and the MoMo account and net worth follow it.
 class _KnowPicture extends StatelessWidget {
   const _KnowPicture();
 
-  static const _accounts = [
-    ('MTN MoMo', 'Mobile money', 512400),
-    ('Bank of Kigali', 'Bank account', 230000),
-    ('Cash', 'In your wallet', 12202),
-  ];
+  static const _momo = 512400;
+  static const _assets = 512400 + 230000 + 12202;
   static const _paid = 8500;
 
   @override
   Widget build(BuildContext context) {
     return _Story(
-      length: 2700,
+      length: 3000,
       builder: (context, clock) {
-        final total = clock.part(300, 900);
-        final text = clock.part(1300, 400);
-        final turns = clock.part(2000, 350);
-        final follows = clock.part(2100, 500);
+        final counts = clock.part(100, 900);
+        final arrives = clock.part(1100, 350);
+        final leaves = clock.part(1900, 250, Curves.easeInCubic);
+        final scroll = clock.part(1950, 450, Curves.easeInOutCubic);
+        final follows = clock.part(2350, 400);
         // The MoMo card lights up as its balance changes, then settles.
-        final lit = clock.part(2100, 250) * (1 - clock.part(2600, 100));
+        final lit = clock.part(2350, 250) * (1 - clock.part(2800, 200));
         final spent = (_paid * follows).round();
-        final sum = _accounts.fold(0, (sum, account) => sum + account.$3);
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _In(total, child: Text('TOTAL BALANCE', style: TungaText.overline)),
-            const SizedBox(height: 8),
-            Opacity(
-              opacity: total,
-              child: _BigFigure((sum * total).round() - spent, size: 44),
-            ),
-            const SizedBox(height: 18),
-            for (final (index, (name, kind, balance)) in _accounts.indexed) ...[
-              if (index > 0) const SizedBox(height: 6),
-              _In(
-                clock.part(const [0, 110, 190][index], 450),
-                from: const Offset(0, 20),
-                child: _SampleAccount(
-                  logo: index == 2
-                      ? _IconTile(Icons.payments_outlined, size: 32)
-                      : ProviderLogo(provider: name, size: 32),
-                  name: name,
-                  kind: kind,
-                  balance: _rwf(index == 0 ? balance - spent : balance),
-                  lit: index == 0 ? lit : 0,
+        final worth = (_assets * counts).round() - spent;
+        return _In(
+          clock.part(0, 500),
+          child: _MiniScreen(
+            scroll: 112 * scroll,
+            over: Positioned(
+              left: 10,
+              right: 10,
+              top: 10,
+              child: Opacity(
+                opacity: arrives * (1 - leaves),
+                child: Transform.translate(
+                  offset: Offset(0, -90 * (1 - arrives) - 90 * leaves),
+                  child: const _SampleNotification(),
                 ),
               ),
-            ],
-            const SizedBox(height: 14),
-            Stack(
-              children: [
-                Opacity(
-                  opacity: text * (1 - turns),
-                  child: Transform.translate(
-                    offset: Offset(-24 * (1 - text), 0),
-                    child: const _SampleText(),
-                  ),
-                ),
-                Positioned.fill(
-                  child: Opacity(
-                    opacity: turns,
-                    child: Transform.scale(
-                      scale: 0.94 + 0.06 * turns,
-                      child: const _SampleTransaction(),
-                    ),
-                  ),
-                ),
-              ],
             ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _SampleAccount extends StatelessWidget {
-  const _SampleAccount({
-    required this.logo,
-    required this.name,
-    required this.kind,
-    required this.balance,
-    this.lit = 0,
-  });
-
-  final Widget logo;
-  final String name;
-  final String kind;
-  final String balance;
-
-  /// How much it's lit up, from 0 to 1, as its balance changes.
-  final double lit;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: TungaColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Color.lerp(TungaColors.border, TungaColors.primary, lit)!,
-          width: 1 + lit,
-        ),
-      ),
-      child: Row(
-        children: [
-          logo,
-          const SizedBox(width: 10),
-          Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  name,
-                  maxLines: 1,
-                  style: TungaText.body.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  kind,
-                  maxLines: 1,
-                  style: TungaText.bodySmall.copyWith(fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          Text(balance, style: TungaText.figure.copyWith(fontSize: 15)),
-        ],
-      ),
-    );
-  }
-}
-
-/// MTN's text about the payment, made up.
-class _SampleText extends StatelessWidget {
-  const _SampleText();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: TungaColors.raised,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(18),
-          topRight: Radius.circular(18),
-          bottomRight: Radius.circular(18),
-          bottomLeft: Radius.circular(4),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text('M-MONEY', style: TungaText.overline)),
-              Text('now', style: TungaText.caption),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'You have paid RWF 8,500 to City Market. Your new balance is '
-            'RWF 503,900.',
-            style: TungaText.bodySmall.copyWith(
-              color: TungaColors.softText,
-              height: 1.35,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// What tunga made of the text.
-class _SampleTransaction extends StatelessWidget {
-  const _SampleTransaction();
-
-  @override
-  Widget build(BuildContext context) {
-    return _Panel(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Row(
-        children: [
-          _IconTile(Icons.shopping_cart_outlined, size: 36),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Groceries · City Market',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TungaText.body.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text.rich(
-                  TextSpan(
+                const SizedBox(height: 14),
+                _inset(
+                  Row(
                     children: [
-                      WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: Icon(
-                          Icons.check,
-                          size: 13,
-                          color: TungaColors.positive,
-                        ),
-                      ),
-                      TextSpan(
-                        text: ' Confirmed by M-Money',
-                        style: TextStyle(color: TungaColors.positive),
-                      ),
-                    ],
-                  ),
-                  maxLines: 1,
-                  style: TungaText.bodySmall.copyWith(fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          Text(
-            '−${_rwf(8500)}',
-            style: TungaText.figure.copyWith(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Page two: choosing someone, an amount and the MoMo account to pay from,
-/// then the payment on its way. It shows as confirmed only once MTN's message
-/// arrives, as in the app.
-class _MovePicture extends StatefulWidget {
-  const _MovePicture();
-
-  @override
-  State<_MovePicture> createState() => _MovePictureState();
-}
-
-class _MovePictureState extends State<_MovePicture> {
-  static const _people = ['Eric', 'Aline', 'Jean', 'Grace'];
-  static const _amount = 25000;
-
-  /// Who's chosen; tapping another person chooses them.
-  int _chosen = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Story(
-      length: 2900,
-      builder: (context, clock) {
-        final ring = clock.part(450, 250);
-        final amount = clock.part(650, 600);
-        final from = clock.part(900, 400);
-        final sending = clock.part(1300, 600, Curves.easeInOutCubic);
-        final waiting = clock.part(1300, 300);
-        final confirmed = clock.part(2400, 350);
-        final person = _people[_chosen];
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('SEND TO', style: TungaText.overline),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                for (final (index, name) in _people.indexed)
-                  _In(
-                    clock.part(const [0, 90, 160, 220][index], 400),
-                    child: GestureDetector(
-                      onTap: () => setState(() => _chosen = index),
-                      child: Column(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(3),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                width: 2,
-                                color: index == _chosen
-                                    ? TungaColors.primary.withValues(
-                                        alpha: ring,
-                                      )
-                                    : Colors.transparent,
-                              ),
-                            ),
-                            child: PersonAvatar(name: name, radius: 22),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            name,
-                            style: TungaText.bodySmall.copyWith(
-                              fontSize: 12,
-                              color: index == _chosen
-                                  ? TungaColors.text
-                                  : TungaColors.secondaryText,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            _In(amount, child: Text('AMOUNT', style: TungaText.overline)),
-            const SizedBox(height: 6),
-            Opacity(
-              opacity: amount,
-              child: _BigFigure((_amount * amount).round(), size: 40),
-            ),
-            const SizedBox(height: 14),
-            _In(
-              from,
-              child: _Panel(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    const ProviderLogo(provider: 'MTN MoMo', size: 32),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'From MTN MoMo',
-                        style: TungaText.body.copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    // The money heads to the person chosen.
-                    SizedBox(
-                      width: 72,
-                      height: 12,
-                      child: Stack(
-                        alignment: Alignment.centerLeft,
-                        children: [
-                          Container(height: 2, color: TungaColors.border),
-                          Container(
-                            height: 2,
-                            width: 72 * sending,
-                            color: TungaColors.primary,
-                          ),
-                          Positioned(
-                            left: 60 * sending,
-                            child: Opacity(
-                              opacity: sending == 0 ? 0 : 1,
-                              child: Container(
-                                width: 12,
-                                height: 12,
-                                decoration: BoxDecoration(
-                                  color: TungaColors.primary,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    PersonAvatar(name: person, radius: 14),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Stack(
-              children: [
-                Opacity(
-                  opacity: waiting * (1 - confirmed),
-                  child: _SampleStatus(
-                    icon: Icons.hourglass_empty,
-                    color: TungaColors.secondaryText,
-                    title: 'Waiting for MTN MoMo\'s message',
-                    detail: 'Finish with your PIN on MTN\'s screen.',
-                  ),
-                ),
-                Positioned.fill(
-                  child: Opacity(
-                    opacity: confirmed,
-                    child: _SampleStatus(
-                      icon: Icons.check_circle_outline,
-                      color: TungaColors.positive,
-                      title: 'Payment confirmed',
-                      detail: 'M-Money\'s message says $person was paid.',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _SampleStatus extends StatelessWidget {
-  const _SampleStatus({
-    required this.icon,
-    required this.color,
-    required this.title,
-    required this.detail,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String title;
-  final String detail;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: TungaColors.raised,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TungaText.body.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(detail, style: TungaText.bodySmall.copyWith(fontSize: 12)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Page three: what's in the accounts, less each commitment, leaves what's
-/// safe to spend, as tunga works it out. Each is counted once.
-class _ControlPicture extends StatefulWidget {
-  const _ControlPicture();
-
-  @override
-  State<_ControlPicture> createState() => _ControlPictureState();
-}
-
-class _ControlPictureState extends State<_ControlPicture> {
-  static const _available = 750000;
-  static const _commitments = [
-    ('Rent', 'Planned payment', 300000),
-    ('Loan repayment', 'Planned payment', 150000),
-    ('Food', 'Essential budget', 120000),
-    ('School fees', 'Goal', 55000),
-  ];
-  static const _shades = [1.0, 0.7, 0.48, 0.3];
-
-  /// The commitment tapped, to pick out its share.
-  int? _picked;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Story(
-      length: 2300,
-      builder: (context, clock) {
-        final head = clock.part(0, 500);
-        final shares = [
-          for (final start in const [500, 700, 860, 980])
-            clock.part(start, 450),
-        ];
-        final setAside = _commitments.indexed.fold(
-          0,
-          (sum, item) => sum + (item.$2.$3 * shares[item.$1]).round(),
-        );
-        final safe = (_available * head).round() - setAside;
-        final safeShows = clock.part(400, 400);
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _In(
-              head,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text('IN YOUR ACCOUNTS', style: TungaText.overline),
-                  ),
-                  Text(
-                    _rwf((_available * head).round()),
-                    style: TungaText.figure.copyWith(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            Opacity(
-              opacity: head,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: SizedBox(
-                  height: 12,
-                  child: Stack(
-                    children: [
-                      Container(color: TungaColors.raised),
-                      Row(
-                        children: [
-                          for (final (index, (_, _, amount))
-                              in _commitments.indexed)
-                            Expanded(
-                              // At least 1, as 0 isn't a share; a 750,000th is too thin to see.
-                              flex: math.max(
-                                1,
-                                (amount * shares[index]).round(),
-                              ),
-                              child: Container(
-                                color: TungaColors.primary.withValues(
-                                  alpha:
-                                      _shades[index] *
-                                      (_picked == null || _picked == index
-                                          ? 1
-                                          : 0.3),
-                                ),
-                              ),
-                            ),
-                          // What's left, safe to spend.
-                          Expanded(
-                            flex: _available - setAside,
-                            child: const SizedBox(),
-                          ),
-                        ],
-                      ),
+                      TungaWordmark(height: 26),
+                      const Spacer(),
+                      const _MiniRoundButton(Icons.notifications_none),
+                      const SizedBox(width: TungaSpacing.base),
+                      const _MiniRoundButton(Icons.person_outline),
                     ],
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            for (final (index, (name, kind, amount)) in _commitments.indexed)
-              _In(
-                shares[index],
-                from: const Offset(16, 0),
-                child: GestureDetector(
-                  onTap: () =>
-                      setState(() => _picked = _picked == index ? null : index),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
+                const SizedBox(height: 22),
+                _inset(
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text('NET WORTH', style: TungaText.overline),
+                      ),
+                      Icon(
+                        Icons.visibility_outlined,
+                        size: 20,
+                        color: TungaColors.secondaryText,
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _inset(_MiniHero(worth)),
+                const SizedBox(height: 18),
+                _inset(Divider(color: TungaColors.border)),
+                const SizedBox(height: 14),
+                _inset(
+                  IntrinsicHeight(
                     child: Row(
                       children: [
-                        Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: TungaColors.primary.withValues(
-                              alpha: _shades[index],
-                            ),
-                            borderRadius: BorderRadius.circular(3),
+                        Expanded(child: _figure('Assets', _rwf(worth))),
+                        VerticalDivider(width: 33, color: TungaColors.border),
+                        Expanded(child: _figure('Liabilities', _rwf(0))),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                _inset(
+                  Row(
+                    children: [
+                      for (final (label, icon) in const [
+                        ('Send', Icons.send_outlined),
+                        ('Scan QR', Icons.qr_code_scanner),
+                        ('Pay', Icons.receipt_long_outlined),
+                        ('Airtime', Icons.phone_outlined),
+                        ('Record', Icons.add_circle_outline),
+                      ])
+                        Expanded(child: _MiniAction(label, icon)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 28),
+                _inset(const _MiniHeading('Accounts')),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.only(left: TungaSpacing.gutter),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(
+                          width: 302,
+                          child: _MiniAccountCard(
+                            balance: _rwf(_momo - spent),
+                            lit: lit,
                           ),
                         ),
                         const SizedBox(width: 10),
+                        // The next account, waiting at the edge.
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                name,
-                                style: TungaText.body.copyWith(
-                                  fontSize: 15,
-                                  fontWeight: _picked == index
-                                      ? FontWeight.w700
-                                      : FontWeight.w600,
-                                ),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: TungaColors.card,
+                              borderRadius: const BorderRadius.horizontal(
+                                left: Radius.circular(TungaSpacing.cardRadius),
                               ),
-                              Text(
-                                kind,
-                                style: TungaText.bodySmall.copyWith(
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
+                              border: Border.all(color: TungaColors.border),
+                            ),
                           ),
-                        ),
-                        Text(
-                          '−${_rwf(amount)}',
-                          style: TungaText.figure.copyWith(fontSize: 15),
                         ),
                       ],
                     ),
                   ),
                 ),
-              ),
-            const SizedBox(height: 6),
-            Divider(height: 1, color: TungaColors.border),
-            const SizedBox(height: 12),
-            _In(
-              safeShows,
-              child: Text(
-                'SAFE TO SPEND',
-                style: TungaText.overline.copyWith(color: TungaColors.primary),
-              ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var dot = 0; dot < 3; dot++)
+                      Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        width: dot == 0 ? 20 : 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: dot == 0
+                              ? TungaColors.primary
+                              : TungaColors.secondaryText.withValues(
+                                  alpha: 0.35,
+                                ),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 28),
+                _inset(const _MiniHeading('Quick send')),
+                const SizedBox(height: 12),
+                _inset(
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      for (final name in const [
+                        'Aline M.',
+                        'Eric N.',
+                        'Grace U.',
+                        'Jean K.',
+                      ])
+                        Column(
+                          children: [
+                            Container(
+                              width: 52,
+                              height: 52,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: TungaColors.raised,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: TungaColors.border),
+                              ),
+                              child: Text(
+                                initialsOf(name),
+                                style: TungaText.initials,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              name.split(' ').first,
+                              style: TungaText.caption.copyWith(
+                                color: TungaColors.softText,
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 40),
+              ],
             ),
-            const SizedBox(height: 6),
-            Opacity(
-              opacity: safeShows,
-              child: _BigFigure(safe < 0 ? 0 : safe, size: 36),
-            ),
-          ],
+          ),
         );
       },
     );
   }
+
+  static Widget _figure(String label, String amount) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: TungaText.caption),
+      const SizedBox(height: 2),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(amount, maxLines: 1, style: TungaText.figure),
+      ),
+    ],
+  );
 }
 
-/// A large amount with its small accent currency, as on Home.
-class _BigFigure extends StatelessWidget {
-  const _BigFigure(this.amount, {required this.size});
+/// One of Home's quick actions: an icon tile and a label.
+class _MiniAction extends StatelessWidget {
+  const _MiniAction(this.label, this.icon);
 
-  final int amount;
-  final double size;
+  final String label;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Container(
+        width: 52,
+        height: 52,
+        decoration: BoxDecoration(
+          color: TungaColors.iconTint,
+          border: Border.all(color: TungaColors.border),
+          borderRadius: BorderRadius.circular(TungaSpacing.tileRadius),
+        ),
+        child: Icon(icon, size: 22, color: TungaColors.primary),
+      ),
+      const SizedBox(height: TungaSpacing.base),
+      Text(
+        label,
+        maxLines: 1,
+        style: TungaText.caption.copyWith(color: TungaColors.softText),
+      ),
+    ],
+  );
+}
+
+/// A section's title with View all, as on Home.
+class _MiniHeading extends StatelessWidget {
+  const _MiniHeading(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(child: Text(title, style: TungaText.sectionTitle)),
+      Text(
+        'View all',
+        style: TungaText.bodySmall.copyWith(color: TungaColors.secondaryText),
+      ),
+      Icon(Icons.chevron_right, size: 20, color: TungaColors.secondaryText),
+    ],
+  );
+}
+
+/// Home's card for the MoMo account, lit up [lit] as its balance changes.
+class _MiniAccountCard extends StatelessWidget {
+  const _MiniAccountCard({required this.balance, required this.lit});
+
+  final String balance;
+  final double lit;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    decoration: BoxDecoration(
+      color: TungaColors.card,
+      borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
+      border: Border.all(
+        color: Color.lerp(TungaColors.border, TungaColors.primary, lit)!,
+        width: 1 + lit,
+      ),
+    ),
+    child: Row(
+      children: [
+        const ProviderLogo(provider: 'MTN MoMo'),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'MoMo',
+                style: TungaText.body.copyWith(fontWeight: FontWeight.w600),
+              ),
+              Text('MTN MoMo', style: TungaText.caption),
+            ],
+          ),
+        ),
+        Text(balance, style: TungaText.figure),
+      ],
+    ),
+  );
+}
+
+/// MTN's text about the payment as it arrives on the phone, made up.
+class _SampleNotification extends StatelessWidget {
+  const _SampleNotification();
 
   @override
   Widget build(BuildContext context) {
-    return FittedBox(
-      alignment: Alignment.centerLeft,
-      fit: BoxFit.scaleDown,
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        // Solid, so the screen doesn't show through.
+        color: Color.alphaBlend(TungaColors.card, TungaColors.background),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: TungaColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: TungaColors.isDark ? 0.5 : 0.12,
+            ),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: EdgeInsets.only(top: size * 0.12),
-            child: Text(
-              'RWF',
-              style: TungaText.currencyPrefix.copyWith(
-                fontSize: size < 50 ? 13 : 14,
-                letterSpacing: 1,
-              ),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: TungaColors.primary,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.sms_outlined,
+              size: 18,
+              color: TungaColors.onPrimary,
             ),
           ),
-          SizedBox(width: size * 0.18),
-          Text(
-            _grouped(amount),
-            style: TungaText.hero.copyWith(
-              fontSize: size,
-              letterSpacing: -size * 0.03,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: 'M-Money',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: TungaColors.text,
+                        ),
+                      ),
+                      const TextSpan(text: ' · now'),
+                    ],
+                  ),
+                  style: TungaText.caption,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'You have paid RWF 8,500 to City Market. Your new balance '
+                  'is RWF 503,900.',
+                  style: TungaText.bodySmall.copyWith(
+                    color: TungaColors.softText,
+                    height: 1.35,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// Page two: Pay. A saved person is chosen and a suggested amount tapped,
+/// then the payment's screen waits for MTN's message, and shows it as
+/// confirmed only once the message arrives, as in the app.
+class _MovePicture extends StatelessWidget {
+  const _MovePicture();
+
+  static const _person = 'Eric N.';
+  static const _amount = 25000;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Story(
+      length: 3000,
+      builder: (context, clock) {
+        final chosen = clock.part(550, 250);
+        final typed = clock.part(1150, 200);
+        final scrolls = clock.part(800, 300, Curves.easeInOutCubic);
+        // Forward to the payment's screen, which comes in from the right.
+        final onward = clock.part(1600, 450, Curves.easeInOutCubic);
+        final confirmed = clock.part(2500, 350);
+        return _In(
+          clock.part(0, 500),
+          child: _MiniScreen(
+            child: Stack(
+              children: [
+                if (onward < 1)
+                  Opacity(
+                    opacity: 1 - onward,
+                    child: Transform.translate(
+                      offset: Offset(-60 * onward, -48 * scrolls),
+                      child: _MiniPay(
+                        chosen: chosen,
+                        typed: typed,
+                        tapsPerson: clock.part(450, 450),
+                        tapsAmount: clock.part(1100, 450),
+                      ),
+                    ),
+                  ),
+                if (onward > 0)
+                  Opacity(
+                    opacity: onward,
+                    child: Transform.translate(
+                      offset: Offset(60 * (1 - onward), 0),
+                      child: _MiniPaymentStatus(
+                        confirmed: confirmed,
+                        dots: clock.ms / 1200 % 1,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The Pay screen, sending money from MoMo: [chosen] of the way to the person
+/// being chosen, and [typed] to the amount.
+class _MiniPay extends StatelessWidget {
+  const _MiniPay({
+    required this.chosen,
+    required this.typed,
+    required this.tapsPerson,
+    required this.tapsAmount,
+  });
+
+  final double chosen;
+  final double typed;
+  final double tapsPerson;
+  final double tapsAmount;
+
+  @override
+  Widget build(BuildContext context) {
+    final person = personColorsOf(_MovePicture._person);
+    final amountStyle = TungaText.amount.copyWith(
+      color: Color.lerp(TungaColors.tertiaryText, TungaColors.text, typed),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 64,
+          child: _inset(
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Pay', style: TungaText.screenTitle),
+            ),
+          ),
+        ),
+        _inset(
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: TungaColors.card,
+              borderRadius: BorderRadius.circular(TungaSpacing.touchTarget / 2),
+              border: Border.all(color: TungaColors.border),
+            ),
+            child: Row(
+              children: [
+                for (final (label, isSelected) in const [
+                  ('Send money', true),
+                  ('Pay', false),
+                ])
+                  Expanded(
+                    child: Container(
+                      height: TungaSpacing.tapTarget,
+                      alignment: Alignment.center,
+                      decoration: ShapeDecoration(
+                        color: isSelected ? TungaColors.segmentSelected : null,
+                        shape: StadiumBorder(
+                          side: isSelected
+                              ? BorderSide(color: TungaColors.primary)
+                              : BorderSide.none,
+                        ),
+                      ),
+                      child: Text(
+                        label,
+                        style: TungaText.chip.copyWith(
+                          color: isSelected
+                              ? TungaColors.text
+                              : TungaColors.secondaryText,
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _inset(
+          Row(
+            children: [
+              for (final (index, (label, icon, isSelected)) in const [
+                ('Momo', Icons.smartphone_outlined, true),
+                ('eKash', Icons.account_balance_outlined, false),
+              ].indexed) ...[
+                if (index > 0) const SizedBox(width: TungaSpacing.base),
+                Expanded(child: _MiniOption(label, icon, isSelected)),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        _inset(
+          Container(
+            decoration: BoxDecoration(
+              color: TungaColors.card,
+              borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
+              border: Border.all(color: TungaColors.border),
+            ),
+            child: Column(
+              children: [
+                _MiniPayRow(
+                  tile: const ProviderLogo(provider: 'MTN MoMo', size: 36),
+                  label: 'FROM',
+                  value: 'MoMo',
+                  trailing: Row(
+                    children: [
+                      Text(_rwf(503900), style: TungaText.bodySmall),
+                      const SizedBox(width: TungaSpacing.fine),
+                      Icon(
+                        Icons.keyboard_arrow_down,
+                        color: TungaColors.secondaryText,
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(height: 1, color: TungaColors.border),
+                _Tap(
+                  tapsPerson,
+                  child: Stack(
+                    children: [
+                      Opacity(
+                        opacity: chosen,
+                        child: _MiniPayRow(
+                          tile: _MiniTile(
+                            color: person.background,
+                            child: Text(
+                              initialsOf(_MovePicture._person),
+                              style: TungaText.initials.copyWith(
+                                fontSize: 13,
+                                color: person.foreground,
+                              ),
+                            ),
+                          ),
+                          label: 'TO',
+                          value: _MovePicture._person,
+                          detail: 'MTN MoMo • +250 780 000 002',
+                          trailing: Row(
+                            children: [
+                              Text(
+                                'Change',
+                                style: TungaText.chip.copyWith(
+                                  color: TungaColors.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                Icons.north_east,
+                                size: 16,
+                                color: TungaColors.primary,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: Opacity(
+                          opacity: 1 - chosen,
+                          child: _MiniPayRow(
+                            tile: _MiniTile(
+                              color: TungaColors.iconTint,
+                              child: Icon(
+                                Icons.phone_outlined,
+                                size: 18,
+                                color: TungaColors.primary,
+                              ),
+                            ),
+                            label: 'TO',
+                            isActive: true,
+                            value: '07X XXX XXXX',
+                            valueColor: TungaColors.tertiaryText,
+                            trailing: Icon(
+                              Icons.people_outline,
+                              color: TungaColors.secondaryText,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 22),
+        Text('AMOUNT', textAlign: TextAlign.center, style: TungaText.overline),
+        const SizedBox(height: TungaSpacing.fine),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('RWF', style: TungaText.currencyPrefix),
+            const SizedBox(width: TungaSpacing.base),
+            Text(
+              typed < 0.5 ? '0' : _grouped(_MovePicture._amount),
+              style: amountStyle,
+            ),
+            const SizedBox(width: TungaSpacing.fine),
+            Container(
+              width: 2,
+              height: amountStyle.fontSize! * 1.05,
+              color: TungaColors.primary,
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        _inset(
+          Row(
+            children: [
+              for (final (index, amount) in const [
+                5000,
+                10000,
+                25000,
+                50000,
+              ].indexed) ...[
+                if (index > 0) const SizedBox(width: TungaSpacing.base),
+                Expanded(
+                  child: amount == _MovePicture._amount
+                      ? _Tap(tapsAmount, child: _MiniChip(amount, typed))
+                      : _MiniChip(amount, 0),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 40),
+      ],
+    );
+  }
+}
+
+/// A choice such as Momo or eKash, as on Pay.
+class _MiniOption extends StatelessWidget {
+  const _MiniOption(this.label, this.icon, this.isSelected);
+
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: TungaSpacing.tapTarget,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    decoration: BoxDecoration(
+      color: TungaColors.card,
+      borderRadius: BorderRadius.circular(TungaSpacing.smallRadius),
+      border: Border.all(
+        color: isSelected ? TungaColors.primary : TungaColors.border,
+      ),
+    ),
+    child: Row(
+      children: [
+        Icon(
+          icon,
+          size: 18,
+          color: isSelected ? TungaColors.softText : TungaColors.secondaryText,
+        ),
+        const SizedBox(width: TungaSpacing.base + 2),
+        Expanded(
+          child: Text(
+            label,
+            style: TungaText.body.copyWith(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        Container(
+          width: 16,
+          height: 16,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isSelected ? TungaColors.primary : null,
+            border: isSelected
+                ? null
+                : Border.all(color: TungaColors.secondaryText, width: 1.5),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The leading square of a row in Pay's From/To card.
+class _MiniTile extends StatelessWidget {
+  const _MiniTile({required this.color, required this.child});
+
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 36,
+    height: 36,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: child,
+  );
+}
+
+/// A row of Pay's From/To card.
+class _MiniPayRow extends StatelessWidget {
+  const _MiniPayRow({
+    required this.tile,
+    required this.label,
+    required this.value,
+    required this.trailing,
+    this.detail,
+    this.valueColor,
+    this.isActive = false,
+  });
+
+  final Widget tile;
+  final String label;
+  final String value;
+  final String? detail;
+  final Color? valueColor;
+  final bool isActive;
+  final Widget trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    child: Row(
+      children: [
+        tile,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TungaText.overline.copyWith(
+                  fontSize: 10,
+                  color: isActive
+                      ? TungaColors.primary
+                      : TungaColors.secondaryText,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: TungaText.body.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: valueColor,
+                ),
+              ),
+              if (detail != null) Text(detail!, style: TungaText.caption),
+            ],
+          ),
+        ),
+        trailing,
+      ],
+    ),
+  );
+}
+
+/// One of Pay's suggested amounts, [chosen] of the way to chosen.
+class _MiniChip extends StatelessWidget {
+  const _MiniChip(this.amount, this.chosen);
+
+  final int amount;
+  final double chosen;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: TungaSpacing.tapTarget,
+    alignment: Alignment.center,
+    decoration: ShapeDecoration(
+      color: TungaColors.raised.withValues(alpha: chosen),
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: Color.lerp(TungaColors.border, TungaColors.primary, chosen)!,
+        ),
+      ),
+    ),
+    child: Text(
+      _grouped(amount),
+      style: TungaText.chip.copyWith(
+        color: Color.lerp(TungaColors.softText, TungaColors.text, chosen),
+      ),
+    ),
+  );
+}
+
+/// The payment's screen: waiting for MTN's message, then [confirmed] of the
+/// way to confirmed by it. [dots] turns the waiting dots, from 0 to 1.
+class _MiniPaymentStatus extends StatelessWidget {
+  const _MiniPaymentStatus({required this.confirmed, required this.dots});
+
+  final double confirmed;
+  final double dots;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final waiting = 1 - confirmed;
+    final title = text.headlineSmall?.copyWith(fontWeight: FontWeight.w700);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: TungaSpacing.screen),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 64,
+            child: Row(
+              children: [
+                Icon(Icons.arrow_back, color: TungaColors.text),
+                const SizedBox(width: 20),
+                Text(
+                  'Payment',
+                  style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: SizedBox(
+              width: 120,
+              height: 104,
+              child: Stack(
+                children: [
+                  Align(
+                    alignment: Alignment.topCenter,
+                    child: Container(
+                      width: 96,
+                      height: 96,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: TungaColors.iconTint,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const ProviderLogo(provider: 'MTN MoMo', size: 56),
+                    ),
+                  ),
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Opacity(opacity: waiting, child: _MiniTyping(dots)),
+                        Opacity(
+                          opacity: confirmed,
+                          child: Transform.scale(
+                            scale: 0.6 + 0.4 * confirmed,
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: TungaColors.positive,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: TungaColors.background,
+                                  width: 3,
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.check,
+                                size: 20,
+                                color: TungaColors.onPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: TungaSpacing.screen),
+          // The waiting words take more room than the title alone, so the
+          // card moves up once they've gone.
+          ClipRect(
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: 1 - 0.68 * confirmed,
+              child: Stack(
+                alignment: Alignment.topCenter,
+                children: [
+                  Opacity(
+                    opacity: waiting,
+                    child: Column(
+                      children: [
+                        Text(
+                          'Waiting for MTN MoMo\'s message',
+                          textAlign: TextAlign.center,
+                          style: title,
+                        ),
+                        const SizedBox(height: TungaSpacing.base),
+                        Text(
+                          'Enter your PIN in the MTN MoMo prompt to complete the '
+                          'payment.',
+                          textAlign: TextAlign.center,
+                          style: text.bodyMedium?.copyWith(
+                            color: TungaColors.secondaryText,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Opacity(
+                    opacity: confirmed,
+                    child: Text(
+                      'Payment confirmed',
+                      textAlign: TextAlign.center,
+                      style: title,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: TungaSpacing.screen),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(TungaSpacing.screen),
+              child: Column(
+                children: [
+                  DetailRow(
+                    icon: Icons.payments_outlined,
+                    label: 'Amount',
+                    value: _rwf(_MovePicture._amount),
+                  ),
+                  Divider(color: TungaColors.border),
+                  const DetailRow(
+                    icon: Icons.person_outline,
+                    label: 'Paid to',
+                    value: _MovePicture._person,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 40),
+        ],
+      ),
+    );
+  }
+}
+
+/// The waiting screen's message bubble, its dots rising in turn through
+/// [phase].
+class _MiniTyping extends StatelessWidget {
+  const _MiniTyping(this.phase);
+
+  final double phase;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+    decoration: BoxDecoration(
+      color: TungaColors.primary,
+      borderRadius: const BorderRadius.only(
+        topLeft: Radius.circular(16),
+        topRight: Radius.circular(16),
+        bottomRight: Radius.circular(16),
+        bottomLeft: Radius.circular(4),
+      ),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < 3; i++) ...[
+          if (i > 0) const SizedBox(width: 4),
+          Builder(
+            builder: (context) {
+              final pulse = math.max(
+                0.0,
+                math.sin(((phase - i / 6) % 1) * 2 * math.pi),
+              );
+              return Transform.translate(
+                offset: Offset(0, -2.5 * pulse),
+                child: Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: TungaColors.onPrimary.withValues(
+                      alpha: 0.45 + 0.55 * pulse,
+                    ),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// Page three: Insights, To spend. What's recorded, less planned payments and
+/// goals, essential budgets and a safety cushion, leaves what's safe to spend.
+/// Each is counted once, as tunga works it out.
+class _ControlPicture extends StatelessWidget {
+  const _ControlPicture();
+
+  static const _recorded = 750000;
+
+  /// Planned payments and goals (rent 300,000, a loan repayment 150,000 and
+  /// school fees 55,000), essential budgets, then the safety cushion.
+  static const _planned = 505000;
+  static const _essential = 120000;
+  static const _cushion = 25000;
+  static const _days = 20;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Story(
+      length: 2400,
+      builder: (context, clock) {
+        // Down a little to the bar and what each part is, then each is
+        // taken off.
+        final scroll = clock.part(450, 400, Curves.easeInOutCubic);
+        final planned = clock.part(900, 450);
+        final essential = clock.part(1100, 400);
+        final cushion = clock.part(1300, 350);
+        final settled = clock.part(1650, 350);
+        final aside =
+            (_planned * planned + _essential * essential + _cushion * cushion)
+                .round();
+        final safe = _recorded - aside;
+        // Safe to spend, essential budgets, the cushion, then planned and
+        // goals, as on the screen; each grows in as it's taken off.
+        final parts = [
+          (safe, TungaColors.primary, 1.0),
+          (_essential, TungaColors.text, essential),
+          (_cushion, TungaColors.tertiaryText, cushion),
+          (_planned, TungaColors.secondaryText, planned),
+        ];
+        return _In(
+          clock.part(0, 500),
+          child: _MiniScreen(
+            scroll: 76 * scroll,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: 72,
+                  child: _inset(
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text('Insights', style: TungaText.screenTitle),
+                        ),
+                        const _MiniRoundButton(
+                          Icons.visibility_outlined,
+                          size: TungaSpacing.tapTarget + 4,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                _inset(const _MiniTabs()),
+                const SizedBox(height: 26),
+                _inset(Text('SAFE TO SPEND', style: TungaText.overline)),
+                _inset(_MiniHero(safe)),
+                const SizedBox(height: TungaSpacing.base + 4),
+                _inset(
+                  Opacity(
+                    opacity: settled,
+                    child: Wrap(
+                      spacing: TungaSpacing.base,
+                      runSpacing: TungaSpacing.base,
+                      children: [
+                        _MiniPill(
+                          '${_rwf((_recorded - _planned - _essential - _cushion) ~/ _days)} a day',
+                          isFilled: true,
+                        ),
+                        const _MiniPill('until 31 Dec · $_days days'),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                _inset(
+                  SizedBox(
+                    height: 10,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (index, (minor, colour, shown))
+                            in parts.indexed)
+                          if (shown > 0) ...[
+                            if (index > 0) const SizedBox(width: 3),
+                            Expanded(
+                              // Never so thin it disappears, as on the screen.
+                              flex: (minor * shown * 1000 / _recorded)
+                                  .round()
+                                  .clamp(8, 1000),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: colour,
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                              ),
+                            ),
+                          ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: TungaSpacing.base),
+                _inset(
+                  Text(
+                    'of ${_rwf(_recorded)} recorded',
+                    style: TungaText.bodySmall.copyWith(
+                      color: TungaColors.secondaryText,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: TungaSpacing.base + 4),
+                for (final pair in [
+                  [
+                    ('Safe to spend', safe, TungaColors.primary, 1.0),
+                    (
+                      'Essential budgets',
+                      _essential,
+                      TungaColors.text,
+                      essential,
+                    ),
+                  ],
+                  [
+                    (
+                      'Safety cushion',
+                      _cushion,
+                      TungaColors.tertiaryText,
+                      cushion,
+                    ),
+                    (
+                      'Planned and goals',
+                      _planned,
+                      TungaColors.secondaryText,
+                      planned,
+                    ),
+                  ],
+                ])
+                  _inset(
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final (index, (label, minor, colour, shown))
+                            in pair.indexed) ...[
+                          if (index > 0)
+                            const SizedBox(width: TungaSpacing.base),
+                          Expanded(
+                            child: _In(
+                              shown,
+                              from: const Offset(0, 8),
+                              child: _MiniLegend(
+                                label: label,
+                                amount: _rwf(minor),
+                                colour: colour,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 40),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Insights' tabs, To spend chosen.
+class _MiniTabs extends StatelessWidget {
+  const _MiniTabs();
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: ShapeDecoration(
+      color: TungaColors.raised,
+      shape: const StadiumBorder(),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(3),
+      child: Row(
+        children: [
+          for (final tab in const ['Month', 'Trends', 'Progress', 'To spend'])
+            Expanded(
+              child: Container(
+                height: TungaSpacing.tapTarget - 6,
+                alignment: Alignment.center,
+                decoration: ShapeDecoration(
+                  color: tab == 'To spend' ? TungaColors.card : null,
+                  shape: const StadiumBorder(),
+                  shadows: tab == 'To spend'
+                      ? const [
+                          BoxShadow(
+                            color: Color(0x14000000),
+                            blurRadius: 2,
+                            offset: Offset(0, 1),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Text(
+                  tab,
+                  maxLines: 1,
+                  style: TungaText.body.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: tab == 'To spend'
+                        ? TungaColors.text
+                        : TungaColors.secondaryText,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// A pill under the figure, as on To spend.
+class _MiniPill extends StatelessWidget {
+  const _MiniPill(this.text, {this.isFilled = false});
+
+  final String text;
+  final bool isFilled;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+    decoration: ShapeDecoration(
+      color: isFilled ? TungaColors.iconTint : null,
+      shape: StadiumBorder(
+        side: isFilled
+            ? BorderSide.none
+            : BorderSide(color: TungaColors.border),
+      ),
+    ),
+    child: Text(
+      text,
+      style: TungaText.body.copyWith(
+        color: isFilled ? TungaColors.primary : TungaColors.secondaryText,
+        fontWeight: isFilled ? FontWeight.w700 : FontWeight.w500,
+      ),
+    ),
+  );
+}
+
+/// One part of To spend's bar, named, with its amount.
+class _MiniLegend extends StatelessWidget {
+  const _MiniLegend({
+    required this.label,
+    required this.amount,
+    required this.colour,
+  });
+
+  final String label;
+  final String amount;
+  final Color colour;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: TungaSpacing.base),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: colour,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+        ),
+        const SizedBox(width: TungaSpacing.base + 2),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TungaText.bodySmall.copyWith(
+                  color: TungaColors.secondaryText,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                amount,
+                style: TungaText.body.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _PageDots extends StatelessWidget {

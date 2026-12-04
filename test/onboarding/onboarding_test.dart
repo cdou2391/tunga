@@ -744,11 +744,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    // The accounts arrive one after another.
-    expect(opacityOf(tester, 'Cash'), lessThan(1));
+    // Home is still arriving.
+    expect(opacityOf(tester, 'NET WORTH'), lessThan(1));
 
     await tester.pumpAndSettle();
-    expect(opacityOf(tester, 'Cash'), 1);
+    expect(opacityOf(tester, 'NET WORTH'), 1);
     expect(find.text('746,102'), findsOneWidget);
 
     await tester.tap(find.text('Skip'));
@@ -769,7 +769,7 @@ void main() {
     await pump(tester, settle: false);
     await tester.pump();
 
-    expect(opacityOf(tester, 'Cash'), 1);
+    expect(opacityOf(tester, 'NET WORTH'), 1);
     expect(find.text('746,102'), findsOneWidget);
 
     await tap(tester, 'Skip');
@@ -779,26 +779,25 @@ void main() {
   testWidgets('each picture ends on figures that add up', (tester) async {
     await pump(tester);
 
-    // 512,400 + 230,000 + 12,202, less the 8,500 paid at City Market.
+    // Home: 512,400 + 230,000 + 12,202, less the 8,500 paid at City Market.
+    expect(find.text('MoMo'), findsOneWidget);
     expect(find.text('RWF 503,900'), findsOneWidget);
     expect(find.text('746,102'), findsOneWidget);
-    expect(find.text('Groceries · City Market'), findsOneWidget);
+    expect(find.text('RWF 746,102'), findsOneWidget);
 
+    // Pay, then the payment's screen.
     await tap(tester, 'Get started');
     expect(find.text('Payment confirmed'), findsOneWidget);
-    expect(find.text('M-Money\'s message says Eric was paid.'), findsOneWidget);
-    // Tapping someone else chooses them, and nothing real happens.
-    await tester.tap(find.text('Aline'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('M-Money\'s message says Aline was paid.'),
-      findsOneWidget,
-    );
+    expect(find.text('RWF 25,000'), findsOneWidget);
+    expect(find.text('Eric N.'), findsOneWidget);
 
+    // To spend: 750,000 less 505,000 planned and goals, 120,000 of
+    // essential budgets and a 25,000 cushion, over 20 days.
     await tap(tester, 'Next');
-    // 750,000 less 300,000, 150,000, 120,000 and 55,000.
     expect(find.text('SAFE TO SPEND'), findsOneWidget);
-    expect(find.text('125,000'), findsOneWidget);
+    expect(find.text('100,000'), findsOneWidget);
+    expect(find.text('RWF 100,000'), findsOneWidget);
+    expect(find.text('RWF 5,000 a day'), findsOneWidget);
     expect(ledger.accounts(), isEmpty);
   });
 
@@ -840,15 +839,16 @@ void main() {
 
   testWidgets('tapping a picture plays it again', (tester) async {
     await pump(tester, still: false);
-    expect(opacityOf(tester, 'Cash'), 1);
+    expect(opacityOf(tester, 'NET WORTH'), 1);
 
-    await tester.tap(find.text('TOTAL BALANCE'));
+    // Home has scrolled to the MoMo card by the end.
+    await tester.tap(find.text('MoMo'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(opacityOf(tester, 'Cash'), lessThan(1));
+    expect(opacityOf(tester, 'NET WORTH'), lessThan(1));
 
     await tester.pumpAndSettle();
-    expect(opacityOf(tester, 'Cash'), 1);
+    expect(opacityOf(tester, 'NET WORTH'), 1);
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -83,13 +83,13 @@ How they behave:
 - Built from widgets and the existing tokens, with no new animation dependency.
 - The intro copy changes together with these pictures.
 
-As built:
-- **Page 1:** 512,400 + 230,000 + 12,202 = 754,602. Paying 8,500 at City Market brings MoMo to 503,900 and the total to 746,102.
-- **Page 2:** RWF 25,000 to Eric from MTN MoMo. It shows "Waiting for MTN MoMo's message", then "Payment confirmed", matching the app's statuses. Tapping another person chooses them.
-- **Page 3:** 750,000 less rent (300,000), a loan repayment (150,000), food (120,000) and school fees (55,000) leaves 125,000 safe to spend. Tapping a commitment picks out its share of the bar.
-- **The engine:** each story is one `_Story` clock, under 3 s, with no loops. A page that leaves stops; it replays on its return or on a tap.
-- **Fit:** pictures are drawn at full width and scale down only when the screen is short.
-- **Checked:** rendered in light and dark mode, and stepped through every 100 ms in tests. Smoothness on real low-end phones is still unmeasured.
+As built in 0.74.0 the pictures were drawings. **0.75.0 replaces them with the app's own screens in miniature** (user's request), laid out at a phone's width with the app's styles and scaled into the picture:
+- **Page 1, Home:** net worth counts up to 754,602 (MoMo 512,400, Bank of Kigali 230,000, cash 12,202), with assets, liabilities, quick actions and the MoMo card. MTN's text about paying 8,500 at City Market drops in as a notification. Home then scrolls down a little as the MoMo card lights up and drops to 503,900, and net worth to 746,102.
+- **Page 2, Pay:** Send money from MoMo (503,900). Eric N. is chosen and the 25,000 suggestion tapped, each tap marked. Then the payment's screen comes in from the right: "Waiting for MTN MoMo's message", with the app's wording, until "Payment confirmed".
+- **Page 3, Insights → To spend:** recorded 750,000. The bar is carved as planned payments and goals (505,000: rent, a loan repayment and school fees), essential budgets (120,000) and a 25,000 cushion are taken off, leaving 100,000 safe to spend, RWF 5,000 a day for 20 days.
+- **The engine:** each story is one `_Story` clock, under 3.1 s, with no loops. A page that leaves stops; it replays on its return or on a tap. Nothing inside a picture can be tapped on its own.
+- **Fit:** a picture takes the space the words leave (at least 220 high, scrolling below that), so a short phone shows it smaller.
+- **Checked:** rendered in light and dark mode, frames captured mid-story, and stepped through every 100 ms in tests. Smoothness on real low-end phones is still unmeasured.
 
 ## Release 3: setup pictures, Getting ready, Home without accounts
 
