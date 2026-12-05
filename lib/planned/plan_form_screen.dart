@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../accounts/account_labels.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
+import '../brands/brand_icon.dart';
+import '../brands/brand_resolver.dart';
+import '../brands/brands.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../categories/category_icons.dart';
 import '../categories/category_keys.dart';
@@ -16,8 +19,9 @@ import 'phone_reminders.dart';
 import 'planned_labels.dart';
 import 'planned_types.dart';
 
-/// Adds a planned payment or planned income, or changes one. Who it's for,
-/// its category and the account are optional.
+/// Adds a bill, subscription or planned income, or changes one. Who it's for,
+/// its category and the account are optional. A name a known brand starts
+/// with offers that brand, which the plan then shows.
 class PlanFormScreen extends StatefulWidget {
   const PlanFormScreen({
     super.key,
@@ -57,6 +61,13 @@ const String _anyAccount = '';
 
 const String _off = '';
 
+/// What the switch at the top chooses.
+enum _Kind { bill, subscription, income }
+
+/// The choices of how often, as the Repeats menu keys them.
+const String _quarterly = 'quarterly';
+const String _custom = 'custom';
+
 class _PlanFormScreenState extends State<PlanFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _title = TextEditingController();
@@ -89,11 +100,55 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
 
   bool get _isEditing => widget.plan != null;
 
-  /// Out or in. Chosen only for a new plan.
-  late PlanDirection _direction =
-      widget.plan?.direction ?? widget.initialDirection;
+  /// A bill, a subscription or income. Income is chosen only for a new plan.
+  late _Kind _kind = _startKind();
 
-  bool get _isIncome => _direction == PlanDirection.income;
+  bool get _isIncome => _kind == _Kind.income;
+  PlanDirection get _direction =>
+      _isIncome ? PlanDirection.income : PlanDirection.payment;
+
+  /// Whether the switch offers a choice: income and a loan's installments
+  /// stay what they are once saved.
+  bool get _canSwitch =>
+      !_isEditing || (widget.plan!.type != null && !_isIncome);
+
+  /// The brand chosen, from the name.
+  String? _brandId;
+  Brand? get _brand => BrandResolver.byId(_brandId);
+  final _titleFocus = FocusNode();
+
+  /// Bills that vary save their amount as an estimate.
+  bool _isEstimate = false;
+
+  /// Every how many weeks, months or years; 3 months is quarterly.
+  int _every = 1;
+  final _everyText = TextEditingController(text: '2');
+
+  /// Whether Custom was chosen, so it stays shown even at every 1.
+  bool _isCustom = false;
+  final _repeatMenu = MenuController();
+
+  _Kind _startKind() {
+    final plan = widget.plan;
+    if (plan != null) {
+      if (plan.isIncome) return _Kind.income;
+      return plan.type == PlannedType.subscription
+          ? _Kind.subscription
+          : _Kind.bill;
+    }
+    if (widget.initialDirection == PlanDirection.income) return _Kind.income;
+    final brand = _suggestedBrand;
+    return brand != null && !brand.types.contains(PlannedType.bill)
+        ? _Kind.subscription
+        : _Kind.bill;
+  }
+
+  /// The brand a suggestion's name is, matched carefully, so a suggestion
+  /// opens with its brand already chosen.
+  late final Brand? _suggestedBrand =
+      widget.plan == null && widget.initialDirection == PlanDirection.payment
+      ? BrandResolver.forCounterparty(widget.initialTitle)
+      : null;
 
   /// What the plan is in. A new one starts in RWF, or the chosen account's
   /// currency until one is picked.
@@ -111,13 +166,22 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
       if (widget.initialAmountMinor case final amount?) {
         _amount.text = formatAmount(amount, _currency);
       }
+      if (_suggestedBrand case final brand?) {
+        _brandId = brand.id;
+        _categoryId = _brandCategory(brand);
+      }
       return;
     }
+    _brandId = plan.brandId;
+    _isEstimate = plan.amountIsEstimate;
     final schedule = plan.schedule;
     _was = schedule;
     _title.text = plan.title;
     _amount.text = formatAmount(schedule.amountMinor, plan.currency);
     _repeat = schedule.repeat;
+    _every = schedule.every;
+    _isCustom = _repeatKey == _custom;
+    if (_isCustom) _everyText.text = '$_every';
     _endsOn = schedule.endsOn;
     // Changes apply from the next one still waiting, or from its start.
     _dueOn =
@@ -152,6 +216,8 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
   @override
   void dispose() {
     _title.dispose();
+    _titleFocus.dispose();
+    _everyText.dispose();
     _amount.dispose();
     _note.dispose();
     super.dispose();
@@ -188,6 +254,81 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
     );
   }
 
+  /// The brand's category, if this phone has it.
+  String? _brandCategory(Brand brand) {
+    final id = brand.categoryId;
+    if (id == null) return _categoryId;
+    final exists = widget.ledger
+        .categories(LedgerAccountKind.expense)
+        .any((category) => category.id == id);
+    return exists ? id : _categoryId;
+  }
+
+  void _chooseKind(_Kind kind) => setState(() {
+    final wasIncome = _isIncome;
+    _kind = kind;
+    if (kind == _Kind.income) {
+      _brandId = null;
+      _isEstimate = false;
+    }
+    // Categories are of the other kind now.
+    if (wasIncome != _isIncome) _categoryId = null;
+    // A subscription repeats.
+    if (kind == _Kind.subscription) {
+      _isEstimate = false;
+      if (_repeat == Repeat.once) _repeat = Repeat.monthly;
+    }
+  });
+
+  void _chooseBrand(Brand brand) {
+    _title.text = brand.name;
+    _title.selection = TextSelection.collapsed(offset: brand.name.length);
+    setState(() {
+      _brandId = brand.id;
+      if (_kind == _Kind.bill && !brand.types.contains(PlannedType.bill)) {
+        _chooseKind(_Kind.subscription);
+      } else if (_kind == _Kind.subscription &&
+          !brand.types.contains(PlannedType.subscription)) {
+        _chooseKind(_Kind.bill);
+      }
+      _categoryId ??= _brandCategory(brand);
+    });
+    _titleFocus.nextFocus();
+  }
+
+  /// A name that no longer names the brand chosen drops it.
+  void _nameChanged(String text) => setState(() {
+    if (_brandId != null && BrandResolver.forTitle(text)?.id != _brandId) {
+      _brandId = null;
+    }
+  });
+
+  /// How often, as the Repeats menu keys it.
+  String get _repeatKey {
+    if (_repeat == Repeat.once) return Repeat.once.name;
+    if (_isCustom) return _custom;
+    if (_every == 1) return _repeat.name;
+    if (_repeat == Repeat.monthly && _every == 3) return _quarterly;
+    return _custom;
+  }
+
+  void _chooseRepeat(String? key) => setState(() {
+    switch (key) {
+      case _quarterly:
+        _repeat = Repeat.monthly;
+        _every = 3;
+        _isCustom = false;
+      case _custom:
+        if (_repeat == Repeat.once) _repeat = Repeat.monthly;
+        _isCustom = true;
+        _every = int.tryParse(_everyText.text) ?? 2;
+      default:
+        _repeat = Repeat.values.firstWhere((r) => r.name == key);
+        _every = 1;
+        _isCustom = false;
+    }
+  });
+
   void _save() {
     if (_saving || !_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
@@ -198,6 +339,13 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
         : _categoryId;
     final account = _accountId == _anyAccount ? null : _accountId;
     final endsOn = _repeat == Repeat.once ? null : _endsOn;
+    final every = _repeat == Repeat.once ? 1 : _every;
+    final type = switch (_kind) {
+      _Kind.bill => PlannedType.bill,
+      _Kind.subscription => PlannedType.subscription,
+      _Kind.income => null,
+    };
+    final isEstimate = _kind == _Kind.bill && _isEstimate;
     try {
       final plan = widget.plan;
       final String id;
@@ -214,6 +362,10 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
           sourceAccountId: account,
           note: _note.text,
           direction: _direction,
+          type: type,
+          brandId: _isIncome ? null : _brandId,
+          amountIsEstimate: isEstimate,
+          every: every,
         );
       } else {
         id = plan.id;
@@ -224,10 +376,14 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
           categoryId: category,
           sourceAccountId: account,
           note: _note.text,
+          type: type,
+          brandId: _isIncome ? null : _brandId,
+          amountIsEstimate: isEstimate,
         );
         final was = _was!;
         if (amount != was.amountMinor ||
             _repeat != was.repeat ||
+            every != was.every ||
             endsOn != was.endsOn ||
             _dueOn != _wasDueOn) {
           plans.changeSchedule(
@@ -236,6 +392,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
             repeat: _repeat,
             amountMinor: amount,
             endsOn: endsOn,
+            every: every,
           );
         }
       }
@@ -258,11 +415,38 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
     final categories = widget.ledger.categories(
       _isIncome ? LedgerAccountKind.income : LedgerAccountKind.expense,
     );
-    final noun = _isIncome ? 'planned income' : 'planned payment';
+    final noun = switch (_kind) {
+      _Kind.bill => 'bill',
+      _Kind.subscription => 'subscription',
+      _Kind.income => 'planned income',
+    };
+    final brand = _brand;
+    final matches = _isIncome || !_titleFocus.hasFocus
+        ? const <Brand>[]
+        : BrandResolver.search(
+            _title.text,
+            type: _kind == _Kind.subscription
+                ? PlannedType.subscription
+                : PlannedType.bill,
+          ).where((match) => match.id != _brandId).toList();
+    final repeats = <String, String>{
+      if (_kind != _Kind.subscription) Repeat.once.name: 'Once',
+      Repeat.weekly.name: 'Weekly',
+      Repeat.monthly.name: 'Monthly',
+      _quarterly: 'Quarterly',
+      Repeat.yearly.name: 'Yearly',
+      _custom: 'Custom',
+    };
     final dueWord = _isIncome ? 'expected' : 'due';
     final later = _today.add(const Duration(days: 365 * 10));
     return MenuBackGuard(
-      menus: [_categoryMenu, _accountMenu, _currencyMenu, _remindMenu],
+      menus: [
+        _categoryMenu,
+        _accountMenu,
+        _currencyMenu,
+        _remindMenu,
+        _repeatMenu,
+      ],
       child: Scaffold(
         appBar: AppBar(title: Text(_isEditing ? 'Edit $noun' : 'New $noun')),
         body: SafeArea(
@@ -271,42 +455,79 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
             child: ListView(
               padding: const EdgeInsets.all(TungaSpacing.screen),
               children: [
-                if (!_isEditing) ...[
-                  SegmentedButton<PlanDirection>(
+                if (_canSwitch) ...[
+                  SegmentedButton<_Kind>(
                     showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(
-                        value: PlanDirection.payment,
-                        label: Text('Payment'),
+                    segments: [
+                      const ButtonSegment(
+                        value: _Kind.bill,
+                        label: Text('Bill'),
                       ),
-                      ButtonSegment(
-                        value: PlanDirection.income,
-                        label: Text('Income'),
+                      const ButtonSegment(
+                        value: _Kind.subscription,
+                        label: Text('Subscription'),
                       ),
+                      if (!_isEditing)
+                        const ButtonSegment(
+                          value: _Kind.income,
+                          label: Text('Income'),
+                        ),
                     ],
-                    selected: {_direction},
-                    onSelectionChanged: (selection) => setState(() {
-                      _direction = selection.single;
-                      // Categories are of the other kind now.
-                      _categoryId = null;
-                    }),
+                    selected: {_kind},
+                    onSelectionChanged: (selection) =>
+                        _chooseKind(selection.single),
                   ),
                   gap,
                 ],
-                TextFormField(
-                  controller: _title,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(labelText: 'Name'),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Enter a name, such as ${_isIncome ? 'Salary' : 'Rent'}.'
-                      : null,
+                Focus(
+                  onFocusChange: (_) => setState(() {}),
+                  child: TextFormField(
+                    controller: _title,
+                    focusNode: _titleFocus,
+                    textCapitalization: TextCapitalization.sentences,
+                    onChanged: _nameChanged,
+                    decoration: InputDecoration(
+                      labelText: 'Name',
+                      hintText: _isIncome
+                          ? null
+                          : _kind == _Kind.subscription
+                          ? 'Netflix, Spotify…'
+                          : 'Rent, WASAC…',
+                      prefixIcon: brand == null
+                          ? null
+                          : Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: BrandIcon(brand: brand, size: 24),
+                            ),
+                    ),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Enter a name, such as '
+                              '${_isIncome ? 'Salary' : 'Rent'}.'
+                        : null,
+                  ),
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOut,
+                  alignment: Alignment.topCenter,
+                  child: matches.isEmpty
+                      ? const SizedBox(width: double.infinity)
+                      : _BrandMatches(brands: matches, onChosen: _chooseBrand),
                 ),
                 gap,
                 AmountField(
-                  label: 'Amount',
+                  label: _isEstimate ? 'Estimated amount' : 'Amount',
                   controller: _amount,
                   currency: _currency,
                 ),
+                if (_kind == _Kind.bill)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('The amount varies'),
+                    subtitle: const Text('Saved as an estimate'),
+                    value: _isEstimate,
+                    onChanged: (varies) => setState(() => _isEstimate = varies),
+                  ),
                 if (!_isEditing) ...[
                   gap,
                   TungaDropdownField<String>(
@@ -327,20 +548,67 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
                   ),
                 ],
                 gap,
-                SegmentedButton<Repeat>(
-                  showSelectedIcon: false,
-                  segments: [
-                    for (final repeat in Repeat.values)
-                      ButtonSegment(value: repeat, label: Text(repeat.label)),
-                  ],
-                  selected: {_repeat},
-                  onSelectionChanged: (selection) =>
-                      setState(() => _repeat = selection.single),
+                TungaDropdownField<String>(
+                  label: 'Repeats',
+                  menuController: _repeatMenu,
+                  value: _repeatKey,
+                  entries: repeats,
+                  onSelected: _chooseRepeat,
                 ),
+                if (_repeatKey == _custom) ...[
+                  gap,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 96,
+                        child: TextFormField(
+                          controller: _everyText,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(labelText: 'Every'),
+                          onChanged: (text) => setState(
+                            () => _every = int.tryParse(text) ?? _every,
+                          ),
+                          validator: (text) {
+                            final every = int.tryParse(text ?? '');
+                            return every == null || every < 1 || every > 99
+                                ? '1 to 99'
+                                : null;
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: TungaSpacing.base),
+                      Expanded(
+                        child: SegmentedButton<Repeat>(
+                          showSelectedIcon: false,
+                          segments: const [
+                            ButtonSegment(
+                              value: Repeat.weekly,
+                              label: Text('Weeks'),
+                            ),
+                            ButtonSegment(
+                              value: Repeat.monthly,
+                              label: Text('Months'),
+                            ),
+                            ButtonSegment(
+                              value: Repeat.yearly,
+                              label: Text('Years'),
+                            ),
+                          ],
+                          selected: {_repeat},
+                          onSelectionChanged: (selection) =>
+                              setState(() => _repeat = selection.single),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 gap,
                 DateField(
                   label: _repeat == Repeat.once
                       ? '${_isIncome ? 'Expected' : 'Due'} on'
+                      : _kind == _Kind.subscription
+                      ? 'Next billing date'
                       : _isEditing
                       ? 'Next $dueWord on'
                       : 'First $dueWord on',
@@ -357,7 +625,7 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
                     value: _endsOn != null,
                     onChanged: (ends) => setState(
                       () => _endsOn = ends
-                          ? nthDueDate(_dueOn, _repeat, 11)
+                          ? nthDueDate(_dueOn, _repeat, 11, every: _every)
                           : null,
                     ),
                   ),
@@ -489,4 +757,36 @@ class _PlanFormScreenState extends State<PlanFormScreen> {
       ),
     );
   }
+}
+
+/// Known brands the name starts to say: logo on the left, name on the right.
+class _BrandMatches extends StatelessWidget {
+  const _BrandMatches({required this.brands, required this.onChosen});
+
+  final List<Brand> brands;
+  final ValueChanged<Brand> onChosen;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: TungaSpacing.base),
+    child: Material(
+      color: TungaColors.raised,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
+        side: BorderSide(color: TungaColors.border),
+      ),
+      child: Column(
+        children: [
+          for (final brand in brands)
+            ListTile(
+              key: ValueKey('brand-${brand.id}'),
+              leading: BrandIcon(brand: brand, size: 32),
+              title: Text(brand.name),
+              onTap: () => onChosen(brand),
+            ),
+        ],
+      ),
+    ),
+  );
 }

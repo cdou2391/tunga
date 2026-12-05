@@ -53,6 +53,31 @@ extension RepeatLabels on Repeat {
   };
 }
 
+/// How often, short: `Monthly`, `Quarterly`, or `Every 2 weeks`.
+String repeatLabel(Repeat repeat, int every) {
+  if (every == 1 || repeat == Repeat.once) return repeat.label;
+  if (repeat == Repeat.monthly && every == 3) return 'Quarterly';
+  return 'Every $every ${_unit(repeat)}s';
+}
+
+/// How often, said in full: `Every month`, `Every 3 months` or `Once`.
+String repeatPhrase(Repeat repeat, int every) => repeat == Repeat.once
+    ? 'Once'
+    : every == 1
+    ? 'Every ${_unit(repeat)}'
+    : 'Every $every ${_unit(repeat)}s';
+
+String _unit(Repeat repeat) => switch (repeat) {
+  Repeat.weekly => 'week',
+  Repeat.yearly => 'year',
+  _ => 'month',
+};
+
+extension ScheduleLabels on PlanSchedule {
+  /// How often it repeats, short, as [repeatLabel] says it.
+  String get repeatText => repeatLabel(repeat, every);
+}
+
 /// How often, and from when: `Monthly from 31 Oct 2026` or `Once, 30 Nov 2026`.
 String scheduleLabel(PlanSchedule schedule) {
   final from = dayLabel(schedule.startsOn);
@@ -61,7 +86,7 @@ String scheduleLabel(PlanSchedule schedule) {
       : ' until ${dayLabel(schedule.endsOn!)}';
   return schedule.repeat == Repeat.once
       ? 'Once, $from'
-      : '${schedule.repeat.label} from $from$until';
+      : '${schedule.repeatText} from $from$until';
 }
 
 /// Where an occurrence stands, in a few words.

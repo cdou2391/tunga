@@ -105,7 +105,7 @@ void main() {
     await tap(tester, find.text('Add a planned payment'));
     await tester.enterText(field('Name'), 'Internet');
     await tester.enterText(field('Amount'), '25000');
-    await tap(tester, find.text('Add planned payment'));
+    await tap(tester, find.text('Add bill'));
 
     expect(find.text('Internet'), findsOneWidget);
     expect(find.text('Due 13 Nov'), findsNothing);
@@ -113,8 +113,8 @@ void main() {
     expect(find.text('Monthly'), findsOneWidget);
     expect(
       find.text('RWF 25,000'),
-      findsNWidgets(3),
-    ); // Row, day total, summary.
+      findsNWidgets(4),
+    ); // Row, day total, summary, this month's total.
     final plan = ledger.plans.plans().single;
     expect(plan.schedule.repeat, Repeat.monthly);
     expect(plan.schedule.startsOn, day(2026, 11, 13));
@@ -128,7 +128,7 @@ void main() {
     await tap(tester, find.text('RWF · Rwandan franc'));
     await tap(tester, find.text('USD · US dollar').last);
     await tester.enterText(field('Amount'), '11');
-    await tap(tester, find.text('Add planned payment'));
+    await tap(tester, find.text('Add bill'));
 
     final plan = ledger.plans.plans().single;
     expect(plan.currency, 'USD');
@@ -136,8 +136,8 @@ void main() {
     // The row, and its month's total.
     expect(
       find.text('USD 11.00'),
-      findsNWidgets(3),
-    ); // Row, day total, summary.
+      findsNWidgets(4),
+    ); // Row, day total, summary, this month's total.
   });
 
   testWidgets('cards, credit cards too, can be the account to pay from', (
@@ -166,7 +166,7 @@ void main() {
     await tap(tester, find.text('Choose when paying'));
     expect(find.text('Test prepaid card'), findsWidgets);
     await tap(tester, find.text('Test credit card').last);
-    await tap(tester, find.text('Add planned payment'));
+    await tap(tester, find.text('Add bill'));
 
     expect(ledger.plans.plans().single.sourceAccountId, credit);
   });
@@ -216,10 +216,13 @@ void main() {
       find.text('Mon 30 Nov · in 17 days', findRichText: true),
       findsOneWidget,
     );
-    expect(find.text('Rent and housing'), findsOneWidget);
+    expect(find.text('Monthly · Rent and housing'), findsOneWidget);
     await tap(tester, find.byTooltip('Show'));
     expect(find.bySemanticsLabel('Overdue, 1'), findsOneWidget);
-    await tap(tester, find.text('Overdue'));
+    await tap(
+      tester,
+      find.text('Overdue').last,
+    ); // The menu's, not the summary's.
     expect(find.text('Was due 31 Oct'), findsOneWidget);
   });
 
@@ -583,7 +586,8 @@ void main() {
 
     // What's overdue isn't in this month's total.
     expect(find.text('DUE IN NOVEMBER'), findsOneWidget);
-    expect(find.text('RWF 175,000'), findsOneWidget);
+    // Still to go, and all this month comes to, since none is paid yet.
+    expect(find.text('RWF 175,000'), findsNWidgets(2));
     expect(find.text('2 payments to go'), findsOneWidget);
     expect(
       find.text('Fri 20 Nov · in 7 days', findRichText: true),

@@ -37,11 +37,13 @@ DateTime parseDay(String key) {
 
 int _daysIn(int year, int month) => DateTime.utc(year, month + 1, 0).day;
 
-/// The [index]th due date of a schedule starting on [first]: one a week, a
-/// month or a year later each time. A monthly or yearly date that doesn't
-/// exist, such as the 31st in April or 29 February in other years, falls on
-/// the month's last day, and the next one goes back to the starting day.
-DateTime nthDueDate(DateTime first, Repeat repeat, int index) {
+/// The [index]th due date of a schedule starting on [first]: [every] weeks,
+/// months or years later each time, such as every 3 months for quarterly. A
+/// monthly or yearly date that doesn't exist, such as the 31st in April or
+/// 29 February in other years, falls on the month's last day, and the next one
+/// goes back to the starting day.
+DateTime nthDueDate(DateTime first, Repeat repeat, int index, {int every = 1}) {
+  index *= every;
   switch (repeat) {
     case Repeat.once:
       return first;
@@ -72,6 +74,7 @@ Iterable<DateTime> dueDatesBetween({
   required DateTime from,
   required DateTime to,
   DateTime? endsOn,
+  int every = 1,
 }) sync* {
   final last = endsOn != null && endsOn.isBefore(to) ? endsOn : to;
   if (last.isBefore(first)) return;
@@ -87,9 +90,11 @@ Iterable<DateTime> dueDatesBetween({
     Repeat.yearly => from.year - first.year - 1,
     Repeat.once => 0,
   };
+  // In steps of [every].
+  index = index ~/ every;
   if (index < 0) index = 0;
   while (true) {
-    final due = nthDueDate(first, repeat, index);
+    final due = nthDueDate(first, repeat, index, every: every);
     if (due.isAfter(last)) return;
     if (!due.isBefore(from)) yield due;
     index++;

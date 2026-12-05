@@ -514,6 +514,8 @@ Version 28 needs a full release, not a Shorebird patch: a version without it ref
 
 **Automatic links** (schema version 29). `planned_auto_links` marks a planned settlement tunga made from a text by itself, and what else it changed (the transaction's category, or counting it on a loan), so unlinking can put that back. The settlement itself is an ordinary `planned_settlements` row, and nothing is posted. It needs a full release, for the same reasons as version 28.
 
+**Bills and subscriptions** (schema version 37). `planned_payments` gains `payment_type` (`BILL` or `SUBSCRIPTION`; null for income and loan installments), `brand_id` (a [brand](./TUNGA-BRANDS.md) id, or null) and `amount_is_estimate`. `planned_schedules` gains `every`, how many weeks, months or years apart, 1 by default. Columns are only added. Existing payments become bills, and a repeating one named for a known subscription becomes a subscription with its brand. It needs a full release, for the same reasons as version 28.
+
 **Left out of MVP:** budgets, goals, loans, households, recurring rules, exchange rates, and sync state. The PRD's `UserProfile` stays in device settings until a feature needs it in the database. Each of these can be added later with a migration and without changing the ledger.
 
 ## 8. Required tests

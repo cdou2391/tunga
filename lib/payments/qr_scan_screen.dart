@@ -125,6 +125,8 @@ class _FramePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // The camera reads only inside this square: keep it in step with
+    // FramedBarcodeView in QrScanner.kt.
     final side = (size.shortestSide * 0.68).clamp(0.0, 320.0);
     final frame = RRect.fromRectAndRadius(
       Rect.fromCenter(

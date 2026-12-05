@@ -234,7 +234,7 @@ void main() {
       expect(out.width / (out.width + coming.width), closeTo(0.23, 0.02));
     });
 
-    group('All, Expenses and Income', () {
+    group('All, Bills, Subscriptions and Income', () {
       Future<void> choose(WidgetTester tester, String label) async {
         await tester.ensureVisible(find.text(label));
         await tester.tap(find.text(label));
@@ -261,7 +261,7 @@ void main() {
         expect(find.text('Salary'), findsOneWidget);
         expect(find.text('Rent'), findsOneWidget);
 
-        await choose(tester, 'Expenses');
+        await choose(tester, 'Bills');
         expect(find.text('Rent'), findsOneWidget);
         expect(find.text('Salary'), findsNothing);
         expect(find.text('1 payment to go'), findsOneWidget);
@@ -291,8 +291,8 @@ void main() {
         await showOnly(tester, 'Done');
         expect(find.text('No income received yet.'), findsOneWidget);
 
-        await choose(tester, 'Expenses');
-        expect(find.text('No payments done yet.'), findsOneWidget);
+        await choose(tester, 'Bills');
+        expect(find.text('No bills paid yet.'), findsOneWidget);
 
         // Each choice stays as the other changes.
         await showOnly(tester, 'Upcoming');

@@ -3,6 +3,7 @@ package tech.corecrest.tunga
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.view.View
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
@@ -152,7 +153,7 @@ internal class QrCameraView(
     viewId: Int,
 ) : PlatformView, DefaultLifecycleObserver {
     private val channel = MethodChannel(messenger, "tech.corecrest.tunga/qr_camera_$viewId")
-    private val camera = BarcodeView(activity).apply {
+    private val camera = FramedBarcodeView(activity).apply {
         decoderFactory = DefaultDecoderFactory(listOf(BarcodeFormat.QR_CODE))
     }
     private var disposed = false
@@ -193,5 +194,31 @@ internal class QrCameraView(
         channel.setMethodCallHandler(null)
         camera.setTorch(false)
         camera.pause()
+    }
+}
+
+/**
+ * Reads only inside the square tunga's scan screen draws to aim with, so a
+ * code beside it, such as on the next sticker, isn't read instead. The square
+ * matches the screen's: 68% of the shorter side, at most 320 dp, centred.
+ */
+internal class FramedBarcodeView(context: Context) : BarcodeView(context) {
+    override fun calculateFramingRect(container: Rect, surface: Rect): Rect {
+        val most = MAX_SIDE_DP * resources.displayMetrics.density
+        val side = minOf(minOf(container.width(), container.height()) * SHARE, most).toInt()
+        val frame = Rect(
+            container.centerX() - side / 2,
+            container.centerY() - side / 2,
+            container.centerX() + side / 2,
+            container.centerY() + side / 2,
+        )
+        // Only what the camera's picture covers can be read.
+        frame.intersect(surface)
+        return frame
+    }
+
+    private companion object {
+        const val SHARE = 0.68f
+        const val MAX_SIDE_DP = 320f
     }
 }

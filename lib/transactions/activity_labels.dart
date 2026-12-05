@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart' show IconData;
+import 'package:flutter/material.dart' show IconData, Widget;
 
 import '../accounts/account_labels.dart';
+import '../brands/brand_icon.dart';
+import '../brands/brand_resolver.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../categories/category_icons.dart';
 import '../ledger/currency.dart';
@@ -22,6 +24,20 @@ IconData itemIcon(ActivityItem item) => switch (item.type) {
   ),
   _ => item.type.icon,
 };
+
+/// The mark of the brand a payment went to, shown in place of [itemIcon]; null
+/// to show the icon. Only who was paid counts: never the bank or wallet the
+/// money went through, nor a description. It changes nothing but the look.
+Widget? itemLeading(ActivityItem item, {double size = 40}) {
+  if (item.type != TransactionType.expense &&
+      item.type != TransactionType.payment) {
+    return null;
+  }
+  final brand = BrandResolver.forCounterparty(item.counterpartyName);
+  return brand != null && brand.hasMark
+      ? BrandIcon(brand: brand, size: size)
+      : null;
+}
 
 /// The line a person recognizes a transaction by.
 String activityTitle({

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../brands/brand_icon.dart';
+import '../brands/brand_resolver.dart';
+import '../brands/brands.dart';
 import '../beneficiaries/beneficiary_form_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../insights/month_bounds.dart';
@@ -204,15 +207,19 @@ class SuggestionBanner extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: TungaColors.raised,
-              shape: BoxShape.circle,
+          // A regular payment to a brand tunga knows shows the brand's mark.
+          if (_brand(s) case final brand?)
+            BrandIcon(brand: brand)
+          else
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: TungaColors.raised,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 22, color: TungaColors.primary),
             ),
-            child: Icon(icon, size: 22, color: TungaColors.primary),
-          ),
           const SizedBox(width: TungaSpacing.base + 4),
           Expanded(
             child: Column(
@@ -449,4 +456,11 @@ Future<bool> openSuggestion(
     await offerPaydayMonth(context, monthStart, s.usualDay!);
   }
   return true;
+}
+
+/// The brand a payment suggestion is for, if it has a look of its own.
+Brand? _brand(Suggestion suggestion) {
+  if (suggestion.kind != SuggestionKind.planPayment) return null;
+  final brand = BrandResolver.forCounterparty(suggestion.name);
+  return brand != null && brand.hasMark ? brand : null;
 }

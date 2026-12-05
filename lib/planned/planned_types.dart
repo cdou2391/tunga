@@ -1,3 +1,6 @@
+import '../brands/brands.dart';
+
+export '../brands/brands.dart' show PlannedType;
 import 'due_dates.dart';
 
 /// What a planned payment is for.
@@ -83,12 +86,16 @@ class PlanSchedule {
     required this.repeat,
     required this.amountMinor,
     this.endsOn,
+    this.every = 1,
   });
 
   final DateTime startsOn;
   final Repeat repeat;
   final int amountMinor;
   final DateTime? endsOn;
+
+  /// How many weeks, months or years apart: 3 months is quarterly.
+  final int every;
 }
 
 /// A commitment such as rent, school fees or a subscription, or money
@@ -110,10 +117,23 @@ class PlannedPayment {
     this.remindBefore,
     this.remindShowsAmount = false,
     this.direction = PlanDirection.payment,
+    this.type,
+    this.brandId,
+    this.amountIsEstimate = false,
   });
 
   final String id;
   final PlanKind kind;
+
+  /// A bill or a subscription; null for income and loan installments.
+  final PlannedType? type;
+
+  /// The brand it's for, from the brand registry, if one was chosen.
+  final String? brandId;
+
+  /// Whether the amount is only an estimate, as with a bill that varies. It
+  /// still counts as what's expected.
+  final bool amountIsEstimate;
 
   /// Out or in. For income, [sourceAccountId] is the account it comes into.
   final PlanDirection direction;

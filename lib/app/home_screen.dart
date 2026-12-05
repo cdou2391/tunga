@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../brands/brand_icon.dart';
 import '../widgets/motion.dart';
 import '../fx/consolidated_total.dart';
 import '../accounts/account_detail_screen.dart';
@@ -30,7 +31,6 @@ import '../profile/message_settings_screen.dart';
 import '../planned/planned_labels.dart';
 import '../planned/planned_payments_screen.dart';
 import '../planned/planned_types.dart';
-import '../planned/subscription_marks.dart';
 import '../theme/tunga_theme.dart';
 import '../widgets/hidden_amount.dart';
 import '../updates/app_update_notice.dart';
@@ -1326,6 +1326,7 @@ class _RecentTransactions extends StatelessWidget {
           Divider(color: TungaColors.border),
           ActivityTile(
             icon: itemIcon(item),
+            leading: itemLeading(item),
             title: itemListTitle(item),
             subtitle: withConversion(
               formatActivityWhen(item.occurredAt, now),
@@ -1438,8 +1439,6 @@ class _ComingUp extends StatelessWidget {
   final IconData icon;
   final DateTime today;
 
-  /// A known subscription's initial, shown instead of [icon].
-  SubscriptionMark? get _mark => subscriptionMarkFor(plan.title);
   final bool isHidden;
   final VoidCallback onOpen;
 
@@ -1452,9 +1451,9 @@ class _ComingUp extends StatelessWidget {
       // Lines up with the other sections, as Recent transactions does.
       padding: const EdgeInsets.symmetric(vertical: 12),
       icon: icon,
-      leading: switch (_mark) {
-        final mark? => SubscriptionTile(mark),
-        null => null,
+      leading: switch (planBrand(plan)) {
+        final brand? when brand.hasMark => BrandIcon(brand: brand),
+        _ => null,
       },
       title: plan.title,
       subtitle: occurrenceLabel(occurrence, today),

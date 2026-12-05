@@ -495,6 +495,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
           () => ActivityTile(
             padding: const EdgeInsets.symmetric(vertical: 12),
             icon: _showsFees ? TransactionType.fee.icon : itemIcon(item),
+            leading: _showsFees ? null : itemLeading(item),
             title: itemListTitle(item),
             subtitle: withConversion(
               formatActivityWhen(item.occurredAt, now),

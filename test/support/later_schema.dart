@@ -12,6 +12,9 @@ const Map<String, Set<String>> columnsAddedLater = {
   'loans': {'direction', 'beneficiary_id'},
   // Version 32: place names.
   'merchant_places': {'place_name'},
+  // Version 37: bills and subscriptions, and every few months.
+  'planned_payments': {'payment_type', 'brand_id', 'amount_is_estimate'},
+  'planned_schedules': {'every'},
 };
 
 /// Built-in rows later migrations add, by table, as their IDs.
@@ -46,6 +49,8 @@ const Set<String> tablesChangedLater = {
   'table goals',
   'table loans',
   'table merchant_places',
+  'table planned_payments',
+  'table planned_schedules',
 };
 
 /// Every row of every table, by table, leaving out what later migrations

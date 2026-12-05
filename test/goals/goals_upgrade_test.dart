@@ -9,7 +9,6 @@ import 'package:tunga/data/database/schema_v28.dart';
 import 'package:tunga/goals/goal_types.dart';
 import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/ledger/ledger_types.dart';
-import 'package:tunga/planned/due_dates.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../support/later_schema.dart';
@@ -109,11 +108,20 @@ void main() {
       principalMinor: 9000,
       idempotencyKey: 'repayment',
     );
-    ledger.plans.add(
-      title: 'Rent',
-      amountMinor: 150000,
-      firstDueOn: DateTime.utc(2026, 12, 1),
-      repeat: Repeat.monthly,
+    // Written as that version wrote plans, since today's code writes
+    // columns it didn't have yet.
+    const at = '2026-11-01T00:00:00.000Z';
+    db.execute(
+      'INSERT INTO planned_payments (id, kind, title, currency, status, '
+      "created_at, updated_at) VALUES ('plan:rent', 'RECURRING', 'Rent', "
+      "'RWF', 'ACTIVE', ?, ?)",
+      [at, at],
+    );
+    db.execute(
+      'INSERT INTO planned_schedules (plan_id, starts_on, repeat, '
+      "amount_minor, created_at) VALUES ('plan:rent', '2026-12-01', "
+      "'MONTHLY', 150000, ?)",
+      [at],
     );
     ledger.archiveAccount(cash);
   }

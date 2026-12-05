@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../ledger/currency.dart';
 import '../planned/due_dates.dart';
+import '../planned/planned_labels.dart';
 import '../theme/tunga_theme.dart';
 import '../widgets/hidden_amount.dart';
 import '../widgets/motion.dart';
@@ -881,11 +882,8 @@ class ProgressView extends StatelessWidget {
             isFirst: index == 0,
             label: cost.name,
             detail: cost.isPlanned
-                ? 'Planned · ${switch (cost.repeat) {
-                    Repeat.weekly => 'weekly',
-                    Repeat.yearly => 'yearly',
-                    _ => 'monthly',
-                  }}'
+                ? 'Planned · '
+                      '${repeatLabel(cost.repeat ?? Repeat.monthly, cost.every).toLowerCase()}'
                 : 'Looks monthly · not planned',
             trailing: cost.isPlanned
                 ? _figure(format.money(cost.monthlyMinor))

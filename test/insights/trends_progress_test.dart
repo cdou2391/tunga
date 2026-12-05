@@ -327,8 +327,8 @@ void main() {
 
       // Planned here, Home doesn't suggest it either.
       expect(ledger.discovery.isOpen('plan:name:Test Shop'), isTrue);
-      await tester.ensureVisible(find.text('Add planned payment'));
-      await tester.tap(find.text('Add planned payment'));
+      await tester.ensureVisible(find.text('Add bill'));
+      await tester.tap(find.text('Add bill'));
       await tester.pumpAndSettle();
       expect(ledger.discovery.isOpen('plan:name:Test Shop'), isFalse);
     });

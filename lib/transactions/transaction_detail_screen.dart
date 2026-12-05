@@ -623,16 +623,17 @@ class _ReceiptHeader extends StatelessWidget {
     final amount = itemAmount(item);
     return Column(
       children: [
-        Container(
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-            color: TungaColors.iconTint,
-            border: Border.all(color: TungaColors.border),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(itemIcon(item), size: 24, color: TungaColors.primary),
-        ),
+        itemLeading(item, size: 52) ??
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: TungaColors.iconTint,
+                border: Border.all(color: TungaColors.border),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(itemIcon(item), size: 24, color: TungaColors.primary),
+            ),
         const SizedBox(height: 14),
         Text(
           title,

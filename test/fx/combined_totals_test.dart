@@ -139,7 +139,8 @@ void main() {
       await pump(tester, PlannedPaymentsScreen(ledger: ledger, now: () => now));
 
       // RWF 100,000 and USD 11 at 1,400.
-      expect(find.text('RWF 115,400'), findsOneWidget);
+      // Still to go, and all this month comes to, since none is paid yet.
+      expect(find.text('RWF 115,400'), findsNWidgets(2));
       expect(find.text('2 payments to go'), findsOneWidget);
     });
 

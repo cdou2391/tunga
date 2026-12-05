@@ -75,17 +75,26 @@ void main() {
       openingBalanceMinor: 500000,
       openedAt: DateTime.utc(2026, 1, 1),
     );
-    final rent = ledger.plans.add(
-      title: 'Rent',
-      amountMinor: 150000,
-      firstDueOn: due,
-      sourceAccountId: wallet,
-    );
-    final school = ledger.plans.add(
-      title: 'School',
-      amountMinor: 20000,
-      firstDueOn: due,
-    );
+    // Written as that version wrote plans, since today's code writes
+    // columns it didn't have yet.
+    String plan(String id, String title, int amount, {String? account}) {
+      final at = now.toIso8601String();
+      db.execute(
+        'INSERT INTO planned_payments (id, kind, title, currency, '
+        'source_account_id, status, created_at, updated_at) '
+        "VALUES (?, 'ONE_TIME', ?, 'RWF', ?, 'ACTIVE', ?, ?)",
+        [id, title, account, at, at],
+      );
+      db.execute(
+        'INSERT INTO planned_schedules (plan_id, starts_on, repeat, '
+        "amount_minor, created_at) VALUES (?, ?, 'ONCE', ?, ?)",
+        [id, dayKey(due), amount, at],
+      );
+      return id;
+    }
+
+    final rent = plan('plan:rent', 'Rent', 150000, account: wallet);
+    final school = plan('plan:school', 'School', 20000);
     now = DateTime.utc(2026, 11, 25, 12);
     final byHand = ledger.recordManualPayment(
       accountId: wallet,

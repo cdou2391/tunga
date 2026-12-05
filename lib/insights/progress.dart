@@ -43,9 +43,13 @@ class RecurringCost {
     required this.monthlyMinor,
     required this.isPlanned,
     this.repeat,
+    this.every = 1,
     this.payeeKey,
     this.usualDay,
   });
+
+  /// How many of [repeat]'s weeks, months or years apart it falls.
+  final int every;
 
   final String name;
 
@@ -201,13 +205,15 @@ Progress loadProgress({
     plannedNames.add(plan.title.trim().toLowerCase());
     if (plan.beneficiaryId case final id?) plannedBeneficiaries.add(id);
     final schedule = plan.schedule;
-    final factor = switch (schedule.repeat) {
+    final perMonth = switch (schedule.repeat) {
       Repeat.once => null,
       Repeat.weekly => (52, 12),
       Repeat.monthly => (1, 1),
       Repeat.yearly => (1, 12),
     };
-    if (factor == null) continue;
+    if (perMonth == null) continue;
+    // Every 3 months is a third as much a month.
+    final factor = (perMonth.$1, perMonth.$2 * schedule.every);
     final int monthly;
     if (plan.currency == currency) {
       monthly = schedule.amountMinor * factor.$1 ~/ factor.$2;
@@ -232,6 +238,7 @@ Progress loadProgress({
         monthlyMinor: monthly,
         isPlanned: true,
         repeat: schedule.repeat,
+        every: schedule.every,
       ),
     );
   }

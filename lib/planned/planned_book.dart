@@ -38,18 +38,27 @@ class PlannedBook {
     PlanKind? kind,
     String? loanId,
     PlanDirection direction = PlanDirection.payment,
+    PlannedType? type,
+    String? brandId,
+    bool amountIsEstimate = false,
+    int every = 1,
   }) {
     final cleanTitle = _requireTitle(title);
     final first = dayOf(firstDueOn);
-    _requireSchedule(amountMinor, first, endsOn);
+    _requireSchedule(amountMinor, first, endsOn, every);
+    // Only payments are bills or subscriptions; a loan's installments aren't.
+    final isTyped =
+        direction == PlanDirection.payment &&
+        (kind ?? _kindFor(repeat)) != PlanKind.loanInstallment;
     return _inTransaction(() {
       final id = _newId();
       final at = _timestamp();
       _db.execute(
         'INSERT INTO planned_payments (id, kind, title, currency, '
         'beneficiary_id, category_id, source_account_id, status, note, '
-        'created_at, updated_at, loan_id, direction) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'created_at, updated_at, loan_id, direction, payment_type, brand_id, '
+        'amount_is_estimate) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           id,
           (kind ?? _kindFor(repeat)).wire,
@@ -64,14 +73,18 @@ class PlannedBook {
           at,
           loanId,
           direction.wire,
+          isTyped ? (type ?? PlannedType.bill).wire : null,
+          brandId,
+          amountIsEstimate ? 1 : 0,
         ],
       );
-      _insertSchedule(id, first, repeat, amountMinor, endsOn, at);
+      _insertSchedule(id, first, repeat, amountMinor, endsOn, at, every);
       return id;
     });
   }
 
-  /// Changes what a plan is and who it's for, everywhere it shows. Its
+  /// Changes what a plan is and who it's for, everywhere it shows. Leaving
+  /// out [brandId] keeps its brand; null removes it. Its
   /// schedule changes only through [changeSchedule].
   void update({
     required String id,
@@ -80,13 +93,19 @@ class PlannedBook {
     String? categoryId,
     String? sourceAccountId,
     String? note,
+    PlannedType? type,
+    Object? brandId = _unchanged,
+    bool? amountIsEstimate,
   }) {
     final cleanTitle = _requireTitle(title);
     _inTransaction(() {
-      plan(id);
+      final current = plan(id);
+      // Income and loan installments stay untyped.
+      final newType = current.type == null ? null : (type ?? current.type);
       _db.execute(
         'UPDATE planned_payments SET title = ?, beneficiary_id = ?, '
-        'category_id = ?, source_account_id = ?, note = ?, updated_at = ? '
+        'category_id = ?, source_account_id = ?, note = ?, payment_type = ?, '
+        'brand_id = ?, amount_is_estimate = ?, updated_at = ? '
         'WHERE id = ?',
         [
           cleanTitle,
@@ -94,6 +113,9 @@ class PlannedBook {
           categoryId,
           sourceAccountId,
           _clean(note),
+          newType?.wire,
+          brandId == _unchanged ? current.brandId : brandId as String?,
+          (amountIsEstimate ?? current.amountIsEstimate) ? 1 : 0,
           _timestamp(),
           id,
         ],
@@ -109,9 +131,10 @@ class PlannedBook {
     required Repeat repeat,
     required int amountMinor,
     DateTime? endsOn,
+    int every = 1,
   }) {
     final first = dayOf(from);
-    _requireSchedule(amountMinor, first, endsOn);
+    _requireSchedule(amountMinor, first, endsOn, every);
     _inTransaction(() {
       final current = plan(id);
       final at = _timestamp();
@@ -119,7 +142,7 @@ class PlannedBook {
         'DELETE FROM planned_schedules WHERE plan_id = ? AND starts_on >= ?',
         [id, dayKey(first)],
       );
-      _insertSchedule(id, first, repeat, amountMinor, endsOn, at);
+      _insertSchedule(id, first, repeat, amountMinor, endsOn, at, every);
       final kind = current.kind == PlanKind.loanInstallment
           ? current.kind
           : _kindFor(repeat);
@@ -1014,6 +1037,7 @@ class PlannedBook {
           from: from,
           to: until,
           endsOn: schedule.endsOn,
+          every: schedule.every,
         )) {
           if (pauses.any((pause) => pause.covers(due))) continue;
           expected[dayKey(due)] = schedule.amountMinor;
@@ -1124,10 +1148,11 @@ class PlannedBook {
     Repeat repeat,
     int amountMinor,
     DateTime? endsOn,
-    String at,
-  ) => _db.execute(
+    String at, [
+    int every = 1,
+  ]) => _db.execute(
     'INSERT INTO planned_schedules (plan_id, starts_on, repeat, amount_minor, '
-    'ends_on, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    'ends_on, created_at, every) VALUES (?, ?, ?, ?, ?, ?, ?)',
     [
       planId,
       dayKey(first),
@@ -1135,6 +1160,7 @@ class PlannedBook {
       amountMinor,
       endsOn == null ? null : dayKey(dayOf(endsOn)),
       at,
+      repeat == Repeat.once ? 1 : every,
     ],
   );
 
@@ -1155,6 +1181,9 @@ class PlannedBook {
       remindBefore: RemindBefore.fromDays(row['remind_days'] as int?),
       remindShowsAmount: row['remind_amount'] == 1,
       direction: PlanDirection.fromWire(row['direction'] as String),
+      type: PlannedType.fromWire(row['payment_type'] as String?),
+      brandId: row['brand_id'] as String?,
+      amountIsEstimate: row['amount_is_estimate'] == 1,
       schedules: [
         for (final schedule in _db.select(
           'SELECT * FROM planned_schedules WHERE plan_id = ? ORDER BY starts_on',
@@ -1164,6 +1193,7 @@ class PlannedBook {
             startsOn: parseDay(schedule['starts_on'] as String),
             repeat: Repeat.fromWire(schedule['repeat'] as String),
             amountMinor: schedule['amount_minor'] as int,
+            every: schedule['every'] as int? ?? 1,
             endsOn: switch (schedule['ends_on']) {
               final String ends => parseDay(ends),
               _ => null,
@@ -1195,7 +1225,18 @@ class PlannedBook {
     return clean;
   }
 
-  void _requireSchedule(int amountMinor, DateTime first, DateTime? endsOn) {
+  void _requireSchedule(
+    int amountMinor,
+    DateTime first,
+    DateTime? endsOn, [
+    int every = 1,
+  ]) {
+    if (every < 1 || every > 99) {
+      throw const PlannedException(
+        PlannedErrorCode.invalidSchedule,
+        'Repeat every 1 to 99 weeks, months or years.',
+      );
+    }
     if (amountMinor <= 0) {
       throw const PlannedException(
         PlannedErrorCode.invalidAmount,
@@ -1257,3 +1298,6 @@ class _Pause {
   bool covers(DateTime day) =>
       !day.isBefore(from) && (to == null || day.isBefore(to!));
 }
+
+/// Leaves a value as it is.
+const Object _unchanged = Object();
