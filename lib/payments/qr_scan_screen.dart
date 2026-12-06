@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../widgets/haptics.dart';
 import '../theme/tunga_theme.dart';
 
 /// The camera inside the screen, and how to turn its torch on and off.
@@ -31,6 +32,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
   void _scanned(String text) {
     if (_isDone || !mounted) return;
     _isDone = true;
+    const Haptics().codeFound();
     Navigator.of(context).pop(text);
   }
 

@@ -29,8 +29,8 @@ class PaymentStatusScreen extends StatefulWidget {
     this.haptics = const Haptics(),
   });
 
-  /// Vibrates the moment the provider's text settles this payment, and as it's
-  /// sent again.
+  /// Vibrates the moment the provider's text settles this payment, one way for
+  /// done and another for failed, and as it's sent again.
   final Haptics haptics;
 
   final PaymentOrchestrator payments;
@@ -132,10 +132,13 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
     final isWaiting =
         was == PaymentStatus.submitted ||
         was == PaymentStatus.awaitingConfirmation;
-    final isSettled =
-        _intent.status == PaymentStatus.confirmedByMessage ||
-        _intent.status == PaymentStatus.failed;
-    if (isWaiting && isSettled) widget.haptics.messageIdentified();
+    if (!isWaiting) return;
+    // Two pulses for done, one long buzz for failed, so it's felt which.
+    if (_intent.status == PaymentStatus.confirmedByMessage) {
+      widget.haptics.messageIdentified();
+    } else if (_intent.status == PaymentStatus.failed) {
+      widget.haptics.paymentFailed();
+    }
   }
 
   @override

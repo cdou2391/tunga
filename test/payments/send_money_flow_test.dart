@@ -351,40 +351,47 @@ void main() {
       expect(ledger.balanceOf(second), 5980);
     });
 
-    testWidgets('each key taps lightly, and the payment starts firmly', (
-      tester,
-    ) async {
-      final taps = <Object?>[];
-      final pulses = <String>[];
-      final messenger = tester.binding.defaultBinaryMessenger;
-      const haptics = MethodChannel('tech.corecrest.tunga/haptics');
-      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'HapticFeedback.vibrate') taps.add(call.arguments);
-        return null;
-      });
-      messenger.setMockMethodCallHandler(haptics, (call) async {
-        pulses.add(call.method);
-        return true;
-      });
-      addTearDown(() {
-        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
-        messenger.setMockMethodCallHandler(haptics, null);
-      });
-      await pump(tester);
-      await press(tester, '07');
-      expect(taps, [
-        'HapticFeedbackType.lightImpact',
-        'HapticFeedbackType.lightImpact',
-      ]);
+    testWidgets(
+      'a key taps lightly, a refused one buzzes, a payment starts firmly',
+      (tester) async {
+        final taps = <Object?>[];
+        final pulses = <String>[];
+        final messenger = tester.binding.defaultBinaryMessenger;
+        const haptics = MethodChannel('tech.corecrest.tunga/haptics');
+        messenger.setMockMethodCallHandler(SystemChannels.platform, (
+          call,
+        ) async {
+          if (call.method == 'HapticFeedback.vibrate') taps.add(call.arguments);
+          return null;
+        });
+        messenger.setMockMethodCallHandler(haptics, (call) async {
+          pulses.add(call.method);
+          return true;
+        });
+        addTearDown(() {
+          messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+          messenger.setMockMethodCallHandler(haptics, null);
+        });
+        await pump(tester);
+        await press(tester, '07');
+        expect(taps, [
+          'HapticFeedbackType.lightImpact',
+          'HapticFeedbackType.lightImpact',
+        ]);
 
-      await press(tester, '28123456');
-      await press(tester, '5000');
-      await tapNext(tester);
-      expect(pulses, isEmpty);
+        await press(tester, '28123456');
+        expect(pulses, isEmpty);
+        // The number is complete and the amount can't start with zero.
+        await press(tester, '0');
+        expect(pulses, ['keyRefused']);
+        await press(tester, '5000');
+        await tapNext(tester);
+        expect(pulses, ['keyRefused']);
 
-      await tapButton(tester, 'Confirm & continue');
-      expect(pulses, ['paymentStarted']);
-    });
+        await tapButton(tester, 'Confirm & continue');
+        expect(pulses, ['keyRefused', 'paymentStarted']);
+      },
+    );
 
     testWidgets('fits a compact phone', (tester) async {
       await pump(tester, height: 780);

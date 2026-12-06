@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../theme/tunga_theme.dart';
 
-/// tunga's own number pad, so the phone's keyboard never opens on Pay.
+/// tunga's own number pad, so the phone's keyboard never opens on Pay. The
+/// screen using it decides how each key feels, since only it knows whether
+/// the key was taken.
 class PaymentKeypad extends StatelessWidget {
   const PaymentKeypad({
     super.key,
@@ -109,12 +110,7 @@ class _Key extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: ValueKey('keypad-$keyId'),
-          onTap: () {
-            // A light key tap, as the phone's own keyboard gives, following
-            // its touch feedback setting.
-            HapticFeedback.lightImpact();
-            onTap();
-          },
+          onTap: onTap,
           child: SizedBox(
             height: 52,
             child: Center(

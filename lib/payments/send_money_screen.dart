@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../widgets/haptics.dart';
 import '../accounts/account_labels.dart';
 import '../beneficiaries/beneficiaries_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
@@ -410,7 +411,14 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   TrackedAccount get _source =>
       _sources.firstWhere((account) => account.id == _sourceId);
 
+  static const _haptics = Haptics();
+
+  /// A light tap for a key taken, two quick buzzes for one refused.
+  void _feel({required bool taken}) =>
+      taken ? _haptics.keyTaken() : _haptics.keyRefused();
+
   void _onDigit(String digit) {
+    var taken = true;
     setState(() {
       if (_target == _Target.number) {
         _recipientError = null;
@@ -419,7 +427,11 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
             : _isMerchant
             ? _merchantCodeLength
             : _numberLength;
-        if (_number.length < limit) _number += digit;
+        if (_number.length < limit) {
+          _number += digit;
+        } else {
+          taken = false;
+        }
         if (_isBk) {
           if (isBkAccountNumber(_number)) _target = _Target.amount;
           return;
@@ -436,32 +448,44 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       } else {
         if (_requestedAmount != null) {
           _amountError = _lockedAmount;
+          taken = false;
           return;
         }
         _amountError = null;
-        if (_amount.isEmpty && digit == '0') return;
         // No more decimals than the currency has.
         final point = _amount.indexOf('.');
         final decimals = currencyFor(_source.currency).decimals;
-        if (point >= 0 && _amount.length - point - 1 >= decimals) return;
         final whole = point >= 0 ? point : _amount.length;
-        if (point < 0 && whole >= _maxAmountDigits) return;
+        if ((_amount.isEmpty && digit == '0') ||
+            (point >= 0 && _amount.length - point - 1 >= decimals) ||
+            (point < 0 && whole >= _maxAmountDigits)) {
+          taken = false;
+          return;
+        }
         _amount += digit;
       }
     });
+    _feel(taken: taken);
   }
 
   /// Starts the decimals, for a currency that has them.
   void _onDecimal() {
-    if (_target != _Target.amount || _amount.contains('.')) return;
+    if (_target != _Target.amount || _amount.contains('.')) {
+      _feel(taken: false);
+      return;
+    }
     if (_requestedAmount != null) {
       setState(() => _amountError = _lockedAmount);
+      _feel(taken: false);
       return;
     }
     setState(() => _amount = _amount.isEmpty ? '0.' : '$_amount.');
+    _feel(taken: true);
   }
 
   void _onDelete() {
+    // A code's amount can't be deleted; anything else can.
+    _feel(taken: _target == _Target.number || _requestedAmount == null);
     setState(() {
       if (_target == _Target.number) {
         if (_number.isNotEmpty) {
@@ -483,6 +507,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   void _onNext() {
     if (_target == _Target.number &&
         (_typedDestination == null || _amount.isEmpty)) {
+      _feel(taken: _typedDestination != null);
       setState(() {
         if (_typedDestination == null) {
           _recipientError = _destinationHint;
@@ -491,7 +516,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         }
       });
     } else {
-      _continue();
+      _continue(fromKeypad: true);
     }
   }
 
@@ -827,7 +852,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       'More than the balance of '
       '${formatMoney(account.balanceMinor, account.currency)}.';
 
-  Future<void> _continue() async {
+  /// From the keypad's arrow, the key feels taken or refused.
+  Future<void> _continue({bool fromKeypad = false}) async {
     final beneficiary = _beneficiary;
     final source = _source;
     final destination = beneficiary?.identifier ?? _typedDestination;
@@ -859,13 +885,14 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
           : null;
       if (destination == null) _target = _Target.number;
     });
-    if (destination == null ||
+    final isRefused =
+        destination == null ||
         isWrongChannel ||
         amount == null ||
         amount == 0 ||
-        isOverBalance) {
-      return;
-    }
+        isOverBalance;
+    if (fromKeypad) _feel(taken: !isRefused);
+    if (isRefused) return;
 
     final request = PaymentRequest(
       sourceAccountId: source.id,

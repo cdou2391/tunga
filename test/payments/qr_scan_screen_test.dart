@@ -129,6 +129,22 @@ void main() {
       expect(results, ['problem:cameraBlocked']);
     });
 
+    testWidgets('the phone pulses once as a code is read', (tester) async {
+      const haptics = MethodChannel('tech.corecrest.tunga/haptics');
+      final pulses = <String>[];
+      messenger.setMockMethodCallHandler(haptics, (call) async {
+        pulses.add(call.method);
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(haptics, null));
+      await open(tester, AndroidQrScanner(camera: camera.build));
+
+      camera.scan!('000123@momopay');
+      camera.scan!('000999@momopay');
+      await tester.pumpAndSettle();
+      expect(pulses, ['codeFound']);
+    });
+
     testWidgets('a second code read changes nothing', (tester) async {
       final results = await open(
         tester,
