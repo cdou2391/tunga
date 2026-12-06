@@ -351,27 +351,39 @@ void main() {
       expect(ledger.balanceOf(second), 5980);
     });
 
-    testWidgets('the phone taps as the payment starts, once', (tester) async {
+    testWidgets('each key taps lightly, and the payment starts firmly', (
+      tester,
+    ) async {
       final taps = <Object?>[];
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'HapticFeedback.vibrate') taps.add(call.arguments);
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        ),
-      );
+      final pulses = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      const haptics = MethodChannel('tech.corecrest.tunga/haptics');
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'HapticFeedback.vibrate') taps.add(call.arguments);
+        return null;
+      });
+      messenger.setMockMethodCallHandler(haptics, (call) async {
+        pulses.add(call.method);
+        return true;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+        messenger.setMockMethodCallHandler(haptics, null);
+      });
       await pump(tester);
-      await fillIn(tester);
-      expect(taps, isEmpty);
+      await press(tester, '07');
+      expect(taps, [
+        'HapticFeedbackType.lightImpact',
+        'HapticFeedbackType.lightImpact',
+      ]);
+
+      await press(tester, '28123456');
+      await press(tester, '5000');
+      await tapNext(tester);
+      expect(pulses, isEmpty);
 
       await tapButton(tester, 'Confirm & continue');
-      expect(taps, ['HapticFeedbackType.mediumImpact']);
+      expect(pulses, ['paymentStarted']);
     });
 
     testWidgets('fits a compact phone', (tester) async {

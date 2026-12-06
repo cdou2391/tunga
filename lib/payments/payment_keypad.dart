@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/tunga_theme.dart';
 
@@ -108,7 +109,12 @@ class _Key extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: ValueKey('keypad-$keyId'),
-          onTap: onTap,
+          onTap: () {
+            // A light key tap, as the phone's own keyboard gives, following
+            // its touch feedback setting.
+            HapticFeedback.lightImpact();
+            onTap();
+          },
           child: SizedBox(
             height: 52,
             child: Center(
