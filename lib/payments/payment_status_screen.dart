@@ -25,7 +25,7 @@ class PaymentStatusScreen extends StatefulWidget {
     required this.intentId,
     this.ledger,
     this.messages = const AndroidProviderMessages(),
-    this.messageWait = const Duration(minutes: 5),
+    this.messageWait = const Duration(minutes: 3),
     this.haptics = const Haptics(),
   });
 
@@ -40,8 +40,8 @@ class PaymentStatusScreen extends StatefulWidget {
   final Ledger? ledger;
   final ProviderMessages messages;
 
-  /// How long to wait for the provider's message before asking the person
-  /// instead. A message that comes later still counts.
+  /// How long to wait for the provider's message before offering to send it
+  /// again or answer instead. A message that comes later still counts.
   final Duration messageWait;
 
   @override
@@ -56,7 +56,18 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
   late final RailWords _words = widget.payments.wordsFor(widget.intentId);
   bool _busy = false;
   bool _readsMessages = false;
+
+  /// Whether it knows yet if it can read texts. Until then nothing animates,
+  /// so the first change, to waiting, is instant.
+  bool _isReady = false;
   bool _stoppedWaiting = false;
+
+  /// Whether the wait ran out with no message, so the person is offered to
+  /// send it again or answer themselves. It keeps waiting meanwhile.
+  bool _waitedLong = false;
+
+  /// Whether the person saved who they paid from this screen.
+  bool _saved = false;
   Timer? _waitTimer;
   int _secondsLeft = 0;
 
@@ -93,6 +104,10 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
     }
     if (!mounted) return;
     setState(() => _readsMessages = isEnabled);
+    // A frame later, so the change to waiting itself doesn't animate.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _isReady = true);
+    });
     _restartWaitTimer();
   }
 
@@ -104,7 +119,11 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
       if (!_isWaitingForMessage) {
         timer.cancel();
       } else if (_secondsLeft <= 1) {
-        _stopWaiting();
+        timer.cancel();
+        setState(() {
+          _secondsLeft = 0;
+          _waitedLong = true;
+        });
       } else {
         setState(() => _secondsLeft--);
       }
@@ -228,6 +247,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
         setState(() {
           _intent = intent;
           _stoppedWaiting = false;
+          _waitedLong = false;
         });
         _restartWaitTimer();
       }
@@ -244,22 +264,30 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
     final intent = _intent;
     final isWaiting = _isWaitingForMessage;
     final state = _StatusText.of(intent.status, _words);
-    final body = isWaiting
-        ? null
-        : intent.status == PaymentStatus.failed
-        ? widget.payments.whyNotStarted(intent.id) ??
-              state.body?.call(intent.provider)
-        : state.body?.call(intent.provider);
-    final title = isWaiting
-        ? 'Waiting for ${intent.provider}\'s message'
-        : state.title;
-    final kind = intent.destinationKind;
     final isDone = switch (intent.status) {
       PaymentStatus.userReportedCompleted ||
       PaymentStatus.confirmedByMessage ||
       PaymentStatus.completed => true,
       _ => false,
     };
+    final buttons = isWaiting
+        ? (_waitedLong ? _waitingActions() : const <Widget>[])
+        : _actions(intent);
+    // The picture changes first; the words and buttons rise in just after.
+    final calm = MediaQuery.disableAnimationsOf(context) || !_isReady;
+    Widget switcher(Widget child) => AnimatedSwitcher(
+      duration: calm ? Duration.zero : const Duration(milliseconds: 450),
+      reverseDuration: calm ? Duration.zero : const Duration(milliseconds: 150),
+      switchInCurve: const Interval(0.15, 1, curve: Curves.easeOutCubic),
+      // What leaves is gone in 75ms, about as what comes starts showing.
+      switchOutCurve: const Interval(0.5, 1),
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        children: [...previous, ?current],
+      ),
+      transitionBuilder: _rise,
+      child: child,
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -268,35 +296,28 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
         ),
       ),
       bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            TungaSpacing.screen,
-            TungaSpacing.base,
-            TungaSpacing.screen,
-            TungaSpacing.base,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: isWaiting
-                ? [
-                    FilledButton.icon(
-                      onPressed: _busy ? null : () => _retry(mayHaveGone: true),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: TungaColors.primary,
-                        foregroundColor: TungaColors.onPrimary,
-                      ),
-                      icon: const Icon(Icons.refresh),
-                      label: Text(_words.resend),
-                    ),
-                    const SizedBox(height: TungaSpacing.base),
-                    OutlinedButton(
-                      onPressed: _stopWaiting,
-                      child: const Text('Answer myself'),
-                    ),
-                  ]
-                : _actions(intent),
-          ),
+        child: switcher(
+          buttons.isEmpty
+              ? const SizedBox(
+                  key: ValueKey('no-buttons'),
+                  width: double.infinity,
+                )
+              : Padding(
+                  key: ValueKey(
+                    isWaiting ? 'waited-long' : 'buttons-${intent.status.name}',
+                  ),
+                  padding: const EdgeInsets.fromLTRB(
+                    TungaSpacing.screen,
+                    TungaSpacing.base,
+                    TungaSpacing.screen,
+                    TungaSpacing.base,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: buttons,
+                  ),
+                ),
         ),
       ),
       body: SafeArea(
@@ -305,7 +326,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
           padding: const EdgeInsets.all(TungaSpacing.screen),
           children: [
             AnimatedSwitcher(
-              duration: MediaQuery.disableAnimationsOf(context)
+              duration: calm
                   ? Duration.zero
                   : const Duration(milliseconds: 300),
               switchInCurve: Curves.easeOutCubic,
@@ -332,102 +353,197 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                     ),
             ),
             const SizedBox(height: TungaSpacing.screen),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style:
-                  (isWaiting || isDone ? text.headlineSmall : text.titleLarge)
-                      ?.copyWith(fontWeight: FontWeight.w700),
+            switcher(
+              isWaiting
+                  ? _waitingContent(intent, text)
+                  : isDone
+                  ? _doneContent(intent, state, text)
+                  : _statusContent(intent, state, text),
             ),
-            if (isWaiting) ...[
-              const SizedBox(height: TungaSpacing.base),
-              Text(
-                RailWords.fill(_words.finish, intent.provider),
-                textAlign: TextAlign.center,
-                style: text.bodyMedium?.copyWith(
-                  color: TungaColors.secondaryText,
-                ),
-              ),
-              const SizedBox(height: TungaSpacing.screen),
-              Center(child: _ExpiryPill(secondsLeft: _secondsLeft)),
-            ],
-            if (body != null) ...[
-              const SizedBox(height: TungaSpacing.base),
-              Text(
-                body,
-                textAlign: TextAlign.center,
-                style: text.bodyMedium?.copyWith(
-                  color: TungaColors.secondaryText,
-                ),
-              ),
-            ],
-            const SizedBox(height: TungaSpacing.screen),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(TungaSpacing.screen),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: _withDividers([
-                    DetailRow(
-                      icon: Icons.payments_outlined,
-                      label: 'Amount',
-                      value: formatMoney(intent.amountMinor, intent.currency),
-                    ),
-                    if (intent.knownFeeMinor != null)
-                      DetailRow(
-                        icon: Icons.receipt_long_outlined,
-                        label: 'Fee',
-                        value: formatMoney(
-                          intent.knownFeeMinor!,
-                          intent.currency,
-                        ),
-                      ),
-                    if (intent.recipientName != null)
-                      DetailRow(
-                        icon: Icons.person_outline,
-                        label: 'Paid to',
-                        value: intent.recipientName!,
-                      ),
-                    DetailRow(
-                      icon: switch (kind) {
-                        DestinationKind.phone => Icons.phone_outlined,
-                        DestinationKind.bankAccount =>
-                          Icons.account_balance_outlined,
-                        DestinationKind.merchantCode =>
-                          Icons.storefront_outlined,
-                        DestinationKind.airtime => Icons.phone_android_outlined,
-                      },
-                      label: switch (kind) {
-                        DestinationKind.phone => 'Destination number',
-                        DestinationKind.bankAccount => 'Account number',
-                        DestinationKind.merchantCode => 'Merchant code',
-                        DestinationKind.airtime => 'For',
-                      },
-                      value: displayPaymentDestination(
-                        kind,
-                        intent.destinationIdentifier,
-                      ),
-                    ),
-                    DetailRow(
-                      icon: Icons.confirmation_number_outlined,
-                      label: 'tunga reference',
-                      value: intent.reference,
-                    ),
-                  ]),
-                ),
-              ),
-            ),
-            if (isWaiting) ...[
-              const SizedBox(height: TungaSpacing.screen),
-              _NoMessageHint(
-                body: RailWords.fill(_words.noMessage, intent.provider),
-              ),
-            ],
           ],
         ),
       ),
     );
   }
+
+  /// Fades in as it rises a little, and fades out where it is.
+  static Widget _rise(Widget child, Animation<double> animation) =>
+      FadeTransition(
+        opacity: animation,
+        child: AnimatedBuilder(
+          animation: animation,
+          child: child,
+          builder: (context, child) => Transform.translate(
+            offset: Offset(
+              0,
+              animation.status == AnimationStatus.reverse
+                  ? 0
+                  : 16 * (1 - animation.value),
+            ),
+            child: child,
+          ),
+        ),
+      );
+
+  Widget _title(String title, TextTheme text, {bool large = true}) => Text(
+    title,
+    textAlign: TextAlign.center,
+    style: (large ? text.headlineSmall : text.titleLarge)?.copyWith(
+      fontWeight: FontWeight.w700,
+    ),
+  );
+
+  Widget _subtitle(String body, TextTheme text) => Text(
+    body,
+    textAlign: TextAlign.center,
+    style: text.bodyMedium?.copyWith(color: TungaColors.secondaryText),
+  );
+
+  Widget _waitingContent(PaymentIntent intent, TextTheme text) => Column(
+    key: const ValueKey('waiting-content'),
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _title('Waiting for ${intent.provider}\'s message', text),
+      const SizedBox(height: TungaSpacing.base),
+      _subtitle(RailWords.fill(_words.finish, intent.provider), text),
+      const SizedBox(height: TungaSpacing.screen),
+      Center(
+        child: _ExpiryPill(secondsLeft: _secondsLeft, isLate: _waitedLong),
+      ),
+      const SizedBox(height: TungaSpacing.screen),
+      _details(intent, withAmount: true),
+      const SizedBox(height: TungaSpacing.screen),
+      _NoMessageHint(body: RailWords.fill(_words.noMessage, intent.provider)),
+    ],
+  );
+
+  Widget _doneContent(PaymentIntent intent, _StatusText state, TextTheme text) {
+    final amount = formatMoney(intent.amountMinor, intent.currency);
+    final to =
+        intent.recipientName ??
+        displayPaymentDestination(
+          intent.destinationKind,
+          intent.destinationIdentifier,
+        );
+    final canSave = _canSave(intent) || _saved;
+    return Column(
+      key: const ValueKey('done-content'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _title(state.title, text),
+        const SizedBox(height: TungaSpacing.base),
+        _subtitle('You\'ve sent $amount to $to.', text),
+        const SizedBox(height: TungaSpacing.screen),
+        _SentCard(amount: amount),
+        const SizedBox(height: TungaSpacing.screen),
+        _details(intent, withAmount: false),
+        if (canSave) ...[
+          const SizedBox(height: TungaSpacing.screen),
+          _SaveRow(
+            name:
+                intent.recipientName?.trim().split(RegExp(r'\s+')).first ??
+                'this number',
+            isSaved: _saved,
+            onSave: () => _save(intent),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _statusContent(
+    PaymentIntent intent,
+    _StatusText state,
+    TextTheme text,
+  ) {
+    final body = intent.status == PaymentStatus.failed
+        ? widget.payments.whyNotStarted(intent.id) ??
+              state.body?.call(intent.provider)
+        : state.body?.call(intent.provider);
+    return Column(
+      key: ValueKey('status-${intent.status.name}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _title(state.title, text, large: false),
+        if (body != null) ...[
+          const SizedBox(height: TungaSpacing.base),
+          _subtitle(body, text),
+        ],
+        const SizedBox(height: TungaSpacing.screen),
+        _details(intent, withAmount: true),
+      ],
+    );
+  }
+
+  Widget _details(PaymentIntent intent, {required bool withAmount}) {
+    final kind = intent.destinationKind;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(TungaSpacing.screen),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _withDividers([
+            if (withAmount)
+              DetailRow(
+                icon: Icons.payments_outlined,
+                label: 'Amount',
+                value: formatMoney(intent.amountMinor, intent.currency),
+              ),
+            if (intent.knownFeeMinor != null)
+              DetailRow(
+                icon: Icons.receipt_long_outlined,
+                label: 'Fee',
+                value: formatMoney(intent.knownFeeMinor!, intent.currency),
+              ),
+            if (intent.recipientName != null)
+              DetailRow(
+                icon: Icons.person_outline,
+                label: 'Paid to',
+                value: intent.recipientName!,
+              ),
+            DetailRow(
+              icon: switch (kind) {
+                DestinationKind.phone => Icons.phone_outlined,
+                DestinationKind.bankAccount => Icons.account_balance_outlined,
+                DestinationKind.merchantCode => Icons.storefront_outlined,
+                DestinationKind.airtime => Icons.phone_android_outlined,
+              },
+              label: switch (kind) {
+                DestinationKind.phone => 'Destination number',
+                DestinationKind.bankAccount => 'Account number',
+                DestinationKind.merchantCode => 'Merchant code',
+                DestinationKind.airtime => 'For',
+              },
+              value: displayPaymentDestination(
+                kind,
+                intent.destinationIdentifier,
+              ),
+            ),
+            DetailRow(
+              icon: Icons.confirmation_number_outlined,
+              label: 'tunga reference',
+              value: intent.reference,
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// Once the wait runs out with no message.
+  List<Widget> _waitingActions() => [
+    FilledButton.icon(
+      onPressed: _busy ? null : () => _retry(mayHaveGone: true),
+      style: FilledButton.styleFrom(
+        backgroundColor: TungaColors.primary,
+        foregroundColor: TungaColors.onPrimary,
+      ),
+      icon: const Icon(Icons.refresh),
+      label: Text(_words.resend),
+    ),
+    const SizedBox(height: TungaSpacing.base),
+    OutlinedButton(onPressed: _stopWaiting, child: const Text('Answer myself')),
+  ];
 
   /// Whether this went to a number that isn't saved for anyone yet.
   bool _canSave(PaymentIntent intent) {
@@ -439,7 +555,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
   }
 
   Future<void> _save(PaymentIntent intent) async {
-    await Navigator.of(context).push<bool>(
+    final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => BeneficiaryFormScreen(
           ledger: widget.ledger!,
@@ -448,8 +564,8 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
         ),
       ),
     );
-    // Once saved, there's nothing to offer.
-    if (mounted) setState(() {});
+    // Once saved, the switch stays on.
+    if (mounted) setState(() => _saved = saved == true || _saved);
   }
 
   List<Widget> _actions(PaymentIntent intent) {
@@ -500,15 +616,11 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
       case PaymentStatus.confirmedByMessage:
       case PaymentStatus.completed:
         return [
-          if (_canSave(intent)) ...[
-            OutlinedButton.icon(
-              onPressed: () => _save(intent),
-              icon: const Icon(Icons.person_add_alt_outlined),
-              label: const Text('Save as beneficiary'),
-            ),
-            gap,
-          ],
-          done(),
+          FilledButton.icon(
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.check),
+            label: const Text('Done'),
+          ),
         ];
       case PaymentStatus.initiationRequested:
       case PaymentStatus.expired:
@@ -866,9 +978,12 @@ class _CheckPainter extends CustomPainter {
 }
 
 class _ExpiryPill extends StatelessWidget {
-  const _ExpiryPill({required this.secondsLeft});
+  const _ExpiryPill({required this.secondsLeft, required this.isLate});
 
   final int secondsLeft;
+
+  /// Whether the time ran out, though it's still waiting.
+  final bool isLate;
 
   String get _left {
     final seconds = (secondsLeft % 60).toString().padLeft(2, '0');
@@ -892,7 +1007,7 @@ class _ExpiryPill extends StatelessWidget {
           Icon(Icons.schedule, size: 18, color: TungaColors.primary),
           const SizedBox(width: TungaSpacing.base),
           Text(
-            'Expires in $_left',
+            isLate ? 'No message yet' : 'Expires in $_left',
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
               color: TungaColors.primary,
               fontFeatures: const [FontFeature.tabularFigures()],
@@ -902,6 +1017,135 @@ class _ExpiryPill extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The amount sent, large, on the accent fill, with a soft wave behind.
+class _SentCard extends StatelessWidget {
+  const _SentCard({required this.amount});
+
+  final String amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final ink = TungaColors.onPrimaryFill;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: TungaColors.primaryFill,
+        borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
+      ),
+      child: CustomPaint(
+        painter: _WavePainter(color: ink),
+        child: Padding(
+          padding: const EdgeInsets.all(TungaSpacing.screen),
+          child: Row(
+            children: [
+              ExcludeSemantics(
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(color: ink, shape: BoxShape.circle),
+                  child: Icon(
+                    Icons.check_rounded,
+                    color: TungaColors.primaryFill,
+                    size: 28,
+                  ),
+                ),
+              ),
+              const SizedBox(width: TungaSpacing.screen),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Sent',
+                      style: text.titleSmall?.copyWith(
+                        color: ink,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        amount,
+                        style: text.headlineMedium?.copyWith(
+                          color: ink,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Two soft swells rising to the card's top right corner.
+class _WavePainter extends CustomPainter {
+  const _WavePainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    for (final (start, alpha) in [(0.6, 0.06), (0.75, 0.1)]) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(w * start, h)
+          ..cubicTo(
+            w * (start + 0.14),
+            h * 0.6,
+            w * (start + 0.1),
+            h * 0.1,
+            w,
+            0,
+          )
+          ..lineTo(w, h)
+          ..close(),
+        Paint()..color = color.withValues(alpha: alpha),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WavePainter old) => old.color != color;
+}
+
+/// Saves who was paid. It opens the form, filled in, so the payment links to
+/// them; once saved, the switch stays on.
+class _SaveRow extends StatelessWidget {
+  const _SaveRow({
+    required this.name,
+    required this.isSaved,
+    required this.onSave,
+  });
+
+  final String name;
+  final bool isSaved;
+  final VoidCallback onSave;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: SwitchListTile(
+      secondary: const RowIcon(icon: Icons.person_add_alt_outlined),
+      title: Text(
+        'Save $name for next time',
+        style: Theme.of(context).textTheme.bodyLarge
+            ?.copyWith(fontWeight: FontWeight.w600),
+      ),
+      value: isSaved,
+      onChanged: isSaved ? null : (_) => onSave(),
+    ),
+  );
 }
 
 class _NoMessageHint extends StatelessWidget {

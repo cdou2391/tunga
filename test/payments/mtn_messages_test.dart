@@ -968,6 +968,7 @@ void main() {
         expect(loader, findsNothing);
         expect(find.byKey(const ValueKey('done-badge')), findsOneWidget);
         expect(find.text('Payment confirmed'), findsOneWidget);
+        expect(find.text('Sent'), findsOneWidget);
         expect(find.text('Done'), findsOneWidget);
         expect(payments.get(id).status, PaymentStatus.confirmedByMessage);
       });
@@ -1001,18 +1002,37 @@ void main() {
         expect(find.text(question), findsOneWidget);
       });
 
-      testWidgets('with no message in time, it asks', (tester) async {
+      /// Lets the wait run out.
+      Future<void> waitLong(WidgetTester tester) async {
+        await tester.pump(const Duration(seconds: 91));
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+
+      testWidgets('with no message in time, it offers what to do', (
+        tester,
+      ) async {
         await open(tester);
 
         await tester.pump(const Duration(seconds: 89));
         expect(loader, findsOneWidget);
+        expect(find.text('Resend request'), findsNothing);
+        expect(find.text('Answer myself'), findsNothing);
 
         await tester.pump(const Duration(seconds: 2));
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 500));
 
-        expect(loader, findsNothing);
-        expect(find.text(question), findsOneWidget);
-        expect(find.text('Yes, it went through'), findsOneWidget);
+        // Still waiting, with the two ways out.
+        expect(loader, findsOneWidget);
+        expect(find.text('No message yet'), findsOneWidget);
+        expect(find.text('Resend request'), findsOneWidget);
+        expect(find.text('Answer myself'), findsOneWidget);
+      });
+
+      testWidgets('it waits three minutes by default', (tester) async {
+        expect(
+          PaymentStatusScreen(payments: payments, intentId: 'x').messageWait,
+          const Duration(minutes: 3),
+        );
       });
 
       testWidgets('coming back doesn\'t change the time left', (tester) async {
@@ -1044,14 +1064,15 @@ void main() {
         await open(tester);
 
         expect(find.text('Didn\'t receive the message?'), findsOneWidget);
-        expect(find.text('Resend request'), findsOneWidget);
-        expect(find.text('Answer myself'), findsOneWidget);
+        expect(find.text('Resend request'), findsNothing);
+        expect(find.text('Answer myself'), findsNothing);
         expect(find.text('MoMo'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 
       testWidgets('resending asks first, then dials again', (tester) async {
         final id = await open(tester);
+        await waitLong(tester);
 
         await tester.tap(find.text('Resend request'));
         await tester.pump();
@@ -1072,6 +1093,7 @@ void main() {
 
       testWidgets('going back from resending dials nothing', (tester) async {
         await open(tester);
+        await waitLong(tester);
 
         await tester.tap(find.text('Resend request'));
         await tester.pump();
@@ -1085,6 +1107,7 @@ void main() {
 
       testWidgets('the person can stop waiting and answer', (tester) async {
         final id = await open(tester);
+        await waitLong(tester);
 
         await tester.tap(find.text('Answer myself'));
         await tester.pumpAndSettle();
@@ -1097,8 +1120,8 @@ void main() {
       testWidgets('a message after the wait still confirms it', (tester) async {
         await open(tester, wait: const Duration(seconds: 1));
         await tester.pump(const Duration(seconds: 2));
-        await tester.pumpAndSettle();
-        expect(find.text(question), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text('No message yet'), findsOneWidget);
 
         payments.receiveMessage(sentMessage());
         await tester.pumpAndSettle();

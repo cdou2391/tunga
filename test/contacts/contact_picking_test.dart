@@ -208,7 +208,7 @@ void main() {
       await send(tester, '1000');
 
       expect(find.text('Jean Uwase'), findsOneWidget);
-      await tap(tester, find.text('Save as beneficiary'));
+      await tap(tester, find.text('Save Jean for next time'));
 
       expect(find.widgetWithText(TextFormField, 'Jean Uwase'), findsOneWidget);
       expect(
@@ -229,8 +229,12 @@ void main() {
             .single['beneficiary_id'],
         saved.id,
       );
-      // Saved, so it isn't offered again.
-      expect(find.text('Save as beneficiary'), findsNothing);
+      // Saved, so its switch stays on and can't be turned again.
+      final saveSwitch = tester.widget<SwitchListTile>(
+        find.widgetWithText(SwitchListTile, 'Save Jean for next time'),
+      );
+      expect(saveSwitch.value, isTrue);
+      expect(saveSwitch.onChanged, isNull);
     });
 
     testWidgets('a typed number can be saved too', (tester) async {
@@ -238,7 +242,7 @@ void main() {
       await press(tester, '0788123456');
       await send(tester, '1000');
 
-      await tap(tester, find.text('Save as beneficiary'));
+      await tap(tester, find.text('Save this number for next time'));
 
       expect(
         find.widgetWithText(TextFormField, '+250 788 123 456'),
@@ -253,7 +257,7 @@ void main() {
       await send(tester, '1000');
 
       expect(find.text('Done'), findsOneWidget);
-      expect(find.text('Save as beneficiary'), findsNothing);
+      expect(find.byType(SwitchListTile), findsNothing);
     });
   });
 
