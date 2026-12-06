@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunga/widgets/haptics.dart';
 import 'package:tunga/beneficiaries/beneficiary_types.dart';
 import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/ledger/ledger_types.dart';
@@ -1076,5 +1077,41 @@ void main() {
       expect(find.text('Payment confirmed'), findsOneWidget);
       expect(find.text('Yes, it went through'), findsNothing);
     });
+
+    testWidgets('the phone vibrates the moment the message is recognised', (
+      tester,
+    ) async {
+      final haptics = _RecordingHaptics();
+      final intent = await tester.runAsync(pay);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTungaTheme(),
+          home: PaymentStatusScreen(
+            payments: payments,
+            intentId: intent!.id,
+            haptics: haptics,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(haptics.identified, 0);
+
+      payments.receiveMessage(sentMessage());
+      await tester.pumpAndSettle();
+      expect(haptics.identified, 1);
+
+      // The same text again changes nothing more.
+      payments.receiveMessage(sentMessage());
+      await tester.pumpAndSettle();
+      expect(haptics.identified, 1);
+    });
   });
+}
+
+/// Counts vibrations instead of making them.
+class _RecordingHaptics extends Haptics {
+  int identified = 0;
+
+  @override
+  Future<void> messageIdentified() async => identified++;
 }

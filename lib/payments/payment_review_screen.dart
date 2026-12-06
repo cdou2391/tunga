@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import '../widgets/haptics.dart';
 import '../accounts/account_labels.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../categories/category_icons.dart';
@@ -27,6 +28,7 @@ class PaymentReviewScreen extends StatefulWidget {
     required this.preview,
     required this.source,
     required this.onSubmitted,
+    this.haptics = const Haptics(),
   });
 
   final Ledger ledger;
@@ -37,6 +39,9 @@ class PaymentReviewScreen extends StatefulWidget {
 
   /// Called once the payment is saved, so the form can start afresh.
   final VoidCallback onSubmitted;
+
+  /// Taps as the payment starts.
+  final Haptics haptics;
 
   @override
   State<PaymentReviewScreen> createState() => _PaymentReviewScreenState();
@@ -53,6 +58,8 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
     await _offerPlaces();
     if (!mounted) return;
     final navigator = Navigator.of(context);
+    // After any question about the place, as the payment really starts.
+    widget.haptics.paymentStarted();
     try {
       final intent = widget.payments.create(
         widget.request,

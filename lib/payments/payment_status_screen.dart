@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../widgets/haptics.dart';
 import '../beneficiaries/beneficiary_form_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../ledger/currency.dart';
@@ -25,7 +26,12 @@ class PaymentStatusScreen extends StatefulWidget {
     this.ledger,
     this.messages = const AndroidProviderMessages(),
     this.messageWait = const Duration(minutes: 5),
+    this.haptics = const Haptics(),
   });
+
+  /// Vibrates the moment the provider's text settles this payment, and as it's
+  /// sent again.
+  final Haptics haptics;
 
   final PaymentOrchestrator payments;
   final String intentId;
@@ -118,8 +124,19 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
     super.dispose();
   }
 
-  void _reload() =>
-      setState(() => _intent = widget.payments.get(widget.intentId));
+  /// A text was applied. If it was this payment's, the phone vibrates as it
+  /// shows.
+  void _reload() {
+    final was = _intent.status;
+    setState(() => _intent = widget.payments.get(widget.intentId));
+    final isWaiting =
+        was == PaymentStatus.submitted ||
+        was == PaymentStatus.awaitingConfirmation;
+    final isSettled =
+        _intent.status == PaymentStatus.confirmedByMessage ||
+        _intent.status == PaymentStatus.failed;
+    if (isWaiting && isSettled) widget.haptics.messageIdentified();
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -196,6 +213,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
       if (checked != true || !mounted) return;
     }
     setState(() => _busy = true);
+    widget.haptics.paymentStarted();
     try {
       // Android may not have said the person came back from the prompt.
       widget.payments.returnedFromRail(widget.intentId);

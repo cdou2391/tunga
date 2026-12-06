@@ -351,6 +351,29 @@ void main() {
       expect(ledger.balanceOf(second), 5980);
     });
 
+    testWidgets('the phone taps as the payment starts, once', (tester) async {
+      final taps = <Object?>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'HapticFeedback.vibrate') taps.add(call.arguments);
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await pump(tester);
+      await fillIn(tester);
+      expect(taps, isEmpty);
+
+      await tapButton(tester, 'Confirm & continue');
+      expect(taps, ['HapticFeedbackType.mediumImpact']);
+    });
+
     testWidgets('fits a compact phone', (tester) async {
       await pump(tester, height: 780);
 

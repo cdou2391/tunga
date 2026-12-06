@@ -34,6 +34,7 @@ class MainActivity : FlutterFragmentActivity() {
         placeReader = PlaceReader(this, flutterEngine.dartExecutor.binaryMessenger)
         qrScanner = QrScanner(this, flutterEngine.dartExecutor.binaryMessenger)
         BkApp(this, flutterEngine.dartExecutor.binaryMessenger)
+        Haptics(this, flutterEngine.dartExecutor.binaryMessenger)
         // The camera shown inside tunga's own scan screen.
         flutterEngine.platformViewsController.registry.registerViewFactory(
             QrCameraViewFactory.VIEW_TYPE,
