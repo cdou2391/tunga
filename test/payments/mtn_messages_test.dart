@@ -167,11 +167,36 @@ void main() {
       );
     });
 
-    test('a bank payment that didn\'t succeed isn\'t read as paid', () {
-      expect(
-        readMtnMessage(bankMessage().replaceFirst('SUCCESSFUL', 'FAILED')),
-        isNull,
-      );
+    test('eKash\'s SMS and USSD fee counts in the fee', () {
+      // Made up, in the format of MTN's message since December 2026.
+      const message =
+          'TransactionId: 30000000001 Your payment of 1000 RWF to TEST PERSON '
+          'at BANK OF KIGALI with token and ET Id:  SUCCESSFUL at '
+          '2026-12-06T17:47:32.674+02:00.Fee: 20 RWF, Additional Fee: 20 RWF '
+          'for SMS and USSD. Balance 39014 RWF.';
+      final facts = readMtnMessage(message)!;
+      expect(facts.amountMinor, 1000);
+      expect(facts.feeMinor, 40);
+      expect(facts.destinationBank, 'BANK OF KIGALI');
+      final movement = readMoneyMovement(message)!;
+      expect(movement.fee, 40);
+      expect(movement.balanceMinor, 39014);
+    });
+
+    test('a bank payment that failed is read as failed, with no fee', () {
+      // Made up, in the format of MTN's message.
+      const message =
+          'TransactionId: 30000000002 Your payment of 1000 RWF to TEST PERSON '
+          'at IMBANK with token and ET Id:  FAILED at '
+          '2026-12-06T19:49:20.743+02:00.Fee: 20 RWF, Additional Fee: 20 RWF '
+          'for SMS and USSD. Balance 39014 RWF.';
+      final facts = readMtnMessage(message)!;
+      expect(facts.state, ProviderState.failed);
+      expect(facts.amountMinor, 1000);
+      expect(facts.destinationBank, 'IMBANK');
+      expect(facts.feeMinor, isNull);
+      // No money moved, so it's no transaction.
+      expect(readMoneyMovement(message), isNull);
     });
 
     test('reads the bank\'s message about money arriving', () {
@@ -753,6 +778,30 @@ void main() {
         expect(ledger.balanceOf(wallet), before - 10020);
         expect(payments.get(intent.id).knownFeeMinor, 20);
         expect(payments.receiveMessage(bankMessage()), MessageResult.duplicate);
+      });
+
+      test('a failed message marks it failed and records nothing', () async {
+        final intent = await payBank();
+        final before = ledger.balanceOf(wallet);
+        final failed = bankMessage().replaceFirst('SUCCESSFUL', 'FAILED');
+
+        expect(payments.receiveMessage(failed), MessageResult.applied);
+        expect(payments.get(intent.id).status, PaymentStatus.failed);
+        expect(ledger.balanceOf(wallet), before);
+        expect(payments.receiveMessage(failed), MessageResult.duplicate);
+      });
+
+      test('a failed message undoes a payment reported done', () async {
+        final intent = await payBank();
+        final before = ledger.balanceOf(wallet);
+        payments.reportCompleted(intent.id);
+        expect(ledger.balanceOf(wallet), lessThan(before));
+
+        payments.receiveMessage(
+          bankMessage().replaceFirst('SUCCESSFUL', 'FAILED'),
+        );
+        expect(payments.get(intent.id).status, PaymentStatus.reversed);
+        expect(ledger.balanceOf(wallet), before);
       });
 
       test('part of the name is enough, whatever the capitals', () async {

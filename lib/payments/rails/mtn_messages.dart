@@ -18,10 +18,13 @@ final RegExp _sentToMomo = RegExp(
 /// KIGALI with token and ET Id:  SUCCESSFUL at
 /// 2026-11-06T14:52:31.066+02:00.Fee:20 RWF. Balance 32210 RWF.`
 ///
-/// To a person, there's no `at` and bank.
+/// To a person, there's no `at` and bank. One that didn't go says `FAILED`
+/// instead, and lists fees that weren't taken. Since December 2026, eKash adds a
+/// second fee after the first: `Fee: 20 RWF, Additional Fee: 20 RWF for SMS
+/// and USSD.`
 final RegExp _sentToBank = RegExp(
   r'^\s*TransactionId:\s*(\d+)\s+Your payment of\s+([\d,]+)\s*RWF to (.+?) '
-  r'(?:at (.+?) )?with token.*?\bSUCCESSFUL at '
+  r'(?:at (.+?) )?with token.*?\b(SUCCESSFUL|FAILED) at '
   r'(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?[+-]\d{2}:\d{2})\s*\.\s*'
   r'Fee:\s*([\d,]+)\s*RWF',
 );
@@ -669,7 +672,8 @@ MoneyMovement? _movementFromMtn(String message) {
       _readSentToBank(message) ??
       _readPaidMerchant(message) ??
       _readBoughtAirtime(message);
-  if (facts == null) return null;
+  // No money moved for one that failed.
+  if (facts == null || facts.state != ProviderState.completed) return null;
   return MoneyMovement(
     isOutgoing: true,
     isFromBank: false,
@@ -756,20 +760,31 @@ RailMessage? _readPaidMerchant(String message) {
   );
 }
 
+/// The SMS and USSD fee eKash adds after its own fee.
+final RegExp _additionalFee = RegExp(
+  r'Additional Fee:\s*([\d,]+)\s*RWF',
+  caseSensitive: false,
+);
+
 RailMessage? _readSentToBank(String message) {
   final match = _sentToBank.firstMatch(message);
   if (match == null) return null;
   final amount = _wholeFrancs(match.group(2)!);
-  final fee = _wholeFrancs(match.group(6)!);
-  final occurredAt = DateTime.tryParse(match.group(5)!);
+  final isFailed = match.group(5) == 'FAILED';
+  final extra = _additionalFee.firstMatch(message);
+  final extraFee = extra == null ? 0 : _wholeFrancs(extra.group(1)!);
+  final baseFee = _wholeFrancs(match.group(7)!);
+  final fee = baseFee == null || extraFee == null ? null : baseFee + extraFee;
+  final occurredAt = DateTime.tryParse(match.group(6)!);
   if (amount == null || fee == null || occurredAt == null) return null;
   return RailMessage(
-    state: ProviderState.completed,
+    state: isFailed ? ProviderState.failed : ProviderState.completed,
     amountMinor: amount,
     recipientName: match.group(3),
     destinationBank: match.group(4),
     occurredAt: occurredAt,
-    feeMinor: fee,
+    // A payment that failed was charged nothing, whatever the text lists.
+    feeMinor: isFailed ? null : fee,
     providerReference: 'mtn-${match.group(1)}',
   );
 }
