@@ -348,7 +348,7 @@ void main() {
       await tapButton(tester, 'Confirm & continue');
       await tapButton(tester, 'Yes, it went through');
 
-      expect(ledger.balanceOf(second), 5960);
+      expect(ledger.balanceOf(second), 5980);
     });
 
     testWidgets(
@@ -1008,10 +1008,10 @@ void main() {
       expect(find.text('*182*1*2*0728123456*5000#'), findsOneWidget);
       expect(find.text('Uncategorized'), findsOneWidget);
       expect(find.text('Edit details'), findsOneWidget);
-      // MTN charges a flat 40 (20 and its SMS fee) to send to another provider.
-      expect(find.text('RWF 40'), findsOneWidget);
+      // MTN charges a flat 20 to send to another provider.
+      expect(find.text('RWF 20'), findsOneWidget);
       expect(find.text('Total'), findsOneWidget);
-      expect(find.text('RWF 5,040'), findsOneWidget);
+      expect(find.text('RWF 5,020'), findsOneWidget);
       expect(find.text('Not known'), findsNothing);
       await tester.scrollUntilVisible(
         find.text('tunga never sees your PIN.'),
@@ -1338,7 +1338,7 @@ void main() {
       expect(find.text('Payment recorded'), findsOneWidget);
       expect(find.byKey(const ValueKey('done-badge')), findsOneWidget);
       expect(find.text('Yes, it went through'), findsNothing);
-      expect(ledger.balanceOf(wallet), 94960);
+      expect(ledger.balanceOf(wallet), 94980);
       final item = ledger.activities(accountId: wallet).first;
       expect(item.evidence, TransactionEvidence.userReported);
       expect(item.origin, TransactionOrigin.initiated);
@@ -1367,7 +1367,7 @@ void main() {
 
       await tapButton(tester, 'It did go through');
       expect(find.text('Record it as paid?'), findsOneWidget);
-      expect(find.textContaining('RWF 5,040'), findsOneWidget);
+      expect(find.textContaining('RWF 5,020'), findsOneWidget);
       await tester.tap(find.text('Go back'));
       await tester.pumpAndSettle();
       expect(ledger.balanceOf(wallet), 100000);
@@ -1379,7 +1379,7 @@ void main() {
 
       expect(find.text('Payment recorded'), findsOneWidget);
       expect(find.text('It did go through'), findsNothing);
-      expect(ledger.balanceOf(wallet), 94960);
+      expect(ledger.balanceOf(wallet), 94980);
     });
 
     testWidgets('a cancelled answer can be corrected too', (tester) async {
@@ -1391,7 +1391,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Payment recorded'), findsOneWidget);
-      expect(ledger.balanceOf(wallet), 94960);
+      expect(ledger.balanceOf(wallet), 94980);
     });
 
     testWidgets('dialling again after a report warns about paying twice', (
@@ -1458,7 +1458,7 @@ void main() {
       await tapButton(tester, 'Done');
 
       expect(find.textContaining('needs your answer'), findsNothing);
-      expect(ledger.balanceOf(wallet), 94960);
+      expect(ledger.balanceOf(wallet), 94980);
     });
   });
 
@@ -1547,7 +1547,7 @@ void main() {
       expect(find.text('BPR Bank • 4012345678'), findsOneWidget);
       expect(find.text('eKash via USSD'), findsOneWidget);
       expect(find.text('*182*1*2*4012345678*5000#'), findsOneWidget);
-      expect(find.text('RWF 5,040'), findsOneWidget);
+      expect(find.text('RWF 5,020'), findsOneWidget);
 
       await tapButton(tester, 'Confirm & continue');
 

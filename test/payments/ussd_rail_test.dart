@@ -92,7 +92,7 @@ void main() {
             identifier: '250788123456',
             amount: amount,
           ),
-          40,
+          20,
         );
       }
     });
@@ -167,9 +167,9 @@ void main() {
       });
     });
 
-    test('to another provider are 40 at any amount', () {
+    test('to another provider are 20 at any amount', () {
       for (final amount in [1, 1001, 150001, 5000001, 10000000]) {
-        expect(fee('250728123456', amount), 40, reason: '$amount');
+        expect(fee('250728123456', amount), 20, reason: '$amount');
       }
     });
 
@@ -366,7 +366,7 @@ void main() {
       expect(ledger.balanceOf(wallet), 100000);
 
       payments.reportCompleted(intent.id);
-      expect(ledger.balanceOf(wallet), 94960);
+      expect(ledger.balanceOf(wallet), 94980);
     });
 
     test('the fee is previewed, saved, and posted as a fee', () async {

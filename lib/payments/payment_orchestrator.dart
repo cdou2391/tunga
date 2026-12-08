@@ -772,12 +772,16 @@ class PaymentOrchestrator {
       PaymentStatus.cancelled,
       PaymentStatus.expired,
     };
-    return _messageCandidates(rail, facts)
+    final matches = _messageCandidates(rail, facts)
         .where(
           (row) =>
               waiting.contains(PaymentStatus.fromWire(row['status'] as String)),
         )
         .toList();
+    if (matches.length < 2) return matches;
+    // Several fit: the name decides, if it points to some of them.
+    final named = matches.where((row) => _namesMatch(row, facts)).toList();
+    return named.isEmpty ? matches : named;
   }
 
   /// The result, or null if no payment fits this message at all.
@@ -797,7 +801,11 @@ class PaymentOrchestrator {
         if (matches.isEmpty) {
           // One already settled means this message is about money already
           // recorded.
-          return _messageCandidates(rail, facts).isEmpty
+          // Only one with the same name: another person's text is new money.
+          return _messageCandidates(
+                rail,
+                facts,
+              ).where((row) => _namesMatch(row, facts)).isEmpty
               ? null
               : MessageResult.duplicate;
         }
@@ -913,10 +921,12 @@ class PaymentOrchestrator {
   }
 
   /// A message about airtime is only ever about airtime. A message about a bank
-  /// payment has no account number, so it has to name the same bank and share a
-  /// word with the name the person saved. A merchant whose MoMo Pay is paid
-  /// into a bank gets that same message, with no code and the merchant's own
-  /// name, so for a merchant the amount and time decide.
+  /// payment has no account number, so it has to name the same bank. The name
+  /// it gives is the account holder's, which is often not what the person
+  /// saved, so [_namesMatch] only chooses between payments that fit. A
+  /// merchant whose MoMo Pay is paid into a bank gets that same message, with
+  /// no code and the merchant's own name, so for a merchant the amount and time
+  /// decide.
   bool _matchesKind(Row row, RailMessage facts) {
     final isAirtime = row['destination_kind'] == DestinationKind.airtime.wire;
     if (isAirtime != facts.isAirtime) return false;
@@ -929,7 +939,16 @@ class PaymentOrchestrator {
       return false;
     }
     final saved = row['destination_bank'] as String?;
-    if (saved == null || _plain(saved) != _plain(bank)) return false;
+    return saved != null && _plain(saved) == _plain(bank);
+  }
+
+  /// Whether a bank message's name shares a word with the name the person
+  /// saved. Other messages say no name to compare.
+  bool _namesMatch(Row row, RailMessage facts) {
+    if (facts.destinationBank == null ||
+        row['destination_kind'] != DestinationKind.bankAccount.wire) {
+      return true;
+    }
     final name = _words(facts.recipientName ?? '');
     return _words(row['recipient_name'] as String? ?? '').any(name.contains);
   }
@@ -939,7 +958,7 @@ class PaymentOrchestrator {
 
   Set<String> _words(String name) => name
       .toLowerCase()
-      .split(RegExp(r'\s+'))
+      .split(RegExp(r'[^a-z0-9]+'))
       .where((w) => w.isNotEmpty)
       .toSet();
 

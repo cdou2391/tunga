@@ -133,9 +133,9 @@ const UssdProfile mtnMoMoProfile = UssdProfile(
     UssdFeeBand(5000000, 3000),
     UssdFeeBand(10000000, 5000),
   ],
-  // eKash, to other networks and banks: 20 RWF plus MTN's 20 RWF SMS fee,
-  // added in December 2026, as given by the person who uses it.
-  otherProviderFees: [UssdFeeBand(10000000, 40)],
+  // eKash, to other networks and banks. MTN's extra 20 RWF SMS fee, added in
+  // December 2026, was dropped again by 7 December.
+  otherProviderFees: [UssdFeeBand(10000000, 20)],
 );
 
 /// Every provider tunga can pay from through USSD.

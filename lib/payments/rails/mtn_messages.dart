@@ -19,9 +19,9 @@ final RegExp _sentToMomo = RegExp(
 /// 2026-11-06T14:52:31.066+02:00.Fee:20 RWF. Balance 32210 RWF.`
 ///
 /// To a person, there's no `at` and bank. One that didn't go says `FAILED`
-/// instead, and lists fees that weren't taken. Since December 2026, eKash adds a
-/// second fee after the first: `Fee: 20 RWF, Additional Fee: 20 RWF for SMS
-/// and USSD.`
+/// instead, and lists fees that weren't taken. For a while in December 2026, eKash
+/// added a second fee after the first: `Fee: 20 RWF, Additional Fee: 20 RWF
+/// for SMS and USSD.` It's counted whenever a text lists one.
 final RegExp _sentToBank = RegExp(
   r'^\s*TransactionId:\s*(\d+)\s+Your payment of\s+([\d,]+)\s*RWF to (.+?) '
   r'(?:at (.+?) )?with token.*?\b(SUCCESSFUL|FAILED) at '

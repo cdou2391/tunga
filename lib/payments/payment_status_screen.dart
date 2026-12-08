@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -10,7 +9,6 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../theme/tunga_theme.dart';
 import '../widgets/detail_rows.dart';
-import '../widgets/provider_logo.dart';
 import 'payment_orchestrator.dart';
 import 'payment_rail.dart';
 import 'payment_status.dart';
@@ -335,15 +333,13 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                 scale: Tween(begin: 0.95, end: 1.0).animate(animation),
                 child: FadeTransition(opacity: animation, child: child),
               ),
-              child: isWaiting
-                  ? _WaitingPicture(
-                      key: const ValueKey('message-picture'),
+              // One scene for both, so the phones move rather than swap.
+              child: isWaiting || isDone
+                  ? _TransferScene(
+                      key: const ValueKey('transfer-scene'),
                       provider: intent.provider,
-                    )
-                  : isDone
-                  ? _DonePicture(
-                      key: const ValueKey('done-picture'),
-                      provider: intent.provider,
+                      recipient: intent.recipientName,
+                      isDone: isDone,
                     )
                   : Icon(
                       state.icon,
@@ -637,274 +633,420 @@ List<Widget> _withDividers(List<Widget> rows) => [
   ],
 ];
 
-/// The provider's chip on a tilted phone over a soft arch, with [badge] by
-/// the phone's top corner: what the payment screen shows while it waits for
-/// the provider's message, and once the payment is done.
-class _PhoneScene extends StatelessWidget {
-  const _PhoneScene({
+/// Two phones, the person's on the left with the provider's name and the
+/// recipient's on the right, joined by a dotted arch. While waiting, a
+/// banknote travels the arch on a loop. Once done, the arch fades, the
+/// recipient's phone stands up and grows, the banknote drops into it and a
+/// check pops at its corner. With animations off, the note sits mid-arch and
+/// the end shows at once.
+class _TransferScene extends StatefulWidget {
+  const _TransferScene({
+    super.key,
     required this.provider,
-    required this.badge,
-    this.lift = 0,
+    required this.recipient,
+    required this.isDone,
   });
 
   final String provider;
-  final Widget badge;
-
-  /// How far the phone, its chip and the badge are raised, in pixels.
-  final double lift;
-
-  static const Color _chipText = Color(0xFF14241D);
+  final String? recipient;
+  final bool isDone;
 
   @override
-  Widget build(BuildContext context) {
-    final hasLogo = logoAssetFor(provider) != null;
-    Widget lifted(Widget child) =>
-        Transform.translate(offset: Offset(0, -lift), child: child);
-    return ExcludeSemantics(
-      child: SizedBox(
-        height: 140,
-        child: Stack(
-          alignment: Alignment.bottomCenter,
-          children: [
-            Container(
-              width: 220,
-              height: 100,
-              decoration: BoxDecoration(
-                color: TungaColors.primary.withValues(alpha: 0.12),
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(110),
-                ),
-              ),
-            ),
-            lifted(
-              Transform.rotate(
-                angle: 0.1,
-                child: Container(
-                  width: 74,
-                  height: 124,
-                  decoration: BoxDecoration(
-                    color: TungaColors.background,
-                    border: Border.all(color: TungaColors.primary, width: 3),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  alignment: Alignment.topCenter,
-                  padding: const EdgeInsets.only(top: TungaSpacing.base),
-                  child: Container(
-                    width: 26,
-                    height: 3,
-                    decoration: BoxDecoration(
-                      color: TungaColors.primary,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Align(
-              alignment: const Alignment(0.16, 0.2),
-              child: lifted(
-                Container(
-                  padding: const EdgeInsets.all(TungaSpacing.base),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(
-                      TungaSpacing.smallRadius,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (hasLogo) ...[
-                        ProviderLogo(provider: provider, size: 28),
-                        const SizedBox(width: TungaSpacing.base),
-                      ],
-                      Text(
-                        hasLogo ? provider.split(' ').last : provider,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: _chipText,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Align(alignment: const Alignment(0.5, -1), child: lifted(badge)),
-          ],
-        ),
-      ),
-    );
-  }
+  State<_TransferScene> createState() => _TransferSceneState();
 }
 
-/// While the provider's message is on its way: a message bubble typing by
-/// the phone, which bobs gently. Still, with animations off.
-class _WaitingPicture extends StatefulWidget {
-  const _WaitingPicture({super.key, required this.provider});
-
-  final String provider;
-
-  @override
-  State<_WaitingPicture> createState() => _WaitingPictureState();
-}
-
-class _WaitingPictureState extends State<_WaitingPicture>
-    with SingleTickerProviderStateMixin {
-  // One bob up and down, and the dots twice over.
+class _TransferSceneState extends State<_TransferScene>
+    with TickerProviderStateMixin {
+  // One trip along the arch.
   late final _loop = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2400),
+    duration: const Duration(milliseconds: 2600),
   );
+  late final _land = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+  bool _calm = false;
+
+  static const _from = Offset(76, 62);
+  static const _bend = Offset(171, -18);
+  static const _to = Offset(266, 62);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _loop
-        ..stop()
-        ..value = 0;
-    } else if (!_loop.isAnimating) {
-      _loop.repeat();
+    _calm = MediaQuery.disableAnimationsOf(context);
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_TransferScene old) {
+    super.didUpdateWidget(old);
+    if (old.isDone != widget.isDone) _sync();
+  }
+
+  void _sync() {
+    if (widget.isDone) {
+      _loop.stop();
+      _calm ? _land.value = 1 : _land.forward();
+    } else {
+      _land.value = 0;
+      if (_calm) {
+        _loop
+          ..stop()
+          ..value = 0.5;
+      } else if (!_loop.isAnimating) {
+        _loop.repeat();
+      }
     }
   }
 
   @override
   void dispose() {
     _loop.dispose();
+    _land.dispose();
     super.dispose();
   }
 
+  static double _part(
+    double value,
+    double begin,
+    double end, [
+    Curve curve = Curves.easeOutCubic,
+  ]) => curve.transform(((value - begin) / (end - begin)).clamp(0.0, 1.0));
+
+  static Offset _onArc(double t) =>
+      _from * ((1 - t) * (1 - t)) + _bend * (2 * (1 - t) * t) + _to * (t * t);
+
+  String get _short => widget.provider == 'Bank of Kigali'
+      ? 'BK'
+      : widget.provider.split(' ').last;
+
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _loop,
-    builder: (context, _) {
-      final t = _loop.value;
-      return _PhoneScene(
-        provider: widget.provider,
-        lift: _loop.isAnimating ? 3 * (1 - math.cos(t * 2 * math.pi)) / 2 : 0,
-        badge: _TypingBubble(phase: _loop.isAnimating ? (t * 2) % 1 : null),
-      );
-    },
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: SizedBox(
+        width: 342,
+        height: 196,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_loop, _land]),
+          builder: (context, _) {
+            final land = _land.value;
+            final t = _loop.value;
+            final grow = _part(land, 0, 0.6);
+            final trip = Curves.easeInOutCubic.transform(t);
+            final seen = t < 0.12
+                ? t / 0.12
+                : t > 0.82
+                ? (1 - t) / 0.18
+                : 1.0;
+            final at = _onArc(trip);
+            final drop = _part(land, 0.28, 0.83, Curves.easeOutBack);
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: 36,
+                  bottom: 0,
+                  child: Container(
+                    width: 270,
+                    height: 112,
+                    decoration: BoxDecoration(
+                      color: TungaColors.primary.withValues(alpha: 0.12),
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(135),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: Opacity(
+                    opacity: 1 - _part(land, 0, 0.3),
+                    child: CustomPaint(
+                      painter: _DottedArcPainter(
+                        from: _from,
+                        bend: _bend,
+                        to: _to,
+                        color: TungaColors.primary.withValues(alpha: 0.6),
+                        // The dots drift towards the recipient.
+                        shift: (t * 2.6 / 1.2 * 20) % 10,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 44,
+                  top: 72,
+                  child: Opacity(
+                    opacity: 1 - 0.6 * grow,
+                    child: Transform.rotate(
+                      angle: -0.14,
+                      alignment: Alignment.bottomCenter,
+                      child: Transform.scale(
+                        scale: 1 - 0.1 * grow,
+                        alignment: Alignment.bottomCenter,
+                        child: _Phone(
+                          children: [
+                            Positioned(
+                              top: 34,
+                              child: Container(
+                                constraints: const BoxConstraints(maxWidth: 52),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    _short,
+                                    maxLines: 1,
+                                    textScaler: TextScaler.noScaling,
+                                    style: const TextStyle(
+                                      color: Color(0xFF14241D),
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 234,
+                  top: 72,
+                  child: Transform.translate(
+                    offset: Offset(-12 * grow, 0),
+                    child: Transform.rotate(
+                      angle: 0.14 * (1 - grow),
+                      alignment: Alignment.bottomCenter,
+                      child: Transform.scale(
+                        scale: 1 + 0.38 * grow,
+                        alignment: Alignment.bottomCenter,
+                        child: _Phone(
+                          children: [
+                            Positioned(
+                              top: 20,
+                              child: Opacity(
+                                opacity: 1 - _part(land, 0, 0.25),
+                                child: _Recipient(name: widget.recipient),
+                              ),
+                            ),
+                            if (land > 0) ...[
+                              Positioned(
+                                top: 28,
+                                child: Opacity(
+                                  opacity: _part(land, 0.28, 0.5),
+                                  child: Transform.translate(
+                                    offset: Offset(0, -14 * (1 - drop)),
+                                    child: Transform.scale(
+                                      scale: 0.6 + 0.4 * drop,
+                                      child: const _Banknote(),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                top: -13,
+                                right: -13,
+                                child: SizedBox.square(
+                                  key: const ValueKey('done-badge'),
+                                  dimension: 22,
+                                  child: CustomPaint(
+                                    painter: _CheckPainter(
+                                      fill: TungaColors.primaryFill,
+                                      ink: TungaColors.onPrimaryFill,
+                                      settle: _part(land, 0.6, 0.85),
+                                      draw: _part(land, 0.7, 0.95),
+                                      ripple: _part(land, 0.75, 1),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (land == 0)
+                  Positioned(
+                    left: at.dx - 20,
+                    top: at.dy - 12,
+                    child: Opacity(
+                      opacity: seen,
+                      child: Transform.scale(
+                        scale: 0.7 + 0.3 * seen,
+                        child: const _Banknote(key: ValueKey('cash-in-flight')),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    ),
   );
 }
 
-/// A message bubble with three dots that rise and brighten in turn, through
-/// [phase] from 0 to 1. Without a phase, they sit still and half bright.
-class _TypingBubble extends StatelessWidget {
-  const _TypingBubble({required this.phase});
+/// A phone's outline with its speaker, holding [children] over its screen.
+class _Phone extends StatelessWidget {
+  const _Phone({required this.children});
 
-  final double? phase;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 64,
+    height: 112,
+    decoration: BoxDecoration(
+      color: TungaColors.background,
+      border: Border.all(color: TungaColors.primary, width: 3),
+      borderRadius: BorderRadius.circular(13),
+    ),
+    child: Stack(
+      alignment: Alignment.topCenter,
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          top: 6,
+          child: Container(
+            width: 22,
+            height: 3,
+            decoration: BoxDecoration(
+              color: TungaColors.primary,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ),
+        ...children,
+      ],
+    ),
+  );
+}
+
+/// The recipient on their phone: their initial over two lines of text.
+class _Recipient extends StatelessWidget {
+  const _Recipient({required this.name});
+
+  final String? name;
 
   @override
   Widget build(BuildContext context) {
-    final ink = TungaColors.onPrimary;
-    return Container(
-      key: const ValueKey('typing-bubble'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    final trimmed = name?.trim() ?? '';
+    Widget line(double width) => Container(
+      width: width,
+      height: 4,
       decoration: BoxDecoration(
-        color: TungaColors.primary,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(16),
-          topRight: Radius.circular(16),
-          bottomRight: Radius.circular(16),
-          bottomLeft: Radius.circular(4),
-        ),
+        color: TungaColors.border,
+        borderRadius: BorderRadius.circular(2),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < 3; i++) ...[
-            if (i > 0) const SizedBox(width: 5),
-            Builder(
-              builder: (context) {
-                // Each dot's turn is a third of the way after the last.
-                final p = phase;
-                final pulse = p == null
-                    ? 0.5
-                    : math.max(0.0, math.sin(((p - i / 6) % 1) * 2 * math.pi));
-                return Transform.translate(
-                  offset: Offset(0, -3 * pulse),
-                  child: Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: ink.withValues(alpha: 0.45 + 0.55 * pulse),
-                      shape: BoxShape.circle,
-                    ),
+    );
+    return Column(
+      children: [
+        Container(
+          width: 26,
+          height: 26,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: TungaColors.primary.withValues(alpha: 0.15),
+            shape: BoxShape.circle,
+          ),
+          child: trimmed.isEmpty
+              ? Icon(Icons.person, size: 15, color: TungaColors.primary)
+              : Text(
+                  trimmed.characters.first.toUpperCase(),
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(
+                    color: TungaColors.primary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                   ),
-                );
-              },
-            ),
-          ],
-        ],
-      ),
+                ),
+        ),
+        const SizedBox(height: 6),
+        line(30),
+        const SizedBox(height: 6),
+        line(20),
+      ],
     );
   }
 }
 
-/// Once the payment is done: the bubble's place taken by a check that draws
-/// itself as its badge settles, with one ring rippling out. It plays once;
-/// with animations off, it shows as it ends.
-class _DonePicture extends StatefulWidget {
-  const _DonePicture({super.key, required this.provider});
-
-  final String provider;
+/// A small banknote: the accent fill, a darker edge and a ring in the middle.
+class _Banknote extends StatelessWidget {
+  const _Banknote({super.key});
 
   @override
-  State<_DonePicture> createState() => _DonePictureState();
+  Widget build(BuildContext context) => Container(
+    width: 40,
+    height: 24,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: TungaColors.primaryFill,
+      borderRadius: BorderRadius.circular(5),
+      border: Border.all(
+        color: Color.lerp(
+          TungaColors.primaryFill,
+          TungaColors.onPrimaryFill,
+          0.35,
+        )!,
+        width: 2,
+      ),
+    ),
+    child: Container(
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: TungaColors.onPrimaryFill, width: 2),
+      ),
+    ),
+  );
 }
 
-class _DonePictureState extends State<_DonePicture>
-    with SingleTickerProviderStateMixin {
-  late final _play = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  );
+/// Dots every 10 pixels along a curve, moved [shift] pixels along it.
+class _DottedArcPainter extends CustomPainter {
+  const _DottedArcPainter({
+    required this.from,
+    required this.bend,
+    required this.to,
+    required this.color,
+    required this.shift,
+  });
+
+  final Offset from;
+  final Offset bend;
+  final Offset to;
+  final Color color;
+  final double shift;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _play.value = 1;
-    } else if (_play.isDismissed) {
-      _play.forward();
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(from.dx, from.dy)
+      ..quadraticBezierTo(bend.dx, bend.dy, to.dx, to.dy);
+    final metric = path.computeMetrics().single;
+    final paint = Paint()..color = color;
+    for (var d = shift; d < metric.length; d += 10) {
+      canvas.drawCircle(metric.getTangentForOffset(d)!.position, 1.4, paint);
     }
   }
 
   @override
-  void dispose() {
-    _play.dispose();
-    super.dispose();
-  }
-
-  double _part(double begin, double end) => Curves.easeOutCubic.transform(
-    ((_play.value - begin) / (end - begin)).clamp(0.0, 1.0),
-  );
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _play,
-    builder: (context, _) {
-      final settle = _part(0, 0.4);
-      return _PhoneScene(
-        provider: widget.provider,
-        badge: SizedBox.square(
-          key: const ValueKey('done-badge'),
-          dimension: 44,
-          child: CustomPaint(
-            painter: _CheckPainter(
-              fill: TungaColors.primaryFill,
-              ink: TungaColors.onPrimaryFill,
-              settle: settle,
-              draw: _part(0.25, 0.7),
-              ripple: _part(0.35, 1),
-            ),
-          ),
-        ),
-      );
-    },
-  );
+  bool shouldRepaint(_DottedArcPainter old) =>
+      old.shift != shift || old.color != color;
 }
 
 /// A filled circle with a check in it. [settle] grows and fades it in from

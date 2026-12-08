@@ -810,9 +810,50 @@ void main() {
         expect(payments.receiveMessage(bankMessage()), MessageResult.applied);
       });
 
+      test('the only one that fits matches, whatever the name', () async {
+        // MTN gives the account holder's name, not what the person saved.
+        final intent = await payBank(name: 'School fees');
+
+        expect(
+          payments.receiveMessage(bankMessage(name: 'AHACU CBC')),
+          MessageResult.applied,
+        );
+        expect(
+          payments.get(intent.id).status,
+          PaymentStatus.confirmedByMessage,
+        );
+      });
+
+      test('someone else\'s text after it\'s settled is new money', () async {
+        await payBank();
+        payments.receiveMessage(bankMessage());
+
+        expect(
+          payments.receiveMessage(
+            bankMessage(
+              name: 'OTHER HOLDER',
+              id: '10000000002',
+              at: '2026-11-05T19:30:00.000+02:00',
+            ),
+          ),
+          // Not taken for the first one's text again.
+          isNot(MessageResult.duplicate),
+        );
+      });
+
+      test('the name chooses between two that fit', () async {
+        await payBank(name: 'School fees');
+        final named = await payBank(name: 'Ahacu-CBC', account: '00012345679');
+
+        expect(
+          payments.receiveMessage(bankMessage(name: 'AHACU CBC')),
+          MessageResult.applied,
+        );
+        expect(payments.get(named.id).status, PaymentStatus.confirmedByMessage);
+      });
+
       for (final (label, message) in [
         ('another bank', bankMessage(bank: 'BPR BANK')),
-        ('someone else', bankMessage(name: 'OTHER HOLDER')),
         ('another amount', bankMessage(amount: '9000')),
       ]) {
         test('$label doesn\'t match', () async {
@@ -949,8 +990,8 @@ void main() {
         return intent.id;
       }
 
-      // The bubble typing by the phone, in place of a spinner.
-      final loader = find.byKey(const ValueKey('typing-bubble'));
+      // The banknote travelling between the phones, in place of a spinner.
+      final loader = find.byKey(const ValueKey('cash-in-flight'));
       const waiting = 'Waiting for MTN MoMo\'s message';
       const question = 'Did the payment go through?';
 
