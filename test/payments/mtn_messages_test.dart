@@ -1098,6 +1098,59 @@ void main() {
         expect(find.text('Expires in 4:58'), findsOneWidget);
       });
 
+      testWidgets('a phone payment goes to a phone, a bank one to a bank', (
+        tester,
+      ) async {
+        await open(tester);
+        expect(find.byKey(const ValueKey('destination-bank')), findsNothing);
+
+        final intent = await tester.runAsync(() async {
+          final beneficiary = ledger.beneficiaries.add(
+            name: 'Test Person',
+            partyType: PartyType.person,
+            kind: DestinationKind.bankAccount,
+            provider: 'I&M Bank',
+            identifier: '00012345678',
+          );
+          final created = payments.create(
+            PaymentRequest(
+              sourceAccountId: wallet,
+              destinationKind: DestinationKind.bankAccount,
+              destinationIdentifier: '00012345678',
+              amountMinor: 1000,
+              beneficiaryId: beneficiary,
+              recipientName: 'Test Person',
+              destinationProvider: 'I&M Bank',
+            ),
+            clientKey: 'screen-bank',
+          );
+          return payments.send(created.id);
+        });
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildTungaTheme(),
+            home: PaymentStatusScreen(
+              key: const ValueKey('bank-payment'),
+              payments: payments,
+              intentId: intent!.id,
+              messages: _FakeMessages(),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byKey(const ValueKey('destination-bank')), findsOneWidget);
+        expect(loader, findsOneWidget);
+
+        payments.receiveMessage(bankMessage(amount: '1000', bank: 'IMBANK'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Payment confirmed'), findsOneWidget);
+        expect(find.byKey(const ValueKey('done-badge')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
       testWidgets('it shows the mockup\'s parts', (tester) async {
         tester.view.physicalSize = const Size(411, 917);
         tester.view.devicePixelRatio = 1;

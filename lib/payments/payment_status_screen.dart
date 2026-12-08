@@ -339,6 +339,8 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                       key: const ValueKey('transfer-scene'),
                       provider: intent.provider,
                       recipient: intent.recipientName,
+                      isBank:
+                          intent.destinationKind == DestinationKind.bankAccount,
                       isDone: isDone,
                     )
                   : Icon(
@@ -645,11 +647,15 @@ class _TransferScene extends StatefulWidget {
     required this.provider,
     required this.recipient,
     required this.isDone,
+    this.isBank = false,
   });
 
   final String provider;
   final String? recipient;
   final bool isDone;
+
+  /// Whether it goes to a bank account, drawn as a bank rather than a phone.
+  final bool isBank;
 
   @override
   State<_TransferScene> createState() => _TransferSceneState();
@@ -717,6 +723,90 @@ class _TransferSceneState extends State<_TransferScene>
 
   static Offset _onArc(double t) =>
       _from * ((1 - t) * (1 - t)) + _bend * (2 * (1 - t) * t) + _to * (t * t);
+
+  /// The recipient's phone, or their bank: it stands up and grows once done,
+  /// and the banknote lands in it with a check at its corner.
+  Widget _destination(double land, double grow, double drop) {
+    final arrived = [
+      if (land > 0) ...[
+        Positioned(
+          top: widget.isBank ? 44 : 28,
+          child: Opacity(
+            opacity: _part(land, 0.28, 0.5),
+            child: Transform.translate(
+              offset: Offset(0, -14 * (1 - drop)),
+              child: Transform.scale(
+                scale: 0.6 + 0.4 * drop,
+                child: const _Banknote(),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: widget.isBank ? -6 : -13,
+          right: widget.isBank ? -6 : -13,
+          child: SizedBox.square(
+            key: const ValueKey('done-badge'),
+            dimension: 22,
+            child: CustomPaint(
+              painter: _CheckPainter(
+                fill: TungaColors.primaryFill,
+                ink: TungaColors.onPrimaryFill,
+                settle: _part(land, 0.6, 0.85),
+                draw: _part(land, 0.7, 0.95),
+                ripple: _part(land, 0.75, 1),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ];
+    if (widget.isBank) {
+      // A building doesn't lean: it only grows.
+      return Positioned(
+        left: 224,
+        top: 80,
+        child: Transform.translate(
+          offset: Offset(-10 * grow, 0),
+          child: Transform.scale(
+            scale: 1 + 0.3 * grow,
+            alignment: Alignment.bottomCenter,
+            child: _Bank(
+              key: const ValueKey('destination-bank'),
+              children: arrived,
+            ),
+          ),
+        ),
+      );
+    }
+    return Positioned(
+      left: 234,
+      top: 72,
+      child: Transform.translate(
+        offset: Offset(-12 * grow, 0),
+        child: Transform.rotate(
+          angle: 0.14 * (1 - grow),
+          alignment: Alignment.bottomCenter,
+          child: Transform.scale(
+            scale: 1 + 0.38 * grow,
+            alignment: Alignment.bottomCenter,
+            child: _Phone(
+              children: [
+                Positioned(
+                  top: 20,
+                  child: Opacity(
+                    opacity: 1 - _part(land, 0, 0.25),
+                    child: _Recipient(name: widget.recipient),
+                  ),
+                ),
+                ...arrived,
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   String get _short => widget.provider == 'Bank of Kigali'
       ? 'BK'
@@ -821,64 +911,7 @@ class _TransferSceneState extends State<_TransferScene>
                     ),
                   ),
                 ),
-                Positioned(
-                  left: 234,
-                  top: 72,
-                  child: Transform.translate(
-                    offset: Offset(-12 * grow, 0),
-                    child: Transform.rotate(
-                      angle: 0.14 * (1 - grow),
-                      alignment: Alignment.bottomCenter,
-                      child: Transform.scale(
-                        scale: 1 + 0.38 * grow,
-                        alignment: Alignment.bottomCenter,
-                        child: _Phone(
-                          children: [
-                            Positioned(
-                              top: 20,
-                              child: Opacity(
-                                opacity: 1 - _part(land, 0, 0.25),
-                                child: _Recipient(name: widget.recipient),
-                              ),
-                            ),
-                            if (land > 0) ...[
-                              Positioned(
-                                top: 28,
-                                child: Opacity(
-                                  opacity: _part(land, 0.28, 0.5),
-                                  child: Transform.translate(
-                                    offset: Offset(0, -14 * (1 - drop)),
-                                    child: Transform.scale(
-                                      scale: 0.6 + 0.4 * drop,
-                                      child: const _Banknote(),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                top: -13,
-                                right: -13,
-                                child: SizedBox.square(
-                                  key: const ValueKey('done-badge'),
-                                  dimension: 22,
-                                  child: CustomPaint(
-                                    painter: _CheckPainter(
-                                      fill: TungaColors.primaryFill,
-                                      ink: TungaColors.onPrimaryFill,
-                                      settle: _part(land, 0.6, 0.85),
-                                      draw: _part(land, 0.7, 0.95),
-                                      ripple: _part(land, 0.75, 1),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                _destination(land, grow, drop),
                 if (land == 0)
                   Positioned(
                     left: at.dx - 20,
@@ -934,6 +967,71 @@ class _Phone extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// A bank: a roof, four columns and steps, outlined like the phones, holding
+/// [children] over its front.
+class _Bank extends StatelessWidget {
+  const _Bank({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 84,
+    height: 104,
+    child: CustomPaint(
+      painter: _BankPainter(
+        line: TungaColors.primary,
+        fill: TungaColors.background,
+      ),
+      child: Stack(
+        alignment: Alignment.topCenter,
+        clipBehavior: Clip.none,
+        children: children,
+      ),
+    ),
+  );
+}
+
+class _BankPainter extends CustomPainter {
+  const _BankPainter({required this.line, required this.fill});
+
+  final Color line;
+  final Color fill;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = Paint()
+      ..color = line
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+    final solid = Paint()..color = fill;
+    void shape(Path path) => canvas
+      ..drawPath(path, solid)
+      ..drawPath(path, stroke);
+    RRect box(double l, double t, double r, double b) =>
+        RRect.fromLTRBR(l, t, r, b, const Radius.circular(2));
+    shape(
+      Path()
+        ..moveTo(4, 30)
+        ..lineTo(42, 6)
+        ..lineTo(80, 30)
+        ..close(),
+    );
+    canvas.drawCircle(const Offset(42, 21), 3, stroke);
+    shape(Path()..addRRect(box(8, 30, 76, 38)));
+    for (final x in [18.0, 34.0, 50.0, 66.0]) {
+      shape(Path()..addRRect(box(x - 3, 42, x + 3, 86)));
+    }
+    shape(Path()..addRRect(box(8, 90, 76, 96)));
+    shape(Path()..addRRect(box(3, 96, 81, 102)));
+  }
+
+  @override
+  bool shouldRepaint(_BankPainter old) => old.line != line || old.fill != fill;
 }
 
 /// The recipient on their phone: their initial over two lines of text.
