@@ -1003,6 +1003,14 @@ class PaymentOrchestrator {
       occurredAt: occurredAt ?? _lastAttempt(intent.id)?.startedAt,
       note: intent.note,
     );
+    // Paid by typing or scanning a number rather than choosing someone: the
+    // number can still be a saved beneficiary's, as texts are linked.
+    if (intent.beneficiaryId == null) {
+      final transactionId = _transactionIdOf(intent.id);
+      if (transactionId != null) {
+        BeneficiaryMatcher(_db, now: _now).link(transactionId);
+      }
+    }
     _ledger.places.keep(intent.id);
     _namePlaces();
     _settlePlanned(intent);

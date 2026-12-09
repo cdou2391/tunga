@@ -594,6 +594,30 @@ void main() {
         );
       });
 
+      // Paid by typing or scanning the code, not by choosing the beneficiary.
+      String saveShop(String name, {String code = '1234567'}) =>
+          ledger.beneficiaries.add(
+            name: name,
+            partyType: PartyType.business,
+            kind: DestinationKind.merchantCode,
+            provider: 'MTN MoMo',
+            identifier: code,
+          );
+
+      test('a code saved on a beneficiary links it to them, whatever name '
+          'MTN gives', () async {
+        final shop = saveShop('Corner shop');
+        final intent = await payMerchant(code: '01234567');
+
+        payments.receiveMessage(merchantMessage());
+
+        expect(
+          payments.get(intent.id).status,
+          PaymentStatus.confirmedByMessage,
+        );
+        expect(ledger.activities(beneficiaryId: shop), hasLength(1));
+      });
+
       test('another code doesn\'t match', () async {
         final intent = await payMerchant(code: '7654321');
 
@@ -638,6 +662,58 @@ void main() {
 
         expect(payments.get(intent.id).status.isPosted, isFalse);
       });
+    });
+
+    test('a number saved on two beneficiaries links to neither', () async {
+      // The same account number may be saved at two banks.
+      String save(String name, String bank) => ledger.beneficiaries.add(
+        name: name,
+        partyType: PartyType.person,
+        kind: DestinationKind.bankAccount,
+        provider: bank,
+        identifier: '00012345678',
+      );
+      final first = save('First Person', 'Bank of Kigali');
+      final second = save('Second Person', 'I&M Bank');
+      final created = payments.create(
+        PaymentRequest(
+          sourceAccountId: wallet,
+          destinationKind: DestinationKind.bankAccount,
+          destinationIdentifier: '00012345678',
+          amountMinor: 1000,
+          destinationProvider: 'I&M Bank',
+        ),
+        clientKey: 'typed-account',
+      );
+      final intent = await payments.send(created.id);
+
+      payments.reportCompleted(intent.id);
+
+      expect(
+        payments.get(intent.id).status,
+        PaymentStatus.userReportedCompleted,
+      );
+      expect(ledger.activities(beneficiaryId: first), isEmpty);
+      expect(ledger.activities(beneficiaryId: second), isEmpty);
+    });
+
+    test('a number typed and reported paid links to its beneficiary', () async {
+      final annette = ledger.beneficiaries.add(
+        name: 'Annette',
+        partyType: PartyType.person,
+        kind: DestinationKind.phone,
+        provider: 'MTN MoMo',
+        identifier: '0788123456',
+      );
+      final intent = await pay();
+
+      payments.reportCompleted(intent.id);
+
+      expect(
+        payments.get(intent.id).status,
+        PaymentStatus.userReportedCompleted,
+      );
+      expect(ledger.activities(beneficiaryId: annette), hasLength(1));
     });
 
     group('buying airtime', () {
@@ -691,6 +767,41 @@ void main() {
           payments.get(intent.id).status,
           PaymentStatus.confirmedByMessage,
         );
+      });
+
+      test('airtime for a saved number shows under them', () async {
+        final annette = ledger.beneficiaries.add(
+          name: 'Annette',
+          partyType: PartyType.person,
+          kind: DestinationKind.phone,
+          provider: 'MTN MoMo',
+          identifier: '0788123456',
+        );
+        final intent = await buy(destination: '250788123456');
+
+        payments.receiveMessage(airtimeMessage());
+
+        expect(
+          payments.get(intent.id).status,
+          PaymentStatus.confirmedByMessage,
+        );
+        expect(ledger.activities(beneficiaryId: annette), hasLength(1));
+      });
+
+      test('airtime for the person themselves isn\'t anyone\'s', () async {
+        final annette = ledger.beneficiaries.add(
+          name: 'Annette',
+          partyType: PartyType.person,
+          kind: DestinationKind.phone,
+          provider: 'MTN MoMo',
+          identifier: '0788123456',
+        );
+        final intent = await buy();
+
+        payments.receiveMessage(airtimeMessage());
+
+        expect(payments.get(intent.id).status.isPosted, isTrue);
+        expect(ledger.activities(beneficiaryId: annette), isEmpty);
       });
 
       test('two purchases it could be leave it to the person', () async {
