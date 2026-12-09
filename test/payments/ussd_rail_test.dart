@@ -11,6 +11,21 @@ import 'package:tunga/payments/rails/ussd_rail.dart';
 
 import '../support/test_database.dart';
 
+/// Chooses the SIM, as on a phone with two.
+class _FakeSimDialer implements UssdDialer, SimDialer {
+  SimDial result = SimDial.opened;
+  final List<(String, String)> opened = [];
+
+  @override
+  Future<bool> open(String code) => throw StateError('should choose the SIM');
+
+  @override
+  Future<SimDial> openOn(String code, {required String network}) async {
+    opened.add((code, network));
+    return result;
+  }
+}
+
 class _FakeDialer implements UssdDialer {
   bool opens = true;
   Object? error;
@@ -367,6 +382,61 @@ void main() {
 
       payments.reportCompleted(intent.id);
       expect(ledger.balanceOf(wallet), 94980);
+    });
+
+    group('with two SIMs', () {
+      late _FakeSimDialer simDialer;
+
+      setUp(() {
+        simDialer = _FakeSimDialer();
+        payments = PaymentOrchestrator(
+          database.db,
+          ledger,
+          RailRegistry([UssdRail(simDialer)]),
+          now: () => now,
+        );
+      });
+
+      test('it dials through the wallet\'s own SIM', () async {
+        final sent = await payments.send(create().id);
+
+        expect(simDialer.opened, [('*182*1*2*0728123456*5000#', 'MTN MoMo')]);
+        expect(sent.status, PaymentStatus.submitted);
+      });
+
+      test(
+        'with no SIM for the wallet, it doesn\'t start, and says why',
+        () async {
+          simDialer.result = SimDial.noSim;
+
+          final sent = await payments.send(create().id);
+
+          expect(sent.status, PaymentStatus.failed);
+          expect(
+            payments.whyNotStarted(sent.id),
+            contains('no SIM for this wallet'),
+          );
+          expect(ledger.balanceOf(wallet), 100000);
+        },
+      );
+
+      test('if it can\'t choose the SIM, it says how to fix it', () async {
+        simDialer.result = SimDial.noChoice;
+
+        final sent = await payments.send(create().id);
+
+        expect(sent.status, PaymentStatus.failed);
+        expect(payments.whyNotStarted(sent.id), contains('SIM for calls'));
+      });
+
+      test('a plain failure gives no reason of its own', () async {
+        simDialer.result = SimDial.failed;
+
+        final sent = await payments.send(create().id);
+
+        expect(sent.status, PaymentStatus.failed);
+        expect(payments.whyNotStarted(sent.id), isNull);
+      });
     });
 
     test('the fee is previewed, saved, and posted as a fee', () async {

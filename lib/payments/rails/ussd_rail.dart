@@ -12,10 +12,39 @@ abstract class UssdDialer {
   Future<bool> open(String code);
 }
 
+/// How dialling through a wallet's own SIM went.
+enum SimDial {
+  opened('opened'),
+  failed('failed'),
+
+  /// No SIM in the phone is on the wallet's network, so nothing was dialled.
+  noSim('no_sim'),
+
+  /// Its SIM is there, but Android wouldn't let tunga call through it.
+  noChoice('no_choice');
+
+  const SimDial(this.wire);
+
+  final String wire;
+
+  static SimDial fromWire(String? wire) => values.firstWhere(
+    (value) => value.wire == wire,
+    orElse: () => SimDial.failed,
+  );
+}
+
+/// A dialer that can choose the SIM, so a wallet's code goes through the SIM
+/// on its network whatever SIM the person chose for calls.
+abstract class SimDialer {
+  /// Opens [code] through the SIM on [network]'s network, such as `MTN MoMo`.
+  Future<SimDial> openOn(String code, {required String network});
+}
+
 /// Dials the code directly, so the person only sees the provider's PIN prompt.
 /// Android asks for the Phone permission the first time, and this reports that
-/// the code couldn't open if that's refused.
-class AndroidUssdDialer implements UssdDialer {
+/// the code couldn't open if that's refused. With two SIMs, it dials through
+/// the one on the wallet's network.
+class AndroidUssdDialer implements UssdDialer, SimDialer {
   const AndroidUssdDialer();
 
   static const MethodChannel _channel = MethodChannel(
@@ -25,6 +54,15 @@ class AndroidUssdDialer implements UssdDialer {
   @override
   Future<bool> open(String code) async =>
       await _channel.invokeMethod<bool>('open', {'code': code}) ?? false;
+
+  @override
+  Future<SimDial> openOn(String code, {required String network}) async =>
+      SimDial.fromWire(
+        await _channel.invokeMethod<String>('openOn', {
+          'code': code,
+          'network': network,
+        }),
+      );
 }
 
 /// Pays through a provider's USSD menu.
@@ -132,8 +170,30 @@ class UssdRail extends PaymentRail {
       amount: intent.amountMinor,
     );
     if (code == null) return const SendResult(SendOutcome.failed);
+    final dialer = _dialer;
+    if (dialer is SimDialer) {
+      final dialled = await (dialer as SimDialer).openOn(
+        code,
+        network: intent.provider,
+      );
+      return dialled == SimDial.opened
+          ? const SendResult(SendOutcome.started)
+          : SendResult(SendOutcome.failed, details: dialled.wire);
+    }
     return SendResult(
       await _dialer.open(code) ? SendOutcome.started : SendOutcome.failed,
     );
   }
+
+  @override
+  String? whyNotStarted(String? details) => switch (SimDial.fromWire(details)) {
+    _ when details == null => null,
+    SimDial.noSim =>
+      'There\'s no SIM for this wallet in the phone, or it\'s switched off, '
+          'so tunga didn\'t dial. Put it in or turn it on, then try again.',
+    SimDial.noChoice =>
+      'tunga couldn\'t choose this wallet\'s SIM. Set it as the SIM for '
+          'calls in the phone\'s settings, then try again.',
+    _ => null,
+  };
 }

@@ -16,7 +16,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
-    private var waitingForPermission: Pair<String, MethodChannel.Result>? = null
+    /** A code waiting for the Phone permission, the wallet it's for, if any. */
+    private var waitingForPermission: Triple<String, String?, MethodChannel.Result>? = null
     private var waitingForSms: MethodChannel.Result? = null
     private var waitingForNotifications: MethodChannel.Result? = null
     private var restartingForUpdate = false
@@ -273,19 +274,23 @@ class MainActivity : FlutterFragmentActivity() {
             "tech.corecrest.tunga/ussd",
         ).setMethodCallHandler { call, result ->
             val code = call.argument<String>("code")
+            // "openOn" dials through the SIM on that wallet's network.
+            val network = call.argument<String>("network")
+            val needed = listOfNotNull(
+                Manifest.permission.CALL_PHONE,
+                Manifest.permission.READ_PHONE_STATE.takeIf { network != null },
+            ).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
             when {
-                call.method != "open" -> result.notImplemented()
-                code == null -> result.success(false)
-                checkSelfPermission(Manifest.permission.CALL_PHONE) ==
-                    PackageManager.PERMISSION_GRANTED -> result.success(dial(code))
+                call.method != "open" && call.method != "openOn" -> result.notImplemented()
+                code == null -> answer(result, network, SimCards.Dialled.FAILED)
+                needed.isEmpty() -> answer(result, network, dial(code, network))
                 else -> {
                     // A request still waiting can't have dialled anything.
-                    waitingForPermission?.second?.success(false)
-                    waitingForPermission = code to result
-                    requestPermissions(
-                        arrayOf(Manifest.permission.CALL_PHONE),
-                        CALL_PERMISSION_REQUEST,
-                    )
+                    waitingForPermission?.let { (_, waitingNetwork, waiting) ->
+                        answer(waiting, waitingNetwork, SimCards.Dialled.FAILED)
+                    }
+                    waitingForPermission = Triple(code, network, result)
+                    requestPermissions(needed.toTypedArray(), CALL_PERMISSION_REQUEST)
                 }
             }
         }
@@ -385,21 +390,35 @@ class MainActivity : FlutterFragmentActivity() {
             return
         }
         if (requestCode != CALL_PERMISSION_REQUEST) return
-        val (code, result) = waitingForPermission ?: return
+        val (code, network, result) = waitingForPermission ?: return
         waitingForPermission = null
-        val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
-        result.success(granted && dial(code))
+        // Without seeing the SIMs, it still dials, through the one for calls.
+        val canCall = checkSelfPermission(Manifest.permission.CALL_PHONE) ==
+            PackageManager.PERMISSION_GRANTED
+        answer(result, network, if (canCall) dial(code, network) else SimCards.Dialled.FAILED)
     }
 
+    /** "open" answers whether it opened; "openOn" says how it went. */
+    private fun answer(result: MethodChannel.Result, network: String?, dialled: SimCards.Dialled) =
+        if (network == null) {
+            result.success(dialled == SimCards.Dialled.OPENED)
+        } else {
+            result.success(dialled.wire)
+        }
+
     /** Dials directly, so the person only sees the provider's PIN prompt. */
-    private fun dial(code: String): Boolean =
-        try {
-            startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:${Uri.encode(code)}")))
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
-        } catch (_: SecurityException) {
-            false
+    private fun dial(code: String, network: String?): SimCards.Dialled =
+        if (network != null) {
+            SimCards.dial(this, code, network)
+        } else {
+            try {
+                startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:${Uri.encode(code)}")))
+                SimCards.Dialled.OPENED
+            } catch (_: ActivityNotFoundException) {
+                SimCards.Dialled.FAILED
+            } catch (_: SecurityException) {
+                SimCards.Dialled.FAILED
+            }
         }
 
     private companion object {

@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.CALL_PHONE"/>
+    <!-- Which SIM is on which network, to dial a wallet's code through its own SIM. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <!-- A pulse when the provider's text about a payment arrives. Granted at install. -->
     <uses-permission android:name="android.permission.VIBRATE"/>
