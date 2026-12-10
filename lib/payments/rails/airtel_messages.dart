@@ -3,7 +3,7 @@ import '../payment_rail.dart';
 import 'mtn_messages.dart';
 
 /// Airtel Money's texts, sent as `AirtelMoney`, about money that came in or
-/// went out, or null for any other text.
+/// went out, or airtime bought, or null for any other text.
 ///
 /// Airtel gives no time, but its transaction ID starts with the date and the
 /// minute, Kigali time: `CI261210.0759.A01380R` is 10 December 2026, 07:59.
@@ -38,8 +38,39 @@ MoneyMovement? readAirtelMovement(String message) {
       balance: sent.group(7)!,
     );
   }
+  final airtime = _airtime.firstMatch(text);
+  if (airtime != null) {
+    final amount = _francs(airtime.group(2)!);
+    final balance = _francs(airtime.group(3)!);
+    final occurredAt = _timeOf(airtime.group(1)!);
+    if (amount == null || amount <= 0 || balance == null) return null;
+    if (occurredAt == null) return null;
+    // Like MTN's, without the number it was for, so it's never taken for a
+    // transfer to one of the person's own accounts.
+    return MoneyMovement(
+      isOutgoing: true,
+      isFromBank: false,
+      amount: amount,
+      occurredAt: occurredAt,
+      reference: 'airtel-${airtime.group(1)!.toUpperCase()}',
+      counterpartyName: 'Airtime',
+      isAirtime: true,
+      source: airtelSource,
+      balanceMinor: balance,
+      balanceCurrency: 'RWF',
+    );
+  }
   return null;
 }
+
+/// `*149*TID:RC261210.1437.Q05117*S* Airtime of Rwf 1000 succeeded to
+/// 735123456 .Your New Balance Rwf 4980 *EN#`
+final RegExp _airtime = RegExp(
+  r'^\*149\*\s*TID:?\s*([A-Z]{2}\d{6}\.\d{4}\.[A-Z0-9]+)\*S\*\s*'
+  r'Airtime of Rwf\s*([\d,]+) succeeded to \d{9,12}\s*\.\s*'
+  r'Your New Balance Rwf\s*([\d,]+)',
+  caseSensitive: false,
+);
 
 /// Airtel Money's text for money that came in from MoMo, as the facts of an
 /// eKash payment to an Airtel number that reached it, or null for any other
@@ -59,6 +90,26 @@ RailMessage? readAirtelArrival(String message) {
     sourceIdentifier: movement.counterpartyNumber,
     occurredAt: movement.occurredAt,
     providerReference: movement.reference,
+    fromProvider: 'MTN MoMo',
+  );
+}
+
+/// Airtel Money's text for money sent from it to a number, as the facts of a
+/// payment from the Airtel Money wallet, or null for any other text.
+RailMessage? readAirtelSent(String message) {
+  final movement = readAirtelMovement(message);
+  if (movement == null || !movement.isOutgoing || movement.isAirtime) {
+    return null;
+  }
+  return RailMessage(
+    state: ProviderState.completed,
+    amountMinor: movement.amount,
+    destinationIdentifier: movement.counterpartyNumber,
+    recipientName: movement.counterpartyName,
+    feeMinor: movement.fee,
+    occurredAt: movement.occurredAt,
+    providerReference: movement.reference,
+    fromProvider: 'Airtel Money',
   );
 }
 

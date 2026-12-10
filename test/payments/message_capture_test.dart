@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunga/categories/category_keys.dart';
 import 'package:tunga/beneficiaries/beneficiary_types.dart';
 import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/fx/exchange_rate.dart';
@@ -1930,6 +1931,52 @@ void main() {
         MessageResult.duplicate,
       );
       expect(ledger.balanceOf(airtel), 21000);
+    });
+
+    group('airtime', () {
+      // Made up, in the format of Airtel Money's real text.
+      String airtime({String to = '735123456'}) =>
+          '*149*TID:RC261106.1537.Q05117*S* Airtime of Rwf 1000 succeeded to '
+          '$to .Your New Balance Rwf 19000 *EN#';
+
+      test('is read as airtime bought, with the time from its ID', () {
+        final movement = readMoneyMovement(airtime())!;
+        expect(movement.source, airtelSource);
+        expect(movement.isOutgoing, isTrue);
+        expect(movement.isAirtime, isTrue);
+        expect(movement.amount, 1000);
+        expect(movement.fee, 0);
+        expect(movement.reference, 'airtel-RC261106.1537.Q05117');
+        expect(
+          movement.occurredAt,
+          DateTime.parse('2026-11-06T15:37:00+02:00'),
+        );
+        expect(movement.balanceMinor, 19000);
+        expect(readMtnMessage(airtime()), isNull);
+      });
+
+      test('comes off the Airtel wallet as airtime, once', () {
+        final wallet = addWallet();
+        final airtel = addAirtel();
+
+        // Even for the wallet's own number, it isn't a transfer.
+        expect(
+          payments.receiveMessage(airtime(to: '731234058')),
+          MessageResult.recorded,
+        );
+        expect(ledger.balanceOf(airtel), 19000);
+        expect(ledger.balanceOf(wallet), 50000);
+        final id = ledger.transactionIdForKey(
+          'message:airtel-RC261106.1537.Q05117',
+        )!;
+        expect(ledger.activityItem(id).categoryId, airtimeCategoryId);
+
+        expect(
+          payments.receiveMessage(airtime(to: '731234058')),
+          MessageResult.duplicate,
+        );
+        expect(ledger.balanceOf(airtel), 19000);
+      });
     });
 
     group('from MoMo to Airtel', () {

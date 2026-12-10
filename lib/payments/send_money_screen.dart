@@ -190,7 +190,12 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   void _matchBeneficiary(Beneficiary beneficiary) {
     _isPaying = beneficiary.kind == DestinationKind.merchantCode;
     _channel =
-        SendChannel.of(beneficiary.kind, beneficiary.identifier) ?? _channel;
+        SendChannel.of(
+          beneficiary.kind,
+          beneficiary.identifier,
+          from: _sourceProvider,
+        ) ??
+        _channel;
     // The category their latest payments agree on, unless one was chosen.
     final habit = widget.ledger.categoryHabits.forBeneficiary(beneficiary.id);
     if (_categoryId == null || _categoryId == _habitCategoryId) {
@@ -411,6 +416,11 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   TrackedAccount get _source =>
       _sources.firstWhere((account) => account.id == _sourceId);
 
+  /// The wallet provider being paid from, which decides what Momo and eKash
+  /// reach, or null before there's one.
+  String? get _sourceProvider =>
+      _sources.where((a) => a.id == _sourceId).firstOrNull?.fundingProvider;
+
   static const _haptics = Haptics();
 
   /// A light tap for a key taken, two quick buzzes for one refused.
@@ -442,7 +452,13 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         if (phone != null) {
           _target = _Target.amount;
           if (!_isPaying) {
-            _channel = SendChannel.of(DestinationKind.phone, phone) ?? _channel;
+            _channel =
+                SendChannel.of(
+                  DestinationKind.phone,
+                  phone,
+                  from: _sourceProvider,
+                ) ??
+                _channel;
           }
         }
       } else {
@@ -577,7 +593,13 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       } else {
         _target = _Target.amount;
         final phone = normalizeRwandaPhone(destination)!;
-        _channel = SendChannel.of(DestinationKind.phone, phone) ?? _channel;
+        _channel =
+            SendChannel.of(
+              DestinationKind.phone,
+              phone,
+              from: _sourceProvider,
+            ) ??
+            _channel;
       }
     });
   }
@@ -643,7 +665,13 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       final name = picked!.name;
       _contact = name == null ? null : (name: name, number: _number);
       if (!_isAirtime) {
-        _channel = SendChannel.of(DestinationKind.phone, phone) ?? _channel;
+        _channel =
+            SendChannel.of(
+              DestinationKind.phone,
+              phone,
+              from: _sourceProvider,
+            ) ??
+            _channel;
       }
     });
   }
@@ -759,7 +787,20 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     if (id == _sourceId) return;
     final wasBk = _isBk;
     _sourceId = id;
-    if (wasBk == _isBk) return;
+    if (wasBk == _isBk) {
+      // From MoMo to Airtel Money, the same number may need the other channel.
+      final phone = _isPaying ? null : normalizeRwandaPhone(_number);
+      if (!_isBk && phone != null) {
+        _channel =
+            SendChannel.of(
+              DestinationKind.phone,
+              phone,
+              from: _sourceProvider,
+            ) ??
+            _channel;
+      }
+      return;
+    }
     _beneficiary = null;
     _number = '';
     _contact = null;
@@ -869,14 +910,14 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
             : DestinationKind.phone);
     final needed = destination == null || _isBk
         ? null
-        : SendChannel.of(kind, destination);
+        : SendChannel.of(kind, destination, from: source.fundingProvider);
     final isWrongChannel = needed != null && needed != _channel;
     final isOverBalance = amount != null && amount > source.balanceMinor;
     setState(() {
       _recipientError = destination == null
           ? _destinationHint
           : isWrongChannel
-          ? _channel.mismatch
+          ? _channel.mismatchFor(source.fundingProvider)
           : null;
       _amountError = amount == null || amount == 0
           ? 'Enter an amount above zero.'
@@ -1125,6 +1166,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                             )
                           else
                             _ChannelChoice(
+                              provider: _sourceProvider,
                               selected: _channel,
                               onSelected: (channel) => setState(() {
                                 _channel = channel;
@@ -1395,10 +1437,16 @@ class _PaymentTypeBar extends StatelessWidget {
   }
 }
 
-/// Which of MTN MoMo's two ways of sending to use.
+/// Which of a wallet's two ways of sending to use.
 class _ChannelChoice extends StatelessWidget {
-  const _ChannelChoice({required this.selected, required this.onSelected});
+  const _ChannelChoice({
+    required this.provider,
+    required this.selected,
+    required this.onSelected,
+  });
 
+  /// The provider of the wallet paying, which names the first way.
+  final String? provider;
   final SendChannel selected;
   final ValueChanged<SendChannel> onSelected;
 
@@ -1407,7 +1455,7 @@ class _ChannelChoice extends StatelessWidget {
     children: [
       Expanded(
         child: _OptionCard(
-          label: SendChannel.momo.label,
+          label: SendChannel.momo.labelFor(provider),
           icon: Icons.smartphone_outlined,
           isSelected: selected == SendChannel.momo,
           onTap: () => onSelected(SendChannel.momo),
@@ -1416,7 +1464,7 @@ class _ChannelChoice extends StatelessWidget {
       const SizedBox(width: TungaSpacing.base),
       Expanded(
         child: _OptionCard(
-          label: SendChannel.ekash.label,
+          label: SendChannel.ekash.labelFor(provider),
           icon: Icons.account_balance_outlined,
           isSelected: selected == SendChannel.ekash,
           onTap: () => onSelected(SendChannel.ekash),

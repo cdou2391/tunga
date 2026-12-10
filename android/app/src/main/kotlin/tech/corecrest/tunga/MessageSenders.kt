@@ -36,6 +36,7 @@ internal object MessageSenders {
         "AirtelMoney" to listOf(
             Regex("^\\d*\\s*TID \\S+ You have received "),
             Regex("^\\*165\\*\\s*TID \\S+\\*S\\* Money successfully sent "),
+            Regex("^\\*149\\*\\s*TID:?\\s*\\S+\\*S\\* Airtime of "),
         ),
     )
 

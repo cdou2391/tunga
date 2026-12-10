@@ -120,7 +120,11 @@ class UssdRail extends PaymentRail {
 
   @override
   String describeMethod(String provider, PaymentRequest request) =>
-      SendChannel.of(request.destinationKind, request.destinationIdentifier) ==
+      SendChannel.of(
+            request.destinationKind,
+            request.destinationIdentifier,
+            from: provider,
+          ) ==
           SendChannel.ekash
       ? 'eKash via USSD'
       : '$provider via USSD';
@@ -149,7 +153,9 @@ class UssdRail extends PaymentRail {
 
   @override
   RailMessage? readMessage(String message) =>
-      readMtnMessage(message) ?? readAirtelArrival(message);
+      readMtnMessage(message) ??
+      readAirtelArrival(message) ??
+      readAirtelSent(message);
 
   /// The messages for money sent to a number, whether through Momo or eKash,
   /// to a bank account or a merchant, and for buying airtime.
@@ -158,7 +164,11 @@ class UssdRail extends PaymentRail {
       intent.destinationKind == DestinationKind.bankAccount ||
       intent.destinationKind == DestinationKind.merchantCode ||
       intent.destinationKind == DestinationKind.airtime ||
-      SendChannel.of(intent.destinationKind, intent.destinationIdentifier) !=
+      SendChannel.of(
+            intent.destinationKind,
+            intent.destinationIdentifier,
+            from: intent.provider,
+          ) !=
           null;
 
   @override

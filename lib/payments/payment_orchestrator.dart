@@ -726,6 +726,10 @@ class PaymentOrchestrator {
           facts.destinationIdentifier,
         ],
       )
+      .where(
+        (row) =>
+            facts.fromProvider == null || row['provider'] == facts.fromProvider,
+      )
       .where((row) => _matchesKind(row, facts))
       .where((row) => _fromSameAccount(row['source_number'] as String?, facts))
       .where((row) {
@@ -909,12 +913,12 @@ class PaymentOrchestrator {
   /// It has to be at the same bank, and the number saved on the account (often
   /// only its last digits) has to be how the account number being paid ends.
   String? _ownAccountFor(PaymentRequest request, String currency) {
-    // An Airtel number goes to an Airtel Money wallet the same way.
-    final isAirtel =
-        request.destinationKind == DestinationKind.phone &&
-        providerForPhone(request.destinationIdentifier) == 'Airtel Money';
-    final bank = isAirtel ? 'Airtel Money' : request.destinationProvider;
-    if ((request.destinationKind != DestinationKind.bankAccount && !isAirtel) ||
+    // A number goes to the wallet on its network the same way.
+    final isPhone = request.destinationKind == DestinationKind.phone;
+    final bank = isPhone
+        ? providerForPhone(request.destinationIdentifier)
+        : request.destinationProvider;
+    if ((request.destinationKind != DestinationKind.bankAccount && !isPhone) ||
         bank == null) {
       return null;
     }

@@ -133,6 +133,71 @@ void main() {
     });
   });
 
+  group('the Airtel Money profile', () {
+    String? code(DestinationKind kind, String identifier, int amount) =>
+        airtelMoneyProfile.codeFor(
+          kind: kind,
+          identifier: identifier,
+          amount: amount,
+        );
+
+    test('sends to Airtel numbers through the first menu', () {
+      expect(
+        code(DestinationKind.phone, '250728123456', 1000),
+        '*182*1*1*0728123456*1000#',
+      );
+      expect(
+        code(DestinationKind.phone, '250738123456', 1000),
+        '*182*1*1*0738123456*1000#',
+      );
+    });
+
+    test('sends to MoMo numbers and banks through eKash', () {
+      expect(
+        code(DestinationKind.phone, '250788123456', 1000),
+        '*182*1*2*0788123456*1000#',
+      );
+      expect(
+        code(DestinationKind.bankAccount, '000400012345678', 1000),
+        '*182*1*2*000400012345678*1000#',
+      );
+    });
+
+    test('can\'t pay merchants or buy airtime yet', () {
+      expect(code(DestinationKind.merchantCode, '12345', 1000), isNull);
+      expect(code(DestinationKind.airtime, airtimeForSelf, 1000), isNull);
+      expect(code(DestinationKind.airtime, '250728123456', 1000), isNull);
+    });
+
+    test('eKash costs 20; to Airtel numbers it follows Airtel\'s bands', () {
+      int? fee(DestinationKind kind, String identifier, [int amount = 1000]) =>
+          airtelMoneyProfile.feeFor(
+            kind: kind,
+            identifier: identifier,
+            amount: amount,
+          );
+      expect(fee(DestinationKind.phone, '250788123456'), 20);
+      expect(fee(DestinationKind.bankAccount, '000400012345678'), 20);
+      for (final (amount, expected) in [
+        (1, 10),
+        (1000, 10),
+        (1001, 50),
+        (10000, 50),
+        (10001, 125),
+        (150000, 125),
+        (150001, 750),
+        (2000000, 750),
+        (2000001, null),
+      ]) {
+        expect(
+          fee(DestinationKind.phone, '250728123456', amount),
+          expected,
+          reason: '$amount',
+        );
+      }
+    });
+  });
+
   group('MTN MoMo fees', () {
     test('airtime for yourself and for another number', () {
       String? airtime(String identifier, int amount) => mtnMoMoProfile.codeFor(
@@ -269,8 +334,8 @@ void main() {
 
     test('refuses what it can\'t pay, and says why', () {
       expect(
-        rail.check(request(), provider: 'Airtel Money', currency: 'RWF').reason,
-        contains('Airtel Money'),
+        rail.check(request(), provider: 'Other Wallet', currency: 'RWF').reason,
+        contains('Other Wallet'),
       );
       expect(
         rail.check(request(), provider: 'MTN MoMo', currency: 'USD').reason,
@@ -382,6 +447,105 @@ void main() {
 
       payments.reportCompleted(intent.id);
       expect(ledger.balanceOf(wallet), 94980);
+    });
+
+    group('from Airtel Money', () {
+      late String airtel;
+
+      setUp(() {
+        airtel = ledger.createAccount(
+          name: 'Airtel',
+          type: TrackedAccountType.mobileWallet,
+          institution: 'Airtel Money',
+          fundingProvider: 'Airtel Money',
+          maskedIdentifier: '4058',
+          openingBalanceMinor: 20000,
+        );
+      });
+
+      // Made up, in the format of Airtel Money's real text.
+      String sentText({
+        String to = '0788123456',
+        String id = 'MP261105.1400.E02821',
+      }) =>
+          '*165* TID $id*S* Money successfully sent to TEST PERSON $to in MTN . '
+          'Amt 1,000. CHARGES Rwf 20. NEW BAL is Rwf 18980.. *EN#';
+
+      Future<PaymentIntent> pay(String number) async {
+        final intent = payments.create(
+          PaymentRequest(
+            sourceAccountId: airtel,
+            destinationKind: DestinationKind.phone,
+            destinationIdentifier: number,
+            recipientName: 'Test Person',
+            amountMinor: 1000,
+          ),
+          clientKey: 'airtel-$number',
+        );
+        return payments.send(intent.id);
+      }
+
+      test('dials Airtel\'s codes', () async {
+        await pay('250788123456');
+        await pay('250728123456');
+
+        expect(dialer.opened, [
+          '*182*1*2*0788123456*1000#',
+          '*182*1*1*0728123456*1000#',
+        ]);
+      });
+
+      test('Airtel\'s text confirms it, with the fee', () async {
+        final intent = await pay('250788123456');
+
+        expect(payments.receiveMessage(sentText()), MessageResult.applied);
+        expect(
+          payments.get(intent.id).status,
+          PaymentStatus.confirmedByMessage,
+        );
+        expect(ledger.balanceOf(airtel), 20000 - 1020);
+        expect(ledger.balanceOf(wallet), 100000);
+      });
+
+      test('Airtel\'s text doesn\'t confirm a MoMo payment', () async {
+        final momo = payments.create(
+          PaymentRequest(
+            sourceAccountId: wallet,
+            destinationKind: DestinationKind.phone,
+            destinationIdentifier: '250788123456',
+            amountMinor: 1000,
+          ),
+          clientKey: 'momo',
+        );
+        await payments.send(momo.id);
+
+        payments.receiveMessage(sentText());
+
+        expect(payments.get(momo.id).status.isPosted, isFalse);
+      });
+
+      test('to your own MoMo number, it\'s a transfer counted once', () async {
+        ledger.updateAccount(
+          accountId: wallet,
+          name: 'MoMo',
+          institution: 'MTN MoMo',
+          maskedIdentifier: '3456',
+        );
+        final intent = await pay('250788123456');
+        expect(payments.get(intent.id).destinationAccountId, wallet);
+
+        payments.receiveMessage(sentText());
+        // MoMo's own text about the money arriving.
+        payments.receiveMessage(
+          'You have received 1000 RWF from TEST PERSON on your mobile money '
+          'account at 2026-11-05 14:00:35. Message from Sender:TEST PERSON,'
+          'AcctId:XXXXXX058,FSP:Airtel. Your new balance:101000 RWF. Financial '
+          'Transaction Id: 40000000010.',
+        );
+
+        expect(ledger.balanceOf(airtel), 20000 - 1020);
+        expect(ledger.balanceOf(wallet), 101000);
+      });
     });
 
     group('with two SIMs', () {

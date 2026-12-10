@@ -131,7 +131,7 @@ void main() {
       expect(account.fundingProvider, 'MTN MoMo');
     });
 
-    testWidgets('an unsupported wallet is tracking only', (tester) async {
+    testWidgets('an Airtel Money wallet can pay', (tester) async {
       await useCompactPhone(tester);
       await pumpScreen(tester);
       await tapText(tester, 'Add account');
@@ -141,7 +141,7 @@ void main() {
       await enter(tester, 'Opening balance', '0');
       await tapText(tester, 'Add account');
 
-      expect(ledger.accounts().single.fundingProvider, isNull);
+      expect(ledger.accounts().single.fundingProvider, 'Airtel Money');
     });
 
     testWidgets('requires a name and provider', (tester) async {
@@ -955,10 +955,12 @@ void main() {
 
           final account = ledger.account(id);
           expect(account.institution, toMtn ? 'MTN MoMo' : 'Airtel Money');
-          expect(account.fundingProvider, toMtn ? 'MTN MoMo' : null);
+          expect(account.fundingProvider, toMtn ? 'MTN MoMo' : 'Airtel Money');
           expect(account.balanceMinor, 100000);
           expect(
-            find.text(toMtn ? 'Pays through MTN MoMo' : 'Tracking only'),
+            find.text(
+              toMtn ? 'Pays through MTN MoMo' : 'Pays through Airtel Money',
+            ),
             findsOneWidget,
           );
           expect(tester.takeException(), isNull);

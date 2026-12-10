@@ -158,6 +158,7 @@ class RailMessage {
     this.feeMinor,
     this.sourceIdentifier,
     this.isDayOnly = false,
+    this.fromProvider,
   });
 
   final ProviderState state;
@@ -185,6 +186,10 @@ class RailMessage {
   /// The message gives the day but not the time, so [occurredAt] is only the
   /// day.
   final bool isDayOnly;
+
+  /// The wallet provider the money left, when only one could have sent this
+  /// message. A payment from another provider isn't this one.
+  final String? fromProvider;
 }
 
 /// What the person is told about a way of paying, in its own words. These are

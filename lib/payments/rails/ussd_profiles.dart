@@ -16,9 +16,9 @@ class UssdProfile {
     required this.provider,
     required this.sameProviderTemplate,
     required this.otherProviderTemplate,
-    required this.merchantTemplate,
-    required this.airtimeForSelfTemplate,
-    required this.airtimeForOtherTemplate,
+    this.merchantTemplate,
+    this.airtimeForSelfTemplate,
+    this.airtimeForOtherTemplate,
     required this.sameProviderFees,
     required this.otherProviderFees,
   });
@@ -32,14 +32,15 @@ class UssdProfile {
   /// The code for a number on any other provider, or a bank account.
   final String otherProviderTemplate;
 
-  /// The code for a merchant on this provider.
-  final String merchantTemplate;
+  /// The code for a merchant on this provider, or null if it isn't known.
+  final String? merchantTemplate;
 
-  /// The code for airtime for the person's own number.
-  final String airtimeForSelfTemplate;
+  /// The code for airtime for the person's own number, or null if it isn't
+  /// known.
+  final String? airtimeForSelfTemplate;
 
-  /// The code for airtime for another number.
-  final String airtimeForOtherTemplate;
+  /// The code for airtime for another number, or null if it isn't known.
+  final String? airtimeForOtherTemplate;
 
   /// The fees for a number on this provider, smallest band first.
   final List<UssdFeeBand> sameProviderFees;
@@ -59,18 +60,18 @@ class UssdProfile {
     if (amount <= 0) return null;
     if (kind == DestinationKind.airtime) {
       if (identifier == airtimeForSelf) {
-        return airtimeForSelfTemplate.replaceFirst('{amount}', '$amount');
+        return airtimeForSelfTemplate?.replaceFirst('{amount}', '$amount');
       }
       if (providerForPhone(identifier) == null) return null;
       return airtimeForOtherTemplate
-          .replaceFirst('{number}', '0${identifier.substring(3)}')
+          ?.replaceFirst('{number}', '0${identifier.substring(3)}')
           .replaceFirst('{amount}', '$amount');
     }
     if (kind != DestinationKind.phone) {
       final template = kind == DestinationKind.bankAccount
           ? otherProviderTemplate
           : merchantTemplate;
-      return RegExp(r'^\d+$').hasMatch(identifier)
+      return template != null && RegExp(r'^\d+$').hasMatch(identifier)
           ? template
                 .replaceFirst('{number}', identifier)
                 .replaceFirst('{amount}', '$amount')
@@ -138,5 +139,25 @@ const UssdProfile mtnMoMoProfile = UssdProfile(
   otherProviderFees: [UssdFeeBand(10000000, 20)],
 );
 
+/// Confirmed by the person who uses them on 10 December 2026. eKash reaches
+/// MoMo numbers and bank accounts with the same code. Merchant and airtime
+/// codes aren't known yet, so tunga can't pay those from Airtel Money.
+const UssdProfile airtelMoneyProfile = UssdProfile(
+  provider: 'Airtel Money',
+  sameProviderTemplate: '*182*1*1*{number}*{amount}#',
+  otherProviderTemplate: '*182*1*2*{number}*{amount}#',
+  // Airtel's peer-to-peer fees, from airtel.co.rw/airtelmoney/transaction_fees
+  // on 10 December 2026. The sender pays them.
+  sameProviderFees: [
+    UssdFeeBand(1000, 10),
+    UssdFeeBand(10000, 50),
+    UssdFeeBand(150000, 125),
+    UssdFeeBand(2000000, 750),
+  ],
+  // eKash charged 20 RWF on 1,000 RWF on 10 December 2026. Airtel's own
+  // "wallet to bank" prices are for its bank menu, not eKash.
+  otherProviderFees: [UssdFeeBand(10000000, 20)],
+);
+
 /// Every provider tunga can pay from through USSD.
-const List<UssdProfile> ussdProfiles = [mtnMoMoProfile];
+const List<UssdProfile> ussdProfiles = [mtnMoMoProfile, airtelMoneyProfile];

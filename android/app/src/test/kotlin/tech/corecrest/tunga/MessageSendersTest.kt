@@ -52,12 +52,13 @@ class MessageSendersTest {
         }
     }
 
-    @Test fun airtelMoneyReadsMoneyReceivedAndTheSecondTextAboutMoneySent() {
+    @Test fun airtelMoneyReadsMoneyReceivedTheSecondTextAboutMoneySentAndAirtime() {
         val enabled = setOf("AirtelMoney")
         listOf(
             "151TID CI261210.0759.A01380R You have received RWF 1000 from TEST 250788123456 in MTN Rwanda.Your NEW BALANCE is RWF 2000.",
             "151TID CI261210.1043.Q09047R You have received RWF 1000 from TEST 250788123456 in MTN Rwanda.Your NEW BALANCE is RWF 1980.",
             "*165* TID MP261210.0907.E02821*S* Money successfully sent to TEST 0788123456 in MTN . Amt 1,000. CHARGES Rwf 20. NEW BAL is Rwf 980.. *EN#",
+            "*149*TID:RC261210.1437.Q05117*S* Airtime of Rwf 1000 succeeded to 735123456 .Your New Balance Rwf 4980 *EN#",
         ).forEach { body ->
             assertEquals(ProviderText("AirtelMoney", body, 1L), MessageSenders.readSms("AirtelMoney", enabled, 1L) { body })
         }

@@ -130,12 +130,12 @@ void main() {
   String? selectedChannel(WidgetTester tester) {
     for (final channel in SendChannel.values) {
       final isSelected = find.ancestor(
-        of: find.text(channel.label),
+        of: find.text(channel.labelFor(null)),
         matching: find.byWidgetPredicate(
           (widget) => widget is Semantics && widget.properties.selected == true,
         ),
       );
-      if (isSelected.evaluate().isNotEmpty) return channel.label;
+      if (isSelected.evaluate().isNotEmpty) return channel.labelFor(null);
     }
     return null;
   }
@@ -524,8 +524,44 @@ void main() {
       await tester.pumpAndSettle();
       await tapNext(tester);
 
-      expect(find.text(SendChannel.ekash.mismatch), findsOneWidget);
+      expect(find.text(SendChannel.ekash.mismatchFor(null)), findsOneWidget);
       expect(find.text('Review payment'), findsNothing);
+    });
+
+    testWidgets('from Airtel Money, the choices are Airtel and eKash', (
+      tester,
+    ) async {
+      final airtel = ledger.createAccount(
+        name: 'Airtel',
+        type: TrackedAccountType.mobileWallet,
+        institution: 'Airtel Money',
+        fundingProvider: 'Airtel Money',
+        openingBalanceMinor: 20000,
+      );
+      await pump(
+        tester,
+        screen: SendMoneyScreen(
+          ledger: ledger,
+          payments: payments,
+          sourceAccountId: airtel,
+        ),
+      );
+
+      expect(find.text('Momo'), findsNothing);
+      await press(tester, '0788123456');
+      bool isSelected(String label) => find
+          .ancestor(
+            of: find.text(label),
+            matching: find.byWidgetPredicate(
+              (w) => w is Semantics && w.properties.selected == true,
+            ),
+          )
+          .evaluate()
+          .isNotEmpty;
+      expect(isSelected('eKash'), isTrue);
+      await press(tester, '1000');
+      await tapNext(tester);
+      expect(find.text('Review payment'), findsOneWidget);
     });
 
     testWidgets('an Airtel number can\'t go through Momo', (tester) async {
@@ -536,11 +572,11 @@ void main() {
       await tester.tap(find.text('Momo'));
       await tester.pumpAndSettle();
       await tapNext(tester);
-      expect(find.text(SendChannel.momo.mismatch), findsOneWidget);
+      expect(find.text(SendChannel.momo.mismatchFor(null)), findsOneWidget);
 
       await tester.tap(find.text('eKash'));
       await tester.pumpAndSettle();
-      expect(find.text(SendChannel.momo.mismatch), findsNothing);
+      expect(find.text(SendChannel.momo.mismatchFor(null)), findsNothing);
       await tapNext(tester);
       expect(find.text('Review payment'), findsOneWidget);
     });

@@ -1,33 +1,44 @@
 import '../beneficiaries/beneficiary_types.dart';
 
-/// The two ways MTN MoMo sends money.
+/// The two ways a mobile wallet sends money: to its own network, or through
+/// eKash to everything else.
 enum SendChannel {
-  /// Reaches other MTN numbers.
-  momo('Momo'),
+  /// Reaches numbers on the wallet's own network.
+  momo,
 
-  /// Reaches Airtel numbers and bank accounts.
-  ekash('eKash');
+  /// Reaches other networks' numbers and bank accounts.
+  ekash;
 
-  const SendChannel(this.label);
-
-  final String label;
-
-  /// What to say when this channel can't reach the chosen destination.
-  String get mismatch => switch (this) {
-    momo => 'Momo only sends to MTN numbers. Choose eKash.',
-    ekash => 'eKash doesn\'t send to MTN numbers. Choose Momo.',
+  /// The name of this channel when paying from a [from] wallet, such as
+  /// `MTN MoMo` or `Airtel Money`.
+  String labelFor(String? from) => switch (this) {
+    momo => from == 'Airtel Money' ? 'Airtel' : 'Momo',
+    ekash => 'eKash',
   };
 
-  /// The channel that reaches a stored destination, or null if neither does or
-  /// it isn't complete.
-  static SendChannel? of(DestinationKind kind, String identifier) =>
-      switch (kind) {
-        DestinationKind.bankAccount => ekash,
-        DestinationKind.merchantCode || DestinationKind.airtime => null,
-        DestinationKind.phone => switch (providerForPhone(identifier)) {
-          null => null,
-          'MTN MoMo' => momo,
-          _ => ekash,
-        },
-      };
+  /// What to say when this channel can't reach the chosen destination.
+  String mismatchFor(String? from) {
+    final own = momo.labelFor(from);
+    final network = from == 'Airtel Money' ? 'Airtel' : 'MTN';
+    return switch (this) {
+      momo => '$own only sends to $network numbers. Choose eKash.',
+      ekash => 'eKash doesn\'t send to $network numbers. Choose $own.',
+    };
+  }
+
+  /// The channel from a [from] wallet that reaches a stored destination, or
+  /// null if neither does or it isn't complete.
+  static SendChannel? of(
+    DestinationKind kind,
+    String identifier, {
+    String? from,
+  }) => switch (kind) {
+    DestinationKind.bankAccount => ekash,
+    DestinationKind.merchantCode || DestinationKind.airtime => null,
+    DestinationKind.phone => switch (providerForPhone(identifier)) {
+      null => null,
+      final provider when provider == (from ?? 'MTN MoMo') => momo,
+      _ => ekash,
+    },
+  };
 }

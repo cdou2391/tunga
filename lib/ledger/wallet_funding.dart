@@ -6,16 +6,22 @@ const String supportedPaymentProvider = 'MTN MoMo';
 /// The bank tunga pays from by opening its app, BK Mobile.
 const String bkPaymentProvider = 'Bank of Kigali';
 
+/// The other wallet provider tunga pays from through USSD.
+const String airtelPaymentProvider = 'Airtel Money';
+
 /// Eligibility assigned when a wallet's provider is chosen or edited.
 String? walletFundingProvider({
   required String currency,
   required String? institution,
-}) => currency == 'RWF' && institution == supportedPaymentProvider
-    ? supportedPaymentProvider
+}) =>
+    currency == 'RWF' &&
+        (institution == supportedPaymentProvider ||
+            institution == airtelPaymentProvider)
+    ? institution
     : null;
 
 /// The provider an account of [type] pays through, or null if tunga can't pay
-/// from it: an MTN MoMo wallet, or a Bank of Kigali account in francs, which
+/// from it: an MTN MoMo or Airtel Money wallet, or a Bank of Kigali account in francs, which
 /// BK Mobile can transfer from.
 String? fundingProviderFor({
   required TrackedAccountType type,
@@ -42,7 +48,8 @@ bool fundingProviderMatchesAccount({
   required String? institution,
 }) =>
     (type != TrackedAccountType.mobileWallet || institution == provider) &&
-    (provider != supportedPaymentProvider ||
+    ((provider != supportedPaymentProvider &&
+            provider != airtelPaymentProvider) ||
         (type == TrackedAccountType.mobileWallet &&
             walletFundingProvider(
                   currency: currency,

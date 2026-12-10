@@ -68,11 +68,12 @@ void main() {
     institution: provider,
   );
 
-  test('MTN to Airtel removes payment eligibility without changing money', () {
-    edit('Airtel Money');
+  test('MTN to another wallet removes payment eligibility without changing '
+      'money', () {
+    edit('Other Wallet');
 
     final account = ledger.account(wallet);
-    expect(account.institution, 'Airtel Money');
+    expect(account.institution, 'Other Wallet');
     expect(account.fundingProvider, isNull);
     expect(account.balanceMinor, 100000);
     expect(() => payments.preview(request()), getIneligible());
@@ -248,7 +249,7 @@ void main() {
     'switching back reuses the funding row and preserves payment history',
     () {
       final intent = payments.create(request(), clientKey: 'history');
-      edit('Airtel Money');
+      edit('Other Wallet');
       expect(
         database.db
             .select('SELECT enabled FROM funding_sources')
