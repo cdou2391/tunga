@@ -1219,7 +1219,7 @@ void main() {
 
       // The banknote travelling between the phones, in place of a spinner.
       final loader = find.byKey(const ValueKey('cash-in-flight'));
-      const waiting = 'Waiting for MTN MoMo\'s message';
+      const waiting = 'Waiting for confirmation';
       const question = 'Did the payment go through?';
 
       testWidgets('it shows a loader, then Payment confirmed', (tester) async {

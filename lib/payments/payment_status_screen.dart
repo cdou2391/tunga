@@ -401,7 +401,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
     key: const ValueKey('waiting-content'),
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _title('Waiting for ${intent.provider}\'s message', text),
+      _title('Waiting for confirmation', text),
       const SizedBox(height: TungaSpacing.base),
       _subtitle(RailWords.fill(_words.finish, intent.provider), text),
       const SizedBox(height: TungaSpacing.screen),

@@ -814,7 +814,7 @@ void main() {
     // The page has arrived; its story starts.
     await tester.pump(const Duration(milliseconds: 1800));
 
-    expect(opacityOf(tester, 'Waiting for MTN MoMo\'s message'), 1);
+    expect(opacityOf(tester, 'Waiting for confirmation'), 1);
     expect(opacityOf(tester, 'Payment confirmed'), 0);
 
     await tester.pump(const Duration(seconds: 2));

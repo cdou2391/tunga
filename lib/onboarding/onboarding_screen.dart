@@ -2370,7 +2370,7 @@ class _MiniPaymentStatus extends StatelessWidget {
                     child: Column(
                       children: [
                         Text(
-                          'Waiting for MTN MoMo\'s message',
+                          'Waiting for confirmation',
                           textAlign: TextAlign.center,
                           style: title,
                         ),
