@@ -779,9 +779,18 @@ class PaymentOrchestrator {
         )
         .toList();
     if (matches.length < 2) return matches;
-    // Several fit: the name decides, if it points to some of them.
-    final named = matches.where((row) => _namesMatch(row, facts)).toList();
-    return named.isEmpty ? matches : named;
+    // Several fit: one still waiting for its text is it, over earlier ones
+    // already answered, as the same amount sent to someone again that day.
+    final open = matches.where((row) {
+      final status = PaymentStatus.fromWire(row['status'] as String);
+      return status == PaymentStatus.submitted ||
+          status == PaymentStatus.awaitingConfirmation;
+    }).toList();
+    final fitting = open.isEmpty ? matches : open;
+    if (fitting.length < 2) return fitting;
+    // Still several: the name decides, if it points to some of them.
+    final named = fitting.where((row) => _namesMatch(row, facts)).toList();
+    return named.isEmpty ? fitting : named;
   }
 
   /// The result, or null if no payment fits this message at all.
@@ -900,8 +909,12 @@ class PaymentOrchestrator {
   /// It has to be at the same bank, and the number saved on the account (often
   /// only its last digits) has to be how the account number being paid ends.
   String? _ownAccountFor(PaymentRequest request, String currency) {
-    final bank = request.destinationProvider;
-    if (request.destinationKind != DestinationKind.bankAccount ||
+    // An Airtel number goes to an Airtel Money wallet the same way.
+    final isAirtel =
+        request.destinationKind == DestinationKind.phone &&
+        providerForPhone(request.destinationIdentifier) == 'Airtel Money';
+    final bank = isAirtel ? 'Airtel Money' : request.destinationProvider;
+    if ((request.destinationKind != DestinationKind.bankAccount && !isAirtel) ||
         bank == null) {
       return null;
     }
@@ -1197,6 +1210,15 @@ class PaymentOrchestrator {
   bool _canCheck(String id) {
     final last = _lastAttempt(id);
     return last != null && (_rails.byId(last.rail)?.canCheckStatus ?? false);
+  }
+
+  /// How long ago the latest attempt at [id] was sent, so a screen opened
+  /// again counts on from then. Zero if it hasn't been.
+  Duration sinceSent(String id) {
+    final started = _lastAttempt(id)?.startedAt;
+    if (started == null) return Duration.zero;
+    final since = _now().difference(started);
+    return since.isNegative ? Duration.zero : since;
   }
 
   _Attempt? _lastAttempt(String id) {

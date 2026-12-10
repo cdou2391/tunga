@@ -1950,6 +1950,70 @@ void main() {
         expect(ledger.balanceOf(wallet), 49000 - 20);
       });
 
+      for (final airtelFirst in [true, false]) {
+        test('paid from tunga, the payment is confirmed '
+            '(${airtelFirst ? 'Airtel' : 'MTN'}\'s text first)', () async {
+          final wallet = addWallet();
+          final airtel = addAirtel();
+          final intent = payments.create(
+            PaymentRequest(
+              sourceAccountId: wallet,
+              destinationKind: DestinationKind.phone,
+              destinationIdentifier: '250731234058',
+              amountMinor: 1000,
+              recipientName: 'Test Person',
+            ),
+            clientKey: 'own-airtel',
+          );
+          await payments.send(intent.id);
+
+          if (airtelFirst) payments.receiveMessage(airtelReceived());
+          payments.receiveMessage(mtnToAirtel());
+          if (!airtelFirst) payments.receiveMessage(airtelReceived());
+
+          expect(
+            payments.get(intent.id).status,
+            PaymentStatus.confirmedByMessage,
+          );
+          expect(ledger.balanceOf(wallet), 50000 - 1020);
+          expect(ledger.balanceOf(airtel), 21000);
+        });
+      }
+
+      test(
+        'an earlier payment that day, already answered, isn\'t it',
+        () async {
+          final wallet = addWallet();
+          addAirtel();
+          Future<String> pay(String key) async {
+            final intent = payments.create(
+              PaymentRequest(
+                sourceAccountId: wallet,
+                destinationKind: DestinationKind.phone,
+                destinationIdentifier: '250731234058',
+                amountMinor: 1000,
+                recipientName: 'Test Person',
+              ),
+              clientKey: key,
+            );
+            await payments.send(intent.id);
+            return intent.id;
+          }
+
+          final earlier = await pay('morning');
+          payments.reportCompleted(earlier);
+          now = now.add(const Duration(minutes: 10));
+          final later = await pay('later');
+
+          expect(payments.receiveMessage(mtnToAirtel()), MessageResult.applied);
+          expect(payments.get(later).status, PaymentStatus.confirmedByMessage);
+          expect(
+            payments.get(earlier).status,
+            PaymentStatus.userReportedCompleted,
+          );
+        },
+      );
+
       test('MTN\'s, then Airtel\'s, end up the same', () {
         final wallet = addWallet();
         final airtel = addAirtel();

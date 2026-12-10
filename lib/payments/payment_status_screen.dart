@@ -23,7 +23,7 @@ class PaymentStatusScreen extends StatefulWidget {
     required this.intentId,
     this.ledger,
     this.messages = const AndroidProviderMessages(),
-    this.messageWait = const Duration(minutes: 3),
+    this.messageWait = const Duration(seconds: 90),
     this.haptics = const Haptics(),
   });
 
@@ -39,7 +39,8 @@ class PaymentStatusScreen extends StatefulWidget {
   final ProviderMessages messages;
 
   /// How long to wait for the provider's message before offering to send it
-  /// again or answer instead. A message that comes later still counts.
+  /// again or answer instead, from when it was sent, wherever the person goes
+  /// meanwhile. A message that comes later still counts.
   final Duration messageWait;
 
   @override
@@ -112,7 +113,15 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
   void _restartWaitTimer() {
     _waitTimer?.cancel();
     if (!_readsMessages || _stoppedWaiting) return;
-    _secondsLeft = widget.messageWait.inSeconds;
+    final left = widget.messageWait - widget.payments.sinceSent(_intent.id);
+    if (left.inSeconds < 1) {
+      setState(() {
+        _secondsLeft = 0;
+        _waitedLong = true;
+      });
+      return;
+    }
+    _secondsLeft = left.inSeconds;
     _waitTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!_isWaitingForMessage) {
         timer.cancel();

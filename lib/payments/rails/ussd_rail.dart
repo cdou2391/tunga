@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../beneficiaries/beneficiary_types.dart';
 import '../payment_rail.dart';
 import '../send_channel.dart';
+import 'airtel_messages.dart';
 import 'mtn_messages.dart';
 import 'ussd_profiles.dart';
 
@@ -147,7 +148,8 @@ class UssdRail extends PaymentRail {
   );
 
   @override
-  RailMessage? readMessage(String message) => readMtnMessage(message);
+  RailMessage? readMessage(String message) =>
+      readMtnMessage(message) ?? readAirtelArrival(message);
 
   /// The messages for money sent to a number, whether through Momo or eKash,
   /// to a bank account or a merchant, and for buying airtime.

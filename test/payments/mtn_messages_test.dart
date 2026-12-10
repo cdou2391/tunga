@@ -1304,11 +1304,56 @@ void main() {
         expect(find.text('Answer myself'), findsOneWidget);
       });
 
-      testWidgets('it waits three minutes by default', (tester) async {
+      testWidgets('it waits 90 seconds by default', (tester) async {
         expect(
           PaymentStatusScreen(payments: payments, intentId: 'x').messageWait,
-          const Duration(minutes: 3),
+          const Duration(seconds: 90),
         );
+      });
+
+      testWidgets('opened again, it counts on from when it was sent', (
+        tester,
+      ) async {
+        final id = await open(tester);
+        expect(find.text('Expires in 1:30'), findsOneWidget);
+
+        // The person went to another screen for 30 seconds.
+        await tester.pumpWidget(const SizedBox());
+        now = now.add(const Duration(seconds: 30));
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildTungaTheme(),
+            home: PaymentStatusScreen(
+              payments: payments,
+              intentId: id,
+              messages: _FakeMessages()..enabled = true,
+              messageWait: const Duration(seconds: 90),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text('Expires in 1:00'), findsOneWidget);
+
+        // Back after the wait ran out: the ways out show straight away.
+        await tester.pumpWidget(const SizedBox());
+        now = now.add(const Duration(minutes: 2));
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildTungaTheme(),
+            home: PaymentStatusScreen(
+              payments: payments,
+              intentId: id,
+              messages: _FakeMessages()..enabled = true,
+              messageWait: const Duration(seconds: 90),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text('Resend request'), findsOneWidget);
       });
 
       testWidgets('coming back doesn\'t change the time left', (tester) async {

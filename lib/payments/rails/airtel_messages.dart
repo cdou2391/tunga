@@ -1,4 +1,5 @@
 import '../../beneficiaries/beneficiary_types.dart';
+import '../payment_rail.dart';
 import 'mtn_messages.dart';
 
 /// Airtel Money's texts, sent as `AirtelMoney`, about money that came in or
@@ -38,6 +39,27 @@ MoneyMovement? readAirtelMovement(String message) {
     );
   }
   return null;
+}
+
+/// Airtel Money's text for money that came in from MoMo, as the facts of an
+/// eKash payment to an Airtel number that reached it, or null for any other
+/// text. It reached this phone, so it was the person's own Airtel number; the
+/// number it came from is the MoMo wallet paid from.
+RailMessage? readAirtelArrival(String message) {
+  final movement = readAirtelMovement(message);
+  if (movement == null ||
+      movement.isOutgoing ||
+      movement.counterpartyBank != 'MTN MoMo') {
+    return null;
+  }
+  return RailMessage(
+    state: ProviderState.completed,
+    amountMinor: movement.amount,
+    destinationBank: 'Airtel',
+    sourceIdentifier: movement.counterpartyNumber,
+    occurredAt: movement.occurredAt,
+    providerReference: movement.reference,
+  );
 }
 
 /// `151TID CI261210.0759.A01380R You have received RWF 1000 from NAME
