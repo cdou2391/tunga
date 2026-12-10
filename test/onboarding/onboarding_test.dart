@@ -214,10 +214,10 @@ void main() {
     await pump(tester);
     await toSenders(tester);
 
-    // Bank of Kigali off; MTN MoMo stays on.
-    await tester.ensureVisible(find.byType(Switch).last);
+    // Bank of Kigali off; MTN MoMo and Airtel Money stay on.
+    await tester.ensureVisible(find.byType(Switch).at(1));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(Switch).last);
+    await tester.tap(find.byType(Switch).at(1));
     await tester.pumpAndSettle();
     await tap(tester, 'Allow SMS access');
 
@@ -227,6 +227,7 @@ void main() {
       MessageSender.bk: false,
       MessageSender.bkBank: false,
       MessageSender.bkCard: false,
+      MessageSender.airtel: true,
     });
     expect(messages.smsRequests, 1);
     expect(messages.opens, 0);
@@ -449,10 +450,10 @@ void main() {
       'notifications are turned on to use them', (tester) async {
     await pump(tester);
     await toSenders(tester);
-    // Bank of Kigali off; MTN MoMo stays on.
-    await tester.ensureVisible(find.byType(Switch).last);
+    // Bank of Kigali off; MTN MoMo and Airtel Money stay on.
+    await tester.ensureVisible(find.byType(Switch).at(1));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(Switch).last);
+    await tester.tap(find.byType(Switch).at(1));
     await tester.pumpAndSettle();
 
     await tap(tester, 'Continue without SMS access');
@@ -468,6 +469,7 @@ void main() {
       MessageSender.bk: false,
       MessageSender.bkBank: false,
       MessageSender.bkCard: false,
+      MessageSender.airtel: true,
     });
     expect(messages.opens, 1);
   });

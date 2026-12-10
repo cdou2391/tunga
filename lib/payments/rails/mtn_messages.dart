@@ -1,5 +1,6 @@
 import '../../ledger/currency.dart';
 import '../payment_rail.dart';
+import 'airtel_messages.dart';
 
 /// MTN's message after money is sent to a MoMo number, such as:
 ///
@@ -185,7 +186,7 @@ final RegExp _bankAlertCharge = RegExp(
 /// AcctId:100000000000,FSPId:040,FSP:Bank of Kigali. Balance:42210 RWF.
 /// FT Id: 31750000000.`
 final RegExp _received = RegExp(
-  r'^\s*You have received\s+([\d,]+)\s*RWF from (.+?) \([^)]*\) '
+  r'^\s*You have received\s+([\d,]+)\s*RWF from (.+?)(?: \([^)]*\))? '
   r'(?:on your mobile money account )?at '
   r'(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})',
 );
@@ -232,7 +233,7 @@ final RegExp _receivedFromBank = RegExp(r'FSP:([^.,]+)');
 Iterable<String> providerMessageParts(String notification) => notification
     .split(
       RegExp(
-        r'(?=^\s*(?:You\s+have\s+(?:received|via agent)\b|\*16[245]\*|TransactionId:|TxId:|'
+        r'(?=^\s*(?:You\s+have\s+(?:received|via agent)\b|\*16[245]\*|TransactionId:|TxId:|\d*TID\s|'
         r'TRANSFER\b|Bill payment\s*-|BK Pay Beneficiary:|'
         r'(?:Bank of Kigali\s+)?Alert Notification\b|Dear\b|'
         r'[\d,]+\s*RWF has been used to pay your loan\b|(?:Your repayment|Repayment) of\b))',
@@ -350,6 +351,8 @@ class MoneyMovement {
 /// The movement a message describes, or null if it doesn't describe one tunga
 /// can read.
 MoneyMovement? readMoneyMovement(String message) {
+  final airtel = readAirtelMovement(message);
+  if (airtel != null) return airtel;
   final card = _movementFromCard(message);
   if (card != null) return card;
   final movement = _readMovement(message);

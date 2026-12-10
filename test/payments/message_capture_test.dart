@@ -9,6 +9,7 @@ import 'package:tunga/payments/payment_orchestrator.dart';
 import 'package:tunga/payments/payment_rail.dart';
 import 'package:tunga/payments/payment_status.dart';
 import 'package:tunga/payments/provider_messages.dart';
+import 'package:tunga/payments/rails/airtel_messages.dart';
 import 'package:tunga/payments/rails/mtn_messages.dart';
 import 'package:tunga/payments/rails/ussd_rail.dart';
 import 'package:tunga/transactions/activity_labels.dart';
@@ -85,6 +86,38 @@ String mtnToBank() =>
 String mtnToMoMo() =>
     '*165*S*500 RWF transferred to Test PERSON (250788999999) at '
     '2026-11-06 15:19:27 .Fee: 20RWF.Balance: 42230RWF.Dial *182*1*3#';
+
+// Made up, in the format of Airtel Money's and MTN's real texts about money
+// moved between a person's own MoMo and Airtel Money wallets.
+String airtelReceived({
+  String id = 'CI261106.1519.A01380R',
+  int amount = 1000,
+  String from = '250788123783',
+  int balance = 21000,
+}) =>
+    '151TID $id You have received RWF $amount from TEST PERSON $from in MTN '
+    'Rwanda.Your NEW BALANCE is RWF $balance.';
+
+String airtelSent({
+  String id = 'MP261106.1519.E02821',
+  int amount = 1000,
+  String to = '0788123783',
+  int balance = 18980,
+}) =>
+    '*165* TID $id*S* Money successfully sent to TEST PERSON $to in MTN . '
+    'Amt ${amount == 1000 ? '1,000' : amount}. CHARGES Rwf 20. NEW BAL is Rwf '
+    '$balance.. *EN#';
+
+String mtnToAirtel() =>
+    'TransactionId: 40000000009 Your payment of 1000 RWF to TEST PERSON at '
+    'Airtel with token and ET Id:  SUCCESSFUL at '
+    '2026-11-06T15:19:56.467+02:00.Fee: 20 RWF. Balance 48980 RWF.';
+
+String momoFromAirtel() =>
+    'You have received 1000 RWF from TEST PERSON on your mobile money account '
+    'at 2026-11-06 15:19:35. Message from Sender:TEST PERSON,'
+    'AcctId:XXXXXX058,FSP:Airtel. Your new balance:51000 RWF. Financial '
+    'Transaction Id: 40000000010.';
 
 class _Dialer implements UssdDialer {
   @override
@@ -1790,6 +1823,160 @@ void main() {
     test('is split from other messages in one notification', () {
       final parts = providerMessageParts('${alert()}\n${alert(ref: 'FT2')}');
       expect(parts, hasLength(2));
+    });
+  });
+
+  group('Airtel Money', () {
+    String addAirtel() => ledger.createAccount(
+      name: 'Airtel',
+      type: TrackedAccountType.mobileWallet,
+      institution: 'Airtel Money',
+      fundingProvider: 'Airtel Money',
+      maskedIdentifier: '4058',
+      openingBalanceMinor: 20000,
+    );
+
+    test('reads money received, with the time from its ID', () {
+      final movement = readMoneyMovement(airtelReceived())!;
+      expect(movement.source, airtelSource);
+      expect(movement.isOutgoing, isFalse);
+      expect(movement.amount, 1000);
+      expect(movement.fee, 0);
+      expect(movement.reference, 'airtel-CI261106.1519.A01380R');
+      expect(movement.occurredAt, DateTime.parse('2026-11-06T15:19:00+02:00'));
+      expect(movement.counterpartyName, 'TEST PERSON');
+      expect(movement.counterpartyNumber, '250788123783');
+      expect(movement.counterpartyBank, 'MTN MoMo');
+      expect(movement.balanceMinor, 21000);
+    });
+
+    test('reads money sent, with its charge', () {
+      final movement = readMoneyMovement(airtelSent())!;
+      expect(movement.isOutgoing, isTrue);
+      expect(movement.amount, 1000);
+      expect(movement.fee, 20);
+      expect(movement.counterpartyNumber, '250788123783');
+      expect(movement.balanceMinor, 18980);
+    });
+
+    test('leaves the first text about money sent, and MTN\'s readers', () {
+      expect(
+        readMoneyMovement(
+          '161TXN (MP261106.1519.E02821) Transaction of RWF 1000 to E Kash '
+          'App - 730498 successful.Your NEW BAL is RWF 18980.',
+        ),
+        isNull,
+      );
+      expect(readMtnMessage(airtelSent()), isNull);
+      expect(readMtnMessage(airtelReceived()), isNull);
+    });
+
+    test('an ID with a day that doesn\'t exist isn\'t read', () {
+      expect(
+        readMoneyMovement(airtelReceived(id: 'CI261131.1519.A01380R')),
+        isNull,
+      );
+    });
+
+    test('reads MoMo\'s text about money from Airtel', () {
+      final movement = readMoneyMovement(momoFromAirtel())!;
+      expect(movement.source, 'mtn');
+      expect(movement.amount, 1000);
+      expect(movement.counterpartyName, 'TEST PERSON');
+      expect(movement.counterpartyBank, 'Airtel');
+    });
+
+    test('money from someone goes to the Airtel wallet only', () {
+      final wallet = addWallet();
+      final airtel = addAirtel();
+
+      expect(
+        payments.receiveMessage(airtelReceived(from: '250788555555')),
+        MessageResult.recorded,
+      );
+      expect(ledger.balanceOf(airtel), 21000);
+      expect(ledger.balanceOf(wallet), 50000);
+    });
+
+    test('with no Airtel wallet in tunga, nothing happens', () {
+      final wallet = addWallet();
+
+      expect(
+        payments.receiveMessage(airtelReceived()),
+        MessageResult.needsPerson,
+      );
+      expect(ledger.balanceOf(wallet), 50000);
+    });
+
+    test('reading it again doesn\'t count it twice', () {
+      final airtel = addAirtel();
+
+      payments.receiveMessage(airtelReceived(from: '250788555555'));
+      expect(
+        payments.receiveMessage(airtelReceived(from: '250788555555')),
+        MessageResult.duplicate,
+      );
+      expect(ledger.balanceOf(airtel), 21000);
+    });
+
+    group('from MoMo to Airtel', () {
+      test('Airtel\'s text, then MTN\'s, make one transfer', () {
+        final wallet = addWallet();
+        final airtel = addAirtel();
+
+        payments.receiveMessage(airtelReceived());
+        final id = ledger.transactionIdForKey(
+          'message:airtel-CI261106.1519.A01380R',
+        )!;
+        expect(ledger.activityItem(id).type, TransactionType.transfer);
+        expect(ledger.balanceOf(airtel), 21000);
+        expect(ledger.balanceOf(wallet), 49000);
+
+        payments.receiveMessage(mtnToAirtel());
+        expect(ledger.balanceOf(airtel), 21000);
+        expect(ledger.balanceOf(wallet), 49000 - 20);
+      });
+
+      test('MTN\'s, then Airtel\'s, end up the same', () {
+        final wallet = addWallet();
+        final airtel = addAirtel();
+
+        payments.receiveMessage(mtnToAirtel());
+        payments.receiveMessage(airtelReceived());
+
+        expect(ledger.balanceOf(wallet), 49000 - 20);
+        expect(ledger.balanceOf(airtel), 21000);
+      });
+    });
+
+    group('from Airtel to MoMo', () {
+      test('Airtel\'s text, then MTN\'s, make one transfer', () {
+        final wallet = addWallet();
+        final airtel = addAirtel();
+
+        payments.receiveMessage(airtelSent());
+        final id = ledger.transactionIdForKey(
+          'message:airtel-MP261106.1519.E02821',
+        )!;
+        expect(ledger.activityItem(id).type, TransactionType.transfer);
+        expect(ledger.balanceOf(airtel), 20000 - 1020);
+        expect(ledger.balanceOf(wallet), 51000);
+
+        payments.receiveMessage(momoFromAirtel());
+        expect(ledger.balanceOf(airtel), 20000 - 1020);
+        expect(ledger.balanceOf(wallet), 51000);
+      });
+
+      test('MTN\'s, then Airtel\'s, end up the same', () {
+        final wallet = addWallet();
+        final airtel = addAirtel();
+
+        payments.receiveMessage(momoFromAirtel());
+        payments.receiveMessage(airtelSent());
+
+        expect(ledger.balanceOf(wallet), 51000);
+        expect(ledger.balanceOf(airtel), 20000 - 1020);
+      });
     });
   });
 }

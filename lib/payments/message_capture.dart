@@ -2,13 +2,15 @@ import '../categories/category_keys.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
+import 'rails/airtel_messages.dart';
 import 'rails/mtn_messages.dart';
 
 /// Updates tracked accounts from providers' messages about money that moved
 /// without a payment waiting in tunga.
 ///
-/// Each message only speaks for its own account: M-Money's for the wallet, and
-/// the bank's for the bank account. One movement between the person's own
+/// Each message only speaks for its own account: M-Money's for the MoMo
+/// wallet, AirtelMoney's for the Airtel Money one, and the bank's for the bank
+/// account. One movement between the person's own
 /// accounts brings two messages, in either order, so the first records the
 /// transfer and the second finds it already there.
 class MessageCapture {
@@ -17,6 +19,7 @@ class MessageCapture {
   final Ledger _ledger;
 
   static const String _walletProvider = 'MTN MoMo';
+  static const String _airtelProvider = 'Airtel Money';
   static const String _bank = 'Bank of Kigali';
   static const int _minimumDigits = 4;
 
@@ -337,7 +340,15 @@ class MessageCapture {
     MoneyMovement movement,
   ) => movement.isFromBank
       ? _byNumber(accounts, movement.ownNumber, _bank)
-      : _single(accounts.where((a) => a.fundingProvider == _walletProvider));
+      : _single(
+          accounts.where(
+            (a) =>
+                a.fundingProvider ==
+                (movement.source == airtelSource
+                    ? _airtelProvider
+                    : _walletProvider),
+          ),
+        );
 
   TrackedAccount? _counterpart(
     List<TrackedAccount> accounts,

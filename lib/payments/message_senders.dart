@@ -4,7 +4,8 @@ enum MessageSender {
   bk('BKeBANK', 'Bank of Kigali transactions'),
   bkBank('BK BANK', 'Bank of Kigali account alerts'),
   bkCard('BKCardalert', 'Bank of Kigali card alerts'),
-  momo('MoMo', 'MoMo service notices');
+  momo('MoMo', 'MoMo service notices'),
+  airtel('AirtelMoney', 'Airtel Money transactions');
 
   const MessageSender(this.id, this.description);
   final String id;
@@ -22,7 +23,8 @@ enum MessageInstitution {
     MessageSender.bk,
     MessageSender.bkBank,
     MessageSender.bkCard,
-  });
+  }),
+  airtel('Airtel Money', 'Money received and sent', {MessageSender.airtel});
 
   const MessageInstitution(this.label, this.description, this.senders);
 

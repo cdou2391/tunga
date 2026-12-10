@@ -54,6 +54,7 @@ void main() {
         MessageSender.bkBank: false,
         MessageSender.bkCard: false,
         MessageSender.momo: true,
+        MessageSender.airtel: false,
       });
       await tester.pumpWidget(const SizedBox());
       await pump(tester, source);

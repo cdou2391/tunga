@@ -2,6 +2,7 @@ import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import 'message_capture.dart';
 import 'provider_messages.dart';
+import 'rails/airtel_messages.dart';
 import 'rails/mtn_messages.dart';
 
 /// An account the person's texts are about that tunga doesn't track yet, or
@@ -161,6 +162,8 @@ List<FoundAccount> accountsInTexts(
 /// `momo` for a MoMo text, or `bk:` and the last four digits for a BK text
 /// that gives its account's number.
 String? _keyOf(MoneyMovement movement) {
+  // An Airtel Money wallet isn't offered yet.
+  if (movement.source == airtelSource) return null;
   if (!movement.isFromBank) return 'momo';
   // A card isn't offered yet: its text gives what's available, not what's
   // owed.
@@ -180,7 +183,7 @@ String? _keyOf(MoneyMovement movement) {
 ) {
   final mtn = [
     for (final entry in movements)
-      if (!entry.$1.isFromBank) entry,
+      if (!entry.$1.isFromBank && entry.$1.source != airtelSource) entry,
   ];
   final counts = <String, int>{};
   for (final (bank, at) in movements) {

@@ -20,6 +20,7 @@ void main() {
         'BK BANK': true,
         'BKCardalert': false,
         'MoMo': true,
+        'AirtelMoney': false,
       };
     });
     expect(await source.readSenderSettings(), {
@@ -28,6 +29,7 @@ void main() {
       MessageSender.bkBank: true,
       MessageSender.bkCard: false,
       MessageSender.momo: true,
+      MessageSender.airtel: false,
     });
   });
 

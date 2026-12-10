@@ -2,7 +2,7 @@ package tech.corecrest.tunga
 
 /** Exact sender IDs, never arbitrary prefixes or message-body guesses. */
 internal object MessageSenders {
-    val ids = listOf("M-Money", "BKeBANK", "BK BANK", "BKCardalert", "MoMo")
+    val ids = listOf("M-Money", "BKeBANK", "BK BANK", "BKCardalert", "MoMo", "AirtelMoney")
     private val transactionPrefixes = mapOf(
         "M-Money" to listOf(
             "*162*",
@@ -30,13 +30,21 @@ internal object MessageSenders {
         "M-Money" to listOf(Regex("^[\\d,]+ RWF has been used to pay your loan")),
         // Card texts start with the cardholder's name.
         "BKCardalert" to listOf(Regex("^[^,]*,\\s*[A-Z]{3}\\s*[\\d ,.]+ Purchase approved with \\*+\\d{4}")),
+        // Airtel's texts start with a code and its transaction ID. Its first
+        // text about money sent, "161TXN (…) Transaction of …", isn't read:
+        // the second, with the same ID, has the fee and who it went to.
+        "AirtelMoney" to listOf(
+            Regex("^\\d*\\s*TID \\S+ You have received "),
+            Regex("^\\*165\\*\\s*TID \\S+\\*S\\* Money successfully sent "),
+        ),
     )
 
     /** A sender added later starts as the one it was added beside. */
     val followsSender = mapOf("BK BANK" to "BKeBANK", "BKCardalert" to "BKeBANK")
 
+    // Airtel Money came later: it's only read once the person turns it on.
     fun initialSelection(hasNotificationAccess: Boolean): Set<String> =
-        if (hasNotificationAccess) ids.toSet() else emptySet()
+        if (hasNotificationAccess) (ids - "AirtelMoney").toSet() else emptySet()
 
     /** MoMo's service notices, which never enter the transaction path. */
     const val NOTICE_SENDER = "MoMo"
