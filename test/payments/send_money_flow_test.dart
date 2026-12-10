@@ -416,46 +416,53 @@ void main() {
       );
     });
 
-    Future<void> chooseSalary(WidgetTester tester) async {
-      await tapButton(tester, 'MoMo');
-      await tester.tap(find.text('Salary').last);
-      await tester.pumpAndSettle();
-    }
+    Widget fromSalary() => SendMoneyScreen(
+      ledger: ledger,
+      payments: payments,
+      sourceAccountId: bank,
+    );
 
-    testWidgets('can be chosen, but Pay starts on one that can', (
+    testWidgets('isn\'t offered to pay from', (tester) async {
+      ledger.createAccount(
+        name: 'Airtel',
+        type: TrackedAccountType.mobileWallet,
+        institution: 'Airtel Money',
+        fundingProvider: 'Airtel Money',
+        openingBalanceMinor: 5000,
+      );
+      await pump(tester);
+
+      expect(find.text('MoMo'), findsOneWidget);
+      expect(find.text(comingSoon), findsNothing);
+
+      await tapButton(tester, 'MoMo');
+
+      expect(find.text('Airtel'), findsOneWidget);
+      expect(find.text('Salary'), findsNothing);
+    });
+
+    testWidgets('with no other account that can pay, there\'s no choice', (
       tester,
     ) async {
       await pump(tester);
 
-      expect(find.text('MoMo'), findsOneWidget);
-      expect(find.text('Salary'), findsNothing);
-      expect(find.text(comingSoon), findsNothing);
+      await tester.tap(find.text('MoMo'));
+      await tester.pumpAndSettle();
 
-      await chooseSalary(tester);
+      expect(find.byType(ListTile), findsNothing);
+    });
+
+    testWidgets('opened from it, blocks everything but choosing another', (
+      tester,
+    ) async {
+      await pump(tester, screen: fromSalary());
 
       expect(find.text('Salary'), findsOneWidget);
       expect(find.text('RWF 7,000'), findsOneWidget);
       expect(find.text(comingSoon), findsOneWidget);
-    });
-
-    testWidgets('blocks everything but choosing another account', (
-      tester,
-    ) async {
-      await pump(tester);
-      await press(tester, '0728');
-      await chooseSalary(tester);
 
       await tester.tap(
         find.byKey(const ValueKey('keypad-1')),
-        warnIfMissed: false,
-      );
-      await tester.tap(find.byKey(payType), warnIfMissed: false);
-      await tester.pumpAndSettle();
-
-      expect(find.text('0728'), findsOneWidget);
-      expect(selectedChannel(tester), 'Momo');
-      await tester.tap(
-        find.byKey(const ValueKey('keypad-next')),
         warnIfMissed: false,
       );
       await tester.pumpAndSettle();
@@ -466,8 +473,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(comingSoon), findsNothing);
-      await press(tester, '1');
-      expect(find.text('0728 1'), findsOneWidget);
+      await press(tester, '0728');
+      expect(find.text('0728'), findsOneWidget);
     });
 
     testWidgets('with only such accounts, Pay still opens, blocked', (

@@ -126,4 +126,31 @@ void main() {
     expect(find.textContaining('Still importing'), findsNothing);
     expect(find.text('6,000'), findsOneWidget);
   });
+
+  testWidgets('every account can be swiped to, not only the first five', (
+    tester,
+  ) async {
+    for (final letter in 'ABCDEFGHIJKL'.split('')) {
+      ledger.createAccount(
+        name: 'Account $letter',
+        type: TrackedAccountType.bank,
+        openingBalanceMinor: 1000,
+      );
+    }
+    await pump(tester);
+    final first = ledger.accounts().first.name;
+    final last = ledger.accounts().last.name;
+
+    for (var swipe = 0; swipe < 11; swipe++) {
+      await tester.drag(
+        find.text(swipe == 0 ? first : ledger.accounts()[swipe].name).first,
+        const Offset(-300, 0),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(last), findsOneWidget);
+    expect(find.text(first), findsNothing);
+  });
 }

@@ -416,6 +416,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   TrackedAccount get _source =>
       _sources.firstWhere((account) => account.id == _sourceId);
 
+  /// The accounts tunga can pay from: the only ones offered to switch to.
+  Iterable<TrackedAccount> get _payableSources =>
+      _sources.where((account) => account.fundingProvider != null);
+
   /// The wallet provider being paid from, which decides what Momo and eKash
   /// reach, or null before there's one.
   String? get _sourceProvider =>
@@ -868,7 +872,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            for (final account in _sources)
+            for (final account in _payableSources)
               ListTile(
                 leading: logoAssetFor(account.institution) == null
                     ? Icon(account.type.icon, color: TungaColors.primary)
@@ -1201,7 +1205,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                         _SourceRow(
                           account: source,
                           balance: _balanceLine(source),
-                          onTap: _sources.length > 1 ? _chooseSource : null,
+                          onTap: _payableSources.any((a) => a.id != _sourceId)
+                              ? _chooseSource
+                              : null,
                         ),
                         Divider(color: TungaColors.border),
                         blockable(

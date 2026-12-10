@@ -117,7 +117,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const int _carouselSize = 5;
   static const int _quickSendSize = 5;
   static const int _recentSize = 5;
 
@@ -206,7 +205,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _accounts = [
       ...accounts.where((account) => account.isFavorite),
       ...accounts.where((account) => !account.isFavorite),
-    ].take(_carouselSize).toList();
+    ];
     // In one currency, with the cached rates. What can't be converted is
     // listed rather than guessed.
     final currency = widget.reportingCurrency;
@@ -882,6 +881,9 @@ class _AccountCarouselState extends State<_AccountCarousel>
   /// The space between one card and the next.
   static const double _gap = 12;
 
+  /// The most dots shown under the cards, so many accounts still fit a row.
+  static const int _maxDots = 7;
+
   static final SpringDescription _spring = SpringDescription.withDampingRatio(
     mass: 1,
     stiffness: 170,
@@ -999,6 +1001,11 @@ class _AccountCarouselState extends State<_AccountCarousel>
           builder: (context, _) {
             final position = _position.value;
             final page = position.round();
+            // Many accounts show a window of dots around the one on top.
+            final firstDot = (page - _maxDots ~/ 2).clamp(
+              0,
+              math.max(0, count - _maxDots),
+            );
             final following = (_lastPage - position).clamp(0.0, 1.0);
             final cardWidth = space - _peek * following;
             final shown = {
@@ -1051,7 +1058,11 @@ class _AccountCarouselState extends State<_AccountCarousel>
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          for (var dot = 0; dot < count; dot++)
+                          for (
+                            var dot = firstDot;
+                            dot < firstDot + math.min(count, _maxDots);
+                            dot++
+                          )
                             _Dot(
                               nearness: (1 - (position - dot).abs()).clamp(
                                 0.0,
