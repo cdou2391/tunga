@@ -56,6 +56,7 @@ class MessageSendersTest {
         val enabled = setOf("AirtelMoney")
         listOf(
             "151TID CI261210.0759.A01380R You have received RWF 1000 from TEST 250788123456 in MTN Rwanda.Your NEW BALANCE is RWF 2000.",
+            "151TID CI261210.1043.Q09047R You have received RWF 1000 from TEST 250788123456 in MTN Rwanda.Your NEW BALANCE is RWF 1980.",
             "*165* TID MP261210.0907.E02821*S* Money successfully sent to TEST 0788123456 in MTN . Amt 1,000. CHARGES Rwf 20. NEW BAL is Rwf 980.. *EN#",
         ).forEach { body ->
             assertEquals(ProviderText("AirtelMoney", body, 1L), MessageSenders.readSms("AirtelMoney", enabled, 1L) { body })

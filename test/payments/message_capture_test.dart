@@ -1830,8 +1830,8 @@ void main() {
     String addAirtel() => ledger.createAccount(
       name: 'Airtel',
       type: TrackedAccountType.mobileWallet,
+      // As the account form adds it: tunga can't pay from it yet.
       institution: 'Airtel Money',
-      fundingProvider: 'Airtel Money',
       maskedIdentifier: '4058',
       openingBalanceMinor: 20000,
     );
@@ -1848,6 +1848,19 @@ void main() {
       expect(movement.counterpartyNumber, '250788123783');
       expect(movement.counterpartyBank, 'MTN MoMo');
       expect(movement.balanceMinor, 21000);
+    });
+
+    test('reads it whatever letters end its ID', () {
+      // Made up, in the format of Airtel's real text.
+      final movement = readMoneyMovement(
+        '151TID CI261210.1043.Q09047R You have received RWF 1000 from TEST '
+        'PERSON 250788123783 in MTN Rwanda.Your NEW BALANCE is RWF 1980.',
+      )!;
+      expect(movement.reference, 'airtel-CI261210.1043.Q09047R');
+      expect(movement.amount, 1000);
+      expect(movement.occurredAt, DateTime.parse('2026-12-10T10:43:00+02:00'));
+      expect(movement.counterpartyNumber, '250788123783');
+      expect(movement.balanceMinor, 1980);
     });
 
     test('reads money sent, with its charge', () {

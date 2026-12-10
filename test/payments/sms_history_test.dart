@@ -115,6 +115,82 @@ void main() {
     });
   });
 
+  group('Airtel Money', () {
+    // Made up, in the format of real texts about money moved from MoMo to
+    // Airtel Money and back, each wallet's texts following on.
+    final texts = [
+      _text(
+        'TransactionId: 30000000020 Your payment of 1000 RWF to TEST PERSON '
+            'at Airtel with token and ET Id:  SUCCESSFUL at '
+            '2026-10-02T07:59:56.467+02:00.Fee: 20 RWF. Balance 27284 RWF.',
+        '2026-10-02T07:59:57+02:00',
+      ),
+      SmsText(
+        sender: 'AirtelMoney',
+        body:
+            '151TID CI261002.0759.A01380R You have received RWF 1000 from '
+            'TEST PERSON 250788123783 in MTN Rwanda.Your NEW BALANCE is RWF '
+            '2000.',
+        receivedAt: DateTime.parse('2026-10-02T08:00:01+02:00'),
+      ),
+      SmsText(
+        sender: 'AirtelMoney',
+        body:
+            '*165* TID MP261002.0907.E02821*S* Money successfully sent to '
+            'TEST PERSON 0788123783 in MTN . Amt 1,000. CHARGES Rwf 20. NEW '
+            'BAL is Rwf 980.. *EN#',
+        receivedAt: DateTime.parse('2026-10-02T09:07:40+02:00'),
+      ),
+      _text(
+        'You have received 1000 RWF from TEST PERSON on your mobile money '
+            'account at 2026-10-02 09:07:35. Message from Sender:TEST PERSON,'
+            'AcctId:XXXXXX058,FSP:Airtel. Your new balance:28284 RWF. '
+            'Financial Transaction Id: 30000000021.',
+        '2026-10-02T09:07:36+02:00',
+      ),
+    ];
+
+    test('imports like the others, as transfers between the wallets', () async {
+      ledger.updateAccount(
+        accountId: wallet,
+        name: 'MoMo',
+        institution: 'MTN MoMo',
+        maskedIdentifier: '3783',
+      );
+      final airtel = ledger.createAccount(
+        name: 'Airtel',
+        type: TrackedAccountType.mobileWallet,
+        // As the account form adds it: tunga can't pay from it yet.
+        institution: 'Airtel Money',
+        openingBalanceMinor: 980,
+      );
+
+      final summary = await importer().run(texts);
+
+      expect(summary.notRead, 0);
+      // Each wallet starts from before its first text, and ends at its last.
+      expect(
+        ledger.historyStart(airtel),
+        DateTime.parse('2026-10-02T07:58:59+02:00').toUtc(),
+      );
+      expect(ledger.balanceOf(airtel), 980);
+      expect(ledger.balanceOf(wallet), 28284);
+      for (final key in [
+        'message:airtel-CI261002.0759.A01380R',
+        'message:airtel-MP261002.0907.E02821',
+      ]) {
+        final id = ledger.transactionIdForKey(key)!;
+        expect(ledger.activityItem(id).type, TransactionType.transfer);
+      }
+
+      // Importing again changes nothing.
+      final again = await importer().run(texts);
+      expect(again.recorded, 0);
+      expect(ledger.balanceOf(airtel), 980);
+      expect(ledger.balanceOf(wallet), 28284);
+    });
+  });
+
   group('importing', () {
     test(
       'imports tracked BKCardalert SMS purchases without counting them twice',

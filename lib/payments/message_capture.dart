@@ -340,15 +340,17 @@ class MessageCapture {
     MoneyMovement movement,
   ) => movement.isFromBank
       ? _byNumber(accounts, movement.ownNumber, _bank)
-      : _single(
+      : movement.source == airtelSource
+      // tunga can't pay from Airtel Money yet, so its wallet has no funding
+      // provider: it's known by its institution.
+      ? _single(
           accounts.where(
             (a) =>
-                a.fundingProvider ==
-                (movement.source == airtelSource
-                    ? _airtelProvider
-                    : _walletProvider),
+                a.type == TrackedAccountType.mobileWallet &&
+                a.institution == _airtelProvider,
           ),
-        );
+        )
+      : _single(accounts.where((a) => a.fundingProvider == _walletProvider));
 
   TrackedAccount? _counterpart(
     List<TrackedAccount> accounts,
