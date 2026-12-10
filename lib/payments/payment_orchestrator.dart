@@ -930,6 +930,12 @@ class PaymentOrchestrator {
   bool _matchesKind(Row row, RailMessage facts) {
     final isAirtime = row['destination_kind'] == DestinationKind.airtime.wire;
     if (isAirtime != facts.isAirtime) return false;
+    if (_isToAirtel(facts)) {
+      // Only money sent through eKash to an Airtel number.
+      return row['destination_kind'] == DestinationKind.phone.wire &&
+          providerForPhone(row['destination_identifier'] as String) ==
+              'Airtel Money';
+    }
     final bank = facts.destinationBank;
     if (bank == null) return true;
     if (row['destination_kind'] == DestinationKind.merchantCode.wire) {
@@ -945,13 +951,19 @@ class PaymentOrchestrator {
   /// Whether a bank message's name shares a word with the name the person
   /// saved. Other messages say no name to compare.
   bool _namesMatch(Row row, RailMessage facts) {
-    if (facts.destinationBank == null ||
-        row['destination_kind'] != DestinationKind.bankAccount.wire) {
-      return true;
-    }
+    final named = _isToAirtel(facts)
+        ? row['destination_kind'] == DestinationKind.phone.wire
+        : facts.destinationBank != null &&
+              row['destination_kind'] == DestinationKind.bankAccount.wire;
+    if (!named) return true;
     final name = _words(facts.recipientName ?? '');
     return _words(row['recipient_name'] as String? ?? '').any(name.contains);
   }
+
+  /// MTN's text for eKash to an Airtel number: a bank payment's, with `at
+  /// Airtel` where the bank goes, the holder's name and no number.
+  bool _isToAirtel(RailMessage facts) =>
+      _plain(facts.destinationBank ?? '') == 'airtel';
 
   String _plain(String text) =>
       text.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');

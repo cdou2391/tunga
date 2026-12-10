@@ -149,15 +149,15 @@ class UssdRail extends PaymentRail {
   @override
   RailMessage? readMessage(String message) => readMtnMessage(message);
 
-  /// So far, the messages for money sent to a MoMo number, a bank account, or a
-  /// merchant, and for buying airtime.
+  /// The messages for money sent to a number, whether through Momo or eKash,
+  /// to a bank account or a merchant, and for buying airtime.
   @override
   bool readsMessageAbout(PaymentIntent intent) =>
       intent.destinationKind == DestinationKind.bankAccount ||
       intent.destinationKind == DestinationKind.merchantCode ||
       intent.destinationKind == DestinationKind.airtime ||
-      SendChannel.of(intent.destinationKind, intent.destinationIdentifier) ==
-          SendChannel.momo;
+      SendChannel.of(intent.destinationKind, intent.destinationIdentifier) !=
+          null;
 
   @override
   Future<SendResult> send(

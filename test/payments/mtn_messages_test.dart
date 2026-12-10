@@ -27,6 +27,17 @@ String sentMessage({
     '*165*S*$amount RWF transferred to Test PERSON ($number) at $at .'
     'Fee: ${fee}RWF.Balance: 42230RWF.Dial *182*1*3# and send money abroad *EN#';
 
+// Made up, in the format of MTN's real message about money sent through eKash
+// to an Airtel number: a bank payment's, with Airtel for the bank.
+String airtelMessage({
+  String amount = '2000',
+  String name = 'TEST PERSON',
+  String id = '10000000005',
+  String at = '2026-11-05T18:52:31.066+02:00',
+}) =>
+    'TransactionId: $id Your payment of $amount RWF to $name at Airtel with '
+    'token and ET Id:  SUCCESSFUL at $at.Fee: 20 RWF. Balance 32210 RWF.';
+
 // Made up, in the format of MTN's real message about a bank payment.
 String bankMessage({
   String amount = '10000',
@@ -181,6 +192,16 @@ void main() {
       final movement = readMoneyMovement(message)!;
       expect(movement.fee, 40);
       expect(movement.balanceMinor, 39014);
+    });
+
+    test('reads eKash to Airtel, with Airtel for the bank', () {
+      // Made up, in the format of MTN's real message.
+      final facts = readMtnMessage(airtelMessage(amount: '1000'))!;
+      expect(facts.amountMinor, 1000);
+      expect(facts.feeMinor, 20);
+      expect(facts.destinationBank, 'Airtel');
+      expect(facts.recipientName, 'TEST PERSON');
+      expect(facts.state, ProviderState.completed);
     });
 
     test('a bank payment that failed is read as failed, with no fee', () {
@@ -847,6 +868,101 @@ void main() {
       });
     });
 
+    group('eKash to an Airtel number', () {
+      Future<PaymentIntent> send({
+        String number = '250728123456',
+        String? name = 'Test Person',
+        int amount = 2000,
+      }) async {
+        final intent = payments.create(
+          PaymentRequest(
+            sourceAccountId: wallet,
+            destinationKind: DestinationKind.phone,
+            destinationIdentifier: number,
+            amountMinor: amount,
+            recipientName: name,
+          ),
+          clientKey: 'person-$number-$amount',
+        );
+        return payments.send(intent.id);
+      }
+
+      test('its text confirms it, with the fee', () async {
+        final intent = await send();
+        final before = ledger.balanceOf(wallet);
+
+        expect(payments.receiveMessage(airtelMessage()), MessageResult.applied);
+        expect(
+          payments.get(intent.id).status,
+          PaymentStatus.confirmedByMessage,
+        );
+        expect(ledger.balanceOf(wallet), before - 2020);
+      });
+
+      test('it can\'t settle money sent to an MTN number', () async {
+        final momo = await send(number: '250788123456');
+
+        payments.receiveMessage(airtelMessage());
+
+        expect(payments.get(momo.id).status.isPosted, isFalse);
+      });
+
+      test('a bank\'s text can\'t settle it', () async {
+        final intent = await send();
+
+        payments.receiveMessage(
+          bankMessage(amount: '2000', bank: 'BANK OF KIGALI'),
+        );
+
+        expect(payments.get(intent.id).status.isPosted, isFalse);
+      });
+
+      test('it can\'t settle a bank payment', () async {
+        final beneficiary = ledger.beneficiaries.add(
+          name: 'Test Person',
+          partyType: PartyType.person,
+          kind: DestinationKind.bankAccount,
+          provider: 'Bank of Kigali',
+          identifier: '00012345678',
+        );
+        final created = payments.create(
+          PaymentRequest(
+            sourceAccountId: wallet,
+            destinationKind: DestinationKind.bankAccount,
+            destinationIdentifier: '00012345678',
+            amountMinor: 2000,
+            beneficiaryId: beneficiary,
+            recipientName: 'Test Person',
+            destinationProvider: 'Bank of Kigali',
+          ),
+          clientKey: 'bank-for-airtel',
+        );
+        final bank = await payments.send(created.id);
+
+        payments.receiveMessage(airtelMessage());
+
+        expect(payments.get(bank.id).status.isPosted, isFalse);
+      });
+
+      test('the name chooses between two that fit', () async {
+        await send(name: 'Someone Else');
+        final named = await send(number: '250738123456');
+
+        expect(payments.receiveMessage(airtelMessage()), MessageResult.applied);
+        expect(payments.get(named.id).status, PaymentStatus.confirmedByMessage);
+      });
+
+      test('a failed one marks it failed', () async {
+        final intent = await send();
+
+        payments.receiveMessage(
+          airtelMessage().replaceFirst('SUCCESSFUL', 'FAILED'),
+        );
+
+        expect(payments.get(intent.id).status, PaymentStatus.failed);
+      });
+    });
+
     group('a bank payment', () {
       Future<PaymentIntent> payBank({
         int amount = 10000,
@@ -1147,11 +1263,19 @@ void main() {
         expect(find.text(question), findsOneWidget);
       });
 
-      testWidgets('a message tunga can\'t read yet just asks', (tester) async {
-        await open(tester, number: '250728123456');
+      testWidgets('an Airtel number through eKash waits for the text too', (
+        tester,
+      ) async {
+        final id = await open(tester, number: '250728123456');
 
-        expect(loader, findsNothing);
-        expect(find.text(question), findsOneWidget);
+        expect(loader, findsOneWidget);
+        expect(find.text(question), findsNothing);
+
+        payments.receiveMessage(airtelMessage(amount: '500'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Payment confirmed'), findsOneWidget);
+        expect(payments.get(id).status, PaymentStatus.confirmedByMessage);
       });
 
       /// Lets the wait run out.
