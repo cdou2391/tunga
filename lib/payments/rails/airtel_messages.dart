@@ -94,16 +94,16 @@ RailMessage? readAirtelArrival(String message) {
   );
 }
 
-/// Airtel Money's text for money sent from it to a number, as the facts of a
-/// payment from the Airtel Money wallet, or null for any other text.
+/// Airtel Money's text for money sent from it to a number, or for airtime
+/// bought with it, as the facts of a payment from the Airtel Money wallet, or
+/// null for any other text.
 RailMessage? readAirtelSent(String message) {
   final movement = readAirtelMovement(message);
-  if (movement == null || !movement.isOutgoing || movement.isAirtime) {
-    return null;
-  }
+  if (movement == null || !movement.isOutgoing) return null;
   return RailMessage(
     state: ProviderState.completed,
     amountMinor: movement.amount,
+    isAirtime: movement.isAirtime,
     destinationIdentifier: movement.counterpartyNumber,
     recipientName: movement.counterpartyName,
     feeMinor: movement.fee,

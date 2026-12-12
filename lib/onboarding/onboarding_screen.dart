@@ -27,13 +27,14 @@ import '../widgets/detail_rows.dart' show DetailRow;
 import '../widgets/person_avatar.dart' show personColorsOf;
 import '../widgets/provider_logo.dart';
 import '../widgets/tunga_wordmark.dart';
+import 'setup_card.dart';
 
 /// Where setup was left, so it carries on there if the app closes partway.
 enum OnboardingCheckpoint {
-  /// In step 1, setting up accounts.
+  /// On the setup card, before the texts and accounts steps are left.
   accounts,
 
-  /// Step 1 is behind them; the fingerprint is next.
+  /// The texts and accounts steps are left; the fingerprint is next.
   security,
 }
 
@@ -91,7 +92,7 @@ class SecureOnboardingStore implements OnboardingStore {
 /// Shows first-time setup, then [child]. Setup that was left partway carries
 /// on where it was left. Someone with accounts who never started it used the
 /// app before setup existed, so they go straight to [child]. After a backup is
-/// restored, setup carries on from choosing whose messages to read.
+/// restored, setup carries on at the card, with accounts done.
 class OnboardingGate extends StatefulWidget {
   const OnboardingGate({
     super.key,
@@ -259,9 +260,9 @@ class _OnboardingGateState extends State<OnboardingGate> {
   }
 }
 
-/// First-time setup: three pages on what tunga does, then step 1, setting up
-/// accounts, from texts or by hand, then step 2, the fingerprint. Both steps
-/// can be done later.
+/// First-time setup: three pages on what tunga does, then the setup card:
+/// reading texts, finding or adding accounts, and the fingerprint, in that
+/// order. Each opens its own screen or prompt and can be put off.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
     super.key,
@@ -283,8 +284,8 @@ class OnboardingScreen extends StatefulWidget {
   /// Restores a backup instead of starting fresh; offered on the intro.
   final VoidCallback? onRestore;
 
-  /// A backup was just restored: setup starts at the messages and skips
-  /// setting up accounts, which came with the backup.
+  /// A backup was just restored: setup starts at the card, with accounts
+  /// done, as they came with the backup.
   final bool isAfterRestore;
 
   /// Where setup was left last time, to carry on there.
@@ -297,21 +298,10 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-enum _Stage {
-  intro,
-  setup,
-  senders,
-  accounts,
-  manual,
-  notifications,
-  fingerprint,
-}
+enum _Stage { intro, checklist, senders, accounts, manual, notifications }
 
 /// Why accounts are being added by hand.
 enum _ManualReason {
-  /// They chose to.
-  chosen,
-
   /// They went on without SMS access.
   noSms,
 
@@ -319,31 +309,87 @@ enum _ManualReason {
   noneFound,
 }
 
+/// The setup steps, by their place on the card.
+const int _textsStep = 0;
+const int _accountsStep = 1;
+const int _lockStep = 2;
+
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  late _Stage _stage = widget.isAfterRestore
-      ? _Stage.senders
-      : switch (widget.resumeAt) {
-          null => _Stage.intro,
-          OnboardingCheckpoint.accounts => _Stage.setup,
-          OnboardingCheckpoint.security => _Stage.fingerprint,
-        };
+  late _Stage _stage = widget.resumeAt == null && !_restored
+      ? _Stage.intro
+      : _Stage.checklist;
 
   /// Where the intro was left, so going back from the steps returns there.
   int _introPage = 0;
 
-  _ManualReason _manualReason = _ManualReason.chosen;
+  _ManualReason _manualReason = _ManualReason.noSms;
 
   /// Senders chosen without SMS access, saved only if notification access is
   /// turned on to use them.
   Map<MessageInstitution, bool>? _unsavedSenders;
 
+  /// How each step left so far was left, and which the card has shown
+  /// leaving.
+  final Map<int, SetupOutcome> _outcomes = {};
+  final Set<int> _seen = {};
+
+  /// The fingerprint step, while the phone asks for it.
+  bool _isAskingLock = false;
+
   bool get _restored => widget.isAfterRestore;
+
+  @override
+  void initState() {
+    super.initState();
+    // Restored accounts came with the backup.
+    if (_restored) _startLeft(_accountsStep, _accountsOutcome());
+    if (widget.resumeAt == OnboardingCheckpoint.security) {
+      _startLeft(_accountsStep, _accountsOutcome());
+      _startLeft(_textsStep, SetupOutcome.skipped);
+      unawaited(_checkTexts());
+    }
+  }
+
+  /// A step left before this screen opened, shown already in its dot.
+  void _startLeft(int step, SetupOutcome outcome) {
+    _outcomes[step] = outcome;
+    _seen.add(step);
+  }
+
+  /// Setup carried on after the texts step: done if tunga may read them.
+  Future<void> _checkTexts() async {
+    var allowed = false;
+    if (widget.messages case final SmsInbox inbox) {
+      try {
+        allowed = await inbox.hasSmsAccess();
+      } on Exception {
+        // Taken as put off.
+      }
+    }
+    if (allowed && mounted) {
+      setState(() => _outcomes[_textsStep] = SetupOutcome.done);
+    }
+  }
+
+  SetupOutcome _accountsOutcome() => widget.ledger.accounts().isEmpty
+      ? SetupOutcome.skipped
+      : SetupOutcome.done;
 
   void _go(_Stage stage) {
     setState(() => _stage = stage);
-    if (stage == _Stage.setup) {
+    if (stage == _Stage.checklist && !_outcomes.containsKey(_accountsStep)) {
       widget.onCheckpoint?.call(OnboardingCheckpoint.accounts);
-    } else if (stage == _Stage.fingerprint) {
+    }
+  }
+
+  /// Back on the card with [step] left as [outcome].
+  void _leave(int step, SetupOutcome outcome) {
+    setState(() {
+      _outcomes[step] = outcome;
+      _stage = _Stage.checklist;
+    });
+    if (_outcomes.containsKey(_textsStep) &&
+        _outcomes.containsKey(_accountsStep)) {
       widget.onCheckpoint?.call(OnboardingCheckpoint.security);
     }
   }
@@ -358,67 +404,213 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool get _canOfferNotifications =>
       _unsavedSenders?.values.any((isOn) => isOn) ?? true;
 
+  void _act(int step) {
+    switch (step) {
+      case _textsStep:
+        _go(_Stage.senders);
+      case _accountsStep:
+        _outcomes[_textsStep] == SetupOutcome.done
+            ? _go(_Stage.accounts)
+            : _addByHand(_ManualReason.noSms);
+      case _lockStep:
+        unawaited(_turnOnLock());
+    }
+  }
+
+  /// The next step, put off.
+  void _notNow() {
+    for (var step = _textsStep; step <= _lockStep; step++) {
+      if (!_outcomes.containsKey(step)) {
+        _leave(step, SetupOutcome.skipped);
+        return;
+      }
+    }
+  }
+
+  Future<void> _turnOnLock() async {
+    if (_isAskingLock) return;
+    setState(() => _isAskingLock = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await widget.appLock.setEnabled(true);
+    if (!mounted) return;
+    setState(() => _isAskingLock = false);
+    final problem = switch (result) {
+      AppLockChange.changed || AppLockChange.refused => null,
+      AppLockChange.noFingerprint =>
+        'This phone has no fingerprint set up. Add one in your phone\'s '
+            'settings, or choose Not now.',
+      AppLockChange.lockedOut =>
+        'Too many tries. Wait a moment, then try again.',
+      AppLockChange.notSaved => 'Couldn\'t save that. Try again.',
+    };
+    if (result == AppLockChange.changed) {
+      _leave(_lockStep, SetupOutcome.done);
+    } else if (problem != null) {
+      messenger.showSnackBar(SnackBar(content: Text(problem)));
+    }
+  }
+
+  List<SetupItem> _items() {
+    final hasTexts = _outcomes[_textsStep] == SetupOutcome.done;
+    final accounts = widget.ledger.accounts().length;
+    return [
+      SetupItem(
+        icon: Icons.sms_outlined,
+        title: 'Read your texts',
+        subtitle: [for (final group in MessageInstitution.values) group.label]
+            .join(', '),
+        action: 'Allow',
+        doneSubtitle: 'SMS access on',
+      ),
+      SetupItem(
+        icon: Icons.account_balance_wallet_outlined,
+        title: 'Find your accounts',
+        subtitle: hasTexts
+            ? 'From the texts on your phone'
+            : 'Add them, with today\'s balance',
+        action: hasTexts ? 'Find' : 'Add',
+        doneSubtitle: accounts == 1 ? '1 account added' : '$accounts added',
+      ),
+      const SetupItem(
+        icon: Icons.fingerprint,
+        title: 'Lock with fingerprint',
+        subtitle: 'Only you can open tunga',
+        action: 'Turn on',
+        busyLabel: 'Checking…',
+        doneSubtitle: 'Fingerprint on',
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     return switch (_stage) {
       _Stage.intro => _Intro(
         initialPage: _introPage,
         onPageChanged: (page) => _introPage = page,
-        onDone: () => _go(_restored ? _Stage.senders : _Stage.setup),
+        onDone: () => _go(_Stage.checklist),
         onRestore: widget.onRestore,
       ),
-      _Stage.setup => _SetupStep(
+      _Stage.checklist => _ChecklistStep(
+        items: _items(),
+        outcomes: _outcomes,
+        seen: _seen,
+        onSeen: (step) => setState(() => _seen.add(step)),
+        busy: _isAskingLock ? _lockStep : null,
+        onAction: _act,
+        onNotNow: _outcomes.length < 3 && !_isAskingLock ? _notNow : null,
         onBack: () => _go(_Stage.intro),
-        onAutomatic: () => _go(_Stage.senders),
-        onManual: () => _addByHand(_ManualReason.chosen),
-        onNotNow: () => _go(_Stage.fingerprint),
+        onFinish: widget.onFinished,
       ),
       _Stage.senders => _SendersStep(
         messages: widget.messages,
-        onBack: () => _go(_restored ? _Stage.intro : _Stage.setup),
-        onAllowed: () => _go(_restored ? _Stage.fingerprint : _Stage.accounts),
+        onBack: () => _go(_Stage.checklist),
+        onAllowed: () => _leave(_textsStep, SetupOutcome.done),
         onWithout: (unsaved) {
           _unsavedSenders = unsaved;
-          if (_restored) {
-            _go(
-              _canOfferNotifications
-                  ? _Stage.notifications
-                  : _Stage.fingerprint,
-            );
-          } else {
-            _addByHand(_ManualReason.noSms);
-          }
+          _canOfferNotifications
+              ? _go(_Stage.notifications)
+              : _leave(_textsStep, SetupOutcome.skipped);
         },
       ),
       _Stage.accounts => _AccountsStep(
-        onBack: () => _go(_Stage.senders),
-        onDone: () => _go(_Stage.fingerprint),
+        onBack: () => _go(_Stage.checklist),
+        onDone: () => _leave(_accountsStep, _accountsOutcome()),
         onNoneFound: () => _addByHand(_ManualReason.noneFound),
       ),
       _Stage.manual => _ManualStep(
         ledger: widget.ledger,
         reason: _manualReason,
-        onBack: () => _go(
-          _manualReason == _ManualReason.chosen ? _Stage.setup : _Stage.senders,
-        ),
-        onDone: () => _go(_Stage.fingerprint),
-        onNotifications:
-            _manualReason == _ManualReason.noSms && _canOfferNotifications
-            ? () => _go(_Stage.notifications)
-            : null,
+        onBack: () => _go(_Stage.checklist),
+        onDone: () => _leave(_accountsStep, _accountsOutcome()),
       ),
       _Stage.notifications => _NotificationsStep(
         messages: widget.messages,
         unsavedSenders: _unsavedSenders,
-        onBack: () => _go(_restored ? _Stage.senders : _Stage.manual),
-        onDone: () => _go(_Stage.fingerprint),
-      ),
-      _Stage.fingerprint => _FingerprintStep(
-        appLock: widget.appLock,
-        onBack: () => _go(_restored ? _Stage.senders : _Stage.setup),
-        onDone: widget.onFinished,
+        onBack: () => _go(_Stage.senders),
+        onDone: () => _leave(_textsStep, SetupOutcome.skipped),
       ),
     };
+  }
+}
+
+/// The setup card, with back above and a way to put the next step off below.
+class _ChecklistStep extends StatelessWidget {
+  const _ChecklistStep({
+    required this.items,
+    required this.outcomes,
+    required this.seen,
+    required this.onSeen,
+    required this.busy,
+    required this.onAction,
+    required this.onNotNow,
+    required this.onBack,
+    required this.onFinish,
+  });
+
+  final List<SetupItem> items;
+  final Map<int, SetupOutcome> outcomes;
+  final Set<int> seen;
+  final ValueChanged<int> onSeen;
+  final int? busy;
+  final ValueChanged<int> onAction;
+  final VoidCallback? onNotNow;
+  final VoidCallback onBack;
+  final VoidCallback onFinish;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            _TopBar(onBack: onBack, trailing: const SizedBox.shrink()),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: TungaSpacing.gutter,
+                    vertical: TungaSpacing.base,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SetupCard(
+                        items: items,
+                        outcomes: outcomes,
+                        seen: seen,
+                        onSeen: onSeen,
+                        busy: busy,
+                        onAction: onAction,
+                        onFinish: onFinish,
+                      ),
+                      const SizedBox(height: TungaSpacing.base),
+                      // Gone once there's nothing to put off, leaving its
+                      // space so the card doesn't move.
+                      if (onNotNow == null)
+                        const SizedBox(height: TungaSpacing.touchTarget)
+                      else
+                        TextButton(
+                          onPressed: onNotNow,
+                          style: TextButton.styleFrom(
+                            foregroundColor: TungaColors.secondaryText,
+                            textStyle: TungaText.body,
+                            minimumSize: const Size(
+                              0,
+                              TungaSpacing.touchTarget,
+                            ),
+                          ),
+                          child: const Text('Not now'),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -2825,64 +3017,6 @@ class _PageDots extends StatelessWidget {
 // The steps.
 
 /// Step 1 begins with how to set up accounts: from texts, or by hand.
-class _SetupStep extends StatelessWidget {
-  const _SetupStep({
-    required this.onBack,
-    required this.onAutomatic,
-    required this.onManual,
-    required this.onNotNow,
-  });
-
-  final VoidCallback onBack;
-  final VoidCallback onAutomatic;
-  final VoidCallback onManual;
-  final VoidCallback onNotNow;
-
-  @override
-  Widget build(BuildContext context) {
-    return _StepScaffold(
-      step: 1,
-      onBack: onBack,
-      onNotNow: onNotNow,
-      children: [
-        const SizedBox(height: 28),
-        const _Reveal(child: _Headline('Set up your\naccounts.')),
-        const SizedBox(height: 14),
-        const _Reveal(
-          delay: Duration(milliseconds: 100),
-          child: _Message('Choose how you want to start tracking your money.'),
-        ),
-        const SizedBox(height: 28),
-        _Reveal(
-          delay: const Duration(milliseconds: 200),
-          child: _Choice(
-            picture: const _AutomaticPicture(),
-            title: 'Find accounts automatically',
-            description:
-                'Use your payment messages to find your accounts and record '
-                'your transactions.',
-            isRecommended: true,
-            onTap: onAutomatic,
-          ),
-        ),
-        const SizedBox(height: 12),
-        _Reveal(
-          delay: const Duration(milliseconds: 300),
-          child: _Choice(
-            picture: const _ManualPicture(),
-            title: 'Add accounts yourself',
-            description:
-                'Enter your accounts and balances without giving access to '
-                'your messages.',
-            onTap: onManual,
-          ),
-        ),
-        const SizedBox(height: 24),
-      ],
-    );
-  }
-}
-
 /// Saves which senders tunga reads; false if that failed.
 Future<bool> _saveSenders(
   ProviderMessages messages,
@@ -2960,7 +3094,6 @@ class _SendersStepState extends State<_SendersStep> {
   Widget build(BuildContext context) {
     final anyOn = _isOn.values.any((isOn) => isOn);
     return _StepScaffold(
-      step: 1,
       onBack: widget.onBack,
       actionLabel: 'Allow SMS access',
       onAction: anyOn && !_isSaving ? _allow : null,
@@ -3157,7 +3290,6 @@ class _AccountsStepState extends State<_AccountsStep> {
       listenable: choices,
       builder: (context, _) {
         return _StepScaffold(
-          step: 1,
           onBack: widget.onBack,
           actionLabel: addLabel(choices),
           onAction: choices.chosen.isEmpty ? null : _add,
@@ -3200,16 +3332,12 @@ class _ManualStep extends StatefulWidget {
     required this.reason,
     required this.onBack,
     required this.onDone,
-    this.onNotifications,
   });
 
   final Ledger ledger;
   final _ManualReason reason;
   final VoidCallback onBack;
   final VoidCallback onDone;
-
-  /// Offers notification access instead of SMS access.
-  final VoidCallback? onNotifications;
 
   @override
   State<_ManualStep> createState() => _ManualStepState();
@@ -3254,7 +3382,6 @@ class _ManualStepState extends State<_ManualStep> {
       ),
     };
     return _StepScaffold(
-      step: 1,
       onBack: widget.onBack,
       actionLabel: hasAccounts ? 'Continue' : 'Add an account',
       onAction: hasAccounts ? widget.onDone : _add,
@@ -3293,20 +3420,6 @@ class _ManualStepState extends State<_ManualStep> {
             child: _AddedAccount(account: account, balanceMinor: balance),
           ),
         ],
-        if (!hasAccounts && widget.onNotifications != null)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: widget.onNotifications,
-              style: TextButton.styleFrom(
-                foregroundColor: TungaColors.primary,
-                textStyle: TungaText.body,
-                minimumSize: const Size(0, TungaSpacing.touchTarget),
-                padding: EdgeInsets.zero,
-              ),
-              child: const Text('Use payment notifications instead'),
-            ),
-          ),
         const SizedBox(height: 24),
       ],
     );
@@ -3420,7 +3533,6 @@ class _NotificationsStepState extends State<_NotificationsStep> {
   @override
   Widget build(BuildContext context) {
     return _StepScaffold(
-      step: 1,
       onBack: widget.onBack,
       actionLabel: 'Open notification settings',
       onAction: _isBusy ? null : _turnOn,
@@ -3486,92 +3598,10 @@ class _NotificationsStepState extends State<_NotificationsStep> {
   }
 }
 
-class _FingerprintStep extends StatefulWidget {
-  const _FingerprintStep({
-    required this.appLock,
-    required this.onBack,
-    required this.onDone,
-  });
-
-  final AppLock appLock;
-  final VoidCallback onBack;
-  final VoidCallback onDone;
-
-  @override
-  State<_FingerprintStep> createState() => _FingerprintStepState();
-}
-
-class _FingerprintStepState extends State<_FingerprintStep> {
-  bool _isAsking = false;
-
-  Future<void> _turnOn() async {
-    if (_isAsking) return;
-    setState(() => _isAsking = true);
-    final messenger = ScaffoldMessenger.of(context);
-    final result = await widget.appLock.setEnabled(true);
-    if (!mounted) return;
-    setState(() => _isAsking = false);
-    final problem = switch (result) {
-      AppLockChange.changed || AppLockChange.refused => null,
-      AppLockChange.noFingerprint =>
-        'This phone has no fingerprint set up. Add one in your phone\'s '
-            'settings, or choose Not now.',
-      AppLockChange.lockedOut =>
-        'Too many tries. Wait a moment, then try again.',
-      AppLockChange.notSaved => 'Couldn\'t save that. Try again.',
-    };
-    if (result == AppLockChange.changed) {
-      widget.onDone();
-    } else if (problem != null) {
-      messenger.showSnackBar(SnackBar(content: Text(problem)));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return _StepScaffold(
-      step: 2,
-      onBack: widget.onBack,
-      actionLabel: 'Enable fingerprint lock',
-      onAction: _isAsking ? null : _turnOn,
-      onNotNow: widget.onDone,
-      children: const [
-        Expanded(
-          child: Center(
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: _Reveal(
-                from: Offset.zero,
-                scale: 0.8,
-                child: FittedBox(fit: BoxFit.scaleDown, child: _LockPicture()),
-              ),
-            ),
-          ),
-        ),
-        _Reveal(
-          delay: Duration(milliseconds: 200),
-          child: _Headline('Keep your money\nprivate.'),
-        ),
-        SizedBox(height: 14),
-        _Reveal(
-          delay: Duration(milliseconds: 300),
-          child: _Message(
-            'Use your fingerprint to protect access to tunga. Your data is '
-            'already encrypted on your phone; this stops other people '
-            'opening the app.',
-          ),
-        ),
-        SizedBox(height: 26),
-      ],
-    );
-  }
-}
-
-/// A setup step: back and the step number above, the main action, if there
-/// is one, and a quieter way on below.
+/// A setup step: back above, the main action, if there is one, and a quieter
+/// way on below.
 class _StepScaffold extends StatelessWidget {
   const _StepScaffold({
-    this.step,
     this.onBack,
     this.actionLabel,
     this.onAction,
@@ -3580,8 +3610,6 @@ class _StepScaffold extends StatelessWidget {
     required this.children,
   });
 
-  /// Which numbered step it is, when it is one.
-  final int? step;
   final VoidCallback? onBack;
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -3596,23 +3624,7 @@ class _StepScaffold extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            _TopBar(
-              onBack: onBack,
-              trailing: step == null
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsets.only(right: 2),
-                      child: Text(
-                        'STEP $step OF 2',
-                        semanticsLabel: 'Step $step of 2',
-                        style: TungaText.overline.copyWith(
-                          fontSize: 13,
-                          letterSpacing: 13 * 0.12,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-            ),
+            _TopBar(onBack: onBack, trailing: const SizedBox.shrink()),
             Expanded(child: _FillOrScroll(children: children)),
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -3643,77 +3655,6 @@ class _StepScaffold extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One way to set up, as a card to tap.
-class _Choice extends StatelessWidget {
-  const _Choice({
-    required this.picture,
-    required this.title,
-    required this.description,
-    required this.onTap,
-    this.isRecommended = false,
-  });
-
-  final Widget picture;
-  final String title;
-  final String description;
-  final VoidCallback onTap;
-  final bool isRecommended;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: TungaColors.card,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(
-          color: isRecommended ? TungaColors.primary : TungaColors.border,
-        ),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              picture,
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (isRecommended) ...[
-                      Text(
-                        'RECOMMENDED',
-                        semanticsLabel: 'Recommended.',
-                        style: TungaText.overline.copyWith(
-                          color: TungaColors.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                    ],
-                    Text(
-                      title,
-                      style: TungaText.body.copyWith(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(description, style: TungaText.bodySmall),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(Icons.chevron_right, color: TungaColors.secondaryText),
-            ],
-          ),
         ),
       ),
     );
@@ -4180,155 +4121,6 @@ class _Reveal extends StatelessWidget {
 // Setup pictures. Each plays once, after its card or step has come in, and
 // shows its end with less motion asked for.
 
-/// The frame of a choice's picture.
-class _ChoiceFrame extends StatelessWidget {
-  const _ChoiceFrame({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 72,
-    height: 56,
-    decoration: BoxDecoration(
-      color: TungaColors.raised,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: TungaColors.border),
-    ),
-    child: child,
-  );
-}
-
-/// "Find accounts automatically": a payment text passes along to an account,
-/// which is ticked as found.
-class _AutomaticPicture extends StatelessWidget {
-  const _AutomaticPicture();
-
-  @override
-  Widget build(BuildContext context) => _Story(
-    length: 1500,
-    builder: (context, clock) {
-      // After the card has landed.
-      final dots = [for (var i = 0; i < 3; i++) clock.part(600 + i * 110, 200)];
-      final account = clock.part(920, 360, Curves.easeOutBack);
-      final tick = clock.part(1180, 300, Curves.easeOutBack);
-      return _ChoiceFrame(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.sms_outlined, size: 20, color: TungaColors.softText),
-            const SizedBox(width: 3),
-            for (final dot in dots)
-              Container(
-                width: 3,
-                height: 3,
-                margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Color.lerp(
-                    TungaColors.border,
-                    TungaColors.primary,
-                    dot,
-                  ),
-                ),
-              ),
-            const SizedBox(width: 3),
-            SizedBox.square(
-              dimension: 26,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Transform.scale(
-                    scale: 0.7 + 0.3 * account,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Color.lerp(
-                          TungaColors.card,
-                          TungaColors.iconTint,
-                          account.clamp(0, 1),
-                        ),
-                        border: Border.all(color: TungaColors.border),
-                      ),
-                      child: Icon(
-                        Icons.account_balance_wallet_outlined,
-                        size: 14,
-                        color: TungaColors.primary,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: -4,
-                    bottom: -3,
-                    child: Transform.scale(
-                      scale: tick,
-                      child: Icon(
-                        Icons.check_circle,
-                        size: 13,
-                        color: TungaColors.primary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    },
-  );
-}
-
-/// "Add accounts yourself": an account's name and balance are typed in.
-class _ManualPicture extends StatelessWidget {
-  const _ManualPicture();
-
-  @override
-  Widget build(BuildContext context) => _Story(
-    length: 1500,
-    builder: (context, clock) {
-      final name = clock.part(700, 380, Curves.easeOut);
-      final balance = clock.part(1050, 380, Curves.easeOut);
-      Widget field(double typed, double width) => Container(
-        width: 46,
-        height: 13,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        alignment: Alignment.centerLeft,
-        decoration: BoxDecoration(
-          color: TungaColors.card,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: TungaColors.border),
-        ),
-        child: Container(
-          width: width * typed,
-          height: 3,
-          decoration: BoxDecoration(
-            color: TungaColors.softText,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-      );
-      return _ChoiceFrame(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                field(name, 30),
-                const SizedBox(height: 5),
-                field(balance, 20),
-              ],
-            ),
-            const SizedBox(width: 5),
-            Icon(Icons.edit_outlined, size: 14, color: TungaColors.primary),
-          ],
-        ),
-      );
-    },
-  );
-}
-
 /// The texts, waiting to be read, then, once they have been, passing into
 /// an account. It moves only when the reading is really done.
 class _SearchPicture extends StatelessWidget {
@@ -4404,147 +4196,5 @@ class _SearchPicture extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// An account card, then a lock coming down on it, and its balance hidden.
-class _LockPicture extends StatelessWidget {
-  const _LockPicture();
-
-  @override
-  Widget build(BuildContext context) => _Story(
-    length: 1700,
-    // A picture: its sample text keeps its size, and the picture shrinks to
-    // fit instead.
-    builder: (context, clock) =>
-        MediaQuery.withNoTextScaling(child: _lockFrame(clock)),
-  );
-
-  Widget _lockFrame(_Clock clock) {
-    {
-      // The step brings the card in; the lock comes once it's there.
-      final lock = clock.part(600, 450, Curves.easeOutBack);
-      final hidden = clock.part(900, 300);
-      final ring = clock.part(1050, 600, Curves.easeOut);
-      return SizedBox(
-        width: 240,
-        height: 170,
-        child: Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              width: 220,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: TungaColors.card,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: TungaColors.border),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: TungaColors.iconTint,
-                      border: Border.all(color: TungaColors.border),
-                    ),
-                    child: Icon(
-                      Icons.account_balance_wallet_outlined,
-                      size: 20,
-                      color: TungaColors.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'MoMo',
-                          style: TungaText.body.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Stack(
-                          children: [
-                            Opacity(
-                              opacity: 1 - hidden,
-                              child: Text(
-                                _rwf(503900),
-                                style: TungaText.bodySmall,
-                              ),
-                            ),
-                            Opacity(
-                              opacity: hidden,
-                              child: Text(
-                                'RWF ••••••',
-                                style: TungaText.bodySmall,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Positioned(
-              right: 0,
-              top: 8,
-              child: Opacity(
-                opacity: lock.clamp(0, 1),
-                child: Transform.translate(
-                  offset: Offset(0, -28 * (1 - lock)),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    clipBehavior: Clip.none,
-                    children: [
-                      // One ripple as it lands.
-                      if (ring > 0 && ring < 1)
-                        Container(
-                          width: 52 + 40 * ring,
-                          height: 52 + 40 * ring,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: TungaColors.primary.withValues(
-                                alpha: 0.4 * (1 - ring),
-                              ),
-                              width: 2,
-                            ),
-                          ),
-                        ),
-                      Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: TungaColors.primary,
-                          border: Border.all(
-                            color: TungaColors.background,
-                            width: 3,
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.lock_outline,
-                          size: 24,
-                          color: TungaColors.onPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
   }
 }

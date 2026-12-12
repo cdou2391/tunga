@@ -191,7 +191,7 @@ void main() {
       await tester.pumpAndSettle();
       await expectReachable(tester);
 
-      await tester.tap(find.text('Find accounts automatically'));
+      await tester.tap(find.text('Allow'));
       await tester.pumpAndSettle();
       await expectReachable(tester);
       handle.dispose();

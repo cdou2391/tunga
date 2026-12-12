@@ -163,10 +163,20 @@ void main() {
       );
     });
 
-    test('can\'t pay merchants or buy airtime yet', () {
+    test('can\'t pay merchants yet', () {
       expect(code(DestinationKind.merchantCode, '12345', 1000), isNull);
-      expect(code(DestinationKind.airtime, airtimeForSelf, 1000), isNull);
-      expect(code(DestinationKind.airtime, '250728123456', 1000), isNull);
+    });
+
+    test('buys airtime for yourself and for another number', () {
+      expect(
+        code(DestinationKind.airtime, airtimeForSelf, 1000),
+        '*182*2*1*1000#',
+      );
+      expect(
+        code(DestinationKind.airtime, '250728123456', 500),
+        '*182*2*2*0728123456*500#',
+      );
+      expect(code(DestinationKind.airtime, 'not a number', 500), isNull);
     });
 
     test('eKash costs 20; to Airtel numbers it follows Airtel\'s bands', () {
@@ -505,6 +515,37 @@ void main() {
         );
         expect(ledger.balanceOf(airtel), 20000 - 1020);
         expect(ledger.balanceOf(wallet), 100000);
+      });
+
+      test('Airtel\'s airtime text confirms airtime bought', () async {
+        final intent = await payments.send(
+          payments
+              .create(
+                PaymentRequest(
+                  sourceAccountId: airtel,
+                  destinationKind: DestinationKind.airtime,
+                  destinationIdentifier: airtimeForSelf,
+                  recipientName: 'Airtime',
+                  amountMinor: 1000,
+                ),
+                clientKey: 'airtel-airtime',
+              )
+              .id,
+        );
+        expect(dialer.opened, ['*182*2*1*1000#']);
+
+        expect(
+          payments.receiveMessage(
+            '*149*TID:RC261105.1400.Q05117*S* Airtime of Rwf 1000 succeeded '
+            'to 735123456 .Your New Balance Rwf 19000 *EN#',
+          ),
+          MessageResult.applied,
+        );
+        expect(
+          payments.get(intent.id).status,
+          PaymentStatus.confirmedByMessage,
+        );
+        expect(ledger.balanceOf(airtel), 19000);
       });
 
       test('Airtel\'s text doesn\'t confirm a MoMo payment', () async {

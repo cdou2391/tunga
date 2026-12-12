@@ -139,13 +139,16 @@ const UssdProfile mtnMoMoProfile = UssdProfile(
   otherProviderFees: [UssdFeeBand(10000000, 20)],
 );
 
-/// Confirmed by the person who uses them on 10 December 2026. eKash reaches
-/// MoMo numbers and bank accounts with the same code. Merchant and airtime
-/// codes aren't known yet, so tunga can't pay those from Airtel Money.
+/// Confirmed by the person who uses them on 10 December 2026, and airtime on
+/// 11 December. eKash reaches MoMo numbers and bank accounts with the same
+/// code. The merchant code isn't known yet, so tunga can't pay merchants from
+/// Airtel Money.
 const UssdProfile airtelMoneyProfile = UssdProfile(
   provider: 'Airtel Money',
   sameProviderTemplate: '*182*1*1*{number}*{amount}#',
   otherProviderTemplate: '*182*1*2*{number}*{amount}#',
+  airtimeForSelfTemplate: '*182*2*1*{amount}#',
+  airtimeForOtherTemplate: '*182*2*2*{number}*{amount}#',
   // Airtel's peer-to-peer fees, from airtel.co.rw/airtelmoney/transaction_fees
   // on 10 December 2026. The sender pays them.
   sameProviderFees: [
