@@ -25,6 +25,7 @@ import 'payment_status.dart';
 import 'payment_status_screen.dart';
 import 'rails/bk_link.dart';
 import 'send_channel.dart';
+import '../app/app_menu.dart';
 
 const List<int> _suggestedAmounts = [5000, 10000, 25000, 50000];
 
@@ -1083,9 +1084,12 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     // Pay is the first screen, so as a tab there's nothing to go back to.
+    final menu = menuButton(context);
     final appBar = widget.beneficiary == null && widget.planned == null
         ? AppBar(
-            titleSpacing: TungaSpacing.gutter,
+            leading: menu,
+            leadingWidth: menu == null ? null : menuButtonWidth,
+            titleSpacing: menu == null ? TungaSpacing.gutter : 12,
             title: Text('Pay', style: TungaText.screenTitle),
           )
         : AppBar(
@@ -2200,7 +2204,10 @@ class _NoSource extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: TungaSpacing.base),
-            const Text('In More, under Accounts.', textAlign: TextAlign.center),
+            const Text(
+              'In the menu, under Accounts.',
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
       ),

@@ -24,13 +24,13 @@ import '../theme/app_theme.dart';
 import '../theme/tunga_theme.dart';
 import '../updates/app_update_scope.dart';
 import '../updates/app_updates.dart';
-import '../budgets/budgets_screen.dart';
 import 'home_screen.dart' show BalancePrivacyStore, SecureBalancePrivacyStore;
 
-/// The directory of secondary features, in groups of rows under hairlines,
-/// under who's using the app, which can be changed here.
-class MoreScreen extends StatefulWidget {
-  const MoreScreen({
+/// The menu that slides in from the left: the directory of secondary
+/// features, in groups of rows under hairlines, under who's using the app,
+/// which can be changed here.
+class AppMenu extends StatefulWidget {
+  const AppMenu({
     super.key,
     required this.ledger,
     required this.payments,
@@ -65,10 +65,10 @@ class MoreScreen extends StatefulWidget {
   final Future<String> Function() readVersion;
 
   @override
-  State<MoreScreen> createState() => _MoreScreenState();
+  State<AppMenu> createState() => _AppMenuState();
 }
 
-class _MoreScreenState extends State<MoreScreen> {
+class _AppMenuState extends State<AppMenu> {
   String? _version;
   UserProfile? _profile;
 
@@ -102,9 +102,13 @@ class _MoreScreenState extends State<MoreScreen> {
   Widget build(BuildContext context) {
     final ledger = widget.ledger;
     final payments = widget.payments;
-    Future<void> open(Widget screen) =>
-        Navigator.of(context)
-            .push<void>(MaterialPageRoute(builder: (_) => screen));
+    // The menu closes first, so coming back shows the tab.
+    Future<void> open(Widget screen) {
+      Scaffold.maybeOf(context)?.closeDrawer();
+      return Navigator.of(context)
+          .push<void>(MaterialPageRoute(builder: (_) => screen));
+    }
+
     Future<void> openSettings() async {
       await open(
         ProfileScreen(
@@ -135,24 +139,13 @@ class _MoreScreenState extends State<MoreScreen> {
       (
         'MONEY',
         [
-          _MoreRow(
+          _MenuRow(
             icon: Icons.account_balance_wallet_outlined,
             label: 'Accounts',
             onTap: () =>
                 open(AccountsScreen(ledger: ledger, payments: payments)),
           ),
-          _MoreRow(
-            icon: Icons.pie_chart_outline,
-            label: 'Budgets',
-            onTap: () => open(
-              BudgetsScreen(
-                ledger: ledger,
-                payments: payments,
-                privacyStore: widget.privacyStore,
-              ),
-            ),
-          ),
-          _MoreRow(
+          _MenuRow(
             icon: Icons.flag_outlined,
             label: 'Goals',
             onTap: () => open(
@@ -163,12 +156,12 @@ class _MoreScreenState extends State<MoreScreen> {
               ),
             ),
           ),
-          _MoreRow(
+          _MenuRow(
             icon: Icons.account_balance_outlined,
             label: 'Loans',
             onTap: () => open(LoansScreen(ledger: ledger, payments: payments)),
           ),
-          _MoreRow(
+          _MenuRow(
             icon: Icons.event_repeat,
             label: 'Planned payments',
             onTap: () =>
@@ -179,18 +172,18 @@ class _MoreScreenState extends State<MoreScreen> {
       (
         'PEOPLE & LABELS',
         [
-          _MoreRow(
+          _MenuRow(
             icon: Icons.people_outline,
             label: 'Beneficiaries',
             onTap: () =>
                 open(BeneficiariesScreen(ledger: ledger, payments: payments)),
           ),
-          _MoreRow(
+          _MenuRow(
             icon: Icons.category_outlined,
             label: 'Categories',
             onTap: () => open(CategoriesScreen(ledger: ledger)),
           ),
-          _MoreRow(
+          _MenuRow(
             icon: Icons.storefront_outlined,
             label: 'Merchant places',
             onTap: () => open(
@@ -205,7 +198,7 @@ class _MoreScreenState extends State<MoreScreen> {
       (
         'YOUR DATA',
         [
-          _MoreRow(
+          _MenuRow(
             icon: Icons.settings_backup_restore,
             label: 'Backup',
             onTap: () {
@@ -221,7 +214,7 @@ class _MoreScreenState extends State<MoreScreen> {
               );
             },
           ),
-          _MoreRow(
+          _MenuRow(
             icon: Icons.file_upload_outlined,
             label: 'Data export',
             onTap: () => open(DataExportScreen(ledger: ledger)),
@@ -231,7 +224,7 @@ class _MoreScreenState extends State<MoreScreen> {
       (
         'APP',
         [
-          _MoreRow(
+          _MenuRow(
             icon: Icons.settings_outlined,
             label: 'Settings',
             onTap: openSettings,
@@ -241,7 +234,7 @@ class _MoreScreenState extends State<MoreScreen> {
             builder: (context, _) {
               final ready = updates?.state == AppUpdateState.restartRequired;
               final version = _version == null ? null : 'Version $_version';
-              return _MoreRow(
+              return _MenuRow(
                 icon: Icons.info_outline,
                 label: 'About tunga',
                 detail: ready
@@ -261,19 +254,14 @@ class _MoreScreenState extends State<MoreScreen> {
         ],
       ),
     ];
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: TungaSpacing.gutter,
-        title: Text('More', style: TungaText.screenTitle),
-      ),
-      body: SafeArea(
-        bottom: false,
+    return Drawer(
+      child: SafeArea(
         child: ListView(
-          padding: EdgeInsets.fromLTRB(
+          padding: const EdgeInsets.fromLTRB(
             TungaSpacing.gutter,
             TungaSpacing.base,
             TungaSpacing.gutter,
-            MediaQuery.paddingOf(context).bottom + TungaSpacing.base,
+            TungaSpacing.base,
           ),
           children: [
             ProfileCard(profile: _profile, onEdit: editProfile),
@@ -299,8 +287,8 @@ class _MoreScreenState extends State<MoreScreen> {
 }
 
 /// One feature: an icon tile, its name, and a chevron.
-class _MoreRow extends StatelessWidget {
-  const _MoreRow({
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({
     required this.icon,
     required this.label,
     required this.onTap,
@@ -378,4 +366,31 @@ class _MoreRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The room [menuButton] takes at the left of an app bar.
+const double menuButtonWidth =
+    TungaSpacing.gutter - 2 + TungaSpacing.touchTarget;
+
+/// The button at the top-left of a tab that opens the menu, or null on a
+/// screen opened on top of the tabs, which keeps its back button.
+Widget? menuButton(BuildContext context) {
+  // Tabs have scaffolds of their own; the menu is on the one around them all.
+  final shell = context.findRootAncestorStateOfType<ScaffoldState>();
+  if (shell == null || !shell.hasDrawer) return null;
+  return Padding(
+    padding: const EdgeInsets.only(left: TungaSpacing.gutter - 2),
+    child: Center(
+      child: IconButton(
+        tooltip: 'Menu',
+        icon: const Icon(Icons.menu, size: 20),
+        style: IconButton.styleFrom(
+          fixedSize: const Size.square(TungaSpacing.tapTarget),
+          foregroundColor: TungaColors.text,
+          side: BorderSide(color: TungaColors.border),
+        ),
+        onPressed: shell.openDrawer,
+      ),
+    ),
+  );
 }

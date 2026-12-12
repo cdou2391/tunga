@@ -41,6 +41,7 @@ import '../transactions/add_transaction_screen.dart';
 import '../transactions/transaction_detail_screen.dart';
 import '../widgets/tunga_wordmark.dart';
 import '../widgets/dashed_outline.dart';
+import 'app_menu.dart';
 
 /// Remembers whether balances are hidden on Home.
 abstract class BalancePrivacyStore {
@@ -300,9 +301,12 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.symmetric(horizontal: side),
       child: child,
     );
+    final menu = menuButton(context);
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: side,
+        leading: menu,
+        leadingWidth: menu == null ? null : menuButtonWidth,
+        titleSpacing: menu == null ? side : 12,
         title: TungaWordmark(height: 26),
         actions: [
           ListenableBuilder(

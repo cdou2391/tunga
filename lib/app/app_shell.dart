@@ -7,6 +7,7 @@ import '../fx/reporting_currency.dart';
 import '../insights/insights_screen.dart';
 import '../insights/month_start_setting.dart';
 import '../beneficiaries/beneficiary_types.dart';
+import '../budgets/budgets_screen.dart';
 import '../ledger/ledger.dart';
 import '../payments/merchant_qr.dart';
 import '../payments/payment_orchestrator.dart';
@@ -18,7 +19,7 @@ import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
 import '../transactions/activities_screen.dart';
 import 'home_screen.dart';
-import 'more_screen.dart';
+import 'app_menu.dart';
 import 'tunga_nav_bar.dart';
 
 /// The app's main tabs, with the bottom navigation bar.
@@ -80,6 +81,9 @@ class _AppShellState extends State<AppShell>
   static const int _activitiesIndex = 3;
 
   int _index = _homeIndex;
+
+  /// Whether the menu is open, so back closes it first.
+  bool _isMenuOpen = false;
 
   /// Each tab's main list, so the bar can take it back to the top.
   final List<ScrollController> _scrollers = List.generate(
@@ -226,8 +230,8 @@ class _AppShellState extends State<AppShell>
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      // Back returns to Home before it leaves the app.
-      canPop: _index == _homeIndex,
+      // Back closes the menu, then returns to Home before it leaves the app.
+      canPop: _index == _homeIndex || _isMenuOpen,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _select(_homeIndex);
       },
@@ -236,6 +240,18 @@ class _AppShellState extends State<AppShell>
         resizeToAvoidBottomInset: false,
         // The bar floats, so tabs scroll under it.
         extendBody: true,
+        onDrawerChanged: (isOpen) => setState(() => _isMenuOpen = isOpen),
+        drawer: AppMenu(
+          ledger: widget.ledger,
+          payments: widget.payments,
+          appLock: widget.appLock,
+          appTheme: widget.appTheme,
+          profileStore: widget.profileStore,
+          reportingCurrency: _reporting,
+          monthStart: widget.monthStart,
+          privacyStore: widget.privacyStore,
+          settings: widget.settings,
+        ),
         body: AnimatedBuilder(
           animation: _tabIn,
           builder: (context, stack) {
@@ -271,7 +287,7 @@ class _AppShellState extends State<AppShell>
                 TungaNavItem('Insights', Icons.bar_chart_outlined),
                 TungaNavItem('Pay', Icons.send_outlined, isMain: true),
                 TungaNavItem('Activity', Icons.schedule_outlined),
-                TungaNavItem('More', Icons.more_horiz),
+                TungaNavItem('Budgets', Icons.pie_chart_outline),
               ],
             ),
           ],
@@ -340,16 +356,11 @@ class _AppShellState extends State<AppShell>
       payments: widget.payments,
       refreshCount: _refreshCount,
     ),
-    MoreScreen(
+    BudgetsScreen(
       ledger: widget.ledger,
       payments: widget.payments,
-      appLock: widget.appLock,
-      appTheme: widget.appTheme,
-      profileStore: widget.profileStore,
-      reportingCurrency: _reporting,
-      monthStart: widget.monthStart,
       privacyStore: widget.privacyStore,
-      settings: widget.settings,
+      refreshCount: _refreshCount,
     ),
   ];
 }

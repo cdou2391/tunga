@@ -20,6 +20,7 @@ import 'activity_summary.dart';
 import 'activity_tile.dart';
 import 'month_calendar.dart';
 import 'transaction_detail_screen.dart';
+import '../app/app_menu.dart';
 
 const String _all = 'all';
 
@@ -531,9 +532,12 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     final text = Theme.of(context).textTheme;
     final now = widget.now();
     final entries = _entries();
+    final menu = menuButton(context);
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: TungaSpacing.gutter,
+        leading: menu,
+        leadingWidth: menu == null ? null : menuButtonWidth,
+        titleSpacing: menu == null ? TungaSpacing.gutter : 12,
         title: Text(widget.title, style: TungaText.screenTitle),
         actions: [
           IconButton(

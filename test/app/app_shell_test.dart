@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunga/widgets/motion.dart';
+import 'package:tunga/app/app_menu.dart';
 import 'package:tunga/app/app_shell.dart';
 import 'package:tunga/app/tunga_nav_bar.dart';
 import 'package:tunga/app/home_screen.dart';
-import 'package:tunga/app/more_screen.dart';
 import 'package:tunga/beneficiaries/beneficiary_form_screen.dart';
 import 'package:tunga/beneficiaries/beneficiary_types.dart';
 import 'package:tunga/export/data_export_screen.dart';
@@ -88,6 +88,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Menu').hitTestable().first);
+    await tester.pumpAndSettle();
+  }
+
   Future<void> openTab(WidgetTester tester, String label) async {
     await tester.tap(
       find.descendant(of: find.byType(TungaNavBar), matching: find.text(label)),
@@ -112,7 +117,7 @@ void main() {
       tester.widget<TungaNavBar>(find.byType(TungaNavBar)).items,
       hasLength(5),
     );
-    final labels = ['Home', 'Insights', 'Pay', 'Activity', 'More'];
+    final labels = ['Home', 'Insights', 'Pay', 'Activity', 'Budgets'];
     final positions = [
       for (final label in labels)
         tester
@@ -207,7 +212,7 @@ void main() {
     await pump(tester);
     await openTab(tester, 'Pay');
 
-    expect(find.text('In More, under Accounts.'), findsOneWidget);
+    expect(find.text('In the menu, under Accounts.'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
   });
 
@@ -1031,11 +1036,11 @@ void main() {
     expect(find.text('Spending pace'), findsNothing);
   });
 
-  testWidgets('More opens Settings, with the fingerprint switch', (
+  testWidgets('the menu opens Settings, with the fingerprint switch', (
     tester,
   ) async {
     await pump(tester);
-    await openTab(tester, 'More');
+    await openMenu(tester);
 
     await tester.scrollUntilVisible(
       find.text('Settings'),
@@ -1049,9 +1054,9 @@ void main() {
     expect(find.text('Fingerprint lock'), findsOneWidget);
   });
 
-  testWidgets('More opens Accounts and data export', (tester) async {
+  testWidgets('the menu opens Accounts and data export', (tester) async {
     await pump(tester);
-    await openTab(tester, 'More');
+    await openMenu(tester);
 
     await tester.tap(find.text('Data export'));
     await tester.pumpAndSettle();
@@ -1063,6 +1068,9 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
+    // Back from it, the menu has closed.
+    expect(find.byType(AppMenu), findsNothing);
+    await openMenu(tester);
     await tester.tap(find.text('Accounts'));
     await tester.pumpAndSettle();
 
@@ -1070,9 +1078,9 @@ void main() {
     expect(find.byType(TungaNavBar), findsNothing);
   });
 
-  testWidgets('More opens category management', (tester) async {
+  testWidgets('the menu opens category management', (tester) async {
     await pump(tester);
-    await openTab(tester, 'More');
+    await openMenu(tester);
     await tester.tap(find.text('Categories'));
     await tester.pumpAndSettle();
     expect(find.text('Expense categories'), findsOneWidget);
@@ -1098,42 +1106,40 @@ void main() {
   });
 
   group('tapping a tab in the bar', () {
-    ScrollPosition moreList(WidgetTester tester) => tester
+    ScrollPosition homeList(WidgetTester tester) => tester
         .state<ScrollableState>(
           find
               .descendant(
-                of: find.byType(MoreScreen),
+                of: find.byType(HomeScreen),
                 matching: find.byType(Scrollable),
               )
               .first,
         )
         .position;
 
-    Future<void> scrollMore(WidgetTester tester) async {
-      await tester.drag(find.byType(MoreScreen), const Offset(0, -300));
+    Future<void> scrollHome(WidgetTester tester) async {
+      await tester.drag(find.byType(HomeScreen), const Offset(0, -300));
       await tester.pumpAndSettle();
-      expect(moreList(tester).pixels, greaterThan(0));
+      expect(homeList(tester).pixels, greaterThan(0));
     }
 
     testWidgets('again takes the open tab back to the top', (tester) async {
       await pump(tester, height: 480);
-      await openTab(tester, 'More');
-      await scrollMore(tester);
+      await scrollHome(tester);
 
-      await openTab(tester, 'More');
+      await openTab(tester, 'Home');
 
-      expect(moreList(tester).pixels, 0);
+      expect(homeList(tester).pixels, 0);
     });
 
     testWidgets('opens another tab at its top', (tester) async {
       await pump(tester, height: 480);
-      await openTab(tester, 'More');
-      await scrollMore(tester);
+      await scrollHome(tester);
+      await openTab(tester, 'Insights');
+
       await openTab(tester, 'Home');
 
-      await openTab(tester, 'More');
-
-      expect(moreList(tester).pixels, 0);
+      expect(homeList(tester).pixels, 0);
     });
   });
 
@@ -1169,10 +1175,70 @@ void main() {
     addWallet('MoMo');
     await pump(tester, textScale: 2);
 
-    for (final label in ['Activity', 'More', 'Home', 'Insights', 'Pay']) {
+    for (final label in ['Activity', 'Budgets', 'Home', 'Insights', 'Pay']) {
       await openTab(tester, label);
       expect(tester.takeException(), isNull);
     }
+    await openMenu(tester);
+    expect(tester.takeException(), isNull);
+  });
+
+  group('the menu', () {
+    testWidgets('slides in from the left, from every tab', (tester) async {
+      await pump(tester);
+
+      for (final label in ['Home', 'Insights', 'Pay', 'Activity', 'Budgets']) {
+        await openTab(tester, label);
+        await tester.tap(find.byTooltip('Menu').hitTestable().first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        // On its way in, it's partly off the left edge.
+        expect(tester.getTopLeft(find.byType(AppMenu)).dx, lessThan(0));
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(find.byType(AppMenu)).dx, 0);
+        expect(find.text('Accounts'), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        // Back closes the menu and stays on the tab.
+        expect(find.byType(AppMenu), findsNothing);
+        expect(
+          tester.widget<TungaNavBar>(find.byType(TungaNavBar)).selectedIndex,
+          ['Home', 'Insights', 'Pay', 'Activity', 'Budgets'].indexOf(label),
+        );
+      }
+    });
+
+    testWidgets('Budgets is a tab, without a way back', (tester) async {
+      await pump(tester);
+      await openTab(tester, 'Budgets');
+
+      expect(find.text('Budgets').hitTestable(), findsWidgets);
+      expect(find.byType(BackButton).hitTestable(), findsNothing);
+      expect(find.byTooltip('Menu').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('Budgets\' add button sits clear of the bar', (tester) async {
+      final category =
+          database.db.select('SELECT id FROM categories LIMIT 1').first['id']
+              as String;
+      ledger.budgets.create(
+        name: 'Food',
+        currency: 'RWF',
+        amountMinor: 100000,
+        categoryIds: [category],
+      );
+      await pump(tester);
+      await openTab(tester, 'Budgets');
+
+      expect(
+        tester.getRect(find.byTooltip('Create budget')).bottom,
+        lessThan(tester.getRect(find.byType(TungaNavBar)).top),
+      );
+      await tester.tap(find.byTooltip('Create budget'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TungaNavBar), findsNothing);
+    });
   });
 
   testWidgets('Home shows the planned payment to deal with first', (

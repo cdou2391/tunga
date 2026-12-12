@@ -19,7 +19,7 @@ import '../theme/app_theme.dart';
 import '../theme/tunga_theme.dart';
 import 'message_settings_screen.dart';
 
-/// Settings: how the app behaves. Who's using it is shown in More.
+/// Settings: how the app behaves. Who's using it is shown in the menu.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     super.key,

@@ -16,6 +16,7 @@ import 'budget_detail_screen.dart';
 import 'budget_form_screen.dart';
 import 'budget_types.dart';
 import 'budget_widgets.dart';
+import '../app/app_menu.dart';
 
 /// Budgets in one cycle: what's spent of each limit, and spending outside
 /// them. A cycle at a time, from the current one back.
@@ -26,12 +27,16 @@ class BudgetsScreen extends StatefulWidget {
     this.payments,
     this.privacyStore = const SecureBalancePrivacyStore(),
     this.now = DateTime.now,
+    this.refreshCount = 0,
   });
 
   final Ledger ledger;
   final PaymentOrchestrator? payments;
   final BalancePrivacyStore privacyStore;
   final DateTime Function() now;
+
+  /// As a tab, goes up when other tabs may have changed what's spent.
+  final int refreshCount;
 
   @override
   State<BudgetsScreen> createState() => _BudgetsScreenState();
@@ -49,6 +54,15 @@ class _BudgetsScreenState extends State<BudgetsScreen> with HidesAmounts {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(BudgetsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshCount != widget.refreshCount) {
+      _load();
+      readPrivacy();
+    }
   }
 
   void _load() {
@@ -231,11 +245,14 @@ class _BudgetsScreenState extends State<BudgetsScreen> with HidesAmounts {
     ];
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: TungaSpacing.gutter - 2 + TungaSpacing.touchTarget,
-        leading: const Padding(
-          padding: EdgeInsets.only(left: TungaSpacing.gutter - 2),
-          child: TungaBackButton(),
-        ),
+        leadingWidth: menuButtonWidth,
+        // As a tab, the menu; opened from elsewhere, the way back.
+        leading:
+            menuButton(context) ??
+            const Padding(
+              padding: EdgeInsets.only(left: TungaSpacing.gutter - 2),
+              child: TungaBackButton(),
+            ),
         titleSpacing: 12,
         title: Text('Budgets', style: TungaText.screenTitle),
         actions: [
@@ -244,7 +261,15 @@ class _BudgetsScreenState extends State<BudgetsScreen> with HidesAmounts {
         ],
       ),
       floatingActionButton: _hasAny
-          ? AddButton(tooltip: 'Create budget', onPressed: _add)
+          ? Padding(
+              // As a tab, clear of the bar that floats over it.
+              padding: EdgeInsets.only(
+                bottom:
+                    MediaQuery.paddingOf(context).bottom -
+                    MediaQuery.viewPaddingOf(context).bottom,
+              ),
+              child: AddButton(tooltip: 'Create budget', onPressed: _add),
+            )
           : null,
       body: SafeArea(
         child: !_hasAny

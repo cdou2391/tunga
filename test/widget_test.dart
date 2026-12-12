@@ -107,12 +107,7 @@ void main() {
     // Past the splash screen, which covers the app until it's gone.
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(TungaNavBar),
-        matching: find.text('More'),
-      ),
-    );
+    await tester.tap(find.byTooltip('Menu').hitTestable().first);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Settings'),
@@ -175,7 +170,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    for (final label in ['Pay', 'Insights', 'Activity', 'More', 'Home']) {
+    for (final label in ['Pay', 'Insights', 'Activity', 'Budgets', 'Home']) {
       await tester.tap(
         find.descendant(
           of: find.byType(TungaNavBar),

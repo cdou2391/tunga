@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tunga/app/more_screen.dart';
+import 'package:tunga/app/app_menu.dart';
 import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/payments/payment_orchestrator.dart';
 import 'package:tunga/payments/payment_rail.dart';
@@ -37,7 +37,7 @@ void main() {
           maxScaleFactor: textScale,
           child: child!,
         ),
-        home: MoreScreen(
+        home: AppMenu(
           ledger: ledger,
           payments: PaymentOrchestrator(database.db, ledger, RailRegistry([])),
           appLock: unlockedAppLock(),

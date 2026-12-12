@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunga/app/tunga_app.dart';
-import 'package:tunga/app/tunga_nav_bar.dart';
 import 'package:tunga/onboarding/onboarding_screen.dart';
 import 'package:tunga/theme/app_theme.dart';
 import 'package:tunga/theme/tunga_theme.dart';
@@ -60,12 +59,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Your money\nstarts here.'), findsOneWidget);
     expect(backend.checks, 1);
-    await tester.tap(
-      find.descendant(
-        of: find.byType(TungaNavBar),
-        matching: find.text('More'),
-      ),
-    );
+    await tester.tap(find.byTooltip('Menu').hitTestable().first);
     await tester.pumpAndSettle();
     expect(find.text('MONEY'), findsOneWidget);
     await theme.setDark(true);

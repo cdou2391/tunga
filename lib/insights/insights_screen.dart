@@ -33,6 +33,7 @@ import 'still_due.dart';
 import 'to_spend.dart';
 import 'to_spend_view.dart';
 import 'trends.dart';
+import '../app/app_menu.dart';
 
 const List<String> _shortMonths = [
   'Jan',
@@ -455,9 +456,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
       ),
       InsightsTab.toSpend => null,
     };
+    final menu = menuButton(context);
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: TungaSpacing.gutter,
+        leading: menu,
+        leadingWidth: menu == null ? null : menuButtonWidth,
+        titleSpacing: menu == null ? TungaSpacing.gutter : 12,
         title: Text('Insights', style: TungaText.screenTitle),
         actions: [
           eye,

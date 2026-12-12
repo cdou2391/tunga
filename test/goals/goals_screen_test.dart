@@ -133,7 +133,7 @@ void main() {
     await tap(tester, find.widgetWithText(MenuItemButton, value));
   }
 
-  group('opened from More', () {
+  group('opened from the menu', () {
     testWidgets('it lists goals, with no new tab', (tester) async {
       goal('Laptop', reserved: 100000);
       await pump(
@@ -151,7 +151,7 @@ void main() {
         ),
       );
       expect(find.text('Goals'), findsNothing, reason: 'nothing on Home');
-      await tap(tester, find.text('More'));
+      await tap(tester, find.byTooltip('Menu').hitTestable().first);
       await tap(tester, find.text('Goals'));
       expect(find.byType(GoalsScreen), findsOneWidget);
       expect(find.text('Laptop'), findsOneWidget);

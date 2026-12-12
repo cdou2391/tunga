@@ -104,12 +104,12 @@ void main() {
     expect(find.text('USD 168.97'), findsWidgets);
   });
 
-  testWidgets('Settings through More changes Home reporting currency', (
+  testWidgets('Settings through the menu changes Home reporting currency', (
     tester,
   ) async {
     publish('1450');
     await pump(tester);
-    await tester.tap(find.text('More'));
+    await tester.tap(find.byTooltip('Menu').hitTestable().first);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Settings'),

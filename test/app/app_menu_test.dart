@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shorebird_code_push/shorebird_code_push.dart';
-import 'package:tunga/app/more_screen.dart';
+import 'package:tunga/app/app_menu.dart';
 import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/payments/payment_orchestrator.dart';
 import 'package:tunga/payments/payment_rail.dart';
@@ -56,7 +56,7 @@ void main() {
         home: AppUpdateScope(
           updates: updates,
           restarter: FakeAppRestarter(),
-          child: MoreScreen(
+          child: AppMenu(
             ledger: ledger,
             payments: PaymentOrchestrator(
               database.db,
@@ -98,6 +98,8 @@ void main() {
     expect(top('APP'), lessThan(top('Settings')));
     expect(top('Settings'), lessThan(top('About tunga')));
     expect(find.text('Check for updates'), findsNothing);
+    // It's a tab of its own.
+    expect(find.text('Budgets'), findsNothing);
   });
 
   testWidgets('the profile card changes the name and number', (tester) async {
