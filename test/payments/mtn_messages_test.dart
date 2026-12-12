@@ -385,14 +385,25 @@ void main() {
       expect(payments.get(intent.id).status.isPosted, isFalse);
     });
 
-    test('two payments it could be leave it to the person', () async {
+    test('the same payment started again confirms the latest', () async {
       final first = await pay();
       now = now.add(const Duration(seconds: 5));
       final second = await pay();
 
-      expect(payments.receiveMessage(sentMessage()), MessageResult.needsPerson);
+      expect(payments.receiveMessage(sentMessage()), MessageResult.applied);
       expect(payments.get(first.id).status.isPosted, isFalse);
-      expect(payments.get(second.id).status.isPosted, isFalse);
+      expect(payments.get(second.id).status, PaymentStatus.confirmedByMessage);
+
+      // Read again, the same text changes nothing.
+      expect(payments.receiveMessage(sentMessage()), MessageResult.duplicate);
+      expect(payments.get(first.id).status.isPosted, isFalse);
+
+      // Both went through: the next text is the earlier one's.
+      expect(
+        payments.receiveMessage(sentMessage(at: '2026-11-05 18:47:58')),
+        MessageResult.applied,
+      );
+      expect(payments.get(first.id).status, PaymentStatus.confirmedByMessage);
     });
 
     test('it stays correct after the person already said yes', () async {
@@ -674,6 +685,49 @@ void main() {
           PaymentStatus.confirmedByMessage,
         );
         expect(ledger.balanceOf(wallet), before - 12345);
+      });
+
+      test('worded as paid into a bank, the same payment started again '
+          'confirms the latest', () async {
+        final first = await payMerchant(code: '11000003', amount: 12345);
+        now = now.add(const Duration(minutes: 3));
+        final second = payments.create(
+          PaymentRequest(
+            sourceAccountId: wallet,
+            destinationKind: DestinationKind.merchantCode,
+            destinationIdentifier: '11000003',
+            amountMinor: 12345,
+          ),
+          clientKey: 'merchant-again',
+        );
+        await payments.send(second.id);
+
+        expect(
+          payments.receiveMessage(
+            bankMessage(amount: '12345', name: 'TEST FUEL/TEST STATION 1'),
+          ),
+          MessageResult.applied,
+        );
+        expect(
+          payments.get(second.id).status,
+          PaymentStatus.confirmedByMessage,
+        );
+        expect(payments.get(first.id).status.isPosted, isFalse);
+      });
+
+      test('worded as paid into a bank, two different codes are left to the '
+          'person', () async {
+        final first = await payMerchant(code: '11000003', amount: 12345);
+        final second = await payMerchant(code: '11000004', amount: 12345);
+
+        expect(
+          payments.receiveMessage(
+            bankMessage(amount: '12345', name: 'TEST FUEL/TEST STATION 1'),
+          ),
+          MessageResult.needsPerson,
+        );
+        expect(payments.get(first.id).status.isPosted, isFalse);
+        expect(payments.get(second.id).status.isPosted, isFalse);
       });
 
       test('worded as paid into a bank, another amount doesn\'t', () async {

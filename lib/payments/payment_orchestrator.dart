@@ -794,8 +794,33 @@ class PaymentOrchestrator {
     if (fitting.length < 2) return fitting;
     // Still several: the name decides, if it points to some of them.
     final named = fitting.where((row) => _namesMatch(row, facts)).toList();
-    return named.isEmpty ? fitting : named;
+    final left = named.isEmpty ? fitting : named;
+    // The same payment started again: it's the latest, the one being watched.
+    // If both went through, the next text finds the earlier one.
+    if (left.map(_samePayment).toSet().length == 1) {
+      return [
+        left.reduce(
+          (a, b) =>
+              (a['attempt_started_at'] as String).compareTo(
+                    b['attempt_started_at'] as String,
+                  ) >
+                  0
+              ? a
+              : b,
+        ),
+      ];
+    }
+    return left;
   }
+
+  /// What makes two payments the same one: from, to and how much.
+  String _samePayment(Row row) => [
+    row['source_account_id'],
+    row['destination_kind'],
+    row['destination_identifier'],
+    row['beneficiary_id'],
+    row['amount_minor'],
+  ].join('|');
 
   /// The result, or null if no payment fits this message at all.
   MessageResult? _applyMessage(PaymentRail rail, RailMessage facts) =>

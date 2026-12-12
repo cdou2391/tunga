@@ -456,7 +456,13 @@ void main() {
     test('an alert that could be either of two waiting is left to the '
         'person', () async {
       final first = await sent(key: 'one');
-      final second = await sent(key: 'two');
+      // To someone else: the alert names no one, so it could be either.
+      final other = payments.create(
+        request(to: '000400000099999'),
+        clientKey: 'two',
+      );
+      await payments.send(other.id);
+      final second = payments.returnedFromRail(other.id);
 
       expect(payments.receiveMessage(alertText()), MessageResult.needsPerson);
 

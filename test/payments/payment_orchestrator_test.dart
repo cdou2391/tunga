@@ -1161,14 +1161,19 @@ void main() {
       expect(ledger.balanceOf(wallet), 95000);
     });
 
-    test('two possible matches ask the person, and post nothing', () async {
-      await payments.send(create().id);
-      await payments.send(create().id);
-      handoff.message = facts();
+    test(
+      'the same payment started twice: the latest is confirmed, once',
+      () async {
+        final first = await payments.send(create().id);
+        final second = await payments.send(create().id);
+        handoff.message = facts();
 
-      expect(payments.receiveMessage('MTN paid'), MessageResult.needsPerson);
-      expect(ledger.balanceOf(wallet), 100000);
-    });
+        expect(payments.receiveMessage('MTN paid'), MessageResult.applied);
+        expect(payments.get(first.id).status.isPosted, isFalse);
+        expect(payments.get(second.id).status.isPosted, isTrue);
+        expect(ledger.balanceOf(wallet), 100000 - 5000);
+      },
+    );
 
     test('a wrong amount, number, or time matches nothing', () async {
       await payments.send(create().id);

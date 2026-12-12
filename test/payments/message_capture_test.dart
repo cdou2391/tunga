@@ -763,7 +763,8 @@ void main() {
       expect(ledger.balanceOf(wallet), 50000 - 520);
     });
 
-    test('a message that could be two payments waits for you', () async {
+    test('a message that could be the same payment started again settles '
+        'the latest', () async {
       final wallet = addWallet();
       final first = await pay(wallet);
       now = now.add(const Duration(seconds: 5));
@@ -779,11 +780,12 @@ void main() {
       );
       await payments.send(third.id);
 
-      expect(payments.receiveMessage(mtnToMoMo()), MessageResult.needsPerson);
+      expect(payments.receiveMessage(mtnToMoMo()), MessageResult.applied);
 
-      expect(ledger.balanceOf(wallet), 50000);
+      expect(ledger.balanceOf(wallet), 50000 - 520);
       expect(payments.get(first.id).status.isPosted, isFalse);
       expect(payments.get(second.id).status.isPosted, isFalse);
+      expect(payments.get(third.id).status, PaymentStatus.confirmedByMessage);
     });
 
     test('rereading a settled payment\'s message does nothing', () async {
