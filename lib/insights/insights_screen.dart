@@ -60,6 +60,8 @@ class InsightsScreen extends StatefulWidget {
     this.privacyStore = const SecureBalancePrivacyStore(),
     this.reportingCurrency = 'RWF',
     this.refreshCount = 0,
+    this.showTab,
+    this.showTabCount = 0,
     this.now = DateTime.now,
   });
 
@@ -72,6 +74,10 @@ class InsightsScreen extends StatefulWidget {
 
   /// When this changes, the screen works its figures out again.
   final int refreshCount;
+
+  /// The tab to show, each time [showTabCount] goes up.
+  final InsightsTab? showTab;
+  final int showTabCount;
   final DateTime Function() now;
 
   @override
@@ -126,6 +132,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
   /// finger.
   final PageController _pages = PageController();
 
+  /// Opened from elsewhere on a tab: straight there.
+  void _showTab(InsightsTab tab) {
+    _tab = tab;
+    if (_pages.hasClients) _pages.jumpToPage(tab.index);
+  }
+
   /// A tap on a tab slides across to it.
   void _selectTab(InsightsTab tab) {
     if (tab == _tab) return;
@@ -178,6 +190,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
   @override
   void didUpdateWidget(InsightsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.showTabCount != widget.showTabCount) {
+      if (widget.showTab case final tab?) _showTab(tab);
+    }
     if (oldWidget.refreshCount != widget.refreshCount ||
         oldWidget.reportingCurrency != widget.reportingCurrency) {
       _forget();

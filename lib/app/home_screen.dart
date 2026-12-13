@@ -19,6 +19,7 @@ import '../beneficiaries/beneficiary_types.dart';
 import '../beneficiaries/destination_picker.dart';
 import '../discovery/suggestions.dart';
 import '../insights/month_start_setting.dart';
+import '../insights/to_spend.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
@@ -80,6 +81,7 @@ class HomeScreen extends StatefulWidget {
     required this.onAirtime,
     required this.onProfile,
     required this.onViewActivities,
+    this.onViewToSpend,
     this.privacyStore = const SecureBalancePrivacyStore(),
     this.refreshCount = 0,
     this.reportingCurrency = 'RWF',
@@ -98,6 +100,9 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback onAirtime;
   final VoidCallback onProfile;
   final VoidCallback onViewActivities;
+
+  /// Opens what's safe to spend, worked out in full.
+  final VoidCallback? onViewToSpend;
   final BalancePrivacyStore privacyStore;
 
   /// When this changes, the screen loads its data again.
@@ -124,6 +129,9 @@ class _HomeScreenState extends State<HomeScreen> {
   List<TrackedAccount> _accounts = const [];
   List<Beneficiary> _recipients = const [];
   List<ActivityItem> _recent = const [];
+
+  /// What's safe to spend, in the first currency it's worked out in.
+  ToSpendFigures? _toSpend;
 
   /// The planned payment to show first: the oldest overdue, or the next due.
   Occurrence? _next;
@@ -227,6 +235,10 @@ class _HomeScreenState extends State<HomeScreen> {
         ..remove(TransactionType.openingBalance),
       limit: _recentSize,
     );
+    _toSpend = loadToSpend(
+      widget.ledger,
+      DateTime.now(),
+    ).currencies.firstOrNull;
     final plans = widget.ledger.plans;
     _next = plans.next();
     _nextPlan = _next == null ? null : plans.plan(_next!.planId);
@@ -370,6 +382,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTogglePrivacy: _togglePrivacy,
                 ),
               ),
+              if (_toSpend case final figures? when figures.isAvailable) ...[
+                const SizedBox(height: 18),
+                inset(
+                  _SpendToday(
+                    figures: figures,
+                    isHidden: _isHidden,
+                    onTap: widget.onViewToSpend,
+                  ),
+                ),
+              ],
               if (SmsHistoryScope.maybeOf(context) case final history?
                   when history.isRunning)
                 inset(_StillImporting(history: history)),
@@ -613,6 +635,86 @@ class _SectionHeading extends StatelessWidget {
 
 /// Net worth on the ground: an overline, the figure beside its currency, the
 /// age of any rates, then assets and liabilities in two columns.
+/// What can be spent today without touching what's set aside, as a pill
+/// under net worth that opens the full working.
+class _SpendToday extends StatelessWidget {
+  const _SpendToday({
+    required this.figures,
+    required this.isHidden,
+    required this.onTap,
+  });
+
+  final ToSpendFigures figures;
+  final bool isHidden;
+  final VoidCallback? onTap;
+
+  String _money(int minor) => isHidden
+      ? '${figures.currency} $hiddenAmount'
+      : formatMoney(minor, figures.currency);
+
+  @override
+  Widget build(BuildContext context) {
+    final shortfall = figures.shortfallMinor!;
+    final isShort = shortfall > 0;
+    // Without a cushion or an essential budget, it leaves something out.
+    final text = isShort
+        ? "You're short ${_money(shortfall)}"
+        : 'You can spend ${figures.isProvisional ? 'about ' : ''}'
+              '${_money(figures.dailyMinor!)} today';
+    final background = isShort
+        ? TungaColors.warningSurface
+        : TungaColors.primary;
+    final foreground = isShort ? TungaColors.warningText : Colors.white;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Semantics(
+        button: onTap != null,
+        label: spokenAmount(text),
+        excludeSemantics: true,
+        child: Material(
+          color: background,
+          shape: const StadiumBorder(),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: TungaSpacing.touchTarget,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isShort) ...[
+                      Icon(Icons.error_outline, size: 18, color: foreground),
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: Text(
+                        text,
+                        style: TungaText.body.copyWith(
+                          fontSize: 15,
+                          color: foreground,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (onTap != null) ...[
+                      const SizedBox(width: 4),
+                      Icon(Icons.chevron_right, size: 18, color: foreground),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _NetWorthHero extends StatelessWidget {
   const _NetWorthHero({
     required this.netWorth,

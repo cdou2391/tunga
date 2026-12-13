@@ -5,6 +5,7 @@ import '../backup/device_settings.dart';
 import '../widgets/motion.dart';
 import '../fx/reporting_currency.dart';
 import '../insights/insights_screen.dart';
+import '../insights/insights_tabs.dart';
 import '../insights/month_start_setting.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../budgets/budgets_screen.dart';
@@ -77,6 +78,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   static const int _homeIndex = 0;
+  static const int _insightsIndex = 1;
   static const int _payIndex = 2;
   static const int _activitiesIndex = 3;
 
@@ -103,6 +105,9 @@ class _AppShellState extends State<AppShell>
 
   /// Each time Pay is shown.
   int _payShownCount = 0;
+
+  /// Each time Home opens To spend.
+  int _toSpendCount = 0;
 
   @override
   void initState() {
@@ -325,6 +330,10 @@ class _AppShellState extends State<AppShell>
         if (mounted) _refreshTabs();
       },
       onViewActivities: () => _select(_activitiesIndex),
+      onViewToSpend: () {
+        _toSpendCount++;
+        _select(_insightsIndex);
+      },
       privacyStore: widget.privacyStore,
       refreshCount: _refreshCount,
       reportingCurrency: _reporting.code,
@@ -336,6 +345,8 @@ class _AppShellState extends State<AppShell>
       privacyStore: widget.privacyStore,
       reportingCurrency: _reporting.code,
       refreshCount: _refreshCount,
+      showTab: InsightsTab.toSpend,
+      showTabCount: _toSpendCount,
     ),
     SendMoneyScreen(
       ledger: widget.ledger,

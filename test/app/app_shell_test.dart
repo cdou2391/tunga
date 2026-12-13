@@ -8,7 +8,11 @@ import 'package:tunga/app/home_screen.dart';
 import 'package:tunga/beneficiaries/beneficiary_form_screen.dart';
 import 'package:tunga/beneficiaries/beneficiary_types.dart';
 import 'package:tunga/export/data_export_screen.dart';
+import 'package:tunga/budgets/budget_types.dart';
 import 'package:tunga/insights/insights_screen.dart';
+import 'package:tunga/insights/insights_tabs.dart';
+import 'package:tunga/insights/to_spend.dart';
+import 'package:tunga/ledger/currency.dart';
 import 'package:tunga/insights/month_bounds.dart';
 import 'package:tunga/insights/month_start_setting.dart';
 import 'package:tunga/ledger/ledger.dart';
@@ -396,7 +400,14 @@ void main() {
         )
         .right;
 
-    final arrows = find.byIcon(Icons.chevron_right);
+    // The "View all" arrows; the one inside the spend pill isn't at the edge.
+    final arrows = find.descendant(
+      of: find.ancestor(
+        of: find.text('View all'),
+        matching: find.byType(InkWell),
+      ),
+      matching: find.byIcon(Icons.chevron_right),
+    );
     expect(arrows, findsAtLeastNWidgets(2));
     // The arrow's box goes past the gutter by the space drawn around its tip.
     for (final arrow in arrows.evaluate()) {
@@ -1181,6 +1192,96 @@ void main() {
     }
     await openMenu(tester);
     expect(tester.takeException(), isNull);
+  });
+
+  group('what can be spent today, on Home', () {
+    String addBank(int balance) => ledger.createAccount(
+      name: 'Bank',
+      type: TrackedAccountType.bank,
+      institution: 'Bank of Kigali',
+      openingBalanceMinor: balance,
+    );
+
+    void setAside({int essential = 150000, int cushion = 100000}) {
+      final category =
+          database.db.select('SELECT id FROM categories LIMIT 1').first['id']
+              as String;
+      ledger.budgets.create(
+        name: 'Food',
+        currency: 'RWF',
+        amountMinor: essential,
+        categoryIds: [category],
+        kind: BudgetKind.essential,
+      );
+      ledger.cushions.set('RWF', cushion);
+    }
+
+    String today() => formatMoney(
+      loadToSpend(ledger, DateTime.now()).currencies.first.dailyMinor!,
+      'RWF',
+    );
+
+    testWidgets('says what can be spent today, and opens the working', (
+      tester,
+    ) async {
+      addBank(600000);
+      setAside();
+      await pump(tester);
+
+      final pill = find.text('You can spend ${today()} today');
+      expect(pill, findsOneWidget);
+
+      await tester.tap(pill);
+      await tester.pumpAndSettle();
+      final bar = tester.widget<TungaNavBar>(find.byType(TungaNavBar));
+      expect(bar.selectedIndex, 1);
+      expect(
+        tester.widget<InsightsTabs>(find.byType(InsightsTabs)).selected,
+        InsightsTab.toSpend,
+      );
+    });
+
+    testWidgets('says about, with nothing set aside yet', (tester) async {
+      addBank(600000);
+      await pump(tester);
+
+      expect(find.text('You can spend about ${today()} today'), findsOne);
+    });
+
+    testWidgets('says how short, when more is set aside than there is', (
+      tester,
+    ) async {
+      addBank(200000);
+      setAside();
+      await pump(tester);
+
+      expect(find.text("You're short RWF 50,000"), findsOneWidget);
+      expect(find.textContaining('You can spend'), findsNothing);
+    });
+
+    testWidgets('hides its amount with the other balances', (tester) async {
+      addBank(600000);
+      setAside();
+      await pump(tester, privacyStore: FakePrivacyStore()..hidden = true);
+
+      expect(find.text('You can spend RWF ${'••••••'} today'), findsOneWidget);
+      expect(find.text('You can spend ${today()} today'), findsNothing);
+    });
+
+    testWidgets('is missing before there are accounts', (tester) async {
+      await pump(tester);
+
+      expect(find.textContaining('You can spend'), findsNothing);
+    });
+
+    testWidgets('fits a compact phone at large text', (tester) async {
+      addBank(600000);
+      setAside();
+      await pump(tester, width: 320, textScale: 2);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('You can spend ${today()} today'), findsOneWidget);
+    });
   });
 
   group('the menu', () {
