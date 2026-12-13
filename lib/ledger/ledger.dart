@@ -691,15 +691,19 @@ class Ledger {
 
   /// What each transaction from [from] until [until] did to [accountIds]
   /// together, in each currency: below zero for money out. Money moved
-  /// between them nets to nothing, and is left out.
-  List<({String transactionId, String currency, int netMinor})>
+  /// between them nets to nothing, and is left out. A reversal or refund
+  /// names the transaction it corrects.
+  List<
+    ({String transactionId, String? correctsId, String currency, int netMinor})
+  >
   movementsBetween(Set<String> accountIds, DateTime from, DateTime until) {
     if (accountIds.isEmpty) return const [];
     final marks = List.filled(accountIds.length, '?').join(', ');
     return [
       for (final row in _db.select(
         '''
-        SELECT e.transaction_id, e.currency, SUM(e.amount_minor) AS net
+        SELECT e.transaction_id, t.reverses_transaction_id, e.currency,
+               SUM(e.amount_minor) AS net
         FROM ledger_entries e JOIN transactions t ON t.id = e.transaction_id
         WHERE t.occurred_at >= ? AND t.occurred_at < ?
           AND e.ledger_account_id IN ($marks)
@@ -714,6 +718,7 @@ class Ledger {
       ))
         (
           transactionId: row['transaction_id'] as String,
+          correctsId: row['reverses_transaction_id'] as String?,
           currency: row['currency'] as String,
           netMinor: row['net'] as int,
         ),

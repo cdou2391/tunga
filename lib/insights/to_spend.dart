@@ -339,14 +339,28 @@ Map<String, int> _spentToday(
   final until = DateTime(now.year, now.month, now.day + 1);
   final planned = ledger.plannedSettlementTransactions();
 
+  // A reversal or refund today goes with the payment it corrects, so a
+  // payment undone the same day spends nothing. One correcting an earlier
+  // day's payment is money back, shared over the days left like income.
+  final groups = <(String, String), ({Set<String> ids, int net})>{};
+  for (final movement in ledger.movementsBetween(counted, from, until)) {
+    final key = (
+      movement.correctsId ?? movement.transactionId,
+      movement.currency,
+    );
+    final group = groups[key];
+    groups[key] = (
+      ids: {...?group?.ids, movement.transactionId},
+      net: (group?.net ?? 0) + movement.netMinor,
+    );
+  }
   final out = <String, int>{};
   final spending = <String>{};
-  for (final movement in ledger.movementsBetween(counted, from, until)) {
-    if (movement.netMinor >= 0 || planned.contains(movement.transactionId)) {
-      continue;
-    }
-    spending.add(movement.transactionId);
-    out[movement.currency] = (out[movement.currency] ?? 0) - movement.netMinor;
+  for (final MapEntry(key: (original, currency), value: group)
+      in groups.entries) {
+    if (group.net >= 0 || planned.contains(original)) continue;
+    spending.addAll(group.ids);
+    out[currency] = (out[currency] ?? 0) - group.net;
   }
   if (out.isEmpty) return out;
 

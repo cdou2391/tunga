@@ -583,6 +583,52 @@ void main() {
       expect(figures.dailyMinor, 60000);
     });
 
+    test('a payment reversed the same day spends nothing', () {
+      final paid = pay(30000, categoryId: _fun);
+      ledger.reverse(
+        transactionId: paid,
+        idempotencyKey: key(),
+        occurredAt: DateTime(2026, 11, 21, 9, 30),
+      );
+      final figures = rwf();
+
+      expect(figures.spentTodayMinor, 0);
+      expect(figures.dailyMinor, 50000);
+      expect(figures.leftTodayMinor, 50000);
+    });
+
+    test('part refunded the same day counts what is left of it', () {
+      final paid = pay(20000, categoryId: _fun);
+      ledger.refund(
+        transactionId: paid,
+        idempotencyKey: key(),
+        amountMinor: 5000,
+        occurredAt: DateTime(2026, 11, 21, 9, 30),
+      );
+      final figures = rwf();
+
+      expect(figures.spentTodayMinor, 15000);
+      expect(figures.dailyMinor, 50000);
+      expect(figures.leftTodayMinor, 35000);
+    });
+
+    test("an earlier day's payment reversed today is money back", () {
+      final paid = pay(50000, categoryId: _fun, at: DateTime(2026, 11, 20, 9));
+      expect(rwf().dailyMinor, 45000);
+
+      ledger.reverse(
+        transactionId: paid,
+        idempotencyKey: key(),
+        occurredAt: DateTime(2026, 11, 21, 9, 30),
+      );
+      final figures = rwf();
+
+      // Shared over the ten days left, like money received.
+      expect(figures.spentTodayMinor, 0);
+      expect(figures.dailyMinor, 50000);
+      expect(figures.leftTodayMinor, 50000);
+    });
+
     test('moving money between accounts spends nothing', () {
       final wallet = ledger.createAccount(
         name: 'Wallet',
