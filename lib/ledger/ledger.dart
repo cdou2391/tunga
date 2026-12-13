@@ -663,6 +663,23 @@ class Ledger {
             type: TransactionType.fromWire(row['original_type'] as String),
           ),
       },
+      reversed: {
+        for (final row in _db.select('''
+        SELECT o.id,
+               (SELECT SUM(amount_minor) FROM ledger_entries
+                WHERE transaction_id = o.id AND amount_minor > 0) AS total,
+               SUM(e.amount_minor) AS undone
+        FROM transactions r
+        JOIN transactions o ON o.id = r.reverses_transaction_id
+        JOIN ledger_entries e ON e.transaction_id = r.id AND e.amount_minor > 0
+        WHERE r.type = 'REVERSAL'
+        GROUP BY o.id
+      '''))
+          row['id'] as String: (
+            kept: (row['total'] as int) - (row['undone'] as int),
+            total: row['total'] as int,
+          ),
+      },
     );
   }
 

@@ -155,6 +155,11 @@ class MoneyFigures {
   }) {
     final parts = <MoneyPart>[];
     for (final item in items) {
+      // A reversal undoes its transaction, which then counts only for what's
+      // left of it, in its own month: one undone in full never happened.
+      if (item.type == TransactionType.reversal) continue;
+      final reversed = links.reversed[item.id];
+      if (reversed != null && reversed.kept <= 0) continue;
       final kind = classify(item, links);
       if (kind == MoneyClass.notCounted) continue;
       final isCorrection = _isCorrection(item);
@@ -164,8 +169,18 @@ class MoneyFigures {
           : isCorrection
           ? links.corrected[item.id]?.id ?? item.id
           : item.id;
-      for (final line in item.lines) {
-        if (accountId != null && line.accountId != accountId) continue;
+      for (final whole in item.lines) {
+        if (accountId != null && whole.accountId != accountId) continue;
+        final line = reversed == null
+            ? whole
+            : ActivityLine(
+                accountId: whole.accountId,
+                accountName: whole.accountName,
+                amountMinor:
+                    whole.amountMinor * reversed.kept ~/ reversed.total,
+                currency: whole.currency,
+                isFee: whole.isFee,
+              );
         final MoneyFigure figure;
         final int signed;
         if (line.isFee) {

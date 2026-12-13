@@ -332,6 +332,7 @@ class MoneyLinks {
     this.lendings = const {},
     this.collections = const {},
     this.corrected = const {},
+    this.reversed = const {},
   });
 
   /// Transfers that move money between a borrowed loan and an account.
@@ -354,6 +355,10 @@ class MoneyLinks {
 
   /// For each refund or reversal, the transaction it corrects.
   final Map<String, ({String id, TransactionType type})> corrected;
+
+  /// For each transaction reversed in full or in part, how much of it still
+  /// stands: [kept] of [total], both the sum of its money in.
+  final Map<String, ({int kept, int total})> reversed;
 }
 
 /// What corrections a posted transaction still allows.

@@ -250,10 +250,10 @@ void main() {
       );
 
       final month = figures();
-      expect(month.spent, {'RWF': 0});
-      expect(month.fees, {'RWF': 0});
+      expect(month.spent, isEmpty);
+      expect(month.fees, isEmpty);
       expect(month.feeTransactionCount, 0);
-      expect(figures(null, bank).spent, {'RWF': 0});
+      expect(figures(null, bank).spent, isEmpty);
       expectReconciles();
     });
   });
@@ -407,7 +407,8 @@ void main() {
         );
 
         final month = figures();
-        expect(month.loanPayments, {'RWF': 0});
+        // Undone in full, it never happened.
+        expect(month.loanPayments, isEmpty);
         expect(month.spent, isEmpty);
         expectReconciles();
       });
@@ -451,8 +452,76 @@ void main() {
         occurredAt: on(3),
       );
 
-      expect(figures().received, {'RWF': 0});
+      expect(figures().received, isEmpty);
       expectReconciles();
+    });
+
+    test('a payment reversed the next month leaves both months', () {
+      final paid = ledger.recordManualPayment(
+        accountId: wallet,
+        amountMinor: 30000,
+        feeMinor: 200,
+        counterpartyName: 'Test Shop',
+        categoryId: 'category:food',
+        idempotencyKey: 'food',
+        occurredAt: on(28),
+      );
+      final next = DateTime(2026, 12, 2);
+      ledger.reverse(
+        transactionId: paid,
+        idempotencyKey: 'undo',
+        occurredAt: next,
+      );
+
+      expect(figures().spent, isEmpty);
+      expect(figures().fees, isEmpty);
+      // The money back isn't counted in December either: the payment it
+      // undid is gone from October instead.
+      expect(figures(next).spent, isEmpty);
+      expect(figures(next).received, isEmpty);
+    });
+
+    test('part reversed later counts what stuck, in its own month', () {
+      final paid = ledger.recordManualPayment(
+        accountId: wallet,
+        amountMinor: 30000,
+        counterpartyName: 'Test Shop',
+        categoryId: 'category:food',
+        idempotencyKey: 'food',
+        occurredAt: on(28),
+      );
+      final next = DateTime(2026, 12, 2);
+      ledger.reverse(
+        transactionId: paid,
+        idempotencyKey: 'undo',
+        amountMinor: 10000,
+        occurredAt: next,
+      );
+
+      expect(figures().spent, {'RWF': 20000});
+      expect(figures().parts.single.categoryKey, 'category:food');
+      expect(figures(next).spent, isEmpty);
+    });
+
+    test('a refund the next month still counts when it comes', () {
+      final paid = ledger.recordManualPayment(
+        accountId: wallet,
+        amountMinor: 30000,
+        counterpartyName: 'Test Shop',
+        categoryId: 'category:food',
+        idempotencyKey: 'food',
+        occurredAt: on(28),
+      );
+      final next = DateTime(2026, 12, 2);
+      ledger.refund(
+        transactionId: paid,
+        idempotencyKey: 'back',
+        amountMinor: 5000,
+        occurredAt: next,
+      );
+
+      expect(figures().spent, {'RWF': 30000});
+      expect(figures(next).spent, {'RWF': -5000});
     });
   });
 
