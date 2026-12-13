@@ -649,6 +649,72 @@ void main() {
     });
   });
 
+  group("a category's budget", () {
+    void transportBudget(int limit, {int spent = 0}) {
+      ledger.budgets.create(
+        name: 'Getting around',
+        currency: 'RWF',
+        amountMinor: limit,
+        categoryIds: ['category:transport'],
+      );
+      if (spent > 0) {
+        ledger.recordManualPayment(
+          accountId: wallet,
+          amountMinor: spent,
+          categoryId: 'category:transport',
+          counterpartyName: 'Test Moto',
+          occurredAt: DateTime.now(),
+          idempotencyKey: 'moto',
+        );
+      }
+    }
+
+    testWidgets('says gently when it is already over', (tester) async {
+      transportBudget(10000, spent: 12000);
+      await pump(tester);
+      await chooseCategory(tester, 'Transport');
+
+      expect(
+        find.text('Getting around is RWF 2,000 over budget this month'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('says when this payment takes it over', (tester) async {
+      transportBudget(10000, spent: 8000);
+      await pump(tester);
+      await press(tester, '0728123456');
+      await press(tester, '3000');
+      await chooseCategory(tester, 'Transport');
+
+      expect(
+        find.text('This takes Getting around RWF 1,000 over budget'),
+        findsOneWidget,
+      );
+
+      // Within the limit, it says nothing, and the payment goes on.
+      await pressKey(tester, 'delete');
+      await pressKey(tester, 'delete');
+      await pressKey(tester, 'delete');
+      await pressKey(tester, 'delete');
+      await press(tester, '2000');
+      expect(find.textContaining('over budget'), findsNothing);
+      await tapNext(tester);
+      expect(find.text('Review payment'), findsOneWidget);
+    });
+
+    testWidgets('never stops the payment', (tester) async {
+      transportBudget(10000, spent: 12000);
+      await pump(tester);
+      await press(tester, '0728123456');
+      await press(tester, '5000');
+      await chooseCategory(tester, 'Transport');
+      await tapNext(tester);
+
+      expect(find.text('Review payment'), findsOneWidget);
+    });
+  });
+
   group('pasting into the recipient', () {
     const body = ValueKey('recipient-body');
     late int clipboardReads;

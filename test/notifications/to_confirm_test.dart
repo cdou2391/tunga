@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunga/budgets/budget_detail_screen.dart';
 import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/ledger/ledger_types.dart';
 import 'package:tunga/notifications/service_notice_book.dart';
@@ -168,5 +169,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Test One'), findsNothing);
     expect(find.text('Test notice.'), findsOneWidget);
+  });
+
+  group('a budget over its limit', () {
+    void overFood() {
+      ledger.budgets.create(
+        name: 'Food',
+        currency: 'RWF',
+        amountMinor: 500,
+        categoryIds: ['category:food'],
+      );
+      ledger.recordManualPayment(
+        accountId: wallet,
+        amountMinor: 800,
+        categoryId: 'category:food',
+        counterpartyName: 'Test Shop',
+        occurredAt: DateTime.now(),
+        idempotencyKey: 'food',
+      );
+    }
+
+    testWidgets('shows how far over, and opens the budget', (tester) async {
+      overFood();
+      await pump(tester);
+
+      expect(find.text('Over budget · 1'), findsOneWidget);
+      expect(find.text('RWF 300 over its RWF 500 limit'), findsOneWidget);
+
+      await tester.tap(find.text('RWF 300 over its RWF 500 limit'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BudgetDetailScreen), findsOneWidget);
+    });
+
+    testWidgets('can be dismissed until next month', (tester) async {
+      overFood();
+      await pump(tester);
+
+      await tester.tap(find.text('Dismiss'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('over its'), findsNothing);
+      expect(find.textContaining('Over budget'), findsNothing);
+      expect(ledger.budgets.overReminders(), isEmpty);
+    });
   });
 }

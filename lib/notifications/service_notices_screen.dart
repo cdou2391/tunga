@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../accounts/accounts_found.dart';
 import '../accounts/accounts_screen.dart' show TungaBackButton;
+import '../budgets/budget_detail_screen.dart';
+import '../budgets/budget_types.dart';
+import '../budgets/budget_widgets.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
@@ -29,7 +32,7 @@ String _receivedLabel(BuildContext context, DateTime at) {
 }
 
 /// What the screen shows.
-enum _Show { all, accounts, due, toConfirm, notices }
+enum _Show { all, accounts, due, overBudget, toConfirm, notices }
 
 /// Transactions recorded from messages that wait for the person to say
 /// they're theirs, and MoMo's service notices, with a filter for each.
@@ -66,6 +69,9 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
   /// Planned payments due today or overdue.
   List<Occurrence> _due = const [];
 
+  /// Budgets over their limit this month whose reminder is still up.
+  List<BudgetCycle> _overBudget = const [];
+
   /// Transactions from texts that look like they paid a planned payment.
   List<PlanSuggestion> _suggestions = const [];
 
@@ -96,8 +102,10 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
       _suggestions = plans.suggestions();
       _payouts = ledger.loanPayouts();
       _collections = ledger.loanCollectionOffers();
+      _overBudget = ledger.budgets.overReminders();
     }
     if (_due.isEmpty && _show == _Show.due) _show = _Show.all;
+    if (_overBudget.isEmpty && _show == _Show.overBudget) _show = _Show.all;
   }
 
   void _reload() {
@@ -226,6 +234,11 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
     _reload();
   }
 
+  void _dismissOverBudget(BudgetCycle cycle) {
+    widget.ledger!.budgets.dismissOverReminder(cycle.budget.id);
+    _reload();
+  }
+
   void _notALoan(LoanPayout payout) {
     widget.ledger!.dismissLoanPayout(payout.transactionId);
     _reload();
@@ -316,6 +329,7 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                 _toConfirm.isEmpty &&
                 _newAccounts.isEmpty &&
                 _due.isEmpty &&
+                _overBudget.isEmpty &&
                 _suggestions.isEmpty &&
                 _payouts.isEmpty &&
                 _collections.isEmpty) {
@@ -327,6 +341,9 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                 (_show == _Show.all || _show == _Show.accounts);
             final showsDue =
                 _due.isNotEmpty && (_show == _Show.all || _show == _Show.due);
+            final showsOverBudget =
+                _overBudget.isNotEmpty &&
+                (_show == _Show.all || _show == _Show.overBudget);
             final confirmCount =
                 _toConfirm.length +
                 _suggestions.length +
@@ -360,6 +377,11 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                           ),
                         if (_due.isNotEmpty)
                           (_Show.due, 'Due · ${_due.length}'),
+                        if (_overBudget.isNotEmpty)
+                          (
+                            _Show.overBudget,
+                            'Over budget · ${_overBudget.length}',
+                          ),
                         (_Show.toConfirm, 'To confirm · $confirmCount'),
                         (_Show.notices, 'MoMo notices'),
                       ])
@@ -421,6 +443,25 @@ class _ServiceNoticesScreenState extends State<ServiceNoticesScreen> {
                             : null,
                       ),
                     ],
+                  const SizedBox(height: TungaSpacing.screen + 8),
+                ],
+                if (showsOverBudget && ledger != null) ...[
+                  const _Heading('Over budget'),
+                  for (final cycle in _overBudget) ...[
+                    Divider(color: TungaColors.border),
+                    _OverBudgetRow(
+                      cycle: cycle,
+                      onOpen: () => _openScreen(
+                        BudgetDetailScreen(
+                          ledger: ledger,
+                          budgetId: cycle.budget.id,
+                          payments: widget.payments,
+                          now: widget.now,
+                        ),
+                      ),
+                      onDismiss: () => _dismissOverBudget(cycle),
+                    ),
+                  ],
                   const SizedBox(height: TungaSpacing.screen + 8),
                 ],
                 if (showsConfirming) ...[
@@ -976,6 +1017,56 @@ class _DueRow extends StatelessWidget {
           ],
         ),
         const SizedBox(height: TungaSpacing.base),
+      ],
+    );
+  }
+}
+
+/// A budget past its limit this month: how far over, opening the budget,
+/// with a way to put the reminder away until next month.
+class _OverBudgetRow extends StatelessWidget {
+  const _OverBudgetRow({
+    required this.cycle,
+    required this.onOpen,
+    required this.onDismiss,
+  });
+
+  final BudgetCycle cycle;
+  final VoidCallback onOpen;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final currency = cycle.budget.currency;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(cycle.budget.name, style: TungaText.body),
+                const SizedBox(height: 2),
+                Text(
+                  '${formatMoney(cycle.overMinor!, currency)} over its '
+                  '${formatMoney(cycle.limitMinor, currency)} limit',
+                  style: TungaText.bodySmall.copyWith(
+                    color: TungaColors.warningText,
+                  ),
+                ),
+                const SizedBox(height: TungaSpacing.base),
+                BudgetBar(cycle: cycle),
+              ],
+            ),
+          ),
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TextButton(onPressed: onDismiss, child: const Text('Dismiss')),
+        ),
       ],
     );
   }

@@ -761,5 +761,47 @@ void main() {
         entries,
       );
     });
+
+    group('over its limit', () {
+      test('is listed, and its reminder can be put away for the month', () {
+        final id = food(amount: 10000);
+        // A second budget, still within its limit.
+        budgets.create(
+          name: 'Utilities',
+          currency: 'RWF',
+          amountMinor: 50000,
+          categoryIds: [utilities],
+        );
+        pay(12000, categoryId: groceries);
+
+        expect(budgets.over().map((c) => c.budget.id), [id]);
+        expect(budgets.overReminders().single.overMinor, 2000);
+
+        budgets.dismissOverReminder(id);
+        expect(budgets.overReminders(), isEmpty);
+        // Still over: only the reminder is put away.
+        expect(budgets.over().map((c) => c.budget.id), [id]);
+
+        // The next month starts afresh.
+        now = DateTime(2026, 12, 3, 10);
+        pay(11000, categoryId: groceries, at: DateTime(2026, 12, 2));
+        expect(budgets.overReminders().map((c) => c.budget.id), [id]);
+      });
+
+      test('a budget within its limit is not over', () {
+        food(amount: 10000);
+        pay(10000, categoryId: groceries);
+
+        expect(budgets.over(), isEmpty);
+        expect(budgets.overReminders(), isEmpty);
+      });
+
+      test("finds a category's budget", () {
+        final id = food();
+
+        expect(budgets.forCategory(restaurants)?.budget.id, id);
+        expect(budgets.forCategory(utilities), isNull);
+      });
+    });
   });
 }

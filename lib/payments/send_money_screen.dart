@@ -26,6 +26,7 @@ import 'payment_status_screen.dart';
 import 'rails/bk_link.dart';
 import 'send_channel.dart';
 import '../app/app_menu.dart';
+import '../budgets/budget_types.dart';
 
 const List<int> _suggestedAmounts = [5000, 10000, 25000, 50000];
 
@@ -207,6 +208,35 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
 
   /// The category picked from habit for who's being paid, if any.
   String? _habitCategoryId;
+
+  /// The budget of the category last looked up, so typing doesn't look it
+  /// up again.
+  (String, BudgetCycle?)? _budgetOf;
+
+  /// A gentle word when the chosen category's budget is over its limit, or
+  /// this payment would take it over. It never stops the payment.
+  String? _budgetNote(String currency) {
+    final categoryId = _categoryId;
+    if (categoryId == null) return null;
+    if (_budgetOf?.$1 != categoryId) {
+      _budgetOf = (categoryId, widget.ledger.budgets.forCategory(categoryId));
+    }
+    final cycle = _budgetOf!.$2;
+    final spent = cycle?.spentMinor;
+    if (cycle == null || spent == null) return null;
+    final name = cycle.budget.name;
+    final limit = cycle.limitMinor;
+    if (spent > limit) {
+      return '$name is ${formatMoney(spent - limit, cycle.budget.currency)} '
+          'over budget this month';
+    }
+    // Only an amount in the budget's own currency adds up against it.
+    if (currency != cycle.budget.currency) return null;
+    final after = spent + (parseAmount(_amount, currency) ?? 0);
+    if (after <= limit) return null;
+    return 'This takes $name ${formatMoney(after - limit, currency)} '
+        'over budget';
+  }
 
   /// What's been typed, in its stored form, or null if it isn't complete.
   String? get _typedDestination => _isBk
@@ -395,6 +425,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   }
 
   void _load() {
+    _budgetOf = null;
     _sources = widget.ledger.accounts();
     if (!_sources.any((account) => account.id == _sourceId)) {
       // Start on an account that can pay, the favorite if it's one of them.
@@ -1023,6 +1054,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   void _clear() {
     _planned = null;
     _categoryId = null;
+    _budgetOf = null;
     _habitCategoryId = null;
     _number = '';
     _amount = '';
@@ -1132,6 +1164,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       _categoryId = null;
     }
     const gap = SizedBox(height: TungaSpacing.base);
+    // Above the keypad, outside the list, so it's always in view.
+    final note = _budgetNote(source.currency);
     // Everything but the choice of account, when that account can't pay yet.
     Widget blockable(Widget child) => canPay
         ? child
@@ -1333,6 +1367,28 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (note != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: TungaSpacing.base),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline,
+                            size: 16,
+                            color: TungaColors.warningText,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              note,
+                              style: TungaText.bodySmall.copyWith(
+                                color: TungaColors.warningText,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   blockable(
                     PaymentKeypad(
                       onDigit: _onDigit,

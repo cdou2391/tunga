@@ -336,7 +336,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       .length +
                   widget.ledger.plans.suggestions().length +
                   widget.ledger.loanPayouts().length +
-                  widget.ledger.loanCollectionOffers().length,
+                  widget.ledger.loanCollectionOffers().length +
+                  widget.ledger.budgets.overReminders().length,
               onPressed: () => _push(
                 ServiceNoticesScreen(
                   notices: widget.ledger.serviceNotices,

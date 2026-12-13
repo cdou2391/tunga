@@ -331,6 +331,36 @@ void main() {
     expect(find.text('October'), findsNothing);
   });
 
+  group('over budget', () {
+    void budget(String name, int limit, String category) =>
+        ledger.budgets.create(
+          name: name,
+          currency: 'RWF',
+          amountMinor: limit,
+          categoryIds: ['category:$category'],
+        );
+
+    testWidgets('lists only the budgets past their limit', (tester) async {
+      fixture();
+      budget('Going out', 20000, 'entertainment');
+      budget('Weekly shop', 50000, 'food');
+      await pump(tester);
+
+      expect(find.text('Over budget'), findsOneWidget);
+      expect(find.text('Going out'), findsOneWidget);
+      expect(find.text('RWF 10,000 over'), findsOneWidget);
+      expect(find.text('Weekly shop'), findsNothing);
+    });
+
+    testWidgets('is left out when none is over', (tester) async {
+      fixture();
+      budget('Weekly shop', 50000, 'food');
+      await pump(tester);
+
+      expect(find.text('Over budget'), findsNothing);
+    });
+  });
+
   group('expected income', () {
     String income(String title, int amount, DateTime due) => ledger.plans.add(
       title: title,

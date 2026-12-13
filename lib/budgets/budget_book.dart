@@ -46,6 +46,43 @@ class BudgetBook {
   /// The cycle today is in.
   String get currentCycle => BudgetCycles.of(_now());
 
+  /// This cycle's budget that [categoryId] counts towards, or null.
+  BudgetCycle? forCategory(String categoryId) => inCycle().budgets
+      .where((cycle) => cycle.budget.categoryIds.contains(categoryId))
+      .firstOrNull;
+
+  /// The budgets over their limit in [cycle], this one by default.
+  List<BudgetCycle> over([String? cycle]) => [
+    for (final budgetCycle in inCycle(cycle).budgets)
+      if ((budgetCycle.overMinor ?? 0) > 0) budgetCycle,
+  ];
+
+  /// The budgets over their limit this cycle whose reminder hasn't been
+  /// dismissed. A dismissed one stays away until the next cycle.
+  List<BudgetCycle> overReminders() {
+    final cycle = currentCycle;
+    final dismissed = {
+      for (final row in _db.select(
+        "SELECT key FROM app_settings WHERE key LIKE 'budget_over_dismissed:%'",
+      ))
+        row['key'] as String,
+    };
+    return [
+      for (final budgetCycle in over(cycle))
+        if (!dismissed.contains(_overKey(budgetCycle.budget.id, cycle)))
+          budgetCycle,
+    ];
+  }
+
+  /// Puts away budget [id]'s over-limit reminder for this cycle.
+  void dismissOverReminder(String id) => _db.execute(
+    'INSERT OR IGNORE INTO app_settings (key, value) VALUES (?, ?)',
+    [_overKey(id, currentCycle), 'dismissed'],
+  );
+
+  static String _overKey(String id, String cycle) =>
+      'budget_over_dismissed:$id:$cycle';
+
   // ---------------------------------------------------------------- Reading
 
   /// Budgets covering [cycle], the current one by default, by name. With

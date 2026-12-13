@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import '../accounts/accounts_screen.dart';
 import '../app/home_screen.dart'
     show BalancePrivacyStore, SecureBalancePrivacyStore;
+import '../budgets/budget_cycles.dart';
+import '../budgets/budget_detail_screen.dart';
+import '../budgets/budget_types.dart';
+import '../budgets/budget_widgets.dart';
 import '../budgets/budgets_screen.dart';
 import '../goals/goals_screen.dart';
 import '../ledger/currency.dart';
@@ -613,6 +617,30 @@ class _InsightsScreenState extends State<InsightsScreen> {
           const SizedBox(height: TungaSpacing.screen + 8),
           Divider(color: TungaColors.border, height: 1),
         ]),
+        if (_overBudget(data) case final over when over.isNotEmpty)
+          section([
+            const SizedBox(height: TungaSpacing.screen * 2),
+            Text('Over budget', style: TungaText.sectionTitle),
+            const SizedBox(height: TungaSpacing.base),
+            for (final cycle in over) ...[
+              Divider(color: TungaColors.border, height: 1),
+              BudgetRow(
+                key: ValueKey('over-${cycle.budget.id}'),
+                cycle: cycle,
+                isHidden: _isHidden,
+                onTap: () => _push<void>(
+                  BudgetDetailScreen(
+                    ledger: widget.ledger,
+                    budgetId: cycle.budget.id,
+                    cycle: cycle.cycle,
+                    payments: widget.payments,
+                    now: widget.now,
+                  ),
+                ),
+              ),
+            ],
+            Divider(color: TungaColors.border, height: 1),
+          ]),
         if (_showsPace(data))
           section([
             const SizedBox(height: TungaSpacing.screen * 2),
@@ -626,6 +654,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
         section([const SizedBox(height: TungaSpacing.screen * 2), _fees(data)]),
       ],
     );
+  }
+
+  /// The month's budgets that went past their limit; none for a month that
+  /// hasn't started.
+  List<BudgetCycle> _overBudget(InsightsData data) {
+    final today = widget.now();
+    if (data.month.isAfter(today)) return const [];
+    return widget.ledger.budgets.over(BudgetCycles.of(data.month));
   }
 
   /// From payday, the month's days, as `25 Oct – 24 Nov`, with the year
