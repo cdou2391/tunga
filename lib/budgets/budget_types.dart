@@ -199,9 +199,16 @@ class EssentialProtection {
     required this.remainingMinor,
     required this.linkedOutstandingMinor,
     required this.unresolved,
+    this.limitMinor = 0,
+    this.spentMinor,
   });
 
   final Budget budget;
+
+  /// Its limit this cycle, and what's been spent against it; the remainder
+  /// is worked out from them, never below zero.
+  final int limitMinor;
+  final int? spentMinor;
 
   /// What's left of its limit; null when its spending is incomplete.
   final int? remainingMinor;

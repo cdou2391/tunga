@@ -160,7 +160,12 @@ void main() {
       );
       await pump(
         tester,
-        ActivitiesScreen(ledger: ledger, showsCalendar: true, now: () => now),
+        ActivitiesScreen(
+          ledger: ledger,
+          showsCalendar: true,
+          initialMonth: now,
+          now: () => now,
+        ),
       );
 
       // RWF 20,000 and USD 10 at 1,400.

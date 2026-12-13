@@ -3,6 +3,7 @@ import '../budgets/budget_types.dart';
 import '../ledger/ledger.dart';
 import '../planned/due_dates.dart';
 import '../planned/planned_types.dart';
+import 'money_figures.dart';
 import 'month_bounds.dart';
 import 'still_due.dart' show spendableTypes;
 
@@ -49,6 +50,7 @@ class ToSpendFigures {
     required this.cushionMinor,
     required this.daysLeft,
     required this.issues,
+    this.spentTodayMinor = 0,
   });
 
   final String currency;
@@ -84,6 +86,11 @@ class ToSpendFigures {
   final int daysLeft;
 
   final Set<ToSpendIssue> issues;
+
+  /// What today's spending took from what's safe to spend: money out of the
+  /// accounts counted, less what planned payments and essential budgets had
+  /// set aside for it. Money moved between those accounts isn't spending.
+  final int spentTodayMinor;
 
   /// What essential budgets set aside beyond planned payments, once each;
   /// null when one is incomplete.
@@ -126,12 +133,22 @@ class ToSpendFigures {
     return flexible < 0 ? -flexible : 0;
   }
 
-  /// [spendableMinor] spread over the days left, rounded down so it's never
-  /// more than there is.
+  /// Today's budget: what was safe to spend when today started, with
+  /// anything received today, spread over the days left, today included.
+  /// Rounded down so it's never more than there is. Spending today comes off
+  /// it in full; what's left over or overspent moves the days after.
   int? get dailyMinor {
-    final spendable = spendableMinor;
-    if (spendable == null) return null;
-    return spendable ~/ (daysLeft < 1 ? 1 : daysLeft);
+    final flexible = flexibleMinor;
+    if (flexible == null) return null;
+    final started = flexible + spentTodayMinor;
+    return (started > 0 ? started : 0) ~/ (daysLeft < 1 ? 1 : daysLeft);
+  }
+
+  /// What's left of today's budget; below zero when it's overspent.
+  int? get leftTodayMinor {
+    final daily = dailyMinor;
+    if (daily == null) return null;
+    return daily - spentTodayMinor;
   }
 
   /// Without a cushion or an essential budget, the figure leaves something
@@ -223,6 +240,8 @@ ToSpend loadToSpend(Ledger ledger, DateTime now) {
     (essentials[essential.budget.currency] ??= []).add(essential);
   }
 
+  final spentToday = _spentToday(ledger, now, counted, essentials);
+
   final cushions = ledger.cushions.all();
   final reporting = ledger.reportingCurrency;
   final currencies =
@@ -256,6 +275,7 @@ ToSpend loadToSpend(Ledger ledger, DateTime now) {
           daysLeft: daysLeft,
           isNegative: negative.contains(currency),
           isUnderfunded: underfunded.contains(currency),
+          spentToday: spentToday[currency] ?? 0,
         ),
     ],
   );
@@ -274,6 +294,7 @@ ToSpendFigures _figures({
   required int daysLeft,
   required bool isNegative,
   required bool isUnderfunded,
+  required int spentToday,
 }) {
   final issues = <ToSpendIssue>{
     if (cushion == null) ToSpendIssue.missingCushion,
@@ -298,5 +319,79 @@ ToSpendFigures _figures({
     cushionMinor: cushion,
     daysLeft: daysLeft,
     issues: Set.unmodifiable(issues),
+    spentTodayMinor: spentToday,
   );
+}
+
+/// By currency, what today's spending took from what's safe to spend.
+///
+/// Money out of the [counted] accounts today, less what was already set
+/// aside for it: a planned payment's, in full, and an essential budget's, as
+/// far as its remainder covered it. Money in is left out; it's counted in
+/// what's safe to spend, and so spread over the days left.
+Map<String, int> _spentToday(
+  Ledger ledger,
+  DateTime now,
+  Set<String> counted,
+  Map<String, List<EssentialProtection>> essentials,
+) {
+  final from = DateTime(now.year, now.month, now.day);
+  final until = DateTime(now.year, now.month, now.day + 1);
+  final planned = ledger.plannedSettlementTransactions();
+
+  final out = <String, int>{};
+  final spending = <String>{};
+  for (final movement in ledger.movementsBetween(counted, from, until)) {
+    if (movement.netMinor >= 0 || planned.contains(movement.transactionId)) {
+      continue;
+    }
+    spending.add(movement.transactionId);
+    out[movement.currency] = (out[movement.currency] ?? 0) - movement.netMinor;
+  }
+  if (out.isEmpty) return out;
+
+  // Spending an essential budget covered: its remainder before today, less
+  // what's left of it now, as far as it went beyond its planned payments.
+  final parts = MoneyFigures.of(
+    ledger.activities(from: from, until: until),
+    ledger.moneyLinks(),
+  ).parts;
+  for (final MapEntry(key: currency, value: list) in essentials.entries) {
+    for (final essential in list) {
+      final remaining = essential.remainingMinor;
+      final spent = essential.spentMinor;
+      if (remaining == null || spent == null) continue;
+      final categories = essential.budget.categoryIds.toSet();
+      var today = 0;
+      for (final part in parts) {
+        // Only what left the accounts counted, so not a card's spending.
+        if (part.figure != MoneyFigure.spent ||
+            !categories.contains(part.categoryKey) ||
+            !spending.contains(part.transactionId)) {
+          continue;
+        }
+        today += partInCurrency(part, currency, ledger.rates) ?? 0;
+      }
+      if (today == 0) continue;
+      // What was left of it this morning, as its remainder is worked out.
+      final limit = essential.limitMinor;
+      final before = spent - today;
+      final remainingBefore = before >= limit
+          ? 0
+          : before <= 0
+          ? limit
+          : limit - before;
+      int extra(int left) {
+        final beyond = left - essential.linkedOutstandingMinor;
+        return beyond > 0 ? beyond : 0;
+      }
+
+      final covered = extra(remainingBefore) - extra(remaining);
+      out[currency] = (out[currency] ?? 0) - covered;
+    }
+  }
+  return {
+    for (final MapEntry(key: currency, value: minor) in out.entries)
+      currency: minor > 0 ? minor : 0,
+  };
 }

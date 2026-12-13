@@ -5,7 +5,6 @@ import '../accounts/account_labels.dart';
 import '../accounts/account_period.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../insights/money_figures.dart';
-import '../insights/month_bounds.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
@@ -18,6 +17,7 @@ import '../widgets/tunga_dropdown_field.dart';
 import 'activity_labels.dart';
 import 'activity_summary.dart';
 import 'activity_tile.dart';
+import '../planned/planned_calendar.dart';
 import 'month_calendar.dart';
 import 'transaction_detail_screen.dart';
 import '../app/app_menu.dart';
@@ -131,10 +131,13 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   late String _typeFilter = widget.initialTypeFilter ?? _all;
   _StatusFilter _status = _StatusFilter.all;
   AccountPeriod _period = AccountPeriod.allTime;
-  late DateTime _month = monthBounds(
-    widget.initialMonth ?? widget.now(),
-    start: MonthStart.first,
-  ).from;
+
+  /// A day in the calendar's week, or month when [_isMonth], as a calendar
+  /// day. Opened on a month, it shows that month; otherwise this week.
+  late DateTime _anchor = _dayOf(widget.initialMonth ?? widget.now());
+  late bool _isMonth = widget.initialMonth != null;
+
+  /// The calendar day tapped, whose transactions show instead of the rest.
   DateTime? _selectedDay;
   List<ActivityItem> _items = const [];
   List<PaymentIntent> _waiting = const [];
@@ -195,10 +198,25 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     return DateTime(now.year, now.month, now.day);
   }
 
+  /// The calendar day [time] falls on.
+  static DateTime _dayOf(DateTime time) =>
+      DateTime.utc(time.year, time.month, time.day);
+
+  /// The week or month the calendar shows, from its first day's start to the
+  /// end of its last.
+  ({DateTime from, DateTime until}) get _shown {
+    final (first, last) = calendarRange(_anchor, month: _isMonth);
+    return (
+      from: DateTime(first.year, first.month, first.day),
+      until: DateTime(last.year, last.month, last.day + 1),
+    );
+  }
+
   DateTime? get _from {
     if (widget.days case final days?) return days.from;
     if (!_usesCalendar) return _period.from(widget.now());
-    return _selectedDay ?? _month;
+    final day = _selectedDay;
+    return day == null ? _shown.from : DateTime(day.year, day.month, day.day);
   }
 
   DateTime? get _until {
@@ -206,14 +224,21 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     if (!_usesCalendar) return _period.until(widget.now());
     final day = _selectedDay;
     return day == null
-        ? monthBounds(_month, start: MonthStart.first).until
+        ? _shown.until
         : DateTime(day.year, day.month, day.day + 1);
   }
 
-  bool get _isThisMonth {
+  /// Whether the calendar shows the week or month today is in.
+  bool get _isCurrent {
+    final shown = _shown;
     final now = widget.now();
-    return _month.year == now.year && _month.month == now.month;
+    return !now.isBefore(shown.from) && now.isBefore(shown.until);
   }
+
+  /// What the totals cover, as the calendar shows it.
+  String get _calendarLabel => _isCurrent
+      ? (_isMonth ? 'This month' : 'This week')
+      : (_isMonth ? formatMonth(_anchor) : weekLabel(weekStart(_anchor)));
 
   bool get _hasFilters =>
       _accountFilter != (widget.accountId ?? _all) ||
@@ -294,15 +319,13 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
         beneficiaryId: widget.beneficiaryId,
         categoryId: widget.categoryId,
         categoryIds: widget.categoryIds,
-        // The whole month shown, even when one of its days is chosen.
+        // The whole week or month shown, even when one of its days is chosen.
         from:
             widget.days?.from ??
-            (_usesCalendar ? _month : _summaryPeriod.from(now)),
+            (_usesCalendar ? _shown.from : _summaryPeriod.from(now)),
         until:
             widget.days?.until ??
-            (_usesCalendar
-                ? monthBounds(_month, start: MonthStart.first).until
-                : _summaryPeriod.until(now)),
+            (_usesCalendar ? _shown.until : _summaryPeriod.until(now)),
       ),
       widget.ledger.moneyLinks(),
       accountId: _accountId,
@@ -333,9 +356,31 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     });
   }
 
-  void _moveMonth(int months) {
-    _month = DateTime(_month.year, _month.month + months);
+  /// Back or on a week, or a month, showing all of it.
+  void _move(int by) {
+    _anchor = _isMonth
+        ? DateTime.utc(_anchor.year, _anchor.month + by, 1)
+        : DateTime.utc(_anchor.year, _anchor.month, _anchor.day + 7 * by);
     _selectedDay = null;
+    _reload();
+  }
+
+  /// Between a week and the whole month. Back to a week, it's the chosen
+  /// day's, else today's when today is in the month, else the month's first.
+  void _toggle() {
+    final today = _dayOf(widget.now());
+    if (_isMonth) {
+      _anchor =
+          _selectedDay ??
+          (today.year == _anchor.year && today.month == _anchor.month
+              ? today
+              : DateTime.utc(_anchor.year, _anchor.month, 1));
+    }
+    _isMonth = !_isMonth;
+    if (_selectedDay case final day?
+        when !_isMonth && weekStart(day) != weekStart(_anchor)) {
+      _selectedDay = null;
+    }
     _reload();
   }
 
@@ -586,12 +631,15 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
               const SizedBox(height: TungaSpacing.base),
             ],
             if (_usesCalendar) ...[
-              MonthCalendar(
-                month: _month,
-                today: _today,
+              PlannedCalendar(
+                anchor: _anchor,
+                isMonth: _isMonth,
+                today: _dayOf(_today),
                 selectedDay: _selectedDay,
-                onPrevious: () => _moveMonth(-1),
-                onNext: _isThisMonth ? null : () => _moveMonth(1),
+                marks: const {},
+                lastDay: _dayOf(_today),
+                onMove: _move,
+                onToggle: _toggle,
                 onDayTap: _tapDay,
               ),
               const SizedBox(height: TungaSpacing.base + 4),
@@ -616,8 +664,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
             ),
             const SizedBox(height: TungaSpacing.base + 4),
             _SummaryCard(
-              periodLabel: _usesCalendar && !_isThisMonth
-                  ? formatMonth(_month)
+              periodLabel: _usesCalendar
+                  ? _calendarLabel
                   : _summaryPeriod.label,
               summary: _summary,
               fallbackCurrency: _accounts.firstOrNull?.currency ?? 'RWF',
@@ -776,7 +824,8 @@ class _SummaryCard extends StatelessWidget {
   }
 
   /// Such as `this month`, or `in October 2026`.
-  String get _period => periodLabel == AccountPeriod.thisMonth.label
+  String get _period =>
+      periodLabel == AccountPeriod.thisMonth.label || periodLabel == 'This week'
       ? periodLabel.toLowerCase()
       : 'in $periodLabel';
 

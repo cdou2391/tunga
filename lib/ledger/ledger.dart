@@ -689,6 +689,37 @@ class Ledger {
       ),
   };
 
+  /// What each transaction from [from] until [until] did to [accountIds]
+  /// together, in each currency: below zero for money out. Money moved
+  /// between them nets to nothing, and is left out.
+  List<({String transactionId, String currency, int netMinor})>
+  movementsBetween(Set<String> accountIds, DateTime from, DateTime until) {
+    if (accountIds.isEmpty) return const [];
+    final marks = List.filled(accountIds.length, '?').join(', ');
+    return [
+      for (final row in _db.select(
+        '''
+        SELECT e.transaction_id, e.currency, SUM(e.amount_minor) AS net
+        FROM ledger_entries e JOIN transactions t ON t.id = e.transaction_id
+        WHERE t.occurred_at >= ? AND t.occurred_at < ?
+          AND e.ledger_account_id IN ($marks)
+        GROUP BY e.transaction_id, e.currency
+        HAVING SUM(e.amount_minor) <> 0
+        ''',
+        [
+          from.toUtc().toIso8601String(),
+          until.toUtc().toIso8601String(),
+          ...accountIds,
+        ],
+      ))
+        (
+          transactionId: row['transaction_id'] as String,
+          currency: row['currency'] as String,
+          netMinor: row['net'] as int,
+        ),
+    ];
+  }
+
   /// Every transaction counted towards a planned payment.
   Set<String> plannedSettlementTransactions() => {
     for (final row in _db.select(

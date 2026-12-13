@@ -480,4 +480,128 @@ void main() {
       entries,
     );
   });
+
+  group("today's budget", () {
+    // 600,000 less a 100,000 cushion: 500,000 over ten days.
+    setUp(() => ledger.cushions.set('RWF', 100000));
+
+    test('starts the day as a share of what is safe to spend', () {
+      final figures = rwf();
+
+      expect(figures.dailyMinor, 50000);
+      expect(figures.spentTodayMinor, 0);
+      expect(figures.leftTodayMinor, 50000);
+    });
+
+    test("spending comes off today's budget in full", () {
+      pay(5000, categoryId: _fun);
+      final figures = rwf();
+
+      expect(figures.spentTodayMinor, 5000);
+      expect(figures.dailyMinor, 50000);
+      expect(figures.leftTodayMinor, 45000);
+      // The rest of the cycle has 5,000 less.
+      expect(figures.spendableMinor, 495000);
+    });
+
+    test('spending more than it says how much over', () {
+      pay(60000, categoryId: _fun);
+
+      expect(rwf().leftTodayMinor, -10000);
+    });
+
+    test("yesterday's spending is shared over the days left", () {
+      pay(50000, categoryId: _fun, at: DateTime(2026, 11, 20, 18));
+      final figures = rwf();
+
+      expect(figures.spentTodayMinor, 0);
+      expect(figures.dailyMinor, 45000);
+    });
+
+    test('the next day starts again', () {
+      pay(5000, categoryId: _fun);
+      now = DateTime(2026, 11, 22, 8);
+      final figures = rwf();
+
+      expect(figures.spentTodayMinor, 0);
+      // 495,000 over the nine days left.
+      expect(figures.dailyMinor, 55000);
+      expect(figures.leftTodayMinor, 55000);
+    });
+
+    test('an essential budget covers its own spending', () {
+      essential('Food', 100000, [_groceries]);
+      // 400,000 over ten days.
+      expect(rwf().dailyMinor, 40000);
+
+      pay(5000, categoryId: _groceries);
+      final figures = rwf();
+
+      expect(figures.spentTodayMinor, 0);
+      expect(figures.leftTodayMinor, 40000);
+    });
+
+    test('spending past an essential budget comes off today', () {
+      essential('Food', 100000, [_groceries]);
+
+      pay(110000, categoryId: _groceries);
+      final figures = rwf();
+
+      expect(figures.spentTodayMinor, 10000);
+      expect(figures.dailyMinor, 40000);
+      expect(figures.leftTodayMinor, 30000);
+    });
+
+    test('a planned payment paid today was already set aside', () {
+      final rent = rentPlan();
+      // 350,000 over ten days.
+      expect(rwf().dailyMinor, 35000);
+
+      final paid = pay(150000, categoryId: _housing);
+      ledger.plans.settle(
+        planId: rent,
+        dueOn: DateTime(2026, 11, 25),
+        transactionId: paid,
+        amountMinor: 150000,
+      );
+      final figures = rwf();
+
+      expect(figures.spentTodayMinor, 0);
+      expect(figures.leftTodayMinor, 35000);
+    });
+
+    test('money received today is shared over the days left', () {
+      ledger.recordIncome(
+        accountId: bank,
+        amountMinor: 100000,
+        idempotencyKey: key(),
+        occurredAt: DateTime(2026, 11, 21, 9),
+      );
+      final figures = rwf();
+
+      expect(figures.spentTodayMinor, 0);
+      expect(figures.dailyMinor, 60000);
+    });
+
+    test('moving money between accounts spends nothing', () {
+      final wallet = ledger.createAccount(
+        name: 'Wallet',
+        type: TrackedAccountType.mobileWallet,
+        institution: 'Made up',
+        openingBalanceMinor: 0,
+        openedAt: DateTime(2026, 1, 1),
+      );
+      ledger.recordTransfer(
+        fromAccountId: bank,
+        toAccountId: wallet,
+        amountMinor: 20000,
+        idempotencyKey: key(),
+        occurredAt: DateTime(2026, 11, 21, 9),
+      );
+      final figures = rwf();
+
+      expect(figures.spentTodayMinor, 0);
+      expect(figures.leftTodayMinor, 50000);
+    });
+  });
 }

@@ -137,10 +137,22 @@ class _ToSpendViewState extends State<ToSpendView> {
         runSpacing: TungaSpacing.base,
         children: [
           if (figures.dailyMinor case final daily?)
-            _Pill(text: '${_money(daily, currency)} a day', isFilled: true),
+            _Pill(text: '${_money(daily, currency)} for today', isFilled: true),
           _Pill(text: cycle),
         ],
       ),
+      if (figures.leftTodayMinor case final left?) ...[
+        const SizedBox(height: TungaSpacing.base),
+        Text(
+          _today(figures.spentTodayMinor, left, currency),
+          semanticsLabel: spokenAmount(
+            _today(figures.spentTodayMinor, left, currency),
+          ),
+          style: TungaText.caption.copyWith(
+            color: left < 0 ? TungaColors.warningText : null,
+          ),
+        ),
+      ],
       if (spendable != null) ...[
         const SizedBox(height: TungaSpacing.screen + 8),
         _split(figures),
@@ -155,6 +167,13 @@ class _ToSpendViewState extends State<ToSpendView> {
       if (_open.contains(currency)) ..._breakdown(figures),
     ];
   }
+
+  /// How today's budget stands: what's been spent from it, and what's left
+  /// or over.
+  String _today(int spent, int left, String currency) => spent == 0
+      ? 'Nothing spent from it yet today'
+      : 'Spent ${_money(spent, currency)} today · '
+            '${left < 0 ? '${_money(-left, currency)} over' : '${_money(left, currency)} left'}';
 
   /// Where the recorded money goes: a bar in four parts and what each is.
   Widget _split(ToSpendFigures figures) {

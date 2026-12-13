@@ -4,7 +4,7 @@ import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/ledger/ledger_types.dart';
 import 'package:tunga/theme/tunga_theme.dart';
 import 'package:tunga/transactions/activities_screen.dart';
-import 'package:tunga/transactions/month_calendar.dart';
+import 'package:tunga/planned/planned_calendar.dart';
 
 import '../support/test_database.dart';
 
@@ -44,6 +44,7 @@ void main() {
     WidgetTester tester, {
     double textScale = 1,
     double height = 1400,
+    DateTime? initialMonth,
   }) async {
     tester.view.physicalSize = Size(360, height);
     tester.view.devicePixelRatio = 1;
@@ -57,6 +58,7 @@ void main() {
           child: ActivitiesScreen(
             ledger: ledger,
             showsCalendar: true,
+            initialMonth: initialMonth,
             now: () => now,
           ),
         ),
@@ -66,33 +68,75 @@ void main() {
   }
 
   Finder day(int number) => find.descendant(
-    of: find.byType(MonthCalendar),
+    of: find.byType(PlannedCalendar),
     matching: find.text('$number'),
   );
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
     await tester.tap(finder);
     await tester.pumpAndSettle();
   }
 
-  Future<void> tapDay(WidgetTester tester, int number) async {
-    await tester.ensureVisible(day(number));
-    await tester.pumpAndSettle();
-    await tap(tester, day(number));
-  }
+  Future<void> tapDay(WidgetTester tester, int number) =>
+      tap(tester, day(number));
 
-  testWidgets('opens on this whole month', (tester) async {
+  Future<void> expand(WidgetTester tester) => tap(tester, find.text('Month'));
+
+  IconButton arrow(WidgetTester tester, String tooltip) =>
+      tester.widget<IconButton>(
+        find.ancestor(
+          of: find.byTooltip(tooltip),
+          matching: find.byType(IconButton),
+        ),
+      );
+
+  testWidgets('opens on this week, its transactions and totals', (
+    tester,
+  ) async {
     await pump(tester);
 
+    // 20 November 2026 is a Friday, in the week from Sunday the 15th.
+    expect(find.text('15 – 21 Nov'), findsOneWidget);
+    expect(day(15), findsOneWidget);
+    expect(day(14), findsNothing);
+    expect(find.text('On the 20th'), findsOneWidget);
+    expect(find.text('On the 3rd'), findsNothing);
+    expect(find.text('Spent this week'), findsOneWidget);
+    expect(find.text('RWF 1,000'), findsWidgets);
+  });
+
+  testWidgets('expands to the whole month, and back to the week', (
+    tester,
+  ) async {
+    await pump(tester);
+
+    await expand(tester);
     expect(find.text('November 2026'), findsOneWidget);
     expect(find.text('On the 20th'), findsOneWidget);
     expect(find.text('On the 3rd'), findsOneWidget);
     expect(find.text('On the 1st'), findsOneWidget);
     expect(find.text('In October'), findsNothing);
+    expect(find.text('Spent this month'), findsOneWidget);
+    expect(find.text('RWF 7,000'), findsOneWidget);
+
+    await tap(tester, find.text('Week'));
+    expect(find.text('15 – 21 Nov'), findsOneWidget);
+    expect(find.text('On the 3rd'), findsNothing);
+  });
+
+  testWidgets('opened on a month, it shows that whole month', (tester) async {
+    await pump(tester, initialMonth: DateTime(2026, 10));
+
+    expect(find.text('October 2026'), findsOneWidget);
+    expect(find.text('In October'), findsOneWidget);
+    expect(find.text('On the 20th'), findsNothing);
   });
 
   testWidgets('days sit under their own weekday', (tester) async {
     await pump(tester);
+    await expand(tester);
 
     // 1 November 2026 is a Sunday, and 5 November a Thursday.
     final sunday = tester.getCenter(find.text('SUN')).dx;
@@ -108,6 +152,7 @@ void main() {
 
   testWidgets('every day of the month is there', (tester) async {
     await pump(tester);
+    await expand(tester);
 
     expect(day(30), findsOneWidget);
     expect(day(31), findsNothing);
@@ -116,10 +161,11 @@ void main() {
     expect(day(31), findsOneWidget);
   });
 
-  testWidgets('tapping a day shows that day, and again shows the month', (
+  testWidgets('tapping a day shows that day, and again shows them all', (
     tester,
   ) async {
     await pump(tester);
+    await expand(tester);
 
     await tapDay(tester, 3);
     expect(find.text('On the 3rd'), findsOneWidget);
@@ -135,7 +181,7 @@ void main() {
   testWidgets('a day with nothing says so', (tester) async {
     await pump(tester);
 
-    await tapDay(tester, 2);
+    await tapDay(tester, 16);
 
     expect(find.text('No transactions.'), findsOneWidget);
   });
@@ -146,24 +192,38 @@ void main() {
     await tapDay(tester, 21);
 
     expect(find.text('On the 20th'), findsOneWidget);
-    expect(find.text('On the 3rd'), findsOneWidget);
   });
 
-  testWidgets('the arrows move by month, and stop at this month', (
+  testWidgets('the arrows move by week, and stop at this week', (tester) async {
+    await pump(tester);
+    expect(arrow(tester, 'Next week').onPressed, isNull);
+
+    await tapDay(tester, 20);
+    await tap(tester, find.byTooltip('Previous week'));
+    await tap(tester, find.byTooltip('Previous week'));
+
+    expect(find.text('1 – 7 Nov'), findsOneWidget);
+    expect(find.text('On the 3rd'), findsOneWidget);
+    expect(find.text('On the 1st'), findsOneWidget);
+    expect(find.text('On the 20th'), findsNothing);
+    expect(find.text('Spent in 1 – 7 Nov'), findsOneWidget);
+    expect(find.text('RWF 6,000'), findsWidgets);
+
+    await tap(tester, find.byTooltip('Next week'));
+    await tap(tester, find.byTooltip('Next week'));
+
+    expect(find.text('15 – 21 Nov'), findsOneWidget);
+    // Moving shows the whole week, not a day.
+    expect(find.text('On the 20th'), findsOneWidget);
+    expect(arrow(tester, 'Next week').onPressed, isNull);
+  });
+
+  testWidgets('expanded, the arrows move by month, and stop at this month', (
     tester,
   ) async {
     await pump(tester);
-    expect(
-      tester
-          .widget<IconButton>(
-            find.ancestor(
-              of: find.byTooltip('Next month'),
-              matching: find.byType(IconButton),
-            ),
-          )
-          .onPressed,
-      isNull,
-    );
+    await expand(tester);
+    expect(arrow(tester, 'Next month').onPressed, isNull);
 
     await tapDay(tester, 3);
     await tap(tester, find.byTooltip('Previous month'));
@@ -171,28 +231,25 @@ void main() {
     expect(find.text('October 2026'), findsOneWidget);
     expect(find.text('In October'), findsOneWidget);
     expect(find.text('On the 3rd'), findsNothing);
+    expect(find.text('Spent in October 2026'), findsOneWidget);
+    expect(find.text('RWF 8,000'), findsWidgets);
 
     await tap(tester, find.byTooltip('Next month'));
 
     expect(find.text('November 2026'), findsOneWidget);
-    // Moving between months shows the whole month, not a day.
     expect(find.text('On the 20th'), findsOneWidget);
     expect(find.text('On the 1st'), findsOneWidget);
   });
 
-  testWidgets('the totals follow the month, and not the day', (tester) async {
+  testWidgets('the totals follow the week or month, and not the day', (
+    tester,
+  ) async {
     await pump(tester);
-
-    expect(find.text('Spent this month'), findsOneWidget);
-    expect(find.text('RWF 7,000'), findsOneWidget);
+    await expand(tester);
 
     await tapDay(tester, 3);
+    expect(find.text('Spent this month'), findsOneWidget);
     expect(find.text('RWF 7,000'), findsOneWidget);
-
-    await tap(tester, find.byTooltip('Previous month'));
-    expect(find.text('Spent in October 2026'), findsOneWidget);
-    expect(find.text('RWF 8,000'), findsWidgets);
-    expect(find.text('RWF 7,000'), findsNothing);
   });
 
   testWidgets('search looks through every date', (tester) async {
@@ -200,13 +257,13 @@ void main() {
     await tapDay(tester, 20);
 
     await tap(tester, find.byTooltip('Search'));
-    expect(find.byType(MonthCalendar), findsNothing);
+    expect(find.byType(PlannedCalendar), findsNothing);
     await tester.enterText(find.byType(TextField), 'In Oct');
     await tester.pumpAndSettle();
     expect(find.text('In October'), findsOneWidget);
 
     await tap(tester, find.byTooltip('Close search'));
-    expect(find.byType(MonthCalendar), findsOneWidget);
+    expect(find.byType(PlannedCalendar), findsOneWidget);
     expect(find.text('In October'), findsNothing);
     expect(find.text('On the 20th'), findsOneWidget);
   });
@@ -226,7 +283,9 @@ void main() {
     await pump(tester, textScale: 2, height: 780);
 
     expect(tester.takeException(), isNull);
-    await tapDay(tester, 3);
+    await tapDay(tester, 20);
+    expect(tester.takeException(), isNull);
+    await expand(tester);
     expect(tester.takeException(), isNull);
   });
 }

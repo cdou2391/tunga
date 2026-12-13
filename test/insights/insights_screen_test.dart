@@ -173,6 +173,8 @@ void main() {
         home: ActivitiesScreen(
           ledger: ledger,
           showsCalendar: true,
+          // The whole month, as Insights counts it.
+          initialMonth: now,
           now: () => now,
         ),
       ),

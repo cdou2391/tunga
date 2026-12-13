@@ -635,8 +635,9 @@ class _SectionHeading extends StatelessWidget {
 
 /// Net worth on the ground: an overline, the figure beside its currency, the
 /// age of any rates, then assets and liabilities in two columns.
-/// What can be spent today without touching what's set aside, as a pill
-/// under net worth that opens the full working.
+/// What's left of today's budget, as a pill under net worth that opens the
+/// full working: what was safe to spend this morning, shared over the days
+/// left, less what's been spent today.
 class _SpendToday extends StatelessWidget {
   const _SpendToday({
     required this.figures,
@@ -655,16 +656,20 @@ class _SpendToday extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shortfall = figures.shortfallMinor!;
-    final isShort = shortfall > 0;
+    final left = figures.leftTodayMinor!;
+    // Short is about the whole cycle; over is about today's budget.
+    final isWarning = shortfall > 0 || left < 0;
     // Without a cushion or an essential budget, it leaves something out.
-    final text = isShort
+    final text = shortfall > 0
         ? "You're short ${_money(shortfall)}"
+        : left < 0
+        ? '${_money(-left)} over today'
         : 'You can spend ${figures.isProvisional ? 'about ' : ''}'
-              '${_money(figures.dailyMinor!)} today';
-    final background = isShort
+              '${_money(left)} today';
+    final background = isWarning
         ? TungaColors.warningSurface
         : TungaColors.primary;
-    final foreground = isShort ? TungaColors.warningText : Colors.white;
+    final foreground = isWarning ? TungaColors.warningText : Colors.white;
     return Align(
       alignment: Alignment.centerLeft,
       child: Semantics(
@@ -686,7 +691,7 @@ class _SpendToday extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (isShort) ...[
+                    if (isWarning) ...[
                       Icon(Icons.error_outline, size: 18, color: foreground),
                       const SizedBox(width: 6),
                     ],

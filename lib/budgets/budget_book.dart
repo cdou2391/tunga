@@ -216,6 +216,8 @@ class BudgetBook {
     return EssentialProtection(
       budget: budget,
       remainingMinor: budgetCycle.remainingMinor,
+      limitMinor: budgetCycle.limitMinor,
+      spentMinor: budgetCycle.spentMinor,
       linkedOutstandingMinor: outstanding,
       unresolved: unresolved,
     );

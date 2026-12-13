@@ -95,7 +95,8 @@ void main() {
     await open(tester);
 
     expect(find.text('SAFE TO SPEND'), findsOneWidget);
-    expect(find.text('RWF 37,000 a day'), findsOneWidget);
+    expect(find.text('RWF 37,000 for today'), findsOneWidget);
+    expect(find.text('Nothing spent from it yet today'), findsOneWidget);
     expect(find.text('until 30 Nov · 10 days'), findsOneWidget);
     expect(find.text('Provisional'), findsNothing);
     expect(find.text('Not set'), findsNothing);

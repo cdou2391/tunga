@@ -1203,14 +1203,11 @@ void main() {
     );
 
     void setAside({int essential = 150000, int cushion = 100000}) {
-      final category =
-          database.db.select('SELECT id FROM categories LIMIT 1').first['id']
-              as String;
       ledger.budgets.create(
         name: 'Food',
         currency: 'RWF',
         amountMinor: essential,
-        categoryIds: [category],
+        categoryIds: ['category:food'],
         kind: BudgetKind.essential,
       );
       ledger.cushions.set('RWF', cushion);
@@ -1239,6 +1236,41 @@ void main() {
         tester.widget<InsightsTabs>(find.byType(InsightsTabs)).selected,
         InsightsTab.toSpend,
       );
+    });
+
+    void spendToday(String bank, int amount) => ledger.recordManualPayment(
+      accountId: bank,
+      amountMinor: amount,
+      categoryId: 'category:entertainment',
+      counterpartyName: 'Test Shop',
+      occurredAt: DateTime.now(),
+      idempotencyKey: 'spend-$amount',
+    );
+
+    int share() =>
+        loadToSpend(ledger, DateTime.now()).currencies.first.dailyMinor!;
+
+    testWidgets("what's spent today comes off it in full", (tester) async {
+      final bank = addBank(600000);
+      setAside();
+      final morning = share();
+      spendToday(bank, 5000);
+      await pump(tester);
+
+      expect(
+        find.text('You can spend ${formatMoney(morning - 5000, 'RWF')} today'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('says how much over today, past its share', (tester) async {
+      final bank = addBank(600000);
+      setAside();
+      spendToday(bank, share() + 3000);
+      await pump(tester);
+
+      expect(find.text('RWF 3,000 over today'), findsOneWidget);
+      expect(find.textContaining('You can spend'), findsNothing);
     });
 
     testWidgets('says about, with nothing set aside yet', (tester) async {

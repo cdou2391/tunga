@@ -70,6 +70,7 @@ String weekLabel(DateTime start) {
 /// A week of days, or a whole month, with arrows to move along and a switch
 /// between the two. Today has a ring, the chosen day is filled, and a day in
 /// [marks] has a dot under it in that colour. Days are UTC calendar days.
+/// Days after [lastDay] can't be chosen, nor moved on to.
 class PlannedCalendar extends StatelessWidget {
   const PlannedCalendar({
     super.key,
@@ -81,6 +82,7 @@ class PlannedCalendar extends StatelessWidget {
     required this.onMove,
     required this.onToggle,
     required this.onDayTap,
+    this.lastDay,
   });
 
   /// A day in the week or month shown.
@@ -94,6 +96,7 @@ class PlannedCalendar extends StatelessWidget {
   final ValueChanged<int> onMove;
   final VoidCallback onToggle;
   final ValueChanged<DateTime> onDayTap;
+  final DateTime? lastDay;
 
   List<List<DateTime?>> _weeks() {
     if (!isMonth) {
@@ -133,13 +136,25 @@ class PlannedCalendar extends StatelessWidget {
     // At large text the title gets a line of its own.
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final toggle = _toggle();
+    final last = lastDay;
+    final canGoOn =
+        last == null || calendarRange(anchor, month: isMonth).$2.isBefore(last);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (stacked) title,
         Row(
           children: [
-            Expanded(child: stacked ? const SizedBox.shrink() : title),
+            Expanded(
+              child: stacked
+                  ? const SizedBox.shrink()
+                  // A long month name shrinks rather than wrap.
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: title,
+                    ),
+            ),
             IconButton(
               tooltip: 'Previous $unit',
               icon: const Icon(Icons.chevron_left, size: 22),
@@ -150,7 +165,7 @@ class PlannedCalendar extends StatelessWidget {
               tooltip: 'Next $unit',
               icon: const Icon(Icons.chevron_right, size: 22),
               color: TungaColors.secondaryText,
-              onPressed: () => onMove(1),
+              onPressed: canGoOn ? () => onMove(1) : null,
             ),
             const SizedBox(width: TungaSpacing.fine),
             // Shrinks only when a narrow phone has very large text.
@@ -198,7 +213,9 @@ class PlannedCalendar extends StatelessWidget {
                           isPast: day.isBefore(today),
                           isSelected: day == selectedDay,
                           mark: marks[day],
-                          onTap: () => onDayTap(day),
+                          onTap: last != null && day.isAfter(last)
+                              ? null
+                              : () => onDayTap(day),
                         ),
                 ),
             ],
@@ -250,12 +267,16 @@ class _Day extends StatelessWidget {
   final bool isPast;
   final bool isSelected;
   final Color? mark;
-  final VoidCallback onTap;
+
+  /// Null for a day that can't be chosen.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final numberColor = isSelected
         ? TungaColors.onPrimary
+        : onTap == null
+        ? TungaColors.tertiaryText
         : isToday
         ? TungaColors.primary
         : isPast
@@ -263,6 +284,7 @@ class _Day extends StatelessWidget {
         : TungaColors.text;
     return Semantics(
       button: true,
+      enabled: onTap != null,
       selected: isSelected,
       label:
           '${_dayNames[day.weekday % 7]} ${day.day} '
