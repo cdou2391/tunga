@@ -125,10 +125,13 @@ void main() {
       );
       ledger.archiveAccount(archived);
       await pump(tester);
-      await tap(tester, 'Accounts');
-      expect(find.text('RWF · Archived'), findsOneWidget);
-      await tester.tap(find.widgetWithText(CheckboxListTile, 'Excluded'));
-      await tap(tester, 'Apply');
+      // Archived accounts are included, folded behind their own chip.
+      expect(find.text('Archived · 1 of 1'), findsOneWidget);
+      expect(find.text('Archived'), findsNothing);
+      await tap(tester, 'Archived · 1 of 1');
+      expect(find.text('Archived'), findsOneWidget);
+      await tap(tester, 'Excluded');
+      expect(find.text('2 of 3'), findsOneWidget);
       await tap(tester, 'Save CSV');
       expect(destination.text, contains('"First"'));
       expect(destination.text, contains('"Archived"'));
@@ -189,9 +192,8 @@ void main() {
   testWidgets('no accounts selected disables export', (tester) async {
     account('Wallet');
     await pump(tester);
-    await tap(tester, 'Accounts');
-    await tap(tester, 'Clear');
-    await tap(tester, 'Apply');
+    expect(find.text('All 1'), findsOneWidget);
+    await tap(tester, 'All');
     expect(find.text('No accounts selected'), findsOneWidget);
     expect(
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
@@ -293,8 +295,7 @@ void main() {
         account('Account $i');
       }
       await pump(tester, scale: 2);
-      await tap(tester, 'Accounts');
-      await tap(tester, 'Apply');
+      await tap(tester, 'Account 7');
       await period(tester, 'Custom range');
       await tap(tester, 'From date');
       expect(tester.takeException(), isNull);
@@ -304,4 +305,19 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('All includes every account again, and says so', (tester) async {
+    account('Wallet');
+    account('Cash');
+    await pump(tester);
+    await tap(tester, 'Cash');
+    expect(find.text('1 of 2'), findsOneWidget);
+
+    await tap(tester, 'All');
+    expect(find.text('All 2'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+  });
 }

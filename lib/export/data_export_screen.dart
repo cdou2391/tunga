@@ -5,6 +5,7 @@ import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import '../theme/tunga_theme.dart';
 import '../accounts/account_labels.dart';
+import '../widgets/provider_logo.dart';
 import '../widgets/tunga_dropdown_field.dart';
 import 'csv_destination.dart';
 import 'transaction_csv.dart';
@@ -44,63 +45,80 @@ class _DataExportScreenState extends State<DataExportScreen> {
     _selected = _accounts.map((account) => account.id).toSet();
   }
 
-  Future<void> _chooseAccounts() async {
-    final selected = Set<String>.of(_selected);
-    final chosen = await showDialog<Set<String>>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, update) => AlertDialog(
-          scrollable: true,
-          title: const Text('Accounts to export'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Wrap(
-                children: [
-                  TextButton(
-                    onPressed: () => update(
-                      () => selected.addAll(_accounts.map((a) => a.id)),
-                    ),
-                    child: const Text('Select all'),
-                  ),
-                  TextButton(
-                    onPressed: () => update(selected.clear),
-                    child: const Text('Clear'),
-                  ),
-                ],
-              ),
-              for (final account in _accounts)
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(account.name),
-                  subtitle: Text(
-                    '${account.currency}${account.isArchived ? ' · Archived' : ''}',
-                  ),
-                  value: selected.contains(account.id),
-                  onChanged: (value) => update(() {
-                    if (value == true) {
-                      selected.add(account.id);
-                    } else {
-                      selected.remove(account.id);
-                    }
-                  }),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, selected),
-              child: const Text('Apply'),
+  /// Whether archived accounts show as chips; they're included either way
+  /// until one is turned off.
+  bool _showsArchived = false;
+
+  void _toggle(String id) => setState(() {
+    if (!_selected.remove(id)) _selected.add(id);
+  });
+
+  void _toggleAll() => setState(() {
+    _selected = _selected.length == _accounts.length
+        ? {}
+        : _accounts.map((account) => account.id).toSet();
+  });
+
+  /// One chip per account, archived ones folded behind their own chip.
+  Widget _accountChips() {
+    final active = _accounts.where((a) => !a.isArchived).toList();
+    final archived = _accounts.where((a) => a.isArchived).toList();
+    final currencies = _accounts.map((a) => a.currency).toSet();
+    String label(TrackedAccount account) => currencies.length > 1
+        ? '${account.name} · ${account.currency}'
+        : account.name;
+    Widget chip(TrackedAccount account) => _ExportChip(
+      key: ValueKey('export-account-${account.id}'),
+      label: label(account),
+      logo: logoAssetFor(account.institution) == null
+          ? null
+          : ProviderLogo(provider: account.institution!, size: 20),
+      isSelected: _selected.contains(account.id),
+      onTap: _busy ? null : () => _toggle(account.id),
+    );
+    final archivedOn = archived.where((a) => _selected.contains(a.id)).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text('Accounts', style: TungaText.sectionTitle)),
+            Text(
+              _selected.isEmpty
+                  ? 'No accounts selected'
+                  : _selected.length == _accounts.length
+                  ? 'All ${_accounts.length}'
+                  : '${_selected.length} of ${_accounts.length}',
+              style: TungaText.bodySmall,
             ),
           ],
         ),
-      ),
+        const SizedBox(height: TungaSpacing.base),
+        Wrap(
+          spacing: TungaSpacing.base,
+          runSpacing: TungaSpacing.base,
+          children: [
+            _ExportChip(
+              label: 'All',
+              isSelected: _selected.length == _accounts.length,
+              onTap: _busy ? null : _toggleAll,
+            ),
+            for (final account in active) chip(account),
+            if (archived.isNotEmpty)
+              _ExportChip(
+                label: 'Archived · $archivedOn of ${archived.length}',
+                trailing: _showsArchived
+                    ? Icons.expand_less
+                    : Icons.expand_more,
+                isSelected: false,
+                onTap: () => setState(() => _showsArchived = !_showsArchived),
+              ),
+            if (_showsArchived)
+              for (final account in archived) chip(account),
+          ],
+        ),
+      ],
     );
-    if (chosen != null && mounted) setState(() => _selected = chosen);
   }
 
   Future<void> _chooseDate({required bool start}) async {
@@ -231,20 +249,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
             if (_accounts.isEmpty)
               const Text('Add an account before exporting transactions.')
             else ...[
-              Card(
-                child: ListTile(
-                  title: const Text('Accounts'),
-                  subtitle: Text(
-                    _selected.isEmpty
-                        ? 'No accounts selected'
-                        : _selected.length == _accounts.length
-                        ? 'All accounts (including archived)'
-                        : '${_selected.length} accounts selected',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _busy ? null : _chooseAccounts,
-                ),
-              ),
+              _accountChips(),
               const SizedBox(height: TungaSpacing.screen),
               IgnorePointer(
                 ignoring: _busy,
@@ -319,6 +324,75 @@ class _DataExportScreenState extends State<DataExportScreen> {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// An account to include, or All, as a pill that turns on and off.
+class _ExportChip extends StatelessWidget {
+  const _ExportChip({
+    super.key,
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+    this.logo,
+    this.trailing,
+  });
+
+  final String label;
+  final bool isSelected;
+  final VoidCallback? onTap;
+  final Widget? logo;
+  final IconData? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isSelected ? TungaColors.text : TungaColors.softText;
+    return Semantics(
+      button: true,
+      selected: trailing == null ? isSelected : null,
+      child: Material(
+        color: isSelected ? TungaColors.raised : Colors.transparent,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: isSelected ? TungaColors.primary : TungaColors.border,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: TungaSpacing.touchTarget,
+            ),
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(
+                start: logo == null ? 16 : 8,
+                end: 16,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (logo case final logo?) ...[
+                    logo,
+                    const SizedBox(width: 8),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: TungaText.chip.copyWith(color: color),
+                    ),
+                  ),
+                  if (trailing case final icon?) ...[
+                    const SizedBox(width: 4),
+                    Icon(icon, size: 18, color: color),
+                  ],
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
