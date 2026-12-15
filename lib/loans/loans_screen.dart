@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../widgets/motion.dart';
+import '../discovery/spotted.dart';
 import '../accounts/account_labels.dart';
 import '../accounts/accounts_screen.dart' show TungaBackButton;
 import '../beneficiaries/beneficiary_types.dart';
@@ -49,6 +50,9 @@ class _LoansScreenState extends State<LoansScreen> {
   /// The loans in [_direction].
   List<Loan> _loans = const [];
 
+  /// Money from a lender found in the texts, offered while no loan is kept.
+  List<LoanPayout> _payouts = const [];
+
   @override
   void initState() {
     super.initState();
@@ -59,6 +63,9 @@ class _LoansScreenState extends State<LoansScreen> {
 
   void _load() {
     _loans = widget.ledger.loans(includeClosed: true, direction: _direction);
+    _payouts = _loans.isEmpty && !_isLent
+        ? widget.ledger.loanPayouts()
+        : const [];
     if (!_loans.any((loan) => loan.status == LoanStatus.closed)) {
       _showClosed = false;
     }
@@ -190,6 +197,29 @@ class _LoansScreenState extends State<LoansScreen> {
                         onPressed: add,
                         child: Text(_isLent ? 'Add money lent' : 'Add a loan'),
                       ),
+                      if (_payouts.isNotEmpty) ...[
+                        const SizedBox(height: TungaSpacing.screen + 8),
+                        SpottedCard(
+                          rows: [
+                            for (final payout in _payouts)
+                              SpottedRow(
+                                icon: Icons.south_west,
+                                title: 'From ${payout.lender}',
+                                detail:
+                                    '${formatMoney(payout.amountMinor, payout.currency)} '
+                                    'on ${formatDate(payout.occurredAt.toLocal())}',
+                                action: 'Add this loan',
+                                onTap: () => _open(
+                                  LoanFormScreen(
+                                    ledger: widget.ledger,
+                                    payout: payout,
+                                    now: widget.now,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),

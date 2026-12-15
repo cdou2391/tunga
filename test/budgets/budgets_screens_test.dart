@@ -349,6 +349,45 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  group('found in the records', () {
+    void paidIn(int month, int amount, String categoryId) =>
+        ledger.recordManualPayment(
+          accountId: wallet,
+          amountMinor: amount,
+          categoryId: categoryId,
+          counterpartyName: 'Test Shop',
+          occurredAt: DateTime(2026, month, 10, 12),
+          idempotencyKey: 'pay:${keys++}',
+        );
+
+    testWidgets('usual spending is offered as a budget, filled in', (
+      tester,
+    ) async {
+      for (final (month, amount) in [(8, 90000), (9, 120000), (10, 150000)]) {
+        paidIn(month, amount, _groceries);
+      }
+      await pump(tester, list());
+
+      expect(find.text('Found in your records'), findsOneWidget);
+      expect(find.text('Groceries'), findsOneWidget);
+      expect(
+        find.text('About RWF 120,000 a month, over the last 3 months'),
+        findsOneWidget,
+      );
+
+      await tap(tester, find.text('Set a limit'));
+      expect(find.byType(BudgetFormScreen), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Groceries'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, '120,000'), findsOneWidget);
+    });
+
+    testWidgets('nothing is offered without a whole month', (tester) async {
+      await pump(tester, list());
+      expect(find.text('Give your money limits'), findsOneWidget);
+      expect(find.text('Found in your records'), findsNothing);
+    });
+  });
 }
 
 Widget detail(

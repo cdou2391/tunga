@@ -18,6 +18,7 @@ class BeneficiaryFormScreen extends StatefulWidget {
     this.beneficiary,
     this.startName,
     this.startPhone,
+    this.startMerchantCode,
     this.contacts = const AndroidContactPicker(),
   });
 
@@ -30,6 +31,9 @@ class BeneficiaryFormScreen extends StatefulWidget {
   /// its stored form.
   final String? startName;
   final String? startPhone;
+
+  /// A merchant code to start with, for a business paid often.
+  final String? startMerchantCode;
 
   /// Where a name and number can be picked from.
   final ContactPicker contacts;
@@ -49,7 +53,11 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
     text: widget.beneficiary?.nickname,
   );
   late final _note = TextEditingController(text: widget.beneficiary?.note);
-  late PartyType _partyType = widget.beneficiary?.partyType ?? PartyType.person;
+  late PartyType _partyType =
+      widget.beneficiary?.partyType ??
+      (widget.startMerchantCode == null
+          ? PartyType.person
+          : PartyType.business);
   bool _saving = false;
 
   bool get _isEditing => widget.beneficiary != null;
@@ -61,7 +69,11 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
   @override
   DestinationKind? get _startKind =>
       widget.beneficiary?.kind ??
-      (widget.startPhone == null ? null : DestinationKind.phone);
+      (widget.startMerchantCode != null
+          ? DestinationKind.merchantCode
+          : widget.startPhone == null
+          ? null
+          : DestinationKind.phone);
 
   @override
   String? get _startProvider =>
@@ -71,6 +83,7 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
   @override
   String? get _startText =>
       widget.beneficiary?.displayDestination ??
+      widget.startMerchantCode ??
       (widget.startPhone == null
           ? null
           : formatDestination(widget.startPhone!));

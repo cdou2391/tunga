@@ -213,4 +213,28 @@ void main() {
       expect(ledger.loans(), isEmpty);
     });
   });
+
+  testWidgets('with no loans yet, a payout is offered on Loans', (
+    tester,
+  ) async {
+    payments.receiveMessage(payout());
+    tester.view.physicalSize = const Size(400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTungaTheme(),
+        home: LoansScreen(ledger: ledger, now: () => now),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Know what you owe'), findsOneWidget);
+    expect(find.text('From Test Loan'), findsOneWidget);
+    expect(find.text('RWF 100,000 on 14 Nov 2026'), findsOneWidget);
+
+    await tester.tap(find.text('Add this loan'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoanFormScreen), findsOneWidget);
+  });
 }

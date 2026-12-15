@@ -19,11 +19,20 @@ class BudgetFormScreen extends StatefulWidget {
     required this.ledger,
     this.budgetId,
     this.privacyStore = const SecureBalancePrivacyStore(),
+    this.initialCategory,
+    this.initialLimitMinor,
+    this.initialCurrency,
   });
 
   final Ledger ledger;
   final String? budgetId;
   final BalancePrivacyStore privacyStore;
+
+  /// For a new budget from spending found in the records: its category,
+  /// named after it, and a limit to start from.
+  final ({String id, String name})? initialCategory;
+  final int? initialLimitMinor;
+  final String? initialCurrency;
 
   @override
   State<BudgetFormScreen> createState() => _BudgetFormScreenState();
@@ -35,11 +44,19 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> with HidesAmounts {
   late final Budget? _budget = widget.budgetId == null
       ? null
       : widget.ledger.budgets.budget(widget.budgetId!);
-  late final _name = TextEditingController(text: _budget?.name);
+  late final _name = TextEditingController(
+    text: _budget?.name ?? widget.initialCategory?.name,
+  );
   final _limit = TextEditingController();
-  late String _currency = _budget?.currency ?? widget.ledger.reportingCurrency;
+  late String _currency =
+      _budget?.currency ??
+      widget.initialCurrency ??
+      widget.ledger.reportingCurrency;
   late BudgetKind _kind = _budget?.kind ?? BudgetKind.discretionary;
-  late final Set<String> _categories = {...?_budget?.categoryIds};
+  late final Set<String> _categories = {
+    ...?_budget?.categoryIds,
+    ?widget.initialCategory?.id,
+  };
 
   /// Categories chosen from another budget, to move from it.
   final Set<String> _moving = {};
@@ -66,10 +83,11 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> with HidesAmounts {
   Future<void> readPrivacy() async {
     await super.readPrivacy();
     final budget = _budget;
-    if (!mounted || budget == null || isHidden || _filled) return;
+    final start = budget?.amountMinor ?? widget.initialLimitMinor;
+    if (!mounted || start == null || isHidden || _filled) return;
     _filled = true;
     if (_limit.text.isEmpty) {
-      _limit.text = formatAmount(budget.amountMinor, budget.currency);
+      _limit.text = formatAmount(start, _currency);
     }
   }
 

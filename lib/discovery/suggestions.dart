@@ -26,7 +26,7 @@ enum SuggestionKind {
   /// A planned payment for a payment made about the same each month.
   planPayment,
 
-  /// A beneficiary for a number paid often.
+  /// A beneficiary for a number or merchant code paid often.
   saveRecipient,
 }
 
@@ -40,7 +40,8 @@ class Suggestion {
       name = cost.name,
       amountMinor = cost.monthlyMinor,
       usualDay = cost.usualDay,
-      phone = null,
+      identifier = null,
+      destinationKind = null,
       times = null;
 
   /// Money received about the same each month without planned income.
@@ -50,17 +51,21 @@ class Suggestion {
       name = cost.name,
       amountMinor = cost.monthlyMinor,
       usualDay = cost.usualDay,
-      phone = null,
+      identifier = null,
+      destinationKind = null,
       times = null;
 
-  /// A number sent money [times] times that isn't saved.
+  /// A number or merchant code paid [times] times that isn't saved.
   Suggestion.recipient({
-    required String this.phone,
+    required String this.identifier,
     required String? name,
     required int this.times,
+    DestinationKind this.destinationKind = DestinationKind.phone,
   }) : kind = SuggestionKind.saveRecipient,
-       key = 'save:$phone',
-       name = name ?? formatDestination(phone),
+       key = destinationKind == DestinationKind.merchantCode
+           ? 'save:merchant:$identifier'
+           : 'save:$identifier',
+       name = name ?? formatDestination(identifier),
        amountMinor = null,
        usualDay = null,
        currency = null;
@@ -80,9 +85,13 @@ class Suggestion {
   /// The day of the month it usually falls on, for a plan.
   final int? usualDay;
 
-  /// The number to save, in its stored form, and how often it was paid.
-  final String? phone;
+  /// The number or merchant code to save, in its stored form, which of the
+  /// two it is, and how often it was paid.
+  final String? identifier;
+  final DestinationKind? destinationKind;
   final int? times;
+
+  bool get isMerchant => destinationKind == DestinationKind.merchantCode;
 }
 
 /// What tunga could suggest now, most important first: regular income, as it
@@ -113,9 +122,10 @@ List<Suggestion> findSuggestions(
         Suggestion.payment(cost, currency),
     for (final often in ledger.beneficiaries.unsavedOftenPaid())
       Suggestion.recipient(
-        phone: often.phone,
+        identifier: often.identifier,
         name: often.name,
         times: often.times,
+        destinationKind: often.kind,
       ),
   ];
 }
@@ -183,10 +193,16 @@ class SuggestionBanner extends StatelessWidget {
         'You pay ${s.name} about ${amount()} every month.',
         'Plan this payment',
       ),
+      SuggestionKind.saveRecipient when s.isMerchant => (
+        Icons.storefront_outlined,
+        'Pay ${s.name} faster next time',
+        'You\'ve paid merchant code ${s.identifier} ${s.times} times lately.',
+        'Save merchant',
+      ),
       SuggestionKind.saveRecipient => (
         Icons.person_add_alt_outlined,
         'Pay ${s.name} faster next time',
-        'You\'ve sent money to ${formatDestination(s.phone!)} '
+        'You\'ve sent money to ${formatDestination(s.identifier!)} '
             '${s.times} times lately.',
         'Save recipient',
       ),
@@ -404,10 +420,12 @@ void addSuggestion(
       final book = ledger.beneficiaries;
       final id = book.add(
         name: s.name,
-        partyType: PartyType.person,
-        kind: DestinationKind.phone,
-        provider: providerForPhone(s.phone!) ?? supportedPaymentProvider,
-        identifier: s.phone!,
+        partyType: s.isMerchant ? PartyType.business : PartyType.person,
+        kind: s.destinationKind!,
+        provider: s.isMerchant
+            ? supportedPaymentProvider
+            : providerForPhone(s.identifier!) ?? supportedPaymentProvider,
+        identifier: s.identifier!,
       );
       book.linkTransactions(id);
   }
@@ -442,8 +460,9 @@ Future<bool> openSuggestion(
     SuggestionKind.saveRecipient => BeneficiaryFormScreen(
       ledger: ledger,
       // Without a name from the texts, it's named by its number.
-      startName: s.name == formatDestination(s.phone!) ? null : s.name,
-      startPhone: s.phone,
+      startName: s.name == formatDestination(s.identifier!) ? null : s.name,
+      startPhone: s.isMerchant ? null : s.identifier,
+      startMerchantCode: s.isMerchant ? s.identifier : null,
     ),
   };
   final saved = await Navigator.of(context)

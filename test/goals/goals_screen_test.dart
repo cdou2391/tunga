@@ -697,4 +697,33 @@ void main() {
       }
     }
   });
+
+  testWidgets('with no goals yet, money moved into savings is offered', (
+    tester,
+  ) async {
+    final savings = ledger.createAccount(
+      name: 'Test Savings',
+      type: TrackedAccountType.savings,
+      institution: 'Made up',
+      openingBalanceMinor: 0,
+    );
+    for (final days in [40, 10]) {
+      ledger.recordTransfer(
+        fromAccountId: bank,
+        toAccountId: savings,
+        amountMinor: 60000,
+        idempotencyKey: op(),
+        occurredAt: now.subtract(Duration(days: days)).toUtc(),
+      );
+    }
+    await pump(tester, list());
+
+    expect(find.text('Make plans happen'), findsOneWidget);
+    expect(find.text('Into Test Savings'), findsOneWidget);
+    expect(find.text('RWF 120,000 moved 2 times in 3 months'), findsOneWidget);
+
+    await tester.tap(find.text('Give it a goal'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GoalFormScreen), findsOneWidget);
+  });
 }

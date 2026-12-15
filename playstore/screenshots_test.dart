@@ -538,12 +538,12 @@ void main() {
                       'RWF',
                     ),
                   Suggestion.recipient(
-                    phone: '250788123456',
+                    identifier: '250788123456',
                     name: 'Test Jess',
                     times: 4,
                   ),
                   Suggestion.recipient(
-                    phone: '250788654321',
+                    identifier: '250788654321',
                     name: null,
                     times: 3,
                   ),

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunga/beneficiaries/beneficiary_types.dart';
 import 'package:tunga/discovery/suggestions.dart';
@@ -5,6 +6,7 @@ import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/ledger/ledger_types.dart';
 import 'package:tunga/planned/due_dates.dart';
 import 'package:tunga/planned/planned_types.dart';
+import 'package:tunga/theme/tunga_theme.dart';
 
 import '../support/test_database.dart';
 
@@ -187,6 +189,70 @@ void main() {
       );
       ledger.beneficiaries.archive(id);
       expect(found(), isEmpty);
+    });
+  });
+
+  group('merchant codes paid often', () {
+    test('three payments to a merchant code not saved', () {
+      sendTo('1234567', 3, name: 'Test Shop');
+      final suggestion = found().single;
+      expect(suggestion.kind, SuggestionKind.saveRecipient);
+      expect(suggestion.isMerchant, isTrue);
+      expect(suggestion.key, 'save:merchant:1234567');
+      expect(suggestion.identifier, '1234567');
+      expect(suggestion.name, 'Test Shop');
+    });
+
+    test('saving it keeps a business paid by merchant code', () {
+      sendTo('1234567', 3, name: 'Test Shop');
+      addSuggestion(ledger, found().single, now: () => now);
+
+      final saved = ledger.beneficiaries.active().single;
+      expect(saved.displayName, 'Test Shop');
+      expect(saved.partyType, PartyType.business);
+      expect(saved.kind, DestinationKind.merchantCode);
+      expect(saved.identifier, '1234567');
+      expect(found(), isEmpty);
+    });
+
+    test('not a bank account number, nor a code already saved', () {
+      sendTo('0004000000999', 4, name: 'Test Bank Account');
+      expect(found(), isEmpty);
+
+      sendTo('7654321', 3, name: 'Test Cafe');
+      ledger.beneficiaries.add(
+        name: 'Test Cafe',
+        partyType: PartyType.business,
+        kind: DestinationKind.merchantCode,
+        provider: 'MTN MoMo',
+        identifier: '7654321',
+      );
+      expect(found(), isEmpty);
+    });
+
+    testWidgets('the banner says it is a merchant code', (tester) async {
+      sendTo('1234567', 3, name: 'Test Shop');
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTungaTheme(),
+          home: Scaffold(
+            body: SuggestionBanner(
+              suggestion: found().single,
+              isHidden: false,
+              onAct: () {},
+              onSnooze: () {},
+              onDismiss: () {},
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Pay Test Shop faster next time'), findsOneWidget);
+      expect(
+        find.text("You've paid merchant code 1234567 3 times lately."),
+        findsOneWidget,
+      );
+      expect(find.text('Save merchant'), findsOneWidget);
     });
   });
 

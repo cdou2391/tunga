@@ -973,6 +973,9 @@ class _FoundPageState extends State<_FoundPage> {
 
   bool get _isPeople => widget.kind == SuggestionKind.saveRecipient;
 
+  /// Some of those paid often are shops, by merchant code.
+  bool get _hasShops => widget.found.any((found) => found.isMerchant);
+
   List<Suggestion> get _toAdd => [
     for (final found in widget.found)
       if (_ticked.contains(found.key) && !_added.contains(found.key)) found,
@@ -1017,6 +1020,9 @@ class _FoundPageState extends State<_FoundPage> {
   String get _actionLabel {
     final count = _toAdd.length;
     if (count == 0 && _added.isNotEmpty) return 'Continue';
+    if (_isPeople && _hasShops) {
+      return count == 1 ? 'Save 1 recipient' : 'Save $count recipients';
+    }
     if (_isPeople) return count == 1 ? 'Save 1 person' : 'Save $count people';
     return count == 1 ? 'Add 1 plan' : 'Add $count plans';
   }
@@ -1035,7 +1041,9 @@ class _FoundPageState extends State<_FoundPage> {
             'reminder before each is due.',
       ),
       SuggestionKind.saveRecipient => (
-        'People you\npay often.',
+        _hasShops
+            ? 'People and shops\nyou pay often.'
+            : 'People you\npay often.',
         'Save them to pay them faster next time.',
       ),
     };
@@ -1111,7 +1119,7 @@ class _FoundRow extends StatelessWidget {
   String get _detail {
     final times = found.times;
     if (times != null) {
-      final number = formatDestination(found.phone!);
+      final number = formatDestination(found.identifier!);
       final paid = 'Paid $times times lately';
       return found.name == number ? paid : '$number · ${paid.toLowerCase()}';
     }
@@ -1125,6 +1133,8 @@ class _FoundRow extends StatelessWidget {
     final icon = switch (found.kind) {
       SuggestionKind.planIncome => Icons.south_west,
       SuggestionKind.planPayment => Icons.event_repeat_outlined,
+      SuggestionKind.saveRecipient when found.isMerchant =>
+        Icons.storefront_outlined,
       SuggestionKind.saveRecipient => Icons.person_outline,
     };
     return MergeSemantics(

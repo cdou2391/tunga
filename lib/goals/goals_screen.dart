@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../accounts/accounts_screen.dart' show TungaBackButton;
 import '../app/home_screen.dart'
     show BalancePrivacyStore, SecureBalancePrivacyStore;
+import '../discovery/spotted.dart';
+import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../payments/payment_orchestrator.dart';
 import '../planned/planned_payments_screen.dart' show PlanChip;
@@ -47,6 +49,9 @@ class _GoalsScreenState extends State<GoalsScreen> with HidesAmounts {
   GoalsSnapshot _snapshot = const GoalsSnapshot(goals: [], funding: {});
   List<DebtProgress> _debts = const [];
 
+  /// Money moved into savings lately, offered while there's no goal yet.
+  List<SpottedSaving> _saving = const [];
+
   @override
   BalancePrivacyStore get privacyStore => widget.privacyStore;
 
@@ -60,7 +65,18 @@ class _GoalsScreenState extends State<GoalsScreen> with HidesAmounts {
     _snapshot = widget.ledger.goals.load();
     _debts = widget.ledger.goals.loadDebts();
     if (_in(_show).isEmpty) _show = _Show.active;
+    _saving = _isEmpty
+        ? spotSaving(widget.ledger, now: widget.now())
+        : const [];
   }
+
+  Future<void> _addSaving() => _open(
+    GoalFormScreen(
+      ledger: widget.ledger,
+      privacyStore: widget.privacyStore,
+      now: widget.now,
+    ),
+  );
 
   bool get _isEmpty => _snapshot.goals.isEmpty && _debts.isEmpty;
 
@@ -217,6 +233,23 @@ class _GoalsScreenState extends State<GoalsScreen> with HidesAmounts {
                         onPressed: _add,
                         child: const Text('Add a goal'),
                       ),
+                      if (_saving.isNotEmpty) ...[
+                        const SizedBox(height: TungaSpacing.screen + 8),
+                        SpottedCard(
+                          rows: [
+                            for (final saved in _saving)
+                              SpottedRow(
+                                icon: Icons.savings_outlined,
+                                title: 'Into ${saved.accountName}',
+                                detail:
+                                    '${isHidden ? '${saved.currency} $hiddenAmount' : formatMoney(saved.totalMinor, saved.currency)} '
+                                    'moved ${saved.times} times in 3 months',
+                                action: 'Give it a goal',
+                                onTap: _addSaving,
+                              ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),

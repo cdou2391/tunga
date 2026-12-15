@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../accounts/accounts_screen.dart' show TungaBackButton;
 import '../app/home_screen.dart'
     show BalancePrivacyStore, SecureBalancePrivacyStore;
+import '../discovery/spotted.dart';
 import '../goals/goal_widgets.dart' show GoalFigure, HidesAmounts;
 import '../insights/money_figures.dart' show feeLinesKey;
 import '../ledger/ledger.dart';
@@ -47,6 +48,9 @@ class _BudgetsScreenState extends State<BudgetsScreen> with HidesAmounts {
   late BudgetsInCycle _data;
   bool _hasAny = false;
 
+  /// Spending found in the records, offered while there's no budget yet.
+  List<SpottedSpending> _spotted = const [];
+
   @override
   BalancePrivacyStore get privacyStore => widget.privacyStore;
 
@@ -69,7 +73,36 @@ class _BudgetsScreenState extends State<BudgetsScreen> with HidesAmounts {
     final budgets = widget.ledger.budgets;
     _data = budgets.inCycle(_cycle);
     _hasAny = budgets.budgets(includeStopped: true).isNotEmpty;
+    _spotted = _hasAny
+        ? const []
+        : spotSpending(
+            widget.ledger,
+            now: widget.now(),
+            currency: widget.ledger.reportingCurrency,
+          );
   }
+
+  Widget _spottedCard() => SpottedCard(
+    rows: [
+      for (final spent in _spotted)
+        SpottedRow(
+          title: spent.name,
+          detail:
+              'About ${budgetMoney(spent.monthlyMinor, widget.ledger.reportingCurrency, isHidden: isHidden)} '
+              '${spent.months == 1 ? 'last month' : 'a month, over the last ${spent.months} months'}',
+          action: 'Set a limit',
+          onTap: () => _open(
+            BudgetFormScreen(
+              ledger: widget.ledger,
+              privacyStore: widget.privacyStore,
+              initialCategory: (id: spent.categoryId, name: spent.name),
+              initialLimitMinor: spent.monthlyMinor,
+              initialCurrency: widget.ledger.reportingCurrency,
+            ),
+          ),
+        ),
+    ],
+  );
 
   bool get _isCurrent => _cycle == widget.ledger.budgets.currentCycle;
 
@@ -302,6 +335,10 @@ class _BudgetsScreenState extends State<BudgetsScreen> with HidesAmounts {
                         onPressed: _add,
                         child: const Text('Create budget'),
                       ),
+                      if (_spotted.isNotEmpty) ...[
+                        const SizedBox(height: TungaSpacing.screen + 8),
+                        _spottedCard(),
+                      ],
                     ],
                   ),
                 ),

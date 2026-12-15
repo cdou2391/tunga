@@ -148,25 +148,29 @@ class BeneficiaryBook {
       .map(_fromRow)
       .toList();
 
-  /// Phone numbers sent money at least [times] times in the last [days]
-  /// days that aren't saved for anyone, even someone archived, most paid
-  /// first. Each comes with the name the latest payment gave. Payments
-  /// reversed since, airtime, and masked numbers don't count.
-  List<({String phone, String? name, int times})> unsavedOftenPaid({
-    int times = 3,
-    int days = 90,
-  }) {
+  /// Phone numbers and merchant codes paid at least [times] times in the
+  /// last [days] days that aren't saved for anyone, even someone archived,
+  /// most paid first. Each comes with the name the latest payment gave.
+  /// Payments reversed since, airtime, and masked numbers don't count.
+  List<({DestinationKind kind, String identifier, String? name, int times})>
+  unsavedOftenPaid({int times = 3, int days = 90}) {
     final saved = {
       for (final row in _db.select(
-        "SELECT identifier FROM beneficiary_destinations WHERE kind = 'PHONE'",
+        'SELECT kind, identifier FROM beneficiary_destinations '
+        "WHERE kind IN ('PHONE', 'MERCHANT_CODE')",
       ))
-        normalizeRwandaPhone(row['identifier'] as String),
+        if (row['kind'] == 'PHONE')
+          normalizeRwandaPhone(row['identifier'] as String)
+        else
+          'merchant:${row['identifier']}',
     };
     final counts = <String, int>{};
     final names = <String, String?>{};
     for (final row in _db.select(
       '''
-      SELECT counterparty_identifier, counterparty_name
+      SELECT counterparty_identifier, counterparty_name,
+             (SELECT i.destination_kind FROM payment_intents i
+              WHERE i.id = t.payment_intent_id) AS paid_as
       FROM transactions t
       WHERE beneficiary_id IS NULL
         AND type IN ('EXPENSE', 'PAYMENT')
@@ -181,17 +185,42 @@ class BeneficiaryBook {
       ''',
       [_now().toUtc().subtract(Duration(days: days)).toIso8601String()],
     )) {
-      final phone = normalizeRwandaPhone(
-        row['counterparty_identifier'] as String,
-      );
-      if (phone == null || saved.contains(phone)) continue;
-      counts[phone] = (counts[phone] ?? 0) + 1;
+      final identifier = row['counterparty_identifier'] as String;
+      final paidAs = row['paid_as'] as String?;
+      final phone = paidAs == null || paidAs == 'PHONE'
+          ? normalizeRwandaPhone(identifier)
+          : null;
+      // A merchant code: paid as one, or a short number that isn't a phone.
+      // Bank account numbers are longer.
+      final code =
+          phone == null &&
+              (paidAs == 'MERCHANT_CODE' ||
+                  (paidAs == null && RegExp(r'^\d{4,8}$').hasMatch(identifier)))
+          ? 'merchant:$identifier'
+          : null;
+      final key = phone ?? code;
+      if (key == null || saved.contains(key)) continue;
+      counts[key] = (counts[key] ?? 0) + 1;
       final name = (row['counterparty_name'] as String?)?.trim();
-      if (name != null && name.isNotEmpty) names[phone] = name;
+      if (name != null && name.isNotEmpty) names[key] = name;
     }
+    const merchant = 'merchant:';
     final often = [
-      for (final MapEntry(key: phone, value: count) in counts.entries)
-        if (count >= times) (phone: phone, name: names[phone], times: count),
+      for (final MapEntry(key: key, value: count) in counts.entries)
+        if (count >= times)
+          key.startsWith(merchant)
+              ? (
+                  kind: DestinationKind.merchantCode,
+                  identifier: key.substring(merchant.length),
+                  name: names[key],
+                  times: count,
+                )
+              : (
+                  kind: DestinationKind.phone,
+                  identifier: key,
+                  name: names[key],
+                  times: count,
+                ),
     ]..sort((a, b) => b.times.compareTo(a.times));
     return often;
   }
