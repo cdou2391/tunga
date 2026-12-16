@@ -205,3 +205,101 @@ List<Widget> staggered(List<Widget> children) {
           : Reveal(order: order++, child: child),
   ];
 }
+
+/// How long a pressed control takes to settle, and to come back.
+const Duration pressDuration = Duration(milliseconds: 120);
+
+/// How long a changed figure or a section coming and going takes in place.
+const Duration settleDuration = Duration(milliseconds: 180);
+
+/// [builder]'s control settling to [scale] under a finger, and back when it
+/// lets go, or when the touch turns into a scroll or a swipe. [builder] gets
+/// what to give its [InkWell]'s `onHighlightChanged`, which says both. With
+/// animations off, nothing scales.
+class PressScale extends StatefulWidget {
+  const PressScale({super.key, this.scale = 0.98, required this.builder});
+
+  final double scale;
+  final Widget Function(ValueChanged<bool> onHighlightChanged) builder;
+
+  @override
+  State<PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<PressScale> {
+  bool _isPressed = false;
+
+  void _press(bool isPressed) {
+    if (isPressed != _isPressed) setState(() => _isPressed = isPressed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isStill = MediaQuery.disableAnimationsOf(context);
+    return AnimatedScale(
+      scale: _isPressed && !isStill ? widget.scale : 1,
+      duration: pressDuration,
+      curve: Curves.easeOutCubic,
+      child: widget.builder(_press),
+    );
+  }
+}
+
+/// [text], drawn by [draw], fading into its new value when it changes, in
+/// place, held at [alignment]. With animations off, it changes at once.
+class FigureSwap extends StatelessWidget {
+  const FigureSwap({
+    super.key,
+    required this.text,
+    required this.draw,
+    this.alignment = Alignment.centerLeft,
+  });
+
+  final String text;
+  final Widget Function(String text) draw;
+  final AlignmentGeometry alignment;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)
+      ? draw(text)
+      : AnimatedSwitcher(
+          duration: settleDuration,
+          switchInCurve: Curves.easeOut,
+          switchOutCurve: Curves.easeOut,
+          layoutBuilder: (current, previous) =>
+              Stack(alignment: alignment, children: [...previous, ?current]),
+          child: KeyedSubtree(key: ValueKey(text), child: draw(text)),
+        );
+}
+
+/// A section that comes and goes with the data: it fades in and the space
+/// it takes opens, rather than appearing at once, and the other way when it
+/// goes. Nothing when [child] is null. With animations off, it's at once.
+class Settle extends StatelessWidget {
+  const Settle({super.key, this.child});
+
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return child ?? const SizedBox.shrink();
+    }
+    const duration = settleDuration;
+    return AnimatedSize(
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: duration,
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeOut,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, ?current],
+        ),
+        child: child ?? const SizedBox(width: double.infinity),
+      ),
+    );
+  }
+}

@@ -123,7 +123,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   static const int _quickSendSize = 5;
   static const int _recentSize = 5;
 
@@ -144,12 +144,55 @@ class _HomeScreenState extends State<HomeScreen> {
   /// What tunga noticed that a feature could help with, if anything.
   Suggestion? _suggestion;
 
+  /// What's below the balance and actions comes up into place once, the
+  /// first time Home shows: not again on coming back, a new tab, or new data.
+  late final AnimationController _entrance = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  );
+  late final Animation<double> _entered = CurvedAnimation(
+    parent: _entrance,
+    curve: Curves.easeOutCubic,
+  );
+  bool _hasEntered = false;
+
+  /// Net worth counts up once, as Home first shows, alongside the rest
+  /// coming in; not again on a new tab or coming back.
+  late final AnimationController _count = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 650),
+  );
+  late final Animation<double> _counted = CurvedAnimation(
+    parent: _count,
+    curve: Curves.easeOutCubic,
+  );
+
   @override
   void initState() {
     super.initState();
     _load();
     _loadPrivacy();
   }
+
+  @override
+  void dispose() {
+    _entrance.dispose();
+    _count.dispose();
+    super.dispose();
+  }
+
+  /// [child] fading up a little into place as Home first shows.
+  Widget _rise(Widget child) => FadeTransition(
+    opacity: _entered,
+    child: AnimatedBuilder(
+      animation: _entered,
+      builder: (context, child) => Transform.translate(
+        offset: Offset(0, 8 * (1 - _entered.value)),
+        child: child,
+      ),
+      child: child,
+    ),
+  );
 
   /// Whether past texts were being imported when last heard.
   bool _wasImporting = false;
@@ -162,6 +205,25 @@ class _HomeScreenState extends State<HomeScreen> {
     final isImporting = SmsHistoryScope.maybeOf(context)?.isRunning ?? false;
     if (_wasImporting && !isImporting) _load();
     _wasImporting = isImporting;
+    // Waits while the splash screen covers Home; with animations off, it's
+    // there at once.
+    final isStill = MediaQuery.disableAnimationsOf(context);
+    final isHeld =
+        context
+            .dependOnInheritedWidgetOfExactType<MotionHoldScope>()
+            ?.notifier
+            ?.isHeld ??
+        false;
+    if (!_hasEntered && (isStill || !isHeld)) {
+      _hasEntered = true;
+      if (isStill) {
+        _entrance.value = 1;
+        _count.value = 1;
+      } else {
+        _entrance.forward();
+        _count.forward();
+      }
+    }
   }
 
   /// Accounts in the person's texts: found straight away where SMS access is
@@ -378,7 +440,7 @@ class _HomeScreenState extends State<HomeScreen> {
             top: TungaSpacing.base,
             bottom: MediaQuery.paddingOf(context).bottom + TungaSpacing.base,
           ),
-          children: staggered([
+          children: [
             inset(const AppUpdateNotice()),
             // No net worth of zero before there's anything to add up.
             if (_accounts.isEmpty)
@@ -395,21 +457,32 @@ class _HomeScreenState extends State<HomeScreen> {
                   assets: _assets!,
                   isHidden: _isHidden,
                   onTogglePrivacy: _togglePrivacy,
+                  counting: _counted,
                 ),
               ),
-              if (_toSpend case final figures? when figures.isAvailable) ...[
-                const SizedBox(height: 18),
-                inset(
-                  _SpendToday(
-                    figures: figures,
-                    isHidden: _isHidden,
-                    onTap: widget.onViewToSpend,
+              Settle(
+                child: switch (_toSpend) {
+                  final figures? when figures.isAvailable => Padding(
+                    padding: const EdgeInsets.only(top: 18),
+                    child: inset(
+                      _SpendToday(
+                        figures: figures,
+                        isHidden: _isHidden,
+                        onTap: widget.onViewToSpend,
+                      ),
+                    ),
                   ),
-                ),
-              ],
-              if (SmsHistoryScope.maybeOf(context) case final history?
-                  when history.isRunning)
-                inset(_StillImporting(history: history)),
+                  _ => null,
+                },
+              ),
+              Settle(
+                child: switch (SmsHistoryScope.maybeOf(context)) {
+                  final history? when history.isRunning => inset(
+                    _StillImporting(history: history),
+                  ),
+                  _ => null,
+                },
+              ),
             ],
             const SizedBox(height: 22),
             inset(
@@ -446,116 +519,138 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-            if (_accounts.isNotEmpty) ...[
-              gap,
-              inset(
-                _SectionHeading(
-                  'Accounts',
-                  onViewAll: () => _push(
-                    AccountsScreen(
-                      ledger: widget.ledger,
-                      payments: widget.payments,
+            // Shown at once: the balance and what can be done. The rest
+            // comes up into place together, once.
+            _rise(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_accounts.isNotEmpty) ...[
+                    gap,
+                    inset(
+                      _SectionHeading(
+                        'Accounts',
+                        onViewAll: () => _push(
+                          AccountsScreen(
+                            ledger: widget.ledger,
+                            payments: widget.payments,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: TungaSpacing.base + 4),
+                    Padding(
+                      padding: const EdgeInsets.only(left: side),
+                      child: _AccountCarousel(
+                        accounts: _accounts,
+                        isHidden: _isHidden,
+                        rightInset: side,
+                        onOpen: _openAccount,
+                      ),
+                    ),
+                  ],
+                  Settle(
+                    child: switch (_suggestion) {
+                      final suggestion? => Column(
+                        children: [
+                          gap,
+                          inset(
+                            SuggestionBanner(
+                              suggestion: suggestion,
+                              isHidden: _isHidden,
+                              onAct: () => _act(suggestion),
+                              onSnooze: () =>
+                                  _answer(widget.ledger.discovery.snooze),
+                              onDismiss: () =>
+                                  _answer(widget.ledger.discovery.dismiss),
+                            ),
+                          ),
+                        ],
+                      ),
+                      null => null,
+                    },
+                  ),
+                  gap,
+                  inset(
+                    _SectionHeading(
+                      'Quick send',
+                      onViewAll: () => _push(
+                        BeneficiariesScreen(
+                          ledger: widget.ledger,
+                          payments: widget.payments,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: TungaSpacing.base + 4),
-              Padding(
-                padding: const EdgeInsets.only(left: side),
-                child: _AccountCarousel(
-                  accounts: _accounts,
-                  isHidden: _isHidden,
-                  rightInset: side,
-                  onOpen: _openAccount,
-                ),
-              ),
-            ],
-            if (_suggestion case final suggestion?) ...[
-              gap,
-              inset(
-                SuggestionBanner(
-                  suggestion: suggestion,
-                  isHidden: _isHidden,
-                  onAct: () => _act(suggestion),
-                  onSnooze: () => _answer(widget.ledger.discovery.snooze),
-                  onDismiss: () => _answer(widget.ledger.discovery.dismiss),
-                ),
-              ),
-            ],
-            gap,
-            inset(
-              _SectionHeading(
-                'Quick send',
-                onViewAll: () => _push(
-                  BeneficiariesScreen(
-                    ledger: widget.ledger,
-                    payments: widget.payments,
+                  const SizedBox(height: TungaSpacing.base + 4),
+                  _QuickSend(
+                    side: side,
+                    recipients: _recipients,
+                    onSendTo: (recipient) async {
+                      final chosen = await chooseDestination(
+                        context,
+                        recipient,
+                      );
+                      if (chosen != null && mounted) widget.onSendTo(chosen);
+                    },
+                    onAdd: () =>
+                        _push(BeneficiaryFormScreen(ledger: widget.ledger)),
                   ),
-                ),
-              ),
-            ),
-            const SizedBox(height: TungaSpacing.base + 4),
-            _QuickSend(
-              side: side,
-              recipients: _recipients,
-              onSendTo: (recipient) async {
-                final chosen = await chooseDestination(context, recipient);
-                if (chosen != null && mounted) widget.onSendTo(chosen);
-              },
-              onAdd: () => _push(BeneficiaryFormScreen(ledger: widget.ledger)),
-            ),
-            gap,
-            inset(
-              _SectionHeading(
-                'Recent transactions',
-                onViewAll: widget.onViewActivities,
-              ),
-            ),
-            const SizedBox(height: TungaSpacing.fine),
-            inset(
-              _RecentTransactions(
-                items: _recent,
-                isHidden: _isHidden,
-                onOpen: (item) => _push(
-                  TransactionDetailScreen(
-                    ledger: widget.ledger,
-                    transactionId: item.id,
-                  ),
-                ),
-              ),
-            ),
-            if ((_next, _nextPlan) case (final next?, final plan?)) ...[
-              gap,
-              inset(
-                _SectionHeading(
-                  'Coming up',
-                  onViewAll: () => _push(
-                    PlannedPaymentsScreen(
-                      ledger: widget.ledger,
-                      payments: widget.payments,
+                  gap,
+                  inset(
+                    _SectionHeading(
+                      'Recent transactions',
+                      onViewAll: widget.onViewActivities,
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: TungaSpacing.fine),
-              inset(
-                _ComingUp(
-                  plan: plan,
-                  occurrence: next,
-                  today: widget.ledger.plans.today,
-                  icon: planIcon(widget.ledger, plan),
-                  isHidden: _isHidden,
-                  onOpen: () => _push(
-                    PlanDetailScreen(
-                      ledger: widget.ledger,
-                      planId: plan.id,
-                      payments: widget.payments,
+                  const SizedBox(height: TungaSpacing.fine),
+                  inset(
+                    _RecentTransactions(
+                      items: _recent,
+                      isHidden: _isHidden,
+                      onOpen: (item) => _push(
+                        TransactionDetailScreen(
+                          ledger: widget.ledger,
+                          transactionId: item.id,
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  if ((_next, _nextPlan) case (final next?, final plan?)) ...[
+                    gap,
+                    inset(
+                      _SectionHeading(
+                        'Coming up',
+                        onViewAll: () => _push(
+                          PlannedPaymentsScreen(
+                            ledger: widget.ledger,
+                            payments: widget.payments,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: TungaSpacing.fine),
+                    inset(
+                      _ComingUp(
+                        plan: plan,
+                        occurrence: next,
+                        today: widget.ledger.plans.today,
+                        icon: planIcon(widget.ledger, plan),
+                        isHidden: _isHidden,
+                        onOpen: () => _push(
+                          PlanDetailScreen(
+                            ledger: widget.ledger,
+                            planId: plan.id,
+                            payments: widget.payments,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
-            ],
-          ]),
+            ),
+          ],
         ),
       ),
     );
@@ -685,40 +780,44 @@ class _SpendToday extends StatelessWidget {
         button: onTap != null,
         label: spokenAmount(text),
         excludeSemantics: true,
-        child: Material(
-          color: background,
-          shape: const StadiumBorder(),
-          child: InkWell(
-            customBorder: const StadiumBorder(),
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: TungaSpacing.touchTarget,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (isWarning) ...[
-                      Icon(Icons.error_outline, size: 18, color: foreground),
-                      const SizedBox(width: 6),
-                    ],
-                    Flexible(
-                      child: Text(
-                        text,
-                        style: TungaText.body.copyWith(
-                          fontSize: 15,
-                          color: foreground,
-                          fontWeight: FontWeight.w600,
+        child: PressScale(
+          scale: 0.97,
+          builder: (onHighlightChanged) => Material(
+            color: background,
+            shape: const StadiumBorder(),
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: onTap,
+              onHighlightChanged: onTap == null ? null : onHighlightChanged,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: TungaSpacing.touchTarget,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isWarning) ...[
+                        Icon(Icons.error_outline, size: 18, color: foreground),
+                        const SizedBox(width: 6),
+                      ],
+                      Flexible(
+                        child: Text(
+                          text,
+                          style: TungaText.body.copyWith(
+                            fontSize: 15,
+                            color: foreground,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    ),
-                    if (onTap != null) ...[
-                      const SizedBox(width: 4),
-                      Icon(Icons.chevron_right, size: 18, color: foreground),
+                      if (onTap != null) ...[
+                        const SizedBox(width: 4),
+                        Icon(Icons.chevron_right, size: 18, color: foreground),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -735,7 +834,11 @@ class _NetWorthHero extends StatelessWidget {
     required this.assets,
     required this.isHidden,
     required this.onTogglePrivacy,
+    required this.counting,
   });
+
+  /// How far the first count up has come; done, new amounts fade in.
+  final Animation<double> counting;
 
   final ConsolidatedTotal netWorth;
   final ConsolidatedTotal assets;
@@ -810,19 +913,24 @@ class _NetWorthHero extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 8, right: 6),
                   child: Text(total.currency, style: TungaText.currencyPrefix),
                 ),
+                // Shown as it is, and fading into a new amount when it
+                // changes; hiding or showing balances is at once.
                 if (isHidden)
                   Text(figure, maxLines: 1, style: TungaText.hero)
                 else
-                  CountUp(
-                    value: total.minor,
-                    format: (shown) => Text(
-                      formatMoney(
-                        shown,
+                  AnimatedBuilder(
+                    animation: counting,
+                    builder: (context, _) {
+                      String shown(int minor) => formatMoney(
+                        minor,
                         total.currency,
-                      ).replaceFirst('${total.currency} ', ''),
-                      maxLines: 1,
-                      style: TungaText.hero,
-                    ),
+                      ).replaceFirst('${total.currency} ', '');
+                      Text draw(String text) =>
+                          Text(text, maxLines: 1, style: TungaText.hero);
+                      return counting.isCompleted
+                          ? FigureSwap(text: shown(total.minor), draw: draw)
+                          : draw(shown((total.minor * counting.value).round()));
+                    },
                   ),
               ],
             ),
@@ -1018,11 +1126,6 @@ class _AccountCarouselState extends State<_AccountCarousel>
 
   int get _lastPage => widget.accounts.length - 1;
 
-  /// Balances count up once: on the cards showing when Home first appears.
-  /// Swiping never counts again, as a card leaving the screen is done.
-  Set<String>? _counting;
-  final Set<String> _counted = {};
-
   @override
   void didUpdateWidget(_AccountCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -1083,18 +1186,8 @@ class _AccountCarouselState extends State<_AccountCarousel>
       key: ValueKey(account.id),
       account: account,
       isHidden: widget.isHidden,
-      countsUp:
-          (_counting?.contains(account.id) ?? false) &&
-          !_counted.contains(account.id),
       detail: detail,
-      onTap: distance == 0
-          ? () {
-              // Opened, it's done counting, so the balance landing back on
-              // the card doesn't count up again.
-              setState(() => _counted.add(account.id));
-              widget.onOpen(account);
-            }
-          : null,
+      onTap: distance == 0 ? () => widget.onOpen(account) : null,
     );
     return Positioned(
       left: 0,
@@ -1136,20 +1229,6 @@ class _AccountCarouselState extends State<_AccountCarousel>
             );
             final following = (_lastPage - position).clamp(0.0, 1.0);
             final cardWidth = space - _peek * following;
-            final shown = {
-              for (var index = 0; index < count; index++)
-                if (index - position > -1 && index - position < 2)
-                  widget.accounts[index].id,
-            };
-            // The first time, the cards in view are the ones that count.
-            _counting ??= {
-              for (var index = 0; index < count; index++)
-                if (index - position > -1 && index - position < 0.6)
-                  widget.accounts[index].id,
-            };
-            for (final id in _counting!) {
-              if (!shown.contains(id)) _counted.add(id);
-            }
             final visible = <Widget>[
               for (var index = count - 1; index >= 0; index--)
                 if (index - position > -1 && index - position < 2)
@@ -1233,41 +1312,24 @@ class _Dot extends StatelessWidget {
   );
 }
 
-class _AccountCard extends StatefulWidget {
+class _AccountCard extends StatelessWidget {
   const _AccountCard({
     super.key,
     required this.account,
     required this.isHidden,
     required this.detail,
     required this.onTap,
-    this.countsUp = true,
   });
 
   final TrackedAccount account;
   final bool isHidden;
-
-  /// Whether the balance counts up as it shows.
-  final bool countsUp;
 
   /// How much of the card's details show, from 0 to 1.
   final double detail;
   final VoidCallback? onTap;
 
   @override
-  State<_AccountCard> createState() => _AccountCardState();
-}
-
-class _AccountCardState extends State<_AccountCard> {
-  /// A card that opens settles in a little under a finger.
-  bool _isPressed = false;
-
-  @override
   Widget build(BuildContext context) {
-    final account = widget.account;
-    final isHidden = widget.isHidden;
-    final countsUp = widget.countsUp;
-    final detail = widget.detail;
-    final onTap = widget.onTap;
     final isStill = MediaQuery.disableAnimationsOf(context);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
@@ -1284,91 +1346,85 @@ class _AccountCardState extends State<_AccountCard> {
     final amount = FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerRight,
-      child: isHidden || !countsUp
+      // A new balance fades in where the old one was; hiding is at once.
+      child: isHidden
           ? Text(balance, maxLines: 1, style: TungaText.figure)
-          : CountUp(
-              value: account.balanceMinor,
-              format: (shown) => Text(
-                formatMoney(shown, account.currency),
-                maxLines: 1,
-                style: TungaText.figure,
-              ),
+          : FigureSwap(
+              text: balance,
+              alignment: Alignment.centerRight,
+              draw: (text) => Text(text, maxLines: 1, style: TungaText.figure),
             ),
     );
-    final card = Material(
-      color: TungaColors.card,
-      shape: shape,
-      clipBehavior: Clip.antiAlias,
-      child: Semantics(
-        button: true,
-        label: spokenAmount('${account.name}, $subtitle, $balance'),
-        excludeSemantics: true,
-        child: InkWell(
-          onTap: onTap,
-          onHighlightChanged: onTap == null || isStill
-              ? null
-              : (isPressed) => setState(() => _isPressed = isPressed),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Center(
-              child: Opacity(
-                opacity: detail,
-                child: AmountRow(
-                  details: Row(
-                    children: [
-                      AccountIcon(
-                        account: account,
-                        background: TungaColors.iconTint,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              account.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TungaText.body.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              subtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TungaText.caption,
-                            ),
-                          ],
+    // Settles in a little under a finger, and back when it lets go or the
+    // touch turns into a swipe.
+    return PressScale(
+      builder: (onHighlightChanged) => Material(
+        color: TungaColors.card,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: Semantics(
+          button: true,
+          label: spokenAmount('${account.name}, $subtitle, $balance'),
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: onTap,
+            onHighlightChanged: onTap == null ? null : onHighlightChanged,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Center(
+                child: Opacity(
+                  opacity: detail,
+                  child: AmountRow(
+                    details: Row(
+                      children: [
+                        AccountIcon(
+                          account: account,
+                          background: TungaColors.iconTint,
                         ),
-                      ),
-                    ],
-                  ),
-                  // The card on top, showing its balance, carries it into
-                  // the details; with animations off, nothing flies.
-                  amount: onTap != null && !isHidden && !isStill
-                      ? AccountBalanceHero(
-                          accountId: account.id,
-                          figure: Text(
-                            balance,
-                            maxLines: 1,
-                            style: TungaText.figure,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                account.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TungaText.body.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TungaText.caption,
+                              ),
+                            ],
                           ),
-                          child: amount,
-                        )
-                      : amount,
+                        ),
+                      ],
+                    ),
+                    // The card on top, showing its balance, carries it into
+                    // the details; with animations off, nothing flies.
+                    amount: onTap != null && !isHidden && !isStill
+                        ? AccountBalanceHero(
+                            accountId: account.id,
+                            figure: Text(
+                              balance,
+                              maxLines: 1,
+                              style: TungaText.figure,
+                            ),
+                            child: amount,
+                          )
+                        : amount,
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
-    );
-    return AnimatedScale(
-      scale: _isPressed ? 0.98 : 1,
-      duration: const Duration(milliseconds: 120),
-      curve: Curves.easeOutCubic,
-      child: card,
     );
   }
 }
@@ -1568,28 +1624,33 @@ class _QuickAction extends StatelessWidget {
         enabled: isAvailable,
         label: semanticLabel ?? label,
         excludeSemantics: true,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: radius,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: TungaSpacing.fine),
-            child: Column(
-              children: [
-                tile,
-                const SizedBox(height: TungaSpacing.base),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: TungaText.caption.copyWith(
-                      color: isAvailable
-                          ? TungaColors.softText
-                          : TungaColors.tertiaryText,
+        // Smaller than a card, so it settles a little further.
+        child: PressScale(
+          scale: 0.95,
+          builder: (onHighlightChanged) => InkWell(
+            onTap: onTap,
+            onHighlightChanged: isAvailable ? onHighlightChanged : null,
+            borderRadius: radius,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: TungaSpacing.fine),
+              child: Column(
+                children: [
+                  tile,
+                  const SizedBox(height: TungaSpacing.base),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: TungaText.caption.copyWith(
+                        color: isAvailable
+                            ? TungaColors.softText
+                            : TungaColors.tertiaryText,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

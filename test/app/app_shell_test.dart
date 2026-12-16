@@ -288,7 +288,7 @@ void main() {
     expect(find.text('Card'), findsNothing);
   });
 
-  testWidgets('balances count up once, not each time a card swipes in', (
+  testWidgets('balances show as they are, on every card, at once', (
     tester,
   ) async {
     addWallet('MoMo');
@@ -296,24 +296,12 @@ void main() {
     await pump(tester);
     await openTab(tester, 'Home');
 
-    Finder countIn(String name) => find.descendant(
-      of: find
-          .ancestor(of: find.text(name), matching: find.byType(Material))
-          .first,
-      matching: find.byType(CountUp),
-    );
-    // The card showing first counts up.
-    expect(countIn('Savings'), findsOneWidget);
+    // Nothing counts up: a balance is there to read straight away.
+    expect(find.byType(CountUp), findsNothing);
 
     await tester.fling(find.text('Savings'), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
-    // The next one swipes in as it is.
-    expect(countIn('Card'), findsNothing);
-
-    await tester.fling(find.text('Card'), const Offset(300, 0), 1000);
-    await tester.pumpAndSettle();
-    // And the first doesn't count again.
-    expect(countIn('Savings'), findsNothing);
+    expect(find.byType(CountUp), findsNothing);
   });
 
   testWidgets('a short drag settles back on the same account', (tester) async {

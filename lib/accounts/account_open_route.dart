@@ -10,14 +10,23 @@ const Duration accountOpenStillDuration = Duration(milliseconds: 150);
 /// The tag a balance shown for an account and the details' balance share.
 Object accountBalanceTag(String accountId) => ('account-balance', accountId);
 
-/// Opens an account's details the one way every screen does.
-Future<T?> pushAccount<T>(BuildContext context, WidgetBuilder builder) =>
-    Navigator.of(context).push<T>(
-      AccountOpenRoute(
-        builder: builder,
-        isStill: MediaQuery.disableAnimationsOf(context),
-      ),
-    );
+/// From a push until the details are on screen, where they take any second
+/// tap themselves.
+bool _isOpening = false;
+
+/// Opens an account's details the one way every screen does. A second tap
+/// before they show opens nothing more.
+Future<T?> pushAccount<T>(BuildContext context, WidgetBuilder builder) {
+  if (_isOpening) return Future<T?>.value();
+  _isOpening = true;
+  WidgetsBinding.instance.addPostFrameCallback((_) => _isOpening = false);
+  return Navigator.of(context).push<T>(
+    AccountOpenRoute(
+      builder: builder,
+      isStill: MediaQuery.disableAnimationsOf(context),
+    ),
+  );
+}
 
 /// Opens an account's details. The page fades in where it is, with the
 /// screen behind staying still, so a balance carried over from it is what
