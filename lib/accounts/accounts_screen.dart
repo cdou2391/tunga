@@ -14,6 +14,7 @@ import '../widgets/provider_logo.dart';
 import 'account_detail_screen.dart';
 import 'account_form_screen.dart';
 import 'account_labels.dart';
+import 'account_open_route.dart';
 import 'accounts_found.dart';
 import 'amount_row.dart';
 
@@ -118,13 +119,12 @@ class _AccountsScreenState extends State<AccountsScreen> {
   }
 
   Future<void> _open(TrackedAccount account) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => AccountDetailScreen(
-          ledger: widget.ledger,
-          accountId: account.id,
-          payments: widget.payments,
-        ),
+    await pushAccount<void>(
+      context,
+      (_) => AccountDetailScreen(
+        ledger: widget.ledger,
+        accountId: account.id,
+        payments: widget.payments,
       ),
     );
     if (mounted) _reload();
@@ -557,6 +557,23 @@ class _AccountRowContent extends StatelessWidget {
   final VoidCallback onTap;
   final EdgeInsets padding;
 
+  /// The balance, flying into the details as they open; with animations
+  /// off, it stays.
+  Widget _balance(BuildContext context, String balance) {
+    final figure = Text(
+      balance,
+      textAlign: TextAlign.end,
+      style: TungaText.figure.copyWith(fontSize: 16),
+    );
+    return MediaQuery.disableAnimationsOf(context)
+        ? figure
+        : AccountBalanceHero(
+            accountId: account.id,
+            figure: figure,
+            child: figure,
+          );
+  }
+
   @override
   Widget build(BuildContext context) {
     final subtitle = accountSubtitle(account);
@@ -612,11 +629,7 @@ class _AccountRowContent extends StatelessWidget {
                 ),
               ],
             ),
-            amount: Text(
-              balance,
-              textAlign: TextAlign.end,
-              style: TungaText.figure.copyWith(fontSize: 16),
-            ),
+            amount: _balance(context, balance),
           ),
         ),
       ),

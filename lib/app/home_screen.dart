@@ -10,6 +10,7 @@ import '../fx/consolidated_total.dart';
 import '../accounts/account_detail_screen.dart';
 import '../accounts/account_form_screen.dart';
 import '../accounts/account_labels.dart';
+import '../accounts/account_open_route.dart';
 import '../accounts/accounts_found.dart';
 import '../accounts/accounts_screen.dart';
 import '../accounts/amount_row.dart';
@@ -297,6 +298,19 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// Opens [account], its card's balance carried into the details.
+  Future<void> _openAccount(TrackedAccount account) async {
+    await pushAccount<void>(
+      context,
+      (_) => AccountDetailScreen(
+        ledger: widget.ledger,
+        accountId: account.id,
+        payments: widget.payments,
+      ),
+    );
+    if (mounted) setState(_load);
+  }
+
   Future<void> _push(Widget screen) async {
     await Navigator.of(context)
         .push<void>(MaterialPageRoute(builder: (_) => screen));
@@ -452,13 +466,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   accounts: _accounts,
                   isHidden: _isHidden,
                   rightInset: side,
-                  onOpen: (account) => _push(
-                    AccountDetailScreen(
-                      ledger: widget.ledger,
-                      accountId: account.id,
-                      payments: widget.payments,
-                    ),
-                  ),
+                  onOpen: _openAccount,
                 ),
               ),
             ],
@@ -976,6 +984,7 @@ class _AccountCarousel extends StatefulWidget {
 
   final List<TrackedAccount> accounts;
   final bool isHidden;
+
   final ValueChanged<TrackedAccount> onOpen;
 
   /// The gutter on the right, which the last card stops at.
@@ -1078,7 +1087,14 @@ class _AccountCarouselState extends State<_AccountCarousel>
           (_counting?.contains(account.id) ?? false) &&
           !_counted.contains(account.id),
       detail: detail,
-      onTap: distance == 0 ? () => widget.onOpen(account) : null,
+      onTap: distance == 0
+          ? () {
+              // Opened, it's done counting, so the balance landing back on
+              // the card doesn't count up again.
+              setState(() => _counted.add(account.id));
+              widget.onOpen(account);
+            }
+          : null,
     );
     return Positioned(
       left: 0,
@@ -1217,7 +1233,7 @@ class _Dot extends StatelessWidget {
   );
 }
 
-class _AccountCard extends StatelessWidget {
+class _AccountCard extends StatefulWidget {
   const _AccountCard({
     super.key,
     required this.account,
@@ -1238,7 +1254,21 @@ class _AccountCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
+  State<_AccountCard> createState() => _AccountCardState();
+}
+
+class _AccountCardState extends State<_AccountCard> {
+  /// A card that opens settles in a little under a finger.
+  bool _isPressed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final account = widget.account;
+    final isHidden = widget.isHidden;
+    final countsUp = widget.countsUp;
+    final detail = widget.detail;
+    final onTap = widget.onTap;
+    final isStill = MediaQuery.disableAnimationsOf(context);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
       side: BorderSide(color: TungaColors.border),
@@ -1251,7 +1281,21 @@ class _AccountCard extends StatelessWidget {
     final balance = isHidden
         ? '${account.currency} $hiddenAmount'
         : formatMoney(account.balanceMinor, account.currency);
-    return Material(
+    final amount = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerRight,
+      child: isHidden || !countsUp
+          ? Text(balance, maxLines: 1, style: TungaText.figure)
+          : CountUp(
+              value: account.balanceMinor,
+              format: (shown) => Text(
+                formatMoney(shown, account.currency),
+                maxLines: 1,
+                style: TungaText.figure,
+              ),
+            ),
+    );
+    final card = Material(
       color: TungaColors.card,
       shape: shape,
       clipBehavior: Clip.antiAlias,
@@ -1261,6 +1305,9 @@ class _AccountCard extends StatelessWidget {
         excludeSemantics: true,
         child: InkWell(
           onTap: onTap,
+          onHighlightChanged: onTap == null || isStill
+              ? null
+              : (isPressed) => setState(() => _isPressed = isPressed),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Center(
@@ -1297,26 +1344,31 @@ class _AccountCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  amount: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: isHidden || !countsUp
-                        ? Text(balance, maxLines: 1, style: TungaText.figure)
-                        : CountUp(
-                            value: account.balanceMinor,
-                            format: (shown) => Text(
-                              formatMoney(shown, account.currency),
-                              maxLines: 1,
-                              style: TungaText.figure,
-                            ),
+                  // The card on top, showing its balance, carries it into
+                  // the details; with animations off, nothing flies.
+                  amount: onTap != null && !isHidden && !isStill
+                      ? AccountBalanceHero(
+                          accountId: account.id,
+                          figure: Text(
+                            balance,
+                            maxLines: 1,
+                            style: TungaText.figure,
                           ),
-                  ),
+                          child: amount,
+                        )
+                      : amount,
                 ),
               ),
             ),
           ),
         ),
       ),
+    );
+    return AnimatedScale(
+      scale: _isPressed ? 0.98 : 1,
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOutCubic,
+      child: card,
     );
   }
 }

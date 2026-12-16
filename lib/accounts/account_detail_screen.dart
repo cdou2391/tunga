@@ -16,6 +16,7 @@ import '../transactions/transaction_detail_screen.dart';
 import '../transactions/transfer_screen.dart';
 import 'account_form_screen.dart';
 import 'account_labels.dart';
+import 'account_open_route.dart';
 import 'account_period.dart';
 import 'accounts_screen.dart' show TungaBackButton;
 
@@ -189,6 +190,15 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     final account = _account;
     final archived = account.isArchived;
     final flow = MoneyFlow.of(_activity, _period, widget.now());
+    // Everything below the header comes in as one group.
+    List<Widget> rises(List<Widget> children) => [
+      AccountContentRise(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ),
+    ];
     return Scaffold(
       appBar: AppBar(
         leadingWidth: TungaSpacing.gutter - 2 + TungaSpacing.touchTarget,
@@ -257,197 +267,199 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
             ],
             _BalanceCard(account: account),
             const SizedBox(height: TungaSpacing.screen),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final period in AccountPeriod.values) ...[
-                    ChoiceChip(
-                      label: Text(period.label),
-                      showCheckmark: false,
-                      selected: period == _period,
-                      selectedColor: TungaColors.raised,
-                      backgroundColor: Colors.transparent,
-                      side: BorderSide(
-                        color: period == _period
-                            ? TungaColors.primary
-                            : TungaColors.border,
-                      ),
-                      shape: const StadiumBorder(),
-                      labelStyle: TungaText.chip.copyWith(
-                        color: period == _period
-                            ? TungaColors.text
-                            : TungaColors.softText,
-                      ),
-                      onSelected: (_) => setState(() => _period = period),
-                    ),
-                    const SizedBox(width: TungaSpacing.base),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: TungaSpacing.screen),
-            Divider(color: TungaColors.border),
-            const SizedBox(height: 14),
-            IntrinsicHeight(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _FlowCard(
-                      title: 'In',
-                      amount: formatMoney(flow.inMinor, account.currency),
-                      color: TungaColors.positive,
-                    ),
-                  ),
-                  VerticalDivider(width: 33, color: TungaColors.border),
-                  Expanded(
-                    child: _FlowCard(
-                      title: 'Out',
-                      amount: formatMoney(flow.outMinor, account.currency),
-                      color: TungaColors.text,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            Divider(color: TungaColors.border),
-            const SizedBox(height: TungaSpacing.screen),
-            _ActionTiles(
-              tiles: [
-                if (!archived) ...[
-                  _ActionTile(
-                    icon: Icons.add_circle_outline,
-                    label: 'Record',
-                    semanticLabel: 'Record a transaction',
-                    onTap: () => _push(
-                      AddTransactionScreen(
-                        ledger: widget.ledger,
-                        accountId: account.id,
-                        now: widget.now,
-                      ),
-                    ),
-                  ),
-                  if (widget.payments != null)
-                    _ActionTile(
-                      icon: Icons.receipt_long_outlined,
-                      label: 'Pay',
-                      onTap: () => _push(
-                        SendMoneyScreen(
-                          ledger: widget.ledger,
-                          payments: widget.payments!,
-                          sourceAccountId: account.id,
-                          isPaying: true,
+            ...rises([
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final period in AccountPeriod.values) ...[
+                      ChoiceChip(
+                        label: Text(period.label),
+                        showCheckmark: false,
+                        selected: period == _period,
+                        selectedColor: TungaColors.raised,
+                        backgroundColor: Colors.transparent,
+                        side: BorderSide(
+                          color: period == _period
+                              ? TungaColors.primary
+                              : TungaColors.border,
                         ),
+                        shape: const StadiumBorder(),
+                        labelStyle: TungaText.chip.copyWith(
+                          color: period == _period
+                              ? TungaColors.text
+                              : TungaColors.softText,
+                        ),
+                        onSelected: (_) => setState(() => _period = period),
                       ),
-                    ),
-                  _ActionTile(
-                    icon: Icons.swap_horiz,
-                    label: 'Transfer',
-                    onTap: () => _push(
-                      TransferScreen(
-                        ledger: widget.ledger,
-                        fromAccountId: account.id,
-                        now: widget.now,
-                      ),
-                    ),
-                  ),
-                  _ActionTile(
-                    icon: Icons.balance,
-                    label: 'Reconcile',
-                    onTap: _reconcile,
-                  ),
-                ],
-                _ActionTile(
-                  icon: Icons.edit_outlined,
-                  label: 'Edit',
-                  onTap: _edit,
+                      const SizedBox(width: TungaSpacing.base),
+                    ],
+                  ],
                 ),
-              ],
-            ),
-            if (archived) ...[
-              const SizedBox(height: TungaSpacing.base),
-              OutlinedButton(
-                onPressed: _unarchive,
-                child: const Text('Unarchive account'),
               ),
-            ],
-            const SizedBox(height: TungaSpacing.screen),
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      'Recent activity',
-                      style: TungaText.sectionTitle,
-                    ),
-                  ),
-                ),
-                if (_activity.isNotEmpty)
-                  TextButton.icon(
-                    iconAlignment: IconAlignment.end,
-                    style: TextButton.styleFrom(
-                      foregroundColor: TungaColors.secondaryText,
-                      textStyle: TungaText.bodySmall,
-                    ),
-                    icon: const Icon(Icons.chevron_right, size: 20),
-                    label: const Text('See all'),
-                    onPressed: () => _push(
-                      ActivitiesScreen(
-                        ledger: widget.ledger,
-                        accountId: account.id,
-                        now: widget.now,
+              const SizedBox(height: TungaSpacing.screen),
+              Divider(color: TungaColors.border),
+              const SizedBox(height: 14),
+              IntrinsicHeight(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _FlowCard(
+                        title: 'In',
+                        amount: formatMoney(flow.inMinor, account.currency),
+                        color: TungaColors.positive,
                       ),
                     ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: TungaSpacing.fine),
-            if (_activity.isEmpty)
-              Text(
-                'Nothing has been recorded on this account yet.',
-                style: text.bodyMedium?.copyWith(
-                  color: TungaColors.secondaryText,
-                ),
-              )
-            else
-              Column(
-                children: [
-                  for (final item in _activity.take(5)) ...[
-                    Divider(color: TungaColors.border),
-                    ActivityTile(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      icon: item.type.icon,
-                      title: activityTitle(
-                        type: item.type,
-                        description: item.description,
-                        counterpartyName: item.counterpartyName,
-                        counterpartyIdentifier: item.counterpartyIdentifier,
-                        categoryName: item.categoryName,
-                        transferTitle: item.otherAccountName == null
-                            ? null
-                            : item.amountMinor < 0
-                            ? 'To ${item.otherAccountName}'
-                            : 'From ${item.otherAccountName}',
+                    VerticalDivider(width: 33, color: TungaColors.border),
+                    Expanded(
+                      child: _FlowCard(
+                        title: 'Out',
+                        amount: formatMoney(flow.outMinor, account.currency),
+                        color: TungaColors.text,
                       ),
-                      subtitle: formatDate(item.occurredAt),
-                      amount: signedMoney(item.amountMinor, account.currency),
-                      isPositive: item.amountMinor > 0,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Divider(color: TungaColors.border),
+              const SizedBox(height: TungaSpacing.screen),
+              _ActionTiles(
+                tiles: [
+                  if (!archived) ...[
+                    _ActionTile(
+                      icon: Icons.add_circle_outline,
+                      label: 'Record',
+                      semanticLabel: 'Record a transaction',
                       onTap: () => _push(
-                        TransactionDetailScreen(
+                        AddTransactionScreen(
                           ledger: widget.ledger,
-                          transactionId: item.transactionId,
+                          accountId: account.id,
                           now: widget.now,
                         ),
                       ),
                     ),
+                    if (widget.payments != null)
+                      _ActionTile(
+                        icon: Icons.receipt_long_outlined,
+                        label: 'Pay',
+                        onTap: () => _push(
+                          SendMoneyScreen(
+                            ledger: widget.ledger,
+                            payments: widget.payments!,
+                            sourceAccountId: account.id,
+                            isPaying: true,
+                          ),
+                        ),
+                      ),
+                    _ActionTile(
+                      icon: Icons.swap_horiz,
+                      label: 'Transfer',
+                      onTap: () => _push(
+                        TransferScreen(
+                          ledger: widget.ledger,
+                          fromAccountId: account.id,
+                          now: widget.now,
+                        ),
+                      ),
+                    ),
+                    _ActionTile(
+                      icon: Icons.balance,
+                      label: 'Reconcile',
+                      onTap: _reconcile,
+                    ),
                   ],
-                  Divider(color: TungaColors.border),
+                  _ActionTile(
+                    icon: Icons.edit_outlined,
+                    label: 'Edit',
+                    onTap: _edit,
+                  ),
                 ],
               ),
-            const SizedBox(height: TungaSpacing.screen),
-            Text(_paymentNote, style: TungaText.caption),
+              if (archived) ...[
+                const SizedBox(height: TungaSpacing.base),
+                OutlinedButton(
+                  onPressed: _unarchive,
+                  child: const Text('Unarchive account'),
+                ),
+              ],
+              const SizedBox(height: TungaSpacing.screen),
+              Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        'Recent activity',
+                        style: TungaText.sectionTitle,
+                      ),
+                    ),
+                  ),
+                  if (_activity.isNotEmpty)
+                    TextButton.icon(
+                      iconAlignment: IconAlignment.end,
+                      style: TextButton.styleFrom(
+                        foregroundColor: TungaColors.secondaryText,
+                        textStyle: TungaText.bodySmall,
+                      ),
+                      icon: const Icon(Icons.chevron_right, size: 20),
+                      label: const Text('See all'),
+                      onPressed: () => _push(
+                        ActivitiesScreen(
+                          ledger: widget.ledger,
+                          accountId: account.id,
+                          now: widget.now,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: TungaSpacing.fine),
+              if (_activity.isEmpty)
+                Text(
+                  'Nothing has been recorded on this account yet.',
+                  style: text.bodyMedium?.copyWith(
+                    color: TungaColors.secondaryText,
+                  ),
+                )
+              else
+                Column(
+                  children: [
+                    for (final item in _activity.take(5)) ...[
+                      Divider(color: TungaColors.border),
+                      ActivityTile(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        icon: item.type.icon,
+                        title: activityTitle(
+                          type: item.type,
+                          description: item.description,
+                          counterpartyName: item.counterpartyName,
+                          counterpartyIdentifier: item.counterpartyIdentifier,
+                          categoryName: item.categoryName,
+                          transferTitle: item.otherAccountName == null
+                              ? null
+                              : item.amountMinor < 0
+                              ? 'To ${item.otherAccountName}'
+                              : 'From ${item.otherAccountName}',
+                        ),
+                        subtitle: formatDate(item.occurredAt),
+                        amount: signedMoney(item.amountMinor, account.currency),
+                        isPositive: item.amountMinor > 0,
+                        onTap: () => _push(
+                          TransactionDetailScreen(
+                            ledger: widget.ledger,
+                            transactionId: item.transactionId,
+                            now: widget.now,
+                          ),
+                        ),
+                      ),
+                    ],
+                    Divider(color: TungaColors.border),
+                  ],
+                ),
+              const SizedBox(height: TungaSpacing.screen),
+              Text(_paymentNote, style: TungaText.caption),
+            ]),
           ],
         ),
       ),
@@ -494,24 +506,28 @@ class _BalanceCard extends StatelessWidget {
         Semantics(
           label: balance,
           excludeSemantics: true,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 8, right: 6),
-                  child: Text(
-                    account.currency,
-                    style: TungaText.currencyPrefix,
+          // Where a balance shown before opening flies to.
+          child: accountBalanceTarget(
+            accountId: account.id,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, right: 6),
+                    child: Text(
+                      account.currency,
+                      style: TungaText.currencyPrefix,
+                    ),
                   ),
-                ),
-                Text(
-                  formatAmount(account.balanceMinor, account.currency),
-                  style: TungaText.hero,
-                ),
-              ],
+                  Text(
+                    formatAmount(account.balanceMinor, account.currency),
+                    style: TungaText.hero,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

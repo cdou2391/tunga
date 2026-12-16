@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import '../accounts/account_labels.dart';
 import '../accounts/account_detail_screen.dart';
+import '../accounts/account_open_route.dart';
 import '../app/home_screen.dart'
     show BalancePrivacyStore, SecureBalancePrivacyStore;
 import '../ledger/ledger.dart';
@@ -92,6 +93,21 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
   Future<void> _open(Widget screen) async {
     await Navigator.of(context)
         .push<void>(MaterialPageRoute(builder: (_) => screen));
+    _reload();
+    await readPrivacy();
+  }
+
+  /// An account's details open as they do everywhere; no balance shows
+  /// here to carry over, so they only fade in.
+  Future<void> _openAccount(String accountId) async {
+    await pushAccount<void>(
+      context,
+      (_) => AccountDetailScreen(
+        ledger: widget.ledger,
+        accountId: accountId,
+        now: widget.now,
+      ),
+    );
     _reload();
     await readPrivacy();
   }
@@ -379,13 +395,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> with HidesAmounts {
                   child: Semantics(
                     button: true,
                     child: InkWell(
-                      onTap: () => _open(
-                        AccountDetailScreen(
-                          ledger: widget.ledger,
-                          accountId: allocation.account.id,
-                          now: widget.now,
-                        ),
-                      ),
+                      onTap: () => _openAccount(allocation.account.id),
                       child: GoalLine(
                         icon: allocation.account.type.icon,
                         title: allocation.account.name,
