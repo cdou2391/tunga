@@ -1442,13 +1442,15 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
                     // From BK there's one kind: a transfer to a BK account.
                     if (!_isBk)
                       blockable(
-                        // Mid-swipe, the side more than half in shows chosen.
+                        // The highlight slides along with the form.
                         AnimatedBuilder(
                           animation: _slide,
                           builder: (context, _) => _PaymentTypeBar(
-                            isPaying: _isSliding
-                                ? _slide.value > 0.5
-                                : _isPaying,
+                            position: _isSliding
+                                ? _slide.value
+                                : _isPaying
+                                ? 1
+                                : 0,
                             onChanged: _choosePaying,
                           ),
                         ),
@@ -1621,9 +1623,11 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
 
 // Whether this sends money to someone or pays for something.
 class _PaymentTypeBar extends StatelessWidget {
-  const _PaymentTypeBar({required this.isPaying, required this.onChanged});
+  const _PaymentTypeBar({required this.position, required this.onChanged});
 
-  final bool isPaying;
+  /// 0 with Send money chosen, 1 with Pay, and between while they slide: the
+  /// highlight slides with them.
+  final double position;
   final ValueChanged<bool> onChanged;
 
   @override
@@ -1632,13 +1636,13 @@ class _PaymentTypeBar extends StatelessWidget {
     // 48dp while it looks 44dp tall.
     Widget segment(
       String label, {
-      required bool isSelected,
+      required double nearness,
       required VoidCallback onTap,
     }) => Expanded(
       child: MergeSemantics(
         child: Semantics(
           button: true,
-          selected: isSelected,
+          selected: nearness > 0.5,
           onTap: onTap,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -1647,15 +1651,8 @@ class _PaymentTypeBar extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(3),
               child: Material(
-                color: isSelected
-                    ? TungaColors.segmentSelected
-                    : Colors.transparent,
-                // The chosen side is outlined, not only shaded.
-                shape: StadiumBorder(
-                  side: isSelected
-                      ? BorderSide(color: TungaColors.primary)
-                      : BorderSide.none,
-                ),
+                type: MaterialType.transparency,
+                shape: const StadiumBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   key: ValueKey('payment-type-$label'),
@@ -1673,12 +1670,16 @@ class _PaymentTypeBar extends StatelessWidget {
                         label,
                         maxLines: 1,
                         style: TungaText.chip.copyWith(
-                          color: isSelected
-                              ? TungaColors.text
-                              : TungaColors.secondaryText,
-                          fontWeight: isSelected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
+                          color: Color.lerp(
+                            TungaColors.secondaryText,
+                            TungaColors.text,
+                            nearness,
+                          ),
+                          fontWeight: FontWeight.lerp(
+                            FontWeight.w500,
+                            FontWeight.w600,
+                            nearness,
+                          ),
                         ),
                       ),
                     ),
@@ -1696,14 +1697,41 @@ class _PaymentTypeBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(TungaSpacing.touchTarget / 2),
         border: Border.all(color: TungaColors.border),
       ),
-      child: Row(
+      child: Stack(
         children: [
-          segment(
-            'Send money',
-            isSelected: !isPaying,
-            onTap: () => onChanged(false),
+          // One highlight, under whichever side it's at. The chosen side is
+          // outlined, not only shaded.
+          Positioned.fill(
+            child: Align(
+              alignment: Alignment(position * 2 - 1, 0),
+              child: FractionallySizedBox(
+                widthFactor: 0.5,
+                child: Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: DecoratedBox(
+                    key: const ValueKey('payment-type-highlight'),
+                    decoration: ShapeDecoration(
+                      color: TungaColors.segmentSelected,
+                      shape: StadiumBorder(
+                        side: BorderSide(color: TungaColors.primary),
+                      ),
+                    ),
+                    child: const SizedBox(height: TungaSpacing.tapTarget),
+                  ),
+                ),
+              ),
+            ),
           ),
-          segment('Pay', isSelected: isPaying, onTap: () => onChanged(true)),
+          Row(
+            children: [
+              segment(
+                'Send money',
+                nearness: 1 - position,
+                onTap: () => onChanged(false),
+              ),
+              segment('Pay', nearness: position, onTap: () => onChanged(true)),
+            ],
+          ),
         ],
       ),
     );
@@ -2172,7 +2200,9 @@ class _AmountDisplay extends StatelessWidget {
       borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: TungaSpacing.fine),
+        // Room around the amount, so it stands apart from what's above and
+        // below it.
+        padding: const EdgeInsets.symmetric(vertical: TungaSpacing.screen),
         child: Column(
           children: [
             Text('AMOUNT', semanticsLabel: 'Amount', style: TungaText.overline),

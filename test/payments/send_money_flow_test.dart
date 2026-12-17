@@ -770,6 +770,8 @@ void main() {
       final keypadAt = tester.getTopLeft(keypad);
       final amountAt = tester.getTopLeft(find.text('AMOUNT'));
       final toAt = tester.getTopLeft(find.text('Number, code or account'));
+      const highlight = ValueKey('payment-type-highlight');
+      final highlightAt = tester.getTopLeft(find.byKey(highlight)).dx;
 
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('Number, code or account')),
@@ -785,6 +787,10 @@ void main() {
         moreOrLessEquals(toAt.dx - 100, epsilon: 1),
       );
       expect(find.text('Enter code'), findsOneWidget);
+      // The tab highlight slides along, partway towards Pay.
+      final highlightNow = tester.getTopLeft(find.byKey(highlight)).dx;
+      expect(highlightNow, greaterThan(highlightAt + 10));
+      expect(highlightNow, lessThan(tester.getTopLeft(find.byKey(payType)).dx));
       expect(tester.getTopLeft(keypad), keypadAt);
       expect(tester.getTopLeft(find.text('AMOUNT')).dx, amountAt.dx);
 
