@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../widgets/haptics.dart';
@@ -129,7 +130,8 @@ class PlannedPay {
   final String? categoryId;
 }
 
-class _SendMoneyScreenState extends State<SendMoneyScreen> {
+class _SendMoneyScreenState extends State<SendMoneyScreen>
+    with SingleTickerProviderStateMixin {
   String _number = '';
   String _amount = '';
   _Target _target = _Target.number;
@@ -402,6 +404,126 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   bool get _isBk =>
       _sources.isNotEmpty && _source.fundingProvider == bkPaymentProvider;
 
+  /// What Send money or Pay shows above the amount: the kind of payment, and
+  /// where it's from and to.
+  Widget _kindForm(
+    TrackedAccount source,
+    Widget Function(Widget child) blockable,
+  ) {
+    const gap = SizedBox(height: TungaSpacing.base);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!_isBk) ...[
+          gap,
+          blockable(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_isPaying)
+                  _PayChoice(isAirtime: _isAirtime, onChanged: _chooseAirtime)
+                else if (!_isOneBox)
+                  _ChannelChoice(
+                    provider: _sourceProvider,
+                    selected: _channel,
+                    onSelected: (channel) => setState(() {
+                      _channel = channel;
+                      _recipientError = null;
+                    }),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: TungaSpacing.base + 4),
+        ],
+        if (_isAirtime) ...[
+          blockable(
+            _AirtimeForChoice(
+              isForSelf: _isAirtimeForSelf,
+              onChanged: _chooseAirtimeForSelf,
+            ),
+          ),
+          gap,
+        ],
+        // Where the money comes from and where it goes, as one card.
+        Container(
+          decoration: BoxDecoration(
+            color: TungaColors.card,
+            borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
+            border: Border.all(color: TungaColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              _SourceRow(
+                account: source,
+                balance: _balanceLine(source),
+                onTap: _payableSources.any((a) => a.id != _sourceId)
+                    ? _chooseSource
+                    : null,
+              ),
+              Divider(color: TungaColors.border),
+              blockable(
+                _RecipientRow(
+                  isReadOnly: !_hasRecipient,
+                  beneficiary: _beneficiary,
+                  isPaying: _isMerchant,
+                  isBankAccount: _isBk,
+                  oneBoxKind: _isOneBox && _number.isNotEmpty
+                      ? _typedKind
+                      : null,
+                  isOneBox: _isOneBox,
+                  route: _route,
+                  number: _hasRecipient ? _number : _ownNumber ?? '',
+                  isActive: _target == _Target.number,
+                  onTapBody: _typeNumber,
+                  onLongPressBody: _offerPaste,
+                  onChoose: _chooseBeneficiary,
+                  contactName: _contactName,
+                  onContacts: _isMerchant || _isBk ? null : _pickContact,
+                  onScan: _isMerchant || _isBk ? _scan : null,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_nearbyShown.isNotEmpty)
+          blockable(
+            _NearbyMerchants(merchants: _nearbyShown, onChoose: _chooseNearby),
+          ),
+      ],
+    );
+  }
+
+  /// Builds with [isPaying] as just switched to, nothing yet typed, for the
+  /// side that slides in or out.
+  Widget _previewOf(bool isPaying, Widget Function() build) {
+    final kept = (
+      _isPaying,
+      _isAirtime,
+      _beneficiary,
+      _number,
+      _recipientError,
+      _target,
+    );
+    _isPaying = isPaying;
+    _isAirtime = false;
+    _beneficiary = null;
+    _number = '';
+    _recipientError = null;
+    _target = _Target.number;
+    try {
+      return ExcludeSemantics(child: IgnorePointer(child: build()));
+    } finally {
+      _isPaying = kept.$1;
+      _isAirtime = kept.$2;
+      _beneficiary = kept.$3;
+      _number = kept.$4;
+      _recipientError = kept.$5;
+      _target = kept.$6;
+    }
+  }
+
   /// Said when the amount a BK code asks for is typed over.
   String get _lockedAmount =>
       'This code asks for '
@@ -409,13 +531,74 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       'different amount, enter the account yourself.';
 
   /// How fast a sideways swipe must be, in pixels a second, to switch
-  /// between Send money and Pay, so a slow sideways drift doesn't.
+  /// between Send money and Pay whatever its length.
   static const double _swipeSpeed = 300;
 
-  /// What was typed was for the other kind, so it doesn't carry over.
+  /// Where Send money and Pay are while they slide: 0 shows Send money, 1
+  /// Pay. At rest only the one chosen is built.
+  late final AnimationController _slide = AnimationController(vsync: this);
+  bool _isSliding = false;
+
+  @override
+  void dispose() {
+    _slide.dispose();
+    super.dispose();
+  }
+
+  /// What was typed was for the other kind, so it doesn't carry over. Slides
+  /// across from where it is, as Insights' tabs do.
   void _choosePaying(bool isPaying) {
+    final from = _isSliding ? _slide.value : (_isPaying ? 1.0 : 0.0);
     setState(() => _switchTo(isPaying));
+    _settle(from);
     _findNearby();
+  }
+
+  /// Slides from [from] to the kind chosen.
+  void _settle(double from) {
+    final to = _isPaying ? 1.0 : 0.0;
+    if (from == to || MediaQuery.disableAnimationsOf(context)) {
+      setState(() => _isSliding = false);
+      return;
+    }
+    _isSliding = true;
+    _slide.value = from;
+    // The rest of the way in the time Insights takes for all of it.
+    final ms = (340 * (to - from).abs()).round().clamp(120, 340);
+    _slide
+        .animateTo(
+          to,
+          duration: Duration(milliseconds: ms),
+          curve: Curves.easeOutCubic,
+        )
+        .whenCompleteOrCancel(() {
+          if (mounted && !_slide.isAnimating && _slide.value == to) {
+            setState(() => _isSliding = false);
+          }
+        });
+  }
+
+  void _dragStart(DragStartDetails _) {
+    if (!_isSliding) _slide.value = _isPaying ? 1 : 0;
+    _slide.stop();
+    setState(() => _isSliding = true);
+  }
+
+  /// Follows the finger: a screen's width is the whole way across.
+  void _dragUpdate(DragUpdateDetails details) {
+    final width = MediaQuery.sizeOf(context).width;
+    _slide.value = (_slide.value - details.primaryDelta! / width).clamp(0, 1);
+  }
+
+  /// A quick swipe goes its way; a slow one goes to the nearer side.
+  void _dragEnd(DragEndDetails details) {
+    final speed = details.primaryVelocity ?? 0;
+    final toPay = speed.abs() >= _swipeSpeed ? speed < 0 : _slide.value > 0.5;
+    if (toPay != _isPaying) {
+      _choosePaying(toPay);
+    } else {
+      _settle(_slide.value);
+    }
   }
 
   void _switchTo(bool isPaying) {
@@ -1229,6 +1412,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         : ExcludeSemantics(
             child: IgnorePointer(child: Opacity(opacity: 0.4, child: child)),
           );
+    // From BK there's only one kind, and an account that can't pay can't
+    // switch.
+    final canSlide = !_isBk && canPay;
     final screen = Scaffold(
       appBar: appBar,
       body: SafeArea(
@@ -1238,14 +1424,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
               // A swipe switches between Send money and Pay, as the tabs do:
               // left to Pay, right back to Send money.
               child: GestureDetector(
-                onHorizontalDragEnd: _isBk || !canPay
-                    ? null
-                    : (details) {
-                        final speed = details.primaryVelocity ?? 0;
-                        if (speed.abs() < _swipeSpeed) return;
-                        final toPay = speed < 0;
-                        if (toPay != _isPaying) _choosePaying(toPay);
-                      },
+                onHorizontalDragStart: canSlide ? _dragStart : null,
+                onHorizontalDragUpdate: canSlide ? _dragUpdate : null,
+                onHorizontalDragEnd: canSlide ? _dragEnd : null,
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(
                     TungaSpacing.gutter,
@@ -1261,96 +1442,44 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                     // From BK there's one kind: a transfer to a BK account.
                     if (!_isBk)
                       blockable(
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                        // Mid-swipe, the side more than half in shows chosen.
+                        AnimatedBuilder(
+                          animation: _slide,
+                          builder: (context, _) => _PaymentTypeBar(
+                            isPaying: _isSliding
+                                ? _slide.value > 0.5
+                                : _isPaying,
+                            onChanged: _choosePaying,
+                          ),
+                        ),
+                      ),
+                    // What differs between Send money and Pay slides; the
+                    // amount and keypad below stay, as they carry over.
+                    AnimatedBuilder(
+                      animation: _slide,
+                      builder: (context, _) {
+                        if (!_isSliding) return _kindForm(source, blockable);
+                        final other = _previewOf(
+                          !_isPaying,
+                          () => _kindForm(source, blockable),
+                        );
+                        final current = _kindForm(source, blockable);
+                        return _SlidePair(
+                          position: _slide.value,
+                          distance: MediaQuery.sizeOf(context).width,
                           children: [
-                            _PaymentTypeBar(
-                              isPaying: _isPaying,
-                              onChanged: _choosePaying,
+                            KeyedSubtree(
+                              key: const ValueKey('send'),
+                              child: _isPaying ? other : current,
                             ),
-                            gap,
-                            if (_isPaying)
-                              _PayChoice(
-                                isAirtime: _isAirtime,
-                                onChanged: _chooseAirtime,
-                              )
-                            else if (!_isOneBox)
-                              _ChannelChoice(
-                                provider: _sourceProvider,
-                                selected: _channel,
-                                onSelected: (channel) => setState(() {
-                                  _channel = channel;
-                                  _recipientError = null;
-                                }),
-                              ),
+                            KeyedSubtree(
+                              key: const ValueKey('pay'),
+                              child: _isPaying ? current : other,
+                            ),
                           ],
-                        ),
-                      ),
-                    if (!_isBk) const SizedBox(height: TungaSpacing.base + 4),
-                    if (_isAirtime) ...[
-                      blockable(
-                        _AirtimeForChoice(
-                          isForSelf: _isAirtimeForSelf,
-                          onChanged: _chooseAirtimeForSelf,
-                        ),
-                      ),
-                      gap,
-                    ],
-                    // Where the money comes from and where it goes, as one card.
-                    Container(
-                      decoration: BoxDecoration(
-                        color: TungaColors.card,
-                        borderRadius: BorderRadius.circular(
-                          TungaSpacing.cardRadius,
-                        ),
-                        border: Border.all(color: TungaColors.border),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        children: [
-                          _SourceRow(
-                            account: source,
-                            balance: _balanceLine(source),
-                            onTap: _payableSources.any((a) => a.id != _sourceId)
-                                ? _chooseSource
-                                : null,
-                          ),
-                          Divider(color: TungaColors.border),
-                          blockable(
-                            _RecipientRow(
-                              isReadOnly: !_hasRecipient,
-                              beneficiary: _beneficiary,
-                              isPaying: _isMerchant,
-                              isBankAccount: _isBk,
-                              oneBoxKind: _isOneBox && _number.isNotEmpty
-                                  ? _typedKind
-                                  : null,
-                              isOneBox: _isOneBox,
-                              route: _route,
-                              number: _hasRecipient
-                                  ? _number
-                                  : _ownNumber ?? '',
-                              isActive: _target == _Target.number,
-                              onTapBody: _typeNumber,
-                              onLongPressBody: _offerPaste,
-                              onChoose: _chooseBeneficiary,
-                              contactName: _contactName,
-                              onContacts: _isMerchant || _isBk
-                                  ? null
-                                  : _pickContact,
-                              onScan: _isMerchant || _isBk ? _scan : null,
-                            ),
-                          ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
-                    if (_nearbyShown.isNotEmpty)
-                      blockable(
-                        _NearbyMerchants(
-                          merchants: _nearbyShown,
-                          onChoose: _chooseNearby,
-                        ),
-                      ),
                     if (!canPay)
                       Padding(
                         padding: const EdgeInsets.only(top: TungaSpacing.fine),
@@ -2586,4 +2715,97 @@ class _Pill extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Send money and Pay side by side, a screen's width apart, [position] of the
+/// way from the first to the second. Its height moves between theirs, so what
+/// follows glides rather than jumps.
+class _SlidePair extends MultiChildRenderObjectWidget {
+  const _SlidePair({
+    required this.position,
+    required this.distance,
+    required super.children,
+  });
+
+  final double position;
+  final double distance;
+
+  @override
+  _RenderSlidePair createRenderObject(BuildContext context) =>
+      _RenderSlidePair(position, distance);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderSlidePair pair) {
+    pair
+      ..position = position
+      ..distance = distance;
+  }
+}
+
+class _SlideParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderSlidePair extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _SlideParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _SlideParentData> {
+  _RenderSlidePair(this._position, this._distance);
+
+  double _position;
+  set position(double value) {
+    if (value == _position) return;
+    _position = value;
+    markNeedsLayout();
+  }
+
+  double _distance;
+  set distance(double value) {
+    if (value == _distance) return;
+    _distance = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _SlideParentData) {
+      child.parentData = _SlideParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final first = firstChild!;
+    final second = childAfter(first)!;
+    final width = constraints.maxWidth;
+    final each = BoxConstraints.tightFor(width: width);
+    first.layout(each, parentUsesSize: true);
+    second.layout(each, parentUsesSize: true);
+    (first.parentData! as _SlideParentData).offset = Offset(
+      -_position * _distance,
+      0,
+    );
+    (second.parentData! as _SlideParentData).offset = Offset(
+      (1 - _position) * _distance,
+      0,
+    );
+    final height =
+        first.size.height +
+        (second.size.height - first.size.height) * _position;
+    size = constraints.constrain(Size(width, height));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    // Sideways they go off the screen; below, the taller is cut at the
+    // height so far, rather than drawn over the amount.
+    context.pushClipRect(
+      needsCompositing,
+      offset,
+      Rect.fromLTRB(-_distance, 0, size.width + _distance, size.height),
+      defaultPaint,
+    );
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }

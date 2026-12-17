@@ -738,15 +738,58 @@ void main() {
       expect(find.text('Number, code or account'), findsOneWidget);
     });
 
-    testWidgets('a slow sideways drag switches nothing', (tester) async {
+    testWidgets('a short slow drag springs back; past halfway it goes', (
+      tester,
+    ) async {
       await pump(tester);
+      final to = find.text('Number, code or account');
+
       await tester.timedDrag(
-        find.text('Number, code or account'),
-        const Offset(-200, 0),
+        to,
+        const Offset(-100, 0),
         const Duration(seconds: 2),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Number, code or account'), findsOneWidget);
+      expect(to, findsOneWidget);
+      expect(find.text('Enter code'), findsNothing);
+
+      await tester.timedDrag(
+        to,
+        const Offset(-250, 0),
+        const Duration(seconds: 2),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Enter code'), findsOneWidget);
+    });
+
+    testWidgets('mid-swipe both show, while the amount and keypad stay', (
+      tester,
+    ) async {
+      await pump(tester);
+      final keypad = find.byKey(const ValueKey('keypad-5'));
+      final keypadAt = tester.getTopLeft(keypad);
+      final amountAt = tester.getTopLeft(find.text('AMOUNT'));
+      final toAt = tester.getTopLeft(find.text('Number, code or account'));
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Number, code or account')),
+      );
+      await gesture.moveBy(const Offset(-40, 0));
+      await gesture.moveBy(const Offset(-100, 0));
+      await tester.pump();
+
+      // Send money follows the finger once the drag has begun, with Pay
+      // coming in beside it.
+      expect(
+        tester.getTopLeft(find.text('Number, code or account')).dx,
+        moreOrLessEquals(toAt.dx - 100, epsilon: 1),
+      );
+      expect(find.text('Enter code'), findsOneWidget);
+      expect(tester.getTopLeft(keypad), keypadAt);
+      expect(tester.getTopLeft(find.text('AMOUNT')).dx, amountAt.dx);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
     });
 
     testWidgets('going back to Send money drops the code', (tester) async {
