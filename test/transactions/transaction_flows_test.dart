@@ -883,6 +883,42 @@ void main() {
       expect(find.text('Completed'), findsNothing);
     });
 
+    testWidgets('today and yesterday show what was spent on them', (
+      tester,
+    ) async {
+      for (final (key, amount, at) in [
+        ('lunch', 1000, _now),
+        ('bus', 500, _now.subtract(const Duration(hours: 2))),
+        ('market', 2000, _now.subtract(const Duration(days: 1))),
+      ]) {
+        ledger.recordExpense(
+          accountId: wallet,
+          amountMinor: amount,
+          description: key,
+          occurredAt: at,
+          idempotencyKey: key,
+        );
+      }
+      // Money in isn't spending.
+      ledger.recordIncome(
+        accountId: wallet,
+        amountMinor: 9000,
+        description: 'Salary',
+        occurredAt: _now,
+        idempotencyKey: 'salary',
+      );
+      await pump(tester, screen());
+
+      expect(find.text('Spent RWF 1,500'), findsOneWidget);
+      expect(find.text('Spent RWF 2,000'), findsOneWidget);
+      expect(
+        tester.getCenter(find.text('Spent RWF 1,500')).dy,
+        moreOrLessEquals(tester.getCenter(find.text('TODAY')).dy, epsilon: 2),
+      );
+      // Earlier is many days, so it has no one day's total.
+      expect(find.textContaining('Spent RWF'), findsNWidgets(2));
+    });
+
     testWidgets('search stays hidden until asked for, and clears on closing', (
       tester,
     ) async {

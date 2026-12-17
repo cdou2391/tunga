@@ -37,6 +37,9 @@ const int _merchantCodeLength = 30;
 
 /// A Bank of Kigali account number, as BK Mobile takes one.
 const int _bkAccountLength = 15;
+
+/// The longest bank account number, for the one box sending from MoMo.
+const int _accountLength = 20;
 const List<int> _airtimeAmounts = [500, 1000, 2000, 5000];
 const int _maxAmountDigits = 9;
 
@@ -243,12 +246,36 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       ? (isBkAccountNumber(_number) ? _number : null)
       : _isAirtime && _isAirtimeForSelf
       ? airtimeForSelf
-      : normalizeDestination(
-          _isMerchant ? DestinationKind.merchantCode : DestinationKind.phone,
-          _number,
-        );
+      : normalizeDestination(_typedKind, _number);
 
   bool get _isMerchant => _isPaying && !_isAirtime && !_isBk;
+
+  /// Whether one box takes a number, a merchant code or an account, and tunga
+  /// works out which, and the way to send: when sending from MTN MoMo.
+  bool get _isOneBox => !_isPaying && !_isBk && _sourceProvider == 'MTN MoMo';
+
+  /// What's typed is for.
+  DestinationKind get _typedKind => _isOneBox
+      ? typedDestinationKind(_number) ?? DestinationKind.phone
+      : _isMerchant
+      ? DestinationKind.merchantCode
+      : DestinationKind.phone;
+
+  /// Where what's typed goes and how, once it's complete, in the one box.
+  String? get _route {
+    if (!_isOneBox || _beneficiary != null) return null;
+    final destination = _typedDestination;
+    if (destination == null) return null;
+    return switch (_typedKind) {
+      DestinationKind.merchantCode => 'Merchant code · MoMo Pay',
+      DestinationKind.bankAccount => 'Bank account · eKash',
+      _ => switch (providerForPhone(destination)) {
+        'MTN MoMo' => 'MTN number · Momo',
+        'Airtel Money' => 'Airtel number · eKash',
+        _ => null,
+      },
+    };
+  }
 
   /// Whether there's a number for the keypad to type. Airtime for yourself goes
   /// to your own.
@@ -364,6 +391,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
 
   String get _destinationHint => _isBk
       ? 'Enter the 15-digit Bank of Kigali account number.'
+      : _isOneBox
+      ? 'Enter a phone number, merchant code or account number.'
       : _isMerchant
       ? 'Enter the merchant code, using digits only.'
       : 'Enter a Rwandan mobile number, such as 0788 123 456.';
@@ -470,6 +499,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         _recipientError = null;
         final limit = _isBk
             ? _bkAccountLength
+            : _isOneBox
+            ? _accountLength
             : _isMerchant
             ? _merchantCodeLength
             : _numberLength;
@@ -484,7 +515,15 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         }
         // A complete number moves on to the amount by itself, on the channel
         // that reaches it. A merchant code can be any length, so it waits.
-        final phone = _isMerchant ? null : normalizeRwandaPhone(_number);
+        // In the one box, only a number typed in full, from its 0 or 250,
+        // so a long account number isn't taken for one on the way.
+        final isWholeNumber =
+            !_isOneBox ||
+            (_number.startsWith('0') && _number.length == 10) ||
+            (_number.startsWith('250') && _number.length == 12);
+        final phone = _isMerchant || !isWholeNumber
+            ? null
+            : normalizeRwandaPhone(_number);
         if (phone != null) {
           _target = _Target.amount;
           if (!_isPaying) {
@@ -624,8 +663,11 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       _number = destination;
       if (_isBk) {
         _target = _Target.amount;
-      } else if (_isMerchant) {
+      } else if (_isMerchant ||
+          (_isOneBox && _typedKind == DestinationKind.merchantCode)) {
         _target = _Target.number;
+      } else if (_isOneBox && _typedKind == DestinationKind.bankAccount) {
+        _target = _Target.amount;
       } else {
         _target = _Target.amount;
         final phone = normalizeRwandaPhone(destination)!;
@@ -656,7 +698,15 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     }
     final phone = normalizeRwandaPhone(text);
     // A stored number starts with 250, where a typed one starts with 0.
-    return phone == null ? null : '0${phone.substring(3)}';
+    if (phone != null) return '0${phone.substring(3)}';
+    if (!_isOneBox) return null;
+    final digits = text.replaceAll(RegExp(r'[\s\-]'), '');
+    return switch (typedDestinationKind(digits)) {
+      DestinationKind.merchantCode || DestinationKind.bankAccount
+          when digits.length <= _accountLength =>
+        normalizeDestination(typedDestinationKind(digits)!, digits),
+      _ => null,
+    };
   }
 
   /// The name of the contact the typed number came from, if it did.
@@ -685,7 +735,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         : widget.ledger.beneficiaries.withPhone(phone);
     setState(() {
       if (phone == null) {
-        _recipientError = _destinationHint;
+        // A contact is only ever a phone number.
+        _recipientError = _isOneBox
+            ? 'Enter a Rwandan mobile number, such as 0788 123 456.'
+            : _destinationHint;
         return;
       }
       _recipientError = null;
@@ -941,12 +994,12 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
             ? DestinationKind.bankAccount
             : _isAirtime
             ? DestinationKind.airtime
-            : _isMerchant
-            ? DestinationKind.merchantCode
-            : DestinationKind.phone);
+            : _typedKind);
     final needed = destination == null || _isBk
         ? null
         : SendChannel.of(kind, destination, from: source.fundingProvider);
+    // In the one box, the way to send follows from what's typed.
+    if (_isOneBox && needed != null) _channel = needed;
     final isWrongChannel = needed != null && needed != _channel;
     final isOverBalance = amount != null && amount > source.balanceMinor;
     setState(() {
@@ -1206,7 +1259,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                               isAirtime: _isAirtime,
                               onChanged: _chooseAirtime,
                             )
-                          else
+                          else if (!_isOneBox)
                             _ChannelChoice(
                               provider: _sourceProvider,
                               selected: _channel,
@@ -1254,6 +1307,11 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                             beneficiary: _beneficiary,
                             isPaying: _isMerchant,
                             isBankAccount: _isBk,
+                            oneBoxKind: _isOneBox && _number.isNotEmpty
+                                ? _typedKind
+                                : null,
+                            isOneBox: _isOneBox,
+                            route: _route,
                             number: _hasRecipient ? _number : _ownNumber ?? '',
                             isActive: _target == _Target.number,
                             onTapBody: _typeNumber,
@@ -1738,10 +1796,23 @@ class _RecipientRow extends StatelessWidget {
     this.onScan,
     this.isReadOnly = false,
     this.isBankAccount = false,
+    this.isOneBox = false,
+    this.oneBoxKind,
+    this.route,
   });
 
   final Beneficiary? beneficiary;
   final bool isPaying;
+
+  /// Whether this takes a number, a merchant code or an account alike.
+  final bool isOneBox;
+
+  /// What's typed in the one box looks like so far, or null before anything.
+  final DestinationKind? oneBoxKind;
+
+  /// Where a complete entry in the one box goes and how, such as
+  /// `Airtel number · eKash`.
+  final String? route;
 
   /// Whether this is a Bank of Kigali account number.
   final bool isBankAccount;
@@ -1766,7 +1837,8 @@ class _RecipientRow extends StatelessWidget {
   /// A number as it's typed, such as `0788 123 456`.
   String get _typed {
     if (isBankAccount) return formatBkAccount(number);
-    if (isPaying || number.length <= 4) return number;
+    final isNumber = oneBoxKind == null || oneBoxKind == DestinationKind.phone;
+    if (isPaying || !isNumber || number.length <= 4) return number;
     if (number.length <= 7) {
       return '${number.substring(0, 4)} ${number.substring(4)}';
     }
@@ -1802,9 +1874,13 @@ class _RecipientRow extends StatelessWidget {
                             : personColorsOf(saved.displayName).background,
                         child: saved == null
                             ? Icon(
-                                isBankAccount
+                                isBankAccount ||
+                                        oneBoxKind ==
+                                            DestinationKind.bankAccount
                                     ? Icons.account_balance_outlined
-                                    : isPaying
+                                    : isPaying ||
+                                          oneBoxKind ==
+                                              DestinationKind.merchantCode
                                     ? Icons.storefront_outlined
                                     : Icons.phone_outlined,
                                 size: 18,
@@ -1856,6 +1932,8 @@ class _RecipientRow extends StatelessWidget {
                                           ? 'Enter code'
                                           : isReadOnly
                                           ? 'Not added yet'
+                                          : isOneBox
+                                          ? 'Number or code'
                                           : '07X XXX XXXX'
                                     : _typed,
                                 style: valueStyle.copyWith(
@@ -1864,6 +1942,8 @@ class _RecipientRow extends StatelessWidget {
                                       : TungaColors.text,
                                 ),
                               ),
+                            if (saved == null && route != null)
+                              Text(route!, style: TungaText.caption),
                           ],
                         ),
                       ),

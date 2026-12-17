@@ -12,6 +12,7 @@ import '../beneficiaries/beneficiary_book.dart';
 import '../budgets/budget_book.dart';
 import '../categories/category_habits.dart';
 import '../discovery/discovery_book.dart';
+import '../updates/whats_new.dart';
 import '../notifications/service_notice_book.dart';
 import '../places/merchant_places.dart';
 import '../planned/due_dates.dart';
@@ -117,6 +118,9 @@ class Ledger {
 
   /// The person's answers to suggestions, and which one Home shows.
   late final DiscoveryBook discovery = DiscoveryBook(_db, now: _now);
+
+  /// Which what's-new notes have been seen.
+  late final WhatsNewBook whatsNew = WhatsNewBook(_db);
 
   /// Categories from habit, for Uncategorized transactions with someone.
   late final CategoryHabits categoryHabits = CategoryHabits(_db, this);

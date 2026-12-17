@@ -30,6 +30,7 @@ import '../theme/tunga_theme.dart';
 import '../updates/app_restart.dart';
 import '../updates/app_update_scope.dart';
 import '../updates/app_updates.dart';
+import '../updates/whats_new.dart';
 import 'home_screen.dart' show BalancePrivacyStore, SecureBalancePrivacyStore;
 import 'app_shell.dart';
 import 'splash_gate.dart';
@@ -51,6 +52,7 @@ class TungaApp extends StatefulWidget {
     this.rateProvider,
     this.updates,
     this.restarter = const AndroidAppRestarter(),
+    this.whatsNew = currentWhatsNew,
   });
 
   /// How the database is opened. Tests can provide their own.
@@ -88,6 +90,9 @@ class TungaApp extends StatefulWidget {
   final RateProvider? rateProvider;
   final AppUpdates? updates;
   final AppRestarter restarter;
+
+  /// Shown once after an update. Tests can leave it out.
+  final WhatsNew? whatsNew;
 
   @override
   State<TungaApp> createState() => _TungaAppState();
@@ -274,6 +279,7 @@ class _TungaAppState extends State<TungaApp> {
               privacyStore: widget.privacyStore,
               settings: _settings,
               ratesUpdated: _rates?.updated,
+              whatsNew: widget.whatsNew,
             ),
           );
         },

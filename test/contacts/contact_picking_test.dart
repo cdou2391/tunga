@@ -159,7 +159,7 @@ void main() {
       await tap(tester, find.byTooltip('Contacts'));
 
       expect(contacts.opened, 1);
-      expect(find.text('07X XXX XXXX'), findsOneWidget);
+      expect(find.text('Number or code'), findsOneWidget);
     });
 
     testWidgets('contacts that won\'t open say so', (tester) async {

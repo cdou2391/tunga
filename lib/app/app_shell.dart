@@ -18,6 +18,7 @@ import '../profile/profile_screen.dart';
 import '../profile/user_profile.dart';
 import '../security/app_lock.dart';
 import '../theme/app_theme.dart';
+import '../updates/whats_new.dart';
 import '../transactions/activities_screen.dart';
 import 'home_screen.dart';
 import 'app_menu.dart';
@@ -42,6 +43,7 @@ class AppShell extends StatefulWidget {
     this.settings,
     this.phoneReminders = const AndroidPhoneReminders(),
     this.scanner = const AndroidQrScanner(),
+    this.whatsNew,
   });
 
   final Ledger ledger;
@@ -70,6 +72,9 @@ class AppShell extends StatefulWidget {
 
   /// Scans merchants' QR codes for Pay.
   final QrScanner scanner;
+
+  /// Shown once over Home after an update, if not seen yet.
+  final WhatsNew? whatsNew;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -230,6 +235,34 @@ class _AppShellState extends State<AppShell>
     _payBeneficiary = beneficiary;
     _payStartCount++;
     _select(_payIndex);
+  }
+
+  bool _hasCheckedWhatsNew = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Waits for the splash screen to go, so the sheet is seen arriving.
+    final isHeld =
+        context
+            .dependOnInheritedWidgetOfExactType<MotionHoldScope>()
+            ?.notifier
+            ?.isHeld ??
+        false;
+    final notes = widget.whatsNew;
+    if (_hasCheckedWhatsNew || isHeld || notes == null) return;
+    _hasCheckedWhatsNew = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+      try {
+        if (widget.ledger.whatsNew.hasSeen(notes)) return;
+        // Seen once it shows, so closing the app doesn't bring it back.
+        widget.ledger.whatsNew.markSeen(notes);
+      } on Exception {
+        return;
+      }
+      showWhatsNew(context, notes);
+    });
   }
 
   @override

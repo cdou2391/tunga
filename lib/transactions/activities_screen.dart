@@ -144,6 +144,9 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
   List<PaymentIntent> _didNotGo = const [];
   MoneyFigures _summary = MoneyFigures.of(const [], const MoneyLinks());
 
+  /// What went out today and yesterday, by currency, for their headings.
+  Map<ActivityDay, Map<String, int>> _daySpent = const {};
+
   /// The summary in the reporting currency, when it's in more than one; in
   /// one currency it shows as it is.
   MoneyReport? get _converted {
@@ -330,6 +333,27 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       widget.ledger.moneyLinks(),
       accountId: _accountId,
     );
+    // Counted like the summary's Spent, so a day's figure is part of it.
+    _daySpent = {
+      for (final (day, ago) in [
+        (ActivityDay.today, 0),
+        (ActivityDay.yesterday, 1),
+      ])
+        day: _moneyOut(
+          MoneyFigures.of(
+            widget.ledger.activities(
+              accountId: _accountId,
+              beneficiaryId: widget.beneficiaryId,
+              categoryId: widget.categoryId,
+              categoryIds: widget.categoryIds,
+              from: DateTime(now.year, now.month, now.day - ago),
+              until: DateTime(now.year, now.month, now.day - ago + 1),
+            ),
+            widget.ledger.moneyLinks(),
+            accountId: _accountId,
+          ),
+        ),
+    };
   }
 
   void _reload() => setState(_load);
@@ -696,10 +720,25 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                       day == ActivityDay.earlier))
                     Padding(
                       padding: const EdgeInsets.only(bottom: TungaSpacing.base),
-                      child: Text(
-                        day.label.toUpperCase(),
-                        semanticsLabel: day.label,
-                        style: TungaText.overline,
+                      child: Row(
+                        children: [
+                          Text(
+                            day.label.toUpperCase(),
+                            semanticsLabel: day.label,
+                            style: TungaText.overline,
+                          ),
+                          const SizedBox(width: TungaSpacing.base),
+                          // Wraps under itself at large text, on the right.
+                          if (_daySpent[day] case final spent?
+                              when spent.values.any((minor) => minor != 0))
+                            Expanded(
+                              child: Text(
+                                'Spent ${[for (final code in spent.keys.toList()..sort()) formatMoney(spent[code]!, code)].join(' · ')}',
+                                textAlign: TextAlign.end,
+                                style: TungaText.caption,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   // Flat rows, each under a hairline.
@@ -718,6 +757,15 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       ),
     );
   }
+}
+
+/// Spent with loan payments and money lent, the way Insights counts money out.
+Map<String, int> _moneyOut(MoneyFigures figures) {
+  final parts = [figures.spent, figures.loanPayments, figures.lent];
+  return {
+    for (final code in {for (final part in parts) ...part.keys})
+      code: parts.fold(0, (sum, part) => sum + (part[code] ?? 0)),
+  };
 }
 
 /// A text-only chip. Chosen, it has an accent outline on a raised surface.
@@ -804,8 +852,7 @@ class _SummaryCard extends StatelessWidget {
       code: parts.fold(0, (sum, part) => sum + (part[code] ?? 0)),
   };
 
-  Map<String, int> get _out =>
-      _add([summary.spent, summary.loanPayments, summary.lent]);
+  Map<String, int> get _out => _moneyOut(summary);
 
   Map<String, int> get _in =>
       _add([summary.received, summary.borrowed, summary.repaidToYou]);

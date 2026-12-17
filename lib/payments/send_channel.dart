@@ -42,3 +42,25 @@ enum SendChannel {
     },
   };
 }
+
+/// The longest merchant code: anything longer that isn't a phone number is a
+/// bank account. MoMo Pay codes are a few digits; account numbers are longer.
+const int longestMerchantCode = 8;
+
+/// What [typed] digits are when one box takes a number, a merchant code or an
+/// account: a Rwandan phone number, a merchant code up to
+/// [longestMerchantCode] digits, or else a bank account, which eKash finds
+/// the bank for. Null before anything is typed. Whatever starts like a
+/// phone number, 07 or 2507, is one, so a mistyped number says so rather
+/// than going to a bank.
+DestinationKind? typedDestinationKind(String typed) {
+  final digits = typed.replaceAll(RegExp(r'[\s\-().+]'), '');
+  if (digits.isEmpty || !RegExp(r'^\d+$').hasMatch(digits)) return null;
+  if (normalizeRwandaPhone(digits) != null) return DestinationKind.phone;
+  if (digits.startsWith('07') || digits.startsWith('2507')) {
+    return DestinationKind.phone;
+  }
+  return digits.length <= longestMerchantCode
+      ? DestinationKind.merchantCode
+      : DestinationKind.bankAccount;
+}

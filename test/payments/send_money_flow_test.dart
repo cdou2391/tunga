@@ -265,10 +265,16 @@ void main() {
 
       await press(tester, '0728');
       await pressKey(tester, 'next');
-      expect(find.textContaining('Rwandan mobile number'), findsOneWidget);
+      expect(
+        find.text('Enter a phone number, merchant code or account number.'),
+        findsOneWidget,
+      );
 
       await press(tester, '123456');
-      expect(find.textContaining('Rwandan mobile number'), findsNothing);
+      expect(
+        find.text('Enter a phone number, merchant code or account number.'),
+        findsNothing,
+      );
       await press(tester, '5000');
       await pressKey(tester, 'next');
 
@@ -312,9 +318,12 @@ void main() {
     testWidgets('refuses an invalid number or no amount', (tester) async {
       await pump(tester);
 
-      await press(tester, '12345');
+      await press(tester, '0712');
       await tapNext(tester);
-      expect(find.textContaining('Rwandan mobile number'), findsOneWidget);
+      expect(
+        find.text('Enter a phone number, merchant code or account number.'),
+        findsOneWidget,
+      );
       expect(find.text('Review payment'), findsNothing);
 
       // A complete number moves on to the amount, which can't be empty.
@@ -499,93 +508,173 @@ void main() {
     });
   });
 
-  group('Momo and eKash', () {
-    testWidgets('only sending money can be chosen, and Momo comes first', (
+  group('one box, from MoMo', () {
+    testWidgets('takes a number, a code or an account, with nothing to pick', (
       tester,
     ) async {
       await pump(tester);
 
       expect(find.text('Send money'), findsOneWidget);
       expect(find.byKey(payType), findsOneWidget);
-      expect(find.text('Pay a bill'), findsNothing);
-      expect(find.text('Buy'), findsNothing);
-      expect(selectedChannel(tester), 'Momo');
+      expect(find.text('Momo'), findsNothing);
+      expect(find.text('eKash'), findsNothing);
+      expect(find.text('Number or code'), findsOneWidget);
     });
 
-    testWidgets('a complete number picks the channel that reaches it', (
+    Future<void> send(
+      WidgetTester tester,
+      String typed, {
+      required String route,
+      required String code,
+      bool waitsForNext = false,
+    }) async {
+      await pump(tester);
+      await press(tester, typed);
+      expect(find.text(route), findsOneWidget);
+      if (waitsForNext) await pressKey(tester, 'next');
+      await press(tester, '5000');
+      await tapNext(tester);
+      expect(find.text(code), findsOneWidget);
+      await tapButton(tester, 'Confirm & continue');
+      expect(dialer.opened, [code]);
+    }
+
+    testWidgets('an MTN number goes through Momo', (tester) async {
+      await send(
+        tester,
+        '0788123456',
+        route: 'MTN number · Momo',
+        code: '*182*1*1*0788123456*5000#',
+      );
+    });
+
+    testWidgets('an Airtel number goes through eKash', (tester) async {
+      await send(
+        tester,
+        '0728123456',
+        route: 'Airtel number · eKash',
+        code: '*182*1*2*0728123456*5000#',
+      );
+    });
+
+    testWidgets('a short code pays a merchant', (tester) async {
+      await send(
+        tester,
+        '000123',
+        route: 'Merchant code · MoMo Pay',
+        code: '*182*8*1*000123*5000#',
+        waitsForNext: true,
+      );
+    });
+
+    testWidgets('a long number goes to a bank account through eKash', (
       tester,
     ) async {
-      await pump(tester);
-
-      await press(tester, '0728123456');
-      expect(selectedChannel(tester), 'eKash');
+      await send(
+        tester,
+        '4001234567890',
+        route: 'Bank account · eKash',
+        code: '*182*1*2*4001234567890*5000#',
+        waitsForNext: true,
+      );
     });
 
-    testWidgets('an MTN number can\'t go through eKash', (tester) async {
+    testWidgets('a number cut short says it is a phone number', (tester) async {
       await pump(tester);
-      await press(tester, '0788123456');
-      expect(selectedChannel(tester), 'Momo');
-      await press(tester, '5000');
+      await press(tester, '07881234');
+      await pressKey(tester, 'next');
 
-      await tester.tap(find.text('eKash'));
-      await tester.pumpAndSettle();
-      await tapNext(tester);
-
-      expect(find.text(SendChannel.ekash.mismatchFor(null)), findsOneWidget);
+      expect(
+        find.text('Enter a phone number, merchant code or account number.'),
+        findsOneWidget,
+      );
       expect(find.text('Review payment'), findsNothing);
     });
+  });
 
-    testWidgets('from Airtel Money, the choices are Airtel and eKash', (
-      tester,
-    ) async {
-      final airtel = ledger.createAccount(
-        name: 'Airtel',
+  group('Momo and eKash, from Airtel Money', () {
+    late String airtel;
+
+    setUp(() {
+      airtel = ledger.createAccount(
+        name: 'My wallet',
         type: TrackedAccountType.mobileWallet,
         institution: 'Airtel Money',
         fundingProvider: 'Airtel Money',
         openingBalanceMinor: 20000,
       );
-      await pump(
-        tester,
-        screen: SendMoneyScreen(
-          ledger: ledger,
-          payments: payments,
-          sourceAccountId: airtel,
-        ),
-      );
+    });
+
+    Future<void> pumpAirtel(WidgetTester tester) => pump(
+      tester,
+      screen: SendMoneyScreen(
+        ledger: ledger,
+        payments: payments,
+        sourceAccountId: airtel,
+      ),
+    );
+
+    bool isSelected(String label) => find
+        .ancestor(
+          of: find.text(label),
+          matching: find.byWidgetPredicate(
+            (w) => w is Semantics && w.properties.selected == true,
+          ),
+        )
+        .evaluate()
+        .isNotEmpty;
+
+    testWidgets('the choices are Airtel and eKash, Airtel first', (
+      tester,
+    ) async {
+      await pumpAirtel(tester);
 
       expect(find.text('Momo'), findsNothing);
+      expect(isSelected('Airtel'), isTrue);
+    });
+
+    testWidgets('a complete number picks the channel that reaches it', (
+      tester,
+    ) async {
+      await pumpAirtel(tester);
       await press(tester, '0788123456');
-      bool isSelected(String label) => find
-          .ancestor(
-            of: find.text(label),
-            matching: find.byWidgetPredicate(
-              (w) => w is Semantics && w.properties.selected == true,
-            ),
-          )
-          .evaluate()
-          .isNotEmpty;
       expect(isSelected('eKash'), isTrue);
       await press(tester, '1000');
       await tapNext(tester);
       expect(find.text('Review payment'), findsOneWidget);
     });
 
-    testWidgets('an Airtel number can\'t go through Momo', (tester) async {
-      await pump(tester);
-      await press(tester, '0728123456');
-      await press(tester, '5000');
+    testWidgets('an MTN number can\'t go through Airtel', (tester) async {
+      await pumpAirtel(tester);
+      await press(tester, '0788123456');
+      await press(tester, '1000');
 
-      await tester.tap(find.text('Momo'));
+      await tester.tap(find.text('Airtel'));
       await tester.pumpAndSettle();
       await tapNext(tester);
-      expect(find.text(SendChannel.momo.mismatchFor(null)), findsOneWidget);
+      final mismatch = SendChannel.momo.mismatchFor('Airtel Money');
+      expect(find.text(mismatch), findsOneWidget);
 
       await tester.tap(find.text('eKash'));
       await tester.pumpAndSettle();
-      expect(find.text(SendChannel.momo.mismatchFor(null)), findsNothing);
+      expect(find.text(mismatch), findsNothing);
       await tapNext(tester);
       expect(find.text('Review payment'), findsOneWidget);
+    });
+
+    testWidgets('an Airtel number can\'t go through eKash', (tester) async {
+      await pumpAirtel(tester);
+      await press(tester, '0728123456');
+      await press(tester, '1000');
+
+      await tester.tap(find.text('eKash'));
+      await tester.pumpAndSettle();
+      await tapNext(tester);
+      expect(
+        find.text(SendChannel.ekash.mismatchFor('Airtel Money')),
+        findsOneWidget,
+      );
+      expect(find.text('Review payment'), findsNothing);
     });
   });
 
@@ -636,8 +725,7 @@ void main() {
       await tapButton(tester, 'Send money');
 
       expect(find.text('12345'), findsNothing);
-      expect(find.text('07X XXX XXXX'), findsOneWidget);
-      expect(selectedChannel(tester), 'Momo');
+      expect(find.text('Number or code'), findsOneWidget);
     });
 
     testWidgets('fits a compact phone', (tester) async {
@@ -770,7 +858,7 @@ void main() {
 
       await paste(tester);
 
-      expect(selectedChannel(tester), 'eKash');
+      expect(find.text('Airtel number · eKash'), findsOneWidget);
     });
 
     testWidgets('a pasted number pays like a typed one', (tester) async {
@@ -795,7 +883,7 @@ void main() {
       await paste(tester);
 
       expect(
-        find.text('Enter a Rwandan mobile number, such as 0788 123 456.'),
+        find.text('Enter a phone number, merchant code or account number.'),
         findsOneWidget,
       );
       expect(find.text('0788'), findsOneWidget);
@@ -808,7 +896,7 @@ void main() {
       await paste(tester);
 
       expect(
-        find.text('Enter a Rwandan mobile number, such as 0788 123 456.'),
+        find.text('Enter a phone number, merchant code or account number.'),
         findsOneWidget,
       );
     });
@@ -1185,7 +1273,7 @@ void main() {
       await pump(tester);
 
       final from = tester.getTopLeft(find.text('FROM')).dy;
-      expect(from, greaterThan(tester.getTopLeft(find.text('Momo')).dy));
+      expect(from, greaterThan(tester.getTopLeft(find.byKey(payType)).dy));
       expect(from, lessThan(tester.getTopLeft(find.text('TO')).dy));
     });
 
@@ -1647,7 +1735,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Annette'));
       await tester.pumpAndSettle();
-      expect(selectedChannel(tester), 'eKash');
+      expect(find.text('eKash'), findsNothing);
 
       await press(tester, '5000');
       await tapNext(tester);

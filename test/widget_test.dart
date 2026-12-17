@@ -44,6 +44,7 @@ void main() {
         openDatabase: () async => database.db,
         appLock: unlockedAppLock(),
         onboardingStore: _SetupDone(),
+        whatsNew: null,
       ),
     );
     await tester.pumpAndSettle();
@@ -72,6 +73,7 @@ void main() {
         openDatabase: () async => database.db,
         appLock: unlockedAppLock(),
         onboardingStore: _SetupDone(),
+        whatsNew: null,
         appTheme: AppTheme(store: themeStore),
         privacyStore: privacy,
       ),
@@ -101,6 +103,7 @@ void main() {
         openDatabase: () async => database.db,
         appLock: unlockedAppLock(),
         onboardingStore: _SetupDone(),
+        whatsNew: null,
         appTheme: appTheme,
       ),
     );
@@ -165,6 +168,7 @@ void main() {
         openDatabase: () async => database.db,
         appLock: unlockedAppLock(),
         onboardingStore: _SetupDone(),
+        whatsNew: null,
         appTheme: appTheme,
       ),
     );

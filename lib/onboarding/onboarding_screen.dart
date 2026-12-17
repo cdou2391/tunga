@@ -23,6 +23,7 @@ import '../payments/sms_history.dart';
 import '../security/app_lock.dart';
 import '../theme/tunga_theme.dart';
 import '../updates/app_update_scope.dart';
+import '../updates/whats_new.dart';
 import '../widgets/detail_rows.dart' show DetailRow;
 import '../widgets/person_avatar.dart' show personColorsOf;
 import '../widgets/provider_logo.dart';
@@ -154,6 +155,14 @@ class _OnboardingGateState extends State<OnboardingGate> {
               checkpoint == null &&
               widget.ledger.accounts().isNotEmpty);
     });
+    // Someone setting up is new to all of it, not to this release.
+    if (_isDone == false) {
+      try {
+        widget.ledger.whatsNew.markSeen(currentWhatsNew);
+      } on Exception {
+        // Then it shows once after setup, which is harmless.
+      }
+    }
   }
 
   Future<void> _saveCheckpoint(OnboardingCheckpoint at) async {
