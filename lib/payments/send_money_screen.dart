@@ -408,6 +408,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       '${formatMoney(_requestedAmount!, _source.currency)}. To pay a '
       'different amount, enter the account yourself.';
 
+  /// How fast a sideways swipe must be, in pixels a second, to switch
+  /// between Send money and Pay, so a slow sideways drift doesn't.
+  static const double _swipeSpeed = 300;
+
   /// What was typed was for the other kind, so it doesn't carry over.
   void _choosePaying(bool isPaying) {
     setState(() => _switchTo(isPaying));
@@ -1231,187 +1235,203 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         child: Column(
           children: [
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  TungaSpacing.gutter,
-                  TungaSpacing.fine,
-                  TungaSpacing.gutter,
-                  TungaSpacing.base,
-                ),
-                children: [
-                  if (_waiting.isNotEmpty) ...[
-                    _WaitingRow(count: _waiting.length, onTap: _openWaiting),
-                    gap,
-                  ],
-                  // From BK there's one kind: a transfer to a BK account.
-                  if (!_isBk)
+              // A swipe switches between Send money and Pay, as the tabs do:
+              // left to Pay, right back to Send money.
+              child: GestureDetector(
+                onHorizontalDragEnd: _isBk || !canPay
+                    ? null
+                    : (details) {
+                        final speed = details.primaryVelocity ?? 0;
+                        if (speed.abs() < _swipeSpeed) return;
+                        final toPay = speed < 0;
+                        if (toPay != _isPaying) _choosePaying(toPay);
+                      },
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    TungaSpacing.gutter,
+                    TungaSpacing.fine,
+                    TungaSpacing.gutter,
+                    TungaSpacing.base,
+                  ),
+                  children: [
+                    if (_waiting.isNotEmpty) ...[
+                      _WaitingRow(count: _waiting.length, onTap: _openWaiting),
+                      gap,
+                    ],
+                    // From BK there's one kind: a transfer to a BK account.
+                    if (!_isBk)
+                      blockable(
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _PaymentTypeBar(
+                              isPaying: _isPaying,
+                              onChanged: _choosePaying,
+                            ),
+                            gap,
+                            if (_isPaying)
+                              _PayChoice(
+                                isAirtime: _isAirtime,
+                                onChanged: _chooseAirtime,
+                              )
+                            else if (!_isOneBox)
+                              _ChannelChoice(
+                                provider: _sourceProvider,
+                                selected: _channel,
+                                onSelected: (channel) => setState(() {
+                                  _channel = channel;
+                                  _recipientError = null;
+                                }),
+                              ),
+                          ],
+                        ),
+                      ),
+                    if (!_isBk) const SizedBox(height: TungaSpacing.base + 4),
+                    if (_isAirtime) ...[
+                      blockable(
+                        _AirtimeForChoice(
+                          isForSelf: _isAirtimeForSelf,
+                          onChanged: _chooseAirtimeForSelf,
+                        ),
+                      ),
+                      gap,
+                    ],
+                    // Where the money comes from and where it goes, as one card.
+                    Container(
+                      decoration: BoxDecoration(
+                        color: TungaColors.card,
+                        borderRadius: BorderRadius.circular(
+                          TungaSpacing.cardRadius,
+                        ),
+                        border: Border.all(color: TungaColors.border),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          _SourceRow(
+                            account: source,
+                            balance: _balanceLine(source),
+                            onTap: _payableSources.any((a) => a.id != _sourceId)
+                                ? _chooseSource
+                                : null,
+                          ),
+                          Divider(color: TungaColors.border),
+                          blockable(
+                            _RecipientRow(
+                              isReadOnly: !_hasRecipient,
+                              beneficiary: _beneficiary,
+                              isPaying: _isMerchant,
+                              isBankAccount: _isBk,
+                              oneBoxKind: _isOneBox && _number.isNotEmpty
+                                  ? _typedKind
+                                  : null,
+                              isOneBox: _isOneBox,
+                              route: _route,
+                              number: _hasRecipient
+                                  ? _number
+                                  : _ownNumber ?? '',
+                              isActive: _target == _Target.number,
+                              onTapBody: _typeNumber,
+                              onLongPressBody: _offerPaste,
+                              onChoose: _chooseBeneficiary,
+                              contactName: _contactName,
+                              onContacts: _isMerchant || _isBk
+                                  ? null
+                                  : _pickContact,
+                              onScan: _isMerchant || _isBk ? _scan : null,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_nearbyShown.isNotEmpty)
+                      blockable(
+                        _NearbyMerchants(
+                          merchants: _nearbyShown,
+                          onChoose: _chooseNearby,
+                        ),
+                      ),
+                    if (!canPay)
+                      Padding(
+                        padding: const EdgeInsets.only(top: TungaSpacing.fine),
+                        child: Text(
+                          'Paying from this account is coming soon.',
+                          style: TungaText.caption.copyWith(
+                            color: TungaColors.warningText,
+                          ),
+                        ),
+                      ),
                     blockable(
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _PaymentTypeBar(
-                            isPaying: _isPaying,
-                            onChanged: _choosePaying,
+                          if (_recipientError != null && _hasRecipient)
+                            _ErrorLine(_recipientError!),
+                          const SizedBox(height: TungaSpacing.screen),
+                          _AmountDisplay(
+                            amount: _amount,
+                            currency: source.currency,
+                            isActive: _target == _Target.amount,
+                            onTap: () =>
+                                setState(() => _target = _Target.amount),
                           ),
+                          if (_amountError != null)
+                            _ErrorLine(_amountError!)
+                          else if (_requestedAmount != null)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: TungaSpacing.fine,
+                              ),
+                              child: Text(
+                                'The amount this code asks for.',
+                                style: TungaText.caption,
+                              ),
+                            ),
                           gap,
-                          if (_isPaying)
-                            _PayChoice(
-                              isAirtime: _isAirtime,
-                              onChanged: _chooseAirtime,
-                            )
-                          else if (!_isOneBox)
-                            _ChannelChoice(
-                              provider: _sourceProvider,
-                              selected: _channel,
-                              onSelected: (channel) => setState(() {
-                                _channel = channel;
-                                _recipientError = null;
+                          if (_requestedAmount == null)
+                            _SuggestedAmounts(
+                              amounts: _isAirtime
+                                  ? _airtimeAmounts
+                                  : _suggestedAmounts,
+                              current: _amount,
+                              currency: source.currency,
+                              onSelected: (amount) => setState(() {
+                                // In the currency's own form, such as 12.50.
+                                _amount = formatAmount(
+                                  amount,
+                                  source.currency,
+                                ).replaceAll(',', '');
+                                _amountError = null;
+                                if (_beneficiary != null ||
+                                    _typedDestination != null) {
+                                  _target = _Target.amount;
+                                }
                               }),
                             ),
                         ],
                       ),
                     ),
-                  if (!_isBk) const SizedBox(height: TungaSpacing.base + 4),
-                  if (_isAirtime) ...[
+                    const SizedBox(height: TungaSpacing.base + 2),
                     blockable(
-                      _AirtimeForChoice(
-                        isForSelf: _isAirtimeForSelf,
-                        onChanged: _chooseAirtimeForSelf,
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _CategoryPills(
+                            // With none chosen, it's recorded as uncategorized.
+                            categories: categories
+                                .where(
+                                  (c) =>
+                                      c.id != 'category:uncategorized_expense',
+                                )
+                                .toList(),
+                            selectedId: _categoryId,
+                            onChanged: (id) => setState(() => _categoryId = id),
+                          ),
+                        ],
                       ),
                     ),
-                    gap,
                   ],
-                  // Where the money comes from and where it goes, as one card.
-                  Container(
-                    decoration: BoxDecoration(
-                      color: TungaColors.card,
-                      borderRadius: BorderRadius.circular(
-                        TungaSpacing.cardRadius,
-                      ),
-                      border: Border.all(color: TungaColors.border),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      children: [
-                        _SourceRow(
-                          account: source,
-                          balance: _balanceLine(source),
-                          onTap: _payableSources.any((a) => a.id != _sourceId)
-                              ? _chooseSource
-                              : null,
-                        ),
-                        Divider(color: TungaColors.border),
-                        blockable(
-                          _RecipientRow(
-                            isReadOnly: !_hasRecipient,
-                            beneficiary: _beneficiary,
-                            isPaying: _isMerchant,
-                            isBankAccount: _isBk,
-                            oneBoxKind: _isOneBox && _number.isNotEmpty
-                                ? _typedKind
-                                : null,
-                            isOneBox: _isOneBox,
-                            route: _route,
-                            number: _hasRecipient ? _number : _ownNumber ?? '',
-                            isActive: _target == _Target.number,
-                            onTapBody: _typeNumber,
-                            onLongPressBody: _offerPaste,
-                            onChoose: _chooseBeneficiary,
-                            contactName: _contactName,
-                            onContacts: _isMerchant || _isBk
-                                ? null
-                                : _pickContact,
-                            onScan: _isMerchant || _isBk ? _scan : null,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_nearbyShown.isNotEmpty)
-                    blockable(
-                      _NearbyMerchants(
-                        merchants: _nearbyShown,
-                        onChoose: _chooseNearby,
-                      ),
-                    ),
-                  if (!canPay)
-                    Padding(
-                      padding: const EdgeInsets.only(top: TungaSpacing.fine),
-                      child: Text(
-                        'Paying from this account is coming soon.',
-                        style: TungaText.caption.copyWith(
-                          color: TungaColors.warningText,
-                        ),
-                      ),
-                    ),
-                  blockable(
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (_recipientError != null && _hasRecipient)
-                          _ErrorLine(_recipientError!),
-                        const SizedBox(height: TungaSpacing.screen),
-                        _AmountDisplay(
-                          amount: _amount,
-                          currency: source.currency,
-                          isActive: _target == _Target.amount,
-                          onTap: () => setState(() => _target = _Target.amount),
-                        ),
-                        if (_amountError != null)
-                          _ErrorLine(_amountError!)
-                        else if (_requestedAmount != null)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              top: TungaSpacing.fine,
-                            ),
-                            child: Text(
-                              'The amount this code asks for.',
-                              style: TungaText.caption,
-                            ),
-                          ),
-                        gap,
-                        if (_requestedAmount == null)
-                          _SuggestedAmounts(
-                            amounts: _isAirtime
-                                ? _airtimeAmounts
-                                : _suggestedAmounts,
-                            current: _amount,
-                            currency: source.currency,
-                            onSelected: (amount) => setState(() {
-                              // In the currency's own form, such as 12.50.
-                              _amount = formatAmount(
-                                amount,
-                                source.currency,
-                              ).replaceAll(',', '');
-                              _amountError = null;
-                              if (_beneficiary != null ||
-                                  _typedDestination != null) {
-                                _target = _Target.amount;
-                              }
-                            }),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: TungaSpacing.base + 2),
-                  blockable(
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _CategoryPills(
-                          // With none chosen, it's recorded as uncategorized.
-                          categories: categories
-                              .where(
-                                (c) => c.id != 'category:uncategorized_expense',
-                              )
-                              .toList(),
-                          selectedId: _categoryId,
-                          onChanged: (id) => setState(() => _categoryId = id),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
             Padding(
@@ -1924,22 +1944,29 @@ class _RecipientRow extends StatelessWidget {
                               Text(contactName!, style: valueStyle),
                               Text(_typed, style: TungaText.caption),
                             ] else
-                              Text(
-                                number.isEmpty
-                                    ? isBankAccount
-                                          ? 'Account number'
-                                          : isPaying
-                                          ? 'Enter code'
-                                          : isReadOnly
-                                          ? 'Not added yet'
-                                          : isOneBox
-                                          ? 'Number or code'
-                                          : '07X XXX XXXX'
-                                    : _typed,
-                                style: valueStyle.copyWith(
-                                  color: number.isEmpty
-                                      ? TungaColors.tertiaryText
-                                      : TungaColors.text,
+                              // One line, shrinking a little rather than
+                              // making the card taller.
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Text(
+                                  maxLines: 1,
+                                  number.isEmpty
+                                      ? isBankAccount
+                                            ? 'Account number'
+                                            : isPaying
+                                            ? 'Enter code'
+                                            : isReadOnly
+                                            ? 'Not added yet'
+                                            : isOneBox
+                                            ? 'Number, code or account'
+                                            : '07X XXX XXXX'
+                                      : _typed,
+                                  style: valueStyle.copyWith(
+                                    color: number.isEmpty
+                                        ? TungaColors.tertiaryText
+                                        : TungaColors.text,
+                                  ),
                                 ),
                               ),
                             if (saved == null && route != null)
@@ -2369,7 +2396,9 @@ class _CategoryPills extends StatefulWidget {
 }
 
 class _CategoryPillsState extends State<_CategoryPills> {
-  static const int _collapsedRows = 1;
+  /// Collapsed, at least this many show when there are that many: on two
+  /// rows, or more on a narrow phone or at large text.
+  static const int _atLeast = 5;
   static const double _gap = TungaSpacing.base;
 
   /// What a chip adds around its text: padding and border.
@@ -2397,6 +2426,7 @@ class _CategoryPillsState extends State<_CategoryPills> {
 
   /// The categories that fit in the collapsed rows, leaving room for More if
   /// any are left out. The chosen one always shows.
+  /// Two rows, or as many more as it takes to show [_atLeast].
   List<LedgerCategory> _thatFit(BuildContext context, double width) {
     final style = TungaText.chip;
     final scaler = MediaQuery.textScalerOf(context);
@@ -2417,7 +2447,11 @@ class _CategoryPillsState extends State<_CategoryPills> {
       ...widget.categories.where((c) => c.id != widget.selectedId),
     ];
     // A chosen one that already fits stays in its place.
-    List<LedgerCategory> fit(List<LedgerCategory> categories, double reserve) {
+    List<LedgerCategory> fit(
+      List<LedgerCategory> categories,
+      double reserve,
+      int rows,
+    ) {
       final shown = <LedgerCategory>[];
       var row = 1;
       var used = 0.0;
@@ -2425,18 +2459,18 @@ class _CategoryPillsState extends State<_CategoryPills> {
         final pill = widthOf(category.name);
         final needed = used == 0 ? pill : used + _gap + pill;
         // The last row keeps room for More.
-        final limit = row == _collapsedRows ? width - reserve : width;
+        final limit = row == rows ? width - reserve : width;
         // A row always shows at least one, shortened if it has to be.
-        if (shown.isEmpty && row == _collapsedRows && needed > limit) {
+        if (shown.isEmpty && row == rows && needed > limit) {
           shown.add(category);
           break;
         }
         if (needed <= limit) {
           used = needed;
-        } else if (row < _collapsedRows) {
+        } else if (row < rows) {
           row++;
           used = pill;
-          if (row == _collapsedRows && pill > width - reserve) break;
+          if (row == rows && pill > width - reserve) break;
         } else {
           break;
         }
@@ -2445,15 +2479,19 @@ class _CategoryPillsState extends State<_CategoryPills> {
       return shown;
     }
 
-    if (fit(widget.categories, 0).length == widget.categories.length) {
-      return widget.categories;
-    }
     final reserve = widthOf('More') + _gap;
-    final natural = fit(widget.categories, reserve);
-    final hasSelected = natural.any((c) => c.id == widget.selectedId);
-    return hasSelected || widget.selectedId == null
-        ? natural
-        : fit(ordered, reserve);
+    for (var rows = 2; ; rows++) {
+      if (fit(widget.categories, 0, rows).length == widget.categories.length) {
+        return widget.categories;
+      }
+      final natural = fit(widget.categories, reserve, rows);
+      // Each row holds at least one, so this ends.
+      if (natural.length < _atLeast) continue;
+      final hasSelected = natural.any((c) => c.id == widget.selectedId);
+      return hasSelected || widget.selectedId == null
+          ? natural
+          : fit(ordered, reserve, rows);
+    }
   }
 
   @override

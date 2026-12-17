@@ -747,7 +747,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(selectedTab(tester), 2);
     expect(find.text('Merchant'), findsNothing);
-    expect(find.text('Number or code'), findsOneWidget);
+    expect(find.text('Number, code or account'), findsOneWidget);
   });
 
   testWidgets('Record opens the transaction form', (tester) async {

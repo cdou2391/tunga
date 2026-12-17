@@ -518,7 +518,7 @@ void main() {
       expect(find.byKey(payType), findsOneWidget);
       expect(find.text('Momo'), findsNothing);
       expect(find.text('eKash'), findsNothing);
-      expect(find.text('Number or code'), findsOneWidget);
+      expect(find.text('Number, code or account'), findsOneWidget);
     });
 
     Future<void> send(
@@ -716,6 +716,39 @@ void main() {
       );
     });
 
+    testWidgets('a swipe switches to Pay and back, as the tabs do', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.fling(
+        find.text('Number, code or account'),
+        const Offset(-200, 0),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Enter code'), findsOneWidget);
+
+      // Another swipe the same way stays on Pay.
+      await tester.fling(find.text('Enter code'), const Offset(-200, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('Enter code'), findsOneWidget);
+
+      await tester.fling(find.text('Enter code'), const Offset(200, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('Number, code or account'), findsOneWidget);
+    });
+
+    testWidgets('a slow sideways drag switches nothing', (tester) async {
+      await pump(tester);
+      await tester.timedDrag(
+        find.text('Number, code or account'),
+        const Offset(-200, 0),
+        const Duration(seconds: 2),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Number, code or account'), findsOneWidget);
+    });
+
     testWidgets('going back to Send money drops the code', (tester) async {
       await pump(tester);
       await tester.tap(find.byKey(payType));
@@ -725,7 +758,7 @@ void main() {
       await tapButton(tester, 'Send money');
 
       expect(find.text('12345'), findsNothing);
-      expect(find.text('Number or code'), findsOneWidget);
+      expect(find.text('Number, code or account'), findsOneWidget);
     });
 
     testWidgets('fits a compact phone', (tester) async {
@@ -1309,20 +1342,21 @@ void main() {
         expect(find.byType(DropdownMenu<String>), findsNothing);
       });
 
-      testWidgets('fill one row, with More at the end', (tester) async {
+      testWidgets('show at least five, with More at the end', (tester) async {
         await pump(tester);
 
-        final rows = {
-          for (final pill
-              in find
-                  .descendant(
-                    of: find.byType(Wrap).last,
-                    matching: find.byType(Material),
-                  )
-                  .evaluate())
-            tester.getTopLeft(find.byWidget(pill.widget)).dy,
-        };
-        expect(rows, hasLength(1));
+        final pills = find
+            .descendant(
+              of: find.byType(Wrap).last,
+              matching: find.byType(Material),
+            )
+            .evaluate()
+            .map((pill) => tester.getRect(find.byWidget(pill.widget)))
+            .toList();
+        // Five categories, then More.
+        expect(pills.length, greaterThanOrEqualTo(6));
+        final more = tester.getRect(find.text('More'));
+        expect(pills.last.contains(more.center), isTrue);
       });
 
       testWidgets('More shows the rest, and Less hides them', (tester) async {
