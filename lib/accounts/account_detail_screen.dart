@@ -491,7 +491,16 @@ class _BalanceCard extends StatelessWidget {
               _IconTile(icon: account.type.icon),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(accountSubtitle(account), style: TungaText.bodySmall),
+              // The badge drops below the details when they don't fit beside it.
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(accountSubtitle(account), style: TungaText.bodySmall),
+                  _TypeBadge(type: account.type),
+                ],
+              ),
             ),
           ],
         ),
@@ -536,6 +545,44 @@ class _BalanceCard extends StatelessWidget {
           _CreditLimit(account: account),
         ],
       ],
+    );
+  }
+}
+
+/// The kind of account, such as Savings, beside its details.
+class _TypeBadge extends StatelessWidget {
+  const _TypeBadge({required this.type});
+
+  final TrackedAccountType type;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Account type: ${type.label}',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: TungaColors.raised,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: TungaColors.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(type.icon, size: 14, color: TungaColors.softText),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                type.shortLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TungaText.chip.copyWith(color: TungaColors.softText),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

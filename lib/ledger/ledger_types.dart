@@ -113,6 +113,7 @@ enum LedgerErrorCode {
   accountNotArchived,
   cannotBeFavorite,
   invalidCreditLimit,
+  cannotChangeKind,
   alreadyLinked,
 }
 

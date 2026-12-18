@@ -36,6 +36,18 @@ extension TrackedAccountTypeLabels on TrackedAccountType {
     TrackedAccountType.other => 'Other',
   };
 
+  /// A word or two for a badge, such as `Savings`.
+  String get shortLabel => switch (this) {
+    TrackedAccountType.bank => 'Current',
+    TrackedAccountType.savings => 'Savings',
+    TrackedAccountType.cash => 'Cash',
+    TrackedAccountType.mobileWallet => 'Mobile money',
+    TrackedAccountType.creditCard => 'Credit card',
+    TrackedAccountType.prepaidCard => 'Prepaid card',
+    TrackedAccountType.investment => 'Investment',
+    TrackedAccountType.other => 'Other',
+  };
+
   IconData get icon => switch (this) {
     TrackedAccountType.bank => Icons.account_balance_outlined,
     TrackedAccountType.savings => Icons.savings_outlined,

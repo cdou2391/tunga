@@ -86,6 +86,14 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
     super.dispose();
   }
 
+  /// A saved account can only switch to a type that posts the same way, so
+  /// a credit card stays one and an account holding money can't become one.
+  Iterable<TrackedAccountType> get _typeChoices => _isEditing
+      ? TrackedAccountType.values.where(
+          (type) => type.kind == widget.account!.type.kind,
+        )
+      : TrackedAccountType.values;
+
   /// An account already saved with a typed name keeps it, so editing it doesn't
   /// ask for something that was never chosen.
   bool get _usesProviderList =>
@@ -120,6 +128,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
           institution: institution,
           maskedIdentifier: identifier.isEmpty ? null : identifier,
           countsInNetWorth: _countsInNetWorth,
+          type: _type,
         );
         if (_hasLimit) widget.ledger.setCreditLimit(account.id, creditLimit);
       } else {
@@ -168,7 +177,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
             child: ListView(
               padding: const EdgeInsets.all(TungaSpacing.screen),
               children: [
-                if (_isEditing)
+                if (_isEditing && _type.isLiability)
                   InputDecorator(
                     decoration: InputDecoration(
                       labelText: 'Account type',
@@ -182,13 +191,9 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                     menuController: _typeMenu,
                     value: _type,
                     entries: {
-                      for (final type in TrackedAccountType.values)
-                        type: type.label,
+                      for (final type in _typeChoices) type: type.label,
                     },
-                    icons: {
-                      for (final type in TrackedAccountType.values)
-                        type: type.icon,
-                    },
+                    icons: {for (final type in _typeChoices) type: type.icon},
                     onSelected: (value) {
                       if (value == null) return;
                       setState(() {
@@ -196,6 +201,8 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                         // A wallet's provider can't also be a bank's.
                         if (!(value.providerChoices?.contains(_provider) ??
                             false)) {
+                          // A saved account then asks for its new provider.
+                          if (_provider != null) _institution.clear();
                           _provider = null;
                         }
                       });
@@ -258,6 +265,13 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Last 4 digits (optional)',
                     ),
+                  ),
+                ],
+                if (_isEditing && !_type.isLiability) ...[
+                  gap,
+                  InputDecorator(
+                    decoration: const InputDecoration(labelText: 'Currency'),
+                    child: Text(_currency),
                   ),
                 ],
                 if (!_isEditing) ...[

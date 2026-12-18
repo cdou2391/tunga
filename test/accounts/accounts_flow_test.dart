@@ -968,6 +968,70 @@ void main() {
       );
     }
 
+    testWidgets('changing the type shows on the badge', (tester) async {
+      await useCompactPhone(tester);
+      final id = addAccountDirectly();
+      await pumpScreen(tester);
+      await tapText(tester, 'Bank');
+      expect(find.text('Current'), findsOneWidget);
+
+      await tapText(tester, 'Edit');
+      await tester.tap(dropdownField('Account type'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(MenuItemButton, 'Credit card'), findsNothing);
+      await tester.tap(
+        find.widgetWithText(MenuItemButton, 'Savings bank account').last,
+      );
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Save changes');
+
+      expect(ledger.account(id).type, TrackedAccountType.savings);
+      expect(ledger.account(id).balanceMinor, 500000);
+      expect(find.text('Savings'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a wallet turned into a bank asks for its bank', (
+      tester,
+    ) async {
+      await useCompactPhone(tester);
+      final id = ledger.createAccount(
+        name: 'My wallet',
+        type: TrackedAccountType.mobileWallet,
+        institution: 'MTN MoMo',
+        fundingProvider: 'MTN MoMo',
+        openingBalanceMinor: 100000,
+      );
+      await pumpScreen(tester);
+      await tapText(tester, 'My wallet');
+      await tapText(tester, 'Edit');
+      await choose(tester, 'Account type', 'Current bank account');
+      await tapText(tester, 'Save changes');
+
+      expect(find.text('Choose a provider.'), findsOneWidget);
+      expect(ledger.account(id).type, TrackedAccountType.mobileWallet);
+
+      await choose(tester, 'Provider', 'Bank of Kigali');
+      await tapText(tester, 'Save changes');
+
+      final account = ledger.account(id);
+      expect(account.type, TrackedAccountType.bank);
+      expect(account.institution, 'Bank of Kigali');
+      expect(account.fundingProvider, 'Bank of Kigali');
+    });
+
+    testWidgets('a credit card\'s type stays fixed', (tester) async {
+      await useCompactPhone(tester);
+      addAccountDirectly(name: 'Card', type: TrackedAccountType.creditCard);
+      await pumpScreen(tester);
+      await tapText(tester, 'Card');
+      expect(find.text('Credit card'), findsOneWidget);
+      await tapText(tester, 'Edit');
+
+      expect(dropdownField('Account type'), findsNothing);
+      expect(find.text('Credit card · RWF'), findsOneWidget);
+    });
+
     testWidgets('labels the balance as tracked and shows history', (
       tester,
     ) async {

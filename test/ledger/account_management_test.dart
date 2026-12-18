@@ -125,6 +125,88 @@ void main() {
       expect(ledger.account(id).maskedIdentifier, isNull);
     });
 
+    test('changes the type and records it in the audit log', () {
+      ledger.updateAccount(
+        accountId: id,
+        name: 'Old',
+        institution: 'Old Bank',
+        type: TrackedAccountType.savings,
+      );
+
+      expect(ledger.account(id).type, TrackedAccountType.savings);
+      expect(ledger.account(id).balanceMinor, 7000);
+      final rows = database.db.select(
+        'SELECT field, old_value, new_value FROM audit_log WHERE entity_id = ?',
+        [id],
+      );
+      expect(rows.single['field'], 'account_type');
+      expect(rows.single['old_value'], 'BANK');
+      expect(rows.single['new_value'], 'SAVINGS');
+    });
+
+    test('won\'t turn money held into money owed, or back', () {
+      expect(
+        () => ledger.updateAccount(
+          accountId: id,
+          name: 'Old',
+          institution: 'Old Bank',
+          type: TrackedAccountType.creditCard,
+        ),
+        ledgerError(LedgerErrorCode.cannotChangeKind),
+      );
+      final card = ledger.createAccount(
+        name: 'Card',
+        type: TrackedAccountType.creditCard,
+        openingBalanceMinor: 0,
+      );
+      expect(
+        () => ledger.updateAccount(
+          accountId: card,
+          name: 'Card',
+          type: TrackedAccountType.bank,
+        ),
+        ledgerError(LedgerErrorCode.cannotChangeKind),
+      );
+      expect(ledger.account(id).type, TrackedAccountType.bank);
+      expect(ledger.account(card).type, TrackedAccountType.creditCard);
+    });
+
+    test('a wallet that stops being one can no longer pay', () {
+      final wallet = ledger.createAccount(
+        name: 'MoMo',
+        type: TrackedAccountType.mobileWallet,
+        institution: 'MTN MoMo',
+        fundingProvider: 'MTN MoMo',
+        openingBalanceMinor: 0,
+      );
+      ledger.updateAccount(
+        accountId: wallet,
+        name: 'MoMo',
+        institution: 'MTN MoMo',
+        type: TrackedAccountType.savings,
+      );
+
+      expect(ledger.account(wallet).fundingProvider, isNull);
+    });
+
+    test('a bank that becomes Bank of Kigali current can pay', () {
+      ledger.updateAccount(
+        accountId: id,
+        name: 'Old',
+        institution: 'Bank of Kigali',
+        type: TrackedAccountType.savings,
+      );
+      expect(ledger.account(id).fundingProvider, isNull);
+
+      ledger.updateAccount(
+        accountId: id,
+        name: 'Old',
+        institution: 'Bank of Kigali',
+        type: TrackedAccountType.bank,
+      );
+      expect(ledger.account(id).fundingProvider, 'Bank of Kigali');
+    });
+
     test('rejects a blank name', () {
       expect(
         () => ledger.updateAccount(accountId: id, name: ' '),

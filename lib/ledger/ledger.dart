@@ -243,20 +243,41 @@ class Ledger {
     return id;
   }
 
-  /// Updates an account's descriptive details, keeping an audit trail. An
-  /// account's type, currency, and balance can't change here. Wallet payment
-  /// eligibility follows its provider in the same transaction.
+  /// Updates an account's descriptive details, keeping an audit trail. Its
+  /// type can change between kinds that hold money; its currency and balance
+  /// can't change here. Payment eligibility follows its type and provider in
+  /// the same transaction.
   void updateAccount({
     required String accountId,
     required String name,
     String? institution,
     String? maskedIdentifier,
     bool? countsInNetWorth,
+    TrackedAccountType? type,
   }) {
     final cleanName = _requireName(name);
     _inTransaction(() {
       final current = account(accountId);
+      final newType = type ?? current.type;
+      // Owing and holding post the opposite way, so the balance would flip.
+      if (newType.kind != current.type.kind) {
+        throw const LedgerException(
+          LedgerErrorCode.cannotChangeKind,
+          'A credit card can\'t become an account that holds money, or the '
+          'other way round.',
+        );
+      }
       final at = _timestamp();
+      if (newType != current.type) {
+        _audit(
+          'account',
+          accountId,
+          'account_type',
+          current.type.wire,
+          newType.wire,
+          at,
+        );
+      }
       final counts = countsInNetWorth ?? current.countsInNetWorth;
       if (current.countsInNetWorth != counts) {
         _audit(
@@ -296,19 +317,22 @@ class Ledger {
         );
       }
       _db.execute(
-        'UPDATE tracked_accounts SET institution = ?, masked_identifier = ?, '
-        'in_net_worth = ?, updated_at = ? WHERE ledger_account_id = ?',
-        [institution, maskedIdentifier, counts ? 1 : 0, at, accountId],
-      );
-      if (current.type == TrackedAccountType.mobileWallet ||
-          current.type == TrackedAccountType.bank) {
-        _syncFunding(
-          accountId,
-          current.type,
-          current.currency,
+        'UPDATE tracked_accounts SET account_type = ?, institution = ?, '
+        'masked_identifier = ?, in_net_worth = ?, updated_at = ? '
+        'WHERE ledger_account_id = ?',
+        [
+          newType.wire,
           institution,
+          maskedIdentifier,
+          counts ? 1 : 0,
           at,
-        );
+          accountId,
+        ],
+      );
+      if (newType != current.type ||
+          current.type == TrackedAccountType.mobileWallet ||
+          current.type == TrackedAccountType.bank) {
+        _syncFunding(accountId, newType, current.currency, institution, at);
       }
     });
   }
