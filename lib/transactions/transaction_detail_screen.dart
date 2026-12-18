@@ -317,8 +317,12 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         if (seen.add(line.accountId)) line,
     ];
     if (_movesMoneyBetweenAccounts(item)) {
-      final from = lines.firstWhere((line) => line.amountMinor < 0);
-      final to = lines.firstWhere((line) => line.amountMinor > 0);
+      final from = item.lines.firstWhere(
+        (line) => !line.isFee && line.amountMinor < 0,
+      );
+      final to = item.lines.firstWhere(
+        (line) => !line.isFee && line.amountMinor > 0,
+      );
       return [
         _ReceiptDetailRow(
           label: 'From account',
@@ -346,9 +350,11 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     ];
   }
 
+  /// Whether the money itself leaves one account for another. A charge taken
+  /// from the account money arrived in doesn't make it a move.
   bool _movesMoneyBetweenAccounts(ActivityItem item) =>
-      item.lines.any((line) => line.amountMinor < 0) &&
-      item.lines.any((line) => line.amountMinor > 0);
+      item.lines.any((line) => !line.isFee && line.amountMinor < 0) &&
+      item.lines.any((line) => !line.isFee && line.amountMinor > 0);
 
   @override
   Widget build(BuildContext context) {

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/ledger/ledger_types.dart';
 import 'package:tunga/theme/tunga_theme.dart';
+import 'package:tunga/transactions/activity_labels.dart';
 import 'package:tunga/transactions/transaction_detail_screen.dart';
 
 import '../support/test_database.dart';
@@ -67,6 +68,29 @@ void main() {
 
     expect(find.text('Is this yours?'), findsNothing);
     expect(ledger.balanceOf(wallet), 1000);
+  });
+
+  testWidgets('money received with a charge on the same account opens', (
+    tester,
+  ) async {
+    // As a bank's text charge on money coming in.
+    received = ledger.recordFromMessage(
+      toAccountId: wallet,
+      feeAccountId: wallet,
+      amountMinor: 1000,
+      feeMinor: 50,
+      idempotencyKey: 'message:TEST2',
+      counterpartyName: 'Test Sender',
+    );
+    await pump(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Received in account'), findsOneWidget);
+    expect(find.text('From account'), findsNothing);
+    // In lists, what arrived less the charge, not the charge alone.
+    final item = ledger.activities(transactionId: received).single;
+    expect(itemAmount(item), '+RWF 950');
+    expect(itemIsPositive(item), isTrue);
   });
 
   testWidgets('one typed in by hand never asks', (tester) async {

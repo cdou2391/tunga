@@ -82,9 +82,11 @@ String signedMoney(int minor, String currency) =>
 
 /// Whether money left one tracked account and arrived in another, as in a
 /// transfer or its reversal.
+/// Whether the money itself leaves one account for another. A charge taken
+/// from the account money arrived in doesn't make it a move.
 bool _movesBetweenAccounts(ActivityItem item) =>
-    item.lines.any((line) => line.amountMinor < 0) &&
-    item.lines.any((line) => line.amountMinor > 0);
+    item.lines.any((line) => !line.isFee && line.amountMinor < 0) &&
+    item.lines.any((line) => !line.isFee && line.amountMinor > 0);
 
 /// The amount to show for [item], on one account or across all of them.
 ///
@@ -114,7 +116,7 @@ String itemAmount(ActivityItem item, {String? accountId}) {
   }
   if (_movesBetweenAccounts(item)) {
     final out = item.lines.firstWhere(
-      (line) => line.amountMinor < 0,
+      (line) => !line.isFee && line.amountMinor < 0,
       orElse: () => item.lines.first,
     );
     return formatMoney(out.amountMinor.abs(), out.currency);
