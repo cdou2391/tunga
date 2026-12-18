@@ -98,8 +98,10 @@ class _AppShellState extends State<AppShell>
     (_) => ScrollController(),
   );
 
-  /// Goes up on every tab change, so a tab shows what other tabs changed.
-  int _refreshCount = 0;
+  /// Each tab's count, which goes up when it's shown or the data changes while
+  /// it's open, so a tab shows what other tabs changed. Only the tab shown
+  /// loads again: loading every tab at once held each change for half a second.
+  final List<int> _refreshes = List.filled(5, 0);
 
   // What Home last asked Pay to show.
   bool _payIsPaying = false;
@@ -173,7 +175,7 @@ class _AppShellState extends State<AppShell>
     super.dispose();
   }
 
-  void _refreshTabs() => setState(() => _refreshCount++);
+  void _refreshTabs() => setState(() => _refreshes[_index]++);
 
   /// Plays a newly chosen tab in.
   late final AnimationController _tabIn = AnimationController(
@@ -195,13 +197,18 @@ class _AppShellState extends State<AppShell>
     setState(() {
       _tabFrom = index > _index ? 1 : -1;
       _index = index;
-      _refreshCount++;
+      _refreshes[index]++;
       if (index == _payIndex) _payShownCount++;
     });
     if (MediaQuery.disableAnimationsOf(context)) {
       _tabIn.value = 1;
     } else {
-      _tabIn.forward(from: 0);
+      // Starts once the tab is drawn, so the time it takes to load isn't
+      // taken from the slide.
+      _tabIn.value = 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tabIn.forward(from: 0);
+      });
     }
     _replays[index].replay();
   }
@@ -368,7 +375,7 @@ class _AppShellState extends State<AppShell>
         _select(_insightsIndex);
       },
       privacyStore: widget.privacyStore,
-      refreshCount: _refreshCount,
+      refreshCount: _refreshes[0],
       reportingCurrency: _reporting.code,
       monthStart: widget.monthStart,
     ),
@@ -377,14 +384,14 @@ class _AppShellState extends State<AppShell>
       payments: widget.payments,
       privacyStore: widget.privacyStore,
       reportingCurrency: _reporting.code,
-      refreshCount: _refreshCount,
+      refreshCount: _refreshes[1],
       showTab: InsightsTab.toSpend,
       showTabCount: _toSpendCount,
     ),
     SendMoneyScreen(
       ledger: widget.ledger,
       payments: widget.payments,
-      refreshCount: _refreshCount,
+      refreshCount: _refreshes[2],
       isPaying: _payIsPaying,
       startBeneficiary: _payBeneficiary,
       startsAirtime: _payIsAirtime,
@@ -398,13 +405,13 @@ class _AppShellState extends State<AppShell>
       showsCalendar: true,
       ledger: widget.ledger,
       payments: widget.payments,
-      refreshCount: _refreshCount,
+      refreshCount: _refreshes[3],
     ),
     BudgetsScreen(
       ledger: widget.ledger,
       payments: widget.payments,
       privacyStore: widget.privacyStore,
-      refreshCount: _refreshCount,
+      refreshCount: _refreshes[4],
     ),
   ];
 }

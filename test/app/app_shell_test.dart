@@ -1140,6 +1140,37 @@ void main() {
 
       expect(homeList(tester).pixels, 0);
     });
+
+    testWidgets('slides the tab in from its start once it is drawn', (
+      tester,
+    ) async {
+      await pump(tester);
+      double opacity() => tester
+          .widget<Opacity>(
+            find
+                .ancestor(
+                  of: find.byType(IndexedStack),
+                  matching: find.byType(Opacity),
+                )
+                .first,
+          )
+          .opacity;
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(TungaNavBar),
+          matching: find.text('Insights'),
+        ),
+      );
+      // However long the first frame takes, the slide hasn't begun.
+      await tester.pump(const Duration(seconds: 1));
+      expect(opacity(), closeTo(0.3, 0.001));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(opacity(), allOf(greaterThan(0.3), lessThan(1)));
+      await tester.pumpAndSettle();
+      expect(opacity(), 1);
+    });
   });
 
   testWidgets('a tab shows what changed while it was closed', (tester) async {
