@@ -615,10 +615,42 @@ class Ledger {
     return at == null ? null : DateTime.parse(at);
   }
 
+  /// Changes whenever anything is written: here, or by another connection,
+  /// as when a text is saved in the background. Equal values mean nothing
+  /// read since can have changed.
+  Object get dataVersion => (
+    _db.select('SELECT total_changes() AS c').single['c'] as int,
+    _db.select('PRAGMA data_version').single.values.first as int,
+  );
+
+  ({Object version, MoneyLinks links})? _moneyLinks;
+
   /// What month figures need to know beyond a transaction itself: which
   /// transfers move loan money, which payments repay a loan, which income is
-  /// a loan payout, and what each correction corrects.
+  /// a loan payout, and what each correction corrects. Worked out again only
+  /// after something is written, as several screens need it at once.
   MoneyLinks moneyLinks() {
+    final version = dataVersion;
+    if (_moneyLinks case (:final links, version: final at) when at == version) {
+      return links;
+    }
+    final read = _readMoneyLinks();
+    // Shared between callers, so none can change it for the others.
+    final links = MoneyLinks(
+      loanTransfers: Set.unmodifiable(read.loanTransfers),
+      loanRepayments: Set.unmodifiable(read.loanRepayments),
+      loanPayouts: Set.unmodifiable(read.loanPayouts),
+      lentTransfers: Set.unmodifiable(read.lentTransfers),
+      lendings: Set.unmodifiable(read.lendings),
+      collections: Set.unmodifiable(read.collections),
+      corrected: Map.unmodifiable(read.corrected),
+      reversed: Map.unmodifiable(read.reversed),
+    );
+    _moneyLinks = (version: version, links: links);
+    return links;
+  }
+
+  MoneyLinks _readMoneyLinks() {
     final lent = LoanDirection.lent.wire;
     Set<String> loanTransfers(String direction) => {
       if (_hasLentLoans || direction != lent)

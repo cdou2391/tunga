@@ -1173,6 +1173,61 @@ void main() {
     });
   });
 
+  group('showing a tab again', () {
+    int homeLoads(WidgetTester tester) =>
+        tester.widget<HomeScreen>(find.byType(HomeScreen)).refreshCount;
+
+    testWidgets('loads nothing when nothing changed', (tester) async {
+      addWallet('MoMo');
+      await pump(tester);
+      final loads = homeLoads(tester);
+
+      for (final label in ['Insights', 'Pay', 'Activity', 'Budgets', 'Home']) {
+        await openTab(tester, label);
+      }
+      expect(homeLoads(tester), loads);
+    });
+
+    testWidgets('loads again after the data changed', (tester) async {
+      await pump(tester);
+      final loads = homeLoads(tester);
+      await openTab(tester, 'Insights');
+
+      addWallet('MoMo');
+      await openTab(tester, 'Home');
+
+      expect(homeLoads(tester), greaterThan(loads));
+      expect(find.text('MoMo'), findsWidgets);
+    });
+
+    testWidgets('hides balances hidden on another tab', (tester) async {
+      addWallet('MoMo');
+      await pump(tester);
+      expect(find.byTooltip('Hide balances'), findsOneWidget);
+
+      await openTab(tester, 'Insights');
+      await tester.tap(find.byTooltip('Hide amounts'));
+      await tester.pumpAndSettle();
+      await openTab(tester, 'Home');
+
+      expect(find.byTooltip('Show balances'), findsOneWidget);
+    });
+
+    testWidgets('no tab writes anything just by loading', (tester) async {
+      addWallet('MoMo');
+      await pump(tester);
+      for (final label in ['Insights', 'Pay', 'Activity', 'Budgets', 'Home']) {
+        await openTab(tester, label);
+      }
+      final version = ledger.dataVersion;
+
+      for (final label in ['Insights', 'Pay', 'Activity', 'Budgets', 'Home']) {
+        await openTab(tester, label);
+      }
+      expect(ledger.dataVersion, version);
+    });
+  });
+
   testWidgets('a tab shows what changed while it was closed', (tester) async {
     await pump(tester);
     await openTab(tester, 'Pay');

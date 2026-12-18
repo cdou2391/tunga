@@ -98,10 +98,40 @@ class _AppShellState extends State<AppShell>
     (_) => ScrollController(),
   );
 
-  /// Each tab's count, which goes up when it's shown or the data changes while
-  /// it's open, so a tab shows what other tabs changed. Only the tab shown
-  /// loads again: loading every tab at once held each change for half a second.
+  /// Each tab's count, which goes up when it loads again: when it's shown
+  /// after what it shows changed, or when something changes while it's open.
+  /// Only the tab shown loads: loading every tab at once held each change for
+  /// half a second.
   final List<int> _refreshes = List.filled(5, 0);
+
+  /// What each tab last loaded from, so showing it again loads only if that
+  /// changed.
+  late final List<Object> _loadedFrom = List.filled(5, _source());
+
+  /// Goes up when something kept outside the data changes what tabs show:
+  /// the currency, the month's start, the rates or hidden balances.
+  int _settingsCount = 0;
+
+  /// What tabs show depends on: the data, the day and the settings.
+  Object _source() {
+    final now = DateTime.now();
+    return (
+      widget.ledger.dataVersion,
+      DateTime(now.year, now.month, now.day),
+      _settingsCount,
+    );
+  }
+
+  void _reload(int index) {
+    _loadedFrom[index] = _source();
+    _refreshes[index]++;
+  }
+
+  /// Hiding or showing balances on one tab hides or shows them on the others.
+  late final BalancePrivacyStore _privacy = _WatchedPrivacyStore(
+    widget.privacyStore,
+    () => _settingsCount++,
+  );
 
   // What Home last asked Pay to show.
   bool _payIsPaying = false;
@@ -119,6 +149,9 @@ class _AppShellState extends State<AppShell>
   @override
   void initState() {
     super.initState();
+    // Before anything is written, so the tabs' first load is never taken as
+    // newer than it is.
+    _loadedFrom;
     // A payment may have been interrupted when the app last stopped.
     widget.payments.recover();
     widget.payments.settledByMessage.addListener(_refreshTabs);
@@ -175,7 +208,10 @@ class _AppShellState extends State<AppShell>
     super.dispose();
   }
 
-  void _refreshTabs() => setState(() => _refreshes[_index]++);
+  void _refreshTabs() => setState(() {
+    _settingsCount++;
+    _reload(_index);
+  });
 
   /// Plays a newly chosen tab in.
   late final AnimationController _tabIn = AnimationController(
@@ -197,7 +233,7 @@ class _AppShellState extends State<AppShell>
     setState(() {
       _tabFrom = index > _index ? 1 : -1;
       _index = index;
-      _refreshes[index]++;
+      if (_loadedFrom[index] != _source()) _reload(index);
       if (index == _payIndex) _payShownCount++;
     });
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -294,7 +330,7 @@ class _AppShellState extends State<AppShell>
           profileStore: widget.profileStore,
           reportingCurrency: _reporting,
           monthStart: widget.monthStart,
-          privacyStore: widget.privacyStore,
+          privacyStore: _privacy,
           settings: widget.settings,
         ),
         body: AnimatedBuilder(
@@ -362,7 +398,7 @@ class _AppShellState extends State<AppShell>
               discovery: widget.ledger.discovery,
               places: widget.ledger.places,
               placeReader: widget.payments.placeReader,
-              privacyStore: widget.privacyStore,
+              privacyStore: _privacy,
             ),
           ),
         );
@@ -374,7 +410,7 @@ class _AppShellState extends State<AppShell>
         _toSpendCount++;
         _select(_insightsIndex);
       },
-      privacyStore: widget.privacyStore,
+      privacyStore: _privacy,
       refreshCount: _refreshes[0],
       reportingCurrency: _reporting.code,
       monthStart: widget.monthStart,
@@ -382,7 +418,7 @@ class _AppShellState extends State<AppShell>
     InsightsScreen(
       ledger: widget.ledger,
       payments: widget.payments,
-      privacyStore: widget.privacyStore,
+      privacyStore: _privacy,
       reportingCurrency: _reporting.code,
       refreshCount: _refreshes[1],
       showTab: InsightsTab.toSpend,
@@ -410,8 +446,25 @@ class _AppShellState extends State<AppShell>
     BudgetsScreen(
       ledger: widget.ledger,
       payments: widget.payments,
-      privacyStore: widget.privacyStore,
+      privacyStore: _privacy,
       refreshCount: _refreshes[4],
     ),
   ];
+}
+
+/// [_store], saying when balances are hidden or shown.
+class _WatchedPrivacyStore implements BalancePrivacyStore {
+  _WatchedPrivacyStore(this._store, this._onChange);
+
+  final BalancePrivacyStore _store;
+  final VoidCallback _onChange;
+
+  @override
+  Future<bool> isHidden() => _store.isHidden();
+
+  @override
+  Future<void> setHidden(bool isHidden) {
+    _onChange();
+    return _store.setHidden(isHidden);
+  }
 }

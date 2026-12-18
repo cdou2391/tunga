@@ -3,6 +3,8 @@ import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/ledger/ledger_types.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import 'package:tunga/data/database/app_database.dart';
+
 import '../support/test_database.dart';
 
 const String _opening = 'system:opening_balances';
@@ -97,6 +99,40 @@ void main() {
       rethrow;
     }
   }
+
+  group('money links', () {
+    test('are read once until something is written', () {
+      final links = ledger.moneyLinks();
+      expect(ledger.moneyLinks(), same(links));
+
+      ledger.createAccount(
+        name: 'Cash',
+        type: TrackedAccountType.cash,
+        openingBalanceMinor: 1000,
+      );
+      expect(ledger.moneyLinks(), isNot(same(links)));
+    });
+
+    test('are read again after another connection writes', () {
+      final links = ledger.moneyLinks();
+      final other = openAppDatabase(path: test_.path, keyHex: testKey);
+      addTearDown(other.close);
+      Ledger(other).createAccount(
+        name: 'Cash',
+        type: TrackedAccountType.cash,
+        openingBalanceMinor: 1000,
+      );
+
+      expect(ledger.moneyLinks(), isNot(same(links)));
+    });
+
+    test('cannot be changed by whoever reads them', () {
+      expect(
+        () => ledger.moneyLinks().corrected.clear(),
+        throwsUnsupportedError,
+      );
+    });
+  });
 
   group('accounts and opening balances', () {
     test('an opening balance posts once against the internal account', () {

@@ -1,3 +1,5 @@
+import '../budgets/budget_cycles.dart';
+import '../budgets/budget_types.dart';
 import '../ledger/ledger.dart';
 import 'money_figures.dart';
 import 'month_bounds.dart';
@@ -14,6 +16,7 @@ class InsightsData {
     required this.previous,
     required this.comparedDay,
     required this.stillDue,
+    required this.overBudget,
   });
 
   /// The first day of the month shown: the 1st, or the 25th from payday.
@@ -31,6 +34,10 @@ class InsightsData {
   /// month's last if it's shorter.
   final int comparedDay;
   final StillDue stillDue;
+
+  /// The month's budgets that went past their limit; none for a month that
+  /// hasn't started.
+  final List<BudgetCycle> overBudget;
 
   DateTime get previousMonth => shiftMonths(month, -1);
 
@@ -93,5 +100,8 @@ InsightsData loadInsights({
         ? (today < previousBounds.days ? today : previousBounds.days)
         : previousBounds.days,
     stillDue: stillDue(ledger, bounds.from, now, currency),
+    overBudget: bounds.from.isAfter(now)
+        ? const []
+        : ledger.budgets.over(BudgetCycles.of(bounds.from)),
   );
 }

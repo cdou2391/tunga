@@ -168,6 +168,12 @@ Trends loadTrends({
   final links = ledger.moneyLinks();
   final rates = ledger.rates;
 
+  // One read for every month, split below, rather than one read a month.
+  final all = ledger.activities(
+    from: monthBounds(start).from,
+    until: monthBounds(current).until,
+  );
+
   final found = <TrendMonth>[];
   final categoriesByMonth = <DateTime, Map<String, int>?>{};
   final categoryNames = <String, String>{};
@@ -178,10 +184,12 @@ Trends loadTrends({
   ) {
     final bounds = monthBounds(month);
     final report = MoneyReport.of(
-      MoneyFigures.of(
-        ledger.activities(from: bounds.from, until: bounds.until),
-        links,
-      ),
+      MoneyFigures.of([
+        for (final item in all)
+          if (!item.occurredAt.isBefore(bounds.from) &&
+              item.occurredAt.isBefore(bounds.until))
+            item,
+      ], links),
       currency,
       rates,
     );
