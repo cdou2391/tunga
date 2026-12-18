@@ -3,6 +3,7 @@ import '../ledger/ledger_types.dart';
 import 'message_capture.dart';
 import 'provider_messages.dart';
 import 'rails/airtel_messages.dart';
+import 'rails/im_bank_messages.dart';
 import 'rails/mtn_messages.dart';
 
 /// An account the person's texts are about that tunga doesn't track yet, or
@@ -162,8 +163,10 @@ List<FoundAccount> accountsInTexts(
 /// `momo` for a MoMo text, or `bk:` and the last four digits for a BK text
 /// that gives its account's number.
 String? _keyOf(MoneyMovement movement) {
-  // An Airtel Money wallet isn't offered yet.
-  if (movement.source == airtelSource) return null;
+  // An Airtel Money wallet or I&M account isn't offered yet.
+  if (movement.source == airtelSource || movement.source == imBankSource) {
+    return null;
+  }
   if (!movement.isFromBank) return 'momo';
   // A card isn't offered yet: its text gives what's available, not what's
   // owed.

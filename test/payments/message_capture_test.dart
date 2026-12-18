@@ -520,7 +520,386 @@ void main() {
     });
   });
 
+  group('eKash between your bank and your accounts elsewhere', () {
+    // A made-up account at another bank, in the bank's eKash format.
+    String ekash({required String credited, required String debited}) =>
+        'TRANSFER - EKASH Beneficiary: TEST PERSON Credited account: '
+        '$credited Debited account: $debited Amount:RWF 10000.00 '
+        'Transaction Charge:RWF 20 Event #:FTCM0000TEST01 Status: COMPLETED '
+        'Date: 2026-11-06 15:19:25.764 Channel:MOBILE Available '
+        'Balance:RWF 189,980 For enquiry call BK:0000/0000';
+
+    String addOtherBank({TrackedAccountType type = TrackedAccountType.bank}) =>
+        ledger.createAccount(
+          name: 'Other bank',
+          type: type,
+          institution: 'Test Bank',
+          maskedIdentifier: '4321',
+          openingBalanceMinor: 30000,
+        );
+
+    test('sent to your account at another bank, it lands there too', () {
+      final bank = addBank();
+      final other = addOtherBank();
+
+      expect(
+        payments.receiveMessage(
+          ekash(credited: '4000004321', debited: '100000005678'),
+        ),
+        MessageResult.recorded,
+      );
+
+      expect(ledger.balanceOf(bank), 200000 - 10020);
+      expect(ledger.balanceOf(other), 40000);
+      expect(ledger.activities().first.type, TransactionType.transfer);
+      expect(ledger.integrityProblems(), isEmpty);
+    });
+
+    test('sent to your Airtel Money number, it lands in that wallet', () {
+      final bank = addBank();
+      final airtel = ledger.createAccount(
+        name: 'Airtel',
+        type: TrackedAccountType.mobileWallet,
+        institution: 'Airtel Money',
+        maskedIdentifier: '9876',
+        openingBalanceMinor: 5000,
+      );
+
+      payments.receiveMessage(
+        ekash(credited: '0731239876', debited: '100000005678'),
+      );
+
+      expect(ledger.balanceOf(bank), 200000 - 10020);
+      expect(ledger.balanceOf(airtel), 15000);
+    });
+
+    test('from your account at another bank, it comes into this one', () {
+      final bank = addBank();
+      final other = addOtherBank();
+
+      expect(
+        payments.receiveMessage(
+          ekash(credited: '100000005678', debited: '4000004321'),
+        ),
+        MessageResult.recorded,
+      );
+
+      // The charge was the other bank's, not this account's.
+      expect(ledger.balanceOf(bank), 210000);
+      expect(ledger.balanceOf(other), 20000);
+      expect(ledger.activities().first.type, TransactionType.transfer);
+      expect(ledger.integrityProblems(), isEmpty);
+    });
+
+    test('from someone else\'s bank account, it\'s money received', () {
+      final bank = addBank();
+
+      payments.receiveMessage(
+        ekash(credited: '100000005678', debited: '4000009999'),
+      );
+
+      expect(ledger.balanceOf(bank), 210000);
+    });
+
+    test('a card ending in the same digits isn\'t credited', () {
+      final bank = addBank();
+      final card = addOtherBank(type: TrackedAccountType.prepaidCard);
+
+      payments.receiveMessage(
+        ekash(credited: '4000004321', debited: '100000005678'),
+      );
+
+      expect(ledger.balanceOf(bank), 200000 - 10020);
+      expect(ledger.balanceOf(card), 30000);
+    });
+  });
+
+  group('I&M Bank', () {
+    // Made up, in the format of I&M's real texts.
+    String imText({
+      String direction = 'CR',
+      String amount = '1,000',
+      String day = '07-11-26',
+      String ref = 'EKASH 30000000001 FROM TEST PERSON',
+      String balance = '15,000',
+    }) =>
+        'TEST PERSON ac 4000*****01 $direction by ${amount}RWF on $day at '
+        'KIGALI HQ, Ref:$ref Bal=${balance}RWF';
+
+    String addImBank() => ledger.createAccount(
+      name: 'I&M',
+      type: TrackedAccountType.bank,
+      institution: 'I&M Bank',
+      maskedIdentifier: '1001',
+      openingBalanceMinor: 14050,
+    );
+
+    String bkToIm() =>
+        'TRANSFER - EKASH Beneficiary: TEST PERSON Credited account: '
+        '4000001001 Debited account: 100000005678 Amount:RWF 1000.00 '
+        'Transaction Charge:RWF 20 Event #:FTCM0000TEST02 Status: COMPLETED '
+        'Date: 2026-11-07 09:00:00.000 Channel:MOBILE Available '
+        'Balance:RWF 198,980 For enquiry call BK:0000/0000';
+
+    test('reads money in, with the text charge and the day', () {
+      final movement = readMoneyMovement(imText())!;
+      expect(movement.isOutgoing, isFalse);
+      expect(movement.amount, 1000);
+      expect(movement.fee, 50);
+      expect(movement.isDayOnly, isTrue);
+      expect(movement.occurredAt, DateTime.parse('2026-11-07T12:00:00+02:00'));
+      expect(movement.counterpartyName, 'TEST PERSON');
+      expect(movement.balanceMinor, 15000);
+    });
+
+    test('reads money out by eKash, with its charge too', () {
+      final movement = readMoneyMovement(
+        imText(
+          direction: 'DR',
+          ref: 'MB EKASH TO TEST PERSON MOMO',
+          balance: '13,930',
+        ),
+      )!;
+      expect(movement.isOutgoing, isTrue);
+      expect(movement.fee, 70);
+      expect(movement.counterpartyName, 'TEST PERSON');
+    });
+
+    test('money in and out land on the I&M account, as its balance says', () {
+      final im = addImBank();
+
+      expect(payments.receiveMessage(imText()), MessageResult.recorded);
+      expect(ledger.balanceOf(im), 15000);
+
+      payments.receiveMessage(
+        imText(
+          direction: 'DR',
+          ref: 'MB EKASH TO TEST PERSON MOMO',
+          balance: '13,930',
+        ),
+      );
+      expect(ledger.balanceOf(im), 13930);
+    });
+
+    test('the same text twice counts once', () {
+      final im = addImBank();
+
+      payments.receiveMessage(imText());
+      expect(payments.receiveMessage(imText()), MessageResult.duplicate);
+
+      expect(ledger.balanceOf(im), 15000);
+    });
+
+    test('BK\'s eKash text, then I&M\'s, make one transfer', () {
+      final bank = addBank();
+      final im = addImBank();
+
+      payments.receiveMessage(bkToIm());
+      payments.receiveMessage(imText());
+
+      expect(ledger.balanceOf(bank), 200000 - 1020);
+      expect(ledger.balanceOf(im), 15000);
+      expect(
+        ledger.activities().where(
+          (item) => item.type == TransactionType.transfer,
+        ),
+        hasLength(1),
+      );
+      expect(ledger.integrityProblems(), isEmpty);
+    });
+
+    test('I&M\'s text, then BK\'s, end up the same', () {
+      final bank = addBank();
+      final im = addImBank();
+
+      payments.receiveMessage(imText());
+      payments.receiveMessage(bkToIm());
+
+      expect(ledger.balanceOf(bank), 200000 - 1020);
+      expect(ledger.balanceOf(im), 15000);
+    });
+
+    String momoFromIm() =>
+        'You have received 1000 RWF from TEST PERSON (*********915) on your '
+        'mobile money account at 2026-11-07 10:05:38. Message from '
+        'Sender:TEST PERSON,AcctId:XXXXXXXX001,FSP:IM Bank. Your new '
+        'balance:51000 RWF. Financial Transaction Id: 30000000003.';
+    String imToMomo() => imText(
+      direction: 'DR',
+      ref: 'MB EKASH TO TEST PERSON MOMO',
+      balance: '12,980',
+    );
+
+    test('MoMo\'s text, then I&M\'s, make one transfer', () {
+      final wallet = addWallet();
+      final im = addImBank();
+
+      expect(payments.receiveMessage(momoFromIm()), MessageResult.recorded);
+      expect(ledger.balanceOf(wallet), 51000);
+      expect(ledger.balanceOf(im), 13050);
+
+      payments.receiveMessage(imToMomo());
+      expect(ledger.balanceOf(wallet), 51000);
+      expect(ledger.balanceOf(im), 12980);
+      expect(
+        ledger.activities().where(
+          (item) => item.type == TransactionType.transfer,
+        ),
+        hasLength(1),
+      );
+      expect(ledger.integrityProblems(), isEmpty);
+    });
+
+    test('I&M\'s text, then MoMo\'s, end up the same', () {
+      final wallet = addWallet();
+      final im = addImBank();
+
+      payments.receiveMessage(imToMomo());
+      payments.receiveMessage(momoFromIm());
+
+      expect(ledger.balanceOf(wallet), 51000);
+      expect(ledger.balanceOf(im), 12980);
+    });
+
+    test('an I&M account with other last digits isn\'t touched', () {
+      final wallet = addWallet();
+      final im = ledger.createAccount(
+        name: 'I&M',
+        type: TrackedAccountType.bank,
+        institution: 'I&M Bank',
+        maskedIdentifier: '2002',
+        openingBalanceMinor: 14050,
+      );
+
+      payments.receiveMessage(momoFromIm());
+
+      expect(ledger.balanceOf(wallet), 51000);
+      expect(ledger.balanceOf(im), 14050);
+    });
+
+    String mtnToIm() =>
+        'TransactionId: 30000000001 Your payment of 1000 RWF to TEST PERSON at '
+        'IMBANK with token and ET Id:  SUCCESSFUL at '
+        '2026-11-07T09:58:30.736+02:00.Fee: 20 RWF. Balance 48980 RWF.';
+
+    List<TransactionType> moved() => [
+      for (final item in ledger.activities())
+        if (item.type != TransactionType.openingBalance) item.type,
+    ];
+
+    test(
+      'MoMo\'s payment, then I&M\'s deposit quoting it, are one transfer',
+      () {
+        final wallet = addWallet();
+        final im = addImBank();
+
+        payments.receiveMessage(mtnToIm());
+        expect(moved(), [TransactionType.payment]);
+
+        expect(payments.receiveMessage(imText()), MessageResult.recorded);
+        expect(ledger.balanceOf(wallet), 48980);
+        expect(ledger.balanceOf(im), 15000);
+        expect(
+          moved(),
+          unorderedEquals([TransactionType.transfer, TransactionType.fee]),
+        );
+        // MoMo's text gave the time; I&M's only the day.
+        expect(
+          ledger
+              .activities()
+              .firstWhere((item) => item.type == TransactionType.transfer)
+              .occurredAt,
+          DateTime.parse('2026-11-07T09:58:30.736+02:00'),
+        );
+        expect(ledger.integrityProblems(), isEmpty);
+
+        expect(payments.receiveMessage(imText()), MessageResult.duplicate);
+        expect(payments.receiveMessage(mtnToIm()), MessageResult.duplicate);
+        expect(ledger.balanceOf(im), 15000);
+      },
+    );
+
+    test('I&M\'s deposit, then MoMo\'s payment, are one transfer too', () {
+      final wallet = addWallet();
+      final im = addImBank();
+
+      payments.receiveMessage(imText());
+      expect(payments.receiveMessage(mtnToIm()), MessageResult.recorded);
+
+      expect(ledger.balanceOf(wallet), 48980);
+      expect(ledger.balanceOf(im), 15000);
+      expect(
+        moved(),
+        unorderedEquals([TransactionType.transfer, TransactionType.fee]),
+      );
+      expect(ledger.integrityProblems(), isEmpty);
+    });
+
+    test('BK\'s event number pairs them with no I&M digits saved', () {
+      final bank = addBank();
+      final im = ledger.createAccount(
+        name: 'I&M',
+        type: TrackedAccountType.bank,
+        institution: 'I&M Bank',
+        openingBalanceMinor: 14050,
+      );
+
+      payments.receiveMessage(
+        imText(ref: 'EKASH FTCM0000TEST02 FROM TEST PERSON'),
+      );
+      payments.receiveMessage(bkToIm());
+
+      expect(ledger.balanceOf(bank), 200000 - 1020);
+      expect(ledger.balanceOf(im), 15000);
+      expect(
+        moved(),
+        unorderedEquals([TransactionType.transfer, TransactionType.fee]),
+      );
+    });
+
+    test('once reviewed, the first text\'s payment is left as it is', () {
+      final wallet = addWallet();
+      final im = addImBank();
+
+      payments.receiveMessage(mtnToIm());
+      ledger.confirmFromMessage(ledger.activities().first.id);
+      payments.receiveMessage(imText());
+
+      expect(ledger.balanceOf(wallet), 48980);
+      expect(ledger.balanceOf(im), 15000);
+      expect(
+        moved(),
+        unorderedEquals([TransactionType.payment, TransactionType.income]),
+      );
+    });
+
+    test('with no I&M account in tunga, nothing happens', () {
+      final bank = addBank();
+
+      expect(payments.receiveMessage(imText()), MessageResult.needsPerson);
+
+      expect(ledger.balanceOf(bank), 200000);
+    });
+  });
+
   group('from your MoMo to your bank, outside tunga', () {
+    test('MTN\'s payment, then the bank\'s, become one transfer', () {
+      addWallet();
+      addBank();
+
+      payments.receiveMessage(mtnToBank());
+      payments.receiveMessage(moMoToBank());
+
+      expect(
+        [
+          for (final item in ledger.activities())
+            if (item.type != TransactionType.openingBalance) item.type,
+        ],
+        [TransactionType.transfer],
+      );
+      expect(ledger.integrityProblems(), isEmpty);
+    });
+
     test('the bank\'s message, then MTN\'s, make one transfer', () {
       final wallet = addWallet();
       final bank = addBank();

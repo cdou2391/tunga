@@ -1,6 +1,7 @@
 import '../../ledger/currency.dart';
 import '../payment_rail.dart';
 import 'airtel_messages.dart';
+import 'im_bank_messages.dart';
 
 /// MTN's message after money is sent to a MoMo number, such as:
 ///
@@ -224,7 +225,8 @@ final RegExp _agentWithdrawal = RegExp(
   r'^\s*You have via agent:\s*(.+?)\s*\([^)]*\),\s*withdrawn\s+([\d,]+)\s*RWF at '
   r'(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\b.*?Fee:\s*([\d,]+)\s*RWF.*?FT Id:\s*(\d+)',
 );
-final RegExp _receivedFromAccount = RegExp(r'AcctId:(\d+)');
+// Some banks hide all but the last digits: `AcctId:XXXXXXXX001`.
+final RegExp _receivedFromAccount = RegExp(r'AcctId:([X*]*\d+)');
 final RegExp _receivedFromBank = RegExp(r'FSP:([^.,]+)');
 
 /// An SMS notification can contain several complete provider messages. Split
@@ -268,7 +270,12 @@ class MoneyMovement {
     this.balanceMinor,
     this.balanceCurrency,
     this.isLoanRepayment = false,
+    this.linkedReference,
   });
+
+  /// The reference the other side's text gives the same money, when this
+  /// text quotes it, as I&M's do for eKash: `Ref:EKASH 30000000001`.
+  final String? linkedReference;
 
   /// Whether it repaid a loan, such as MoMo's.
   final bool isLoanRepayment;
@@ -300,6 +307,26 @@ class MoneyMovement {
     balanceMinor: minor,
     balanceCurrency: currency,
     isLoanRepayment: isLoanRepayment,
+    linkedReference: linkedReference,
+  );
+
+  /// The same transfer seen from the account it reached: money in, with no
+  /// charge, since the charge was the sender's.
+  MoneyMovement get reachedHere => MoneyMovement(
+    isOutgoing: false,
+    isFromBank: isFromBank,
+    amount: amount,
+    occurredAt: occurredAt,
+    reference: reference,
+    ownNumber: counterpartyNumber,
+    counterpartyName: counterpartyName,
+    counterpartyNumber: ownNumber,
+    source: source,
+    currency: currency,
+    description: description,
+    balanceMinor: balanceMinor,
+    balanceCurrency: balanceCurrency,
+    linkedReference: linkedReference,
   );
 
   /// The kind of message it came from: one movement can be texted by two
@@ -353,6 +380,8 @@ class MoneyMovement {
 MoneyMovement? readMoneyMovement(String message) {
   final airtel = readAirtelMovement(message);
   if (airtel != null) return airtel;
+  final imBank = readImBankMovement(message);
+  if (imBank != null) return imBank;
   final card = _movementFromCard(message);
   if (card != null) return card;
   final movement = _readMovement(message);

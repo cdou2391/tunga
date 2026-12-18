@@ -3,6 +3,7 @@ import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
 import 'rails/airtel_messages.dart';
+import 'rails/im_bank_messages.dart';
 import 'rails/mtn_messages.dart';
 
 /// Updates tracked accounts from providers' messages about money that moved
@@ -23,6 +24,10 @@ class MessageCapture {
   static const String _bank = 'Bank of Kigali';
   static const int _minimumDigits = 4;
 
+  /// Claims under this, then the other side's reference, mark what a text
+  /// quoting that reference recorded.
+  static const String _linkedKey = 'linked:';
+
   /// The most apart two messages about one movement can be, or a movement and
   /// the same one entered by hand.
   static const Duration _sameMovement = Duration(minutes: 10);
@@ -30,8 +35,10 @@ class MessageCapture {
   /// The outcome, or null if this message isn't about a tracked account.
   CaptureResult? record(MoneyMovement movement) {
     final accounts = _ledger.accounts();
-    final account = _ownAccount(accounts, movement);
-    if (account == null) return null;
+    final found = _oriented(accounts, movement);
+    if (found == null) return null;
+    final account = found.$1;
+    movement = found.$2;
     if (movement.source == 'card alert') {
       return _recordCardPurchase(movement, account);
     }
@@ -100,11 +107,12 @@ class MessageCapture {
       bool mineOnly = false,
       String? source,
       bool unclaimedHere = false,
+      Duration? within,
     }) => _ledger.recentMovement(
       accountId: id,
       amountMinor: amount,
       around: movement.occurredAt,
-      within: window,
+      within: within ?? window,
       enteredByHandOrTransferOnly: mineOnly,
       source: source,
       unclaimedOnAccountId: unclaimedHere ? account.id : null,
@@ -141,9 +149,61 @@ class MessageCapture {
     }
 
     // The other side already has this movement, unless it's one an earlier
-    // text like this one already answered for here.
-    final makesTransfer =
-        other != null && recent(other.id, -signed, unclaimedHere: true) == null;
+    // text like this one already answered for here. I&M's texts give only the
+    // day, so what they recorded can be any time that day.
+    final onOther = other == null
+        ? null
+        : recent(
+            other.id,
+            -signed,
+            unclaimedHere: true,
+            within: other.institution == imBankInstitution
+                ? const Duration(hours: 12)
+                : null,
+          );
+
+    // The other side's text, read first, may have recorded it as money paid
+    // or received, not knowing it went between the person's own accounts:
+    // found by the reference one text quotes from the other, or by this text
+    // naming the other account. Then that becomes the transfer.
+    final linked = movement.linkedReference;
+    // MTN's texts are kept under `mtn-` and their ID; others quote the ID.
+    final half =
+        (linked == null
+            ? null
+            : _ledger.transactionIdForKey('message:$linked') ??
+                  _ledger.transactionIdForKey('message:mtn-$linked')) ??
+        _ledger.claimedTransaction(
+          '$_linkedKey${movement.reference.replaceFirst(RegExp('^mtn-'), '')}',
+        ) ??
+        onOther;
+    if (half != null &&
+        _ledger.mergeIntoTransfer(
+          transactionId: half,
+          accountId: account.id,
+          isOutgoing: movement.isOutgoing,
+          amountMinor: movement.amount,
+          occurredAt: movement.isDayOnly ? null : movement.occurredAt,
+        )) {
+      _ledger.claimMovement(
+        transactionId: half,
+        accountId: account.id,
+        messageKey: key,
+        source: movement.source,
+      );
+      if (movement.fee > 0) {
+        _ledger.recordFeeFromMessage(
+          accountId: account.id,
+          feeMinor: movement.fee,
+          idempotencyKey: key,
+          occurredAt: movement.occurredAt,
+          relatedTransactionId: half,
+        );
+      }
+      return CaptureResult.recorded;
+    }
+
+    final makesTransfer = other != null && onOther == null;
     final recorded = _ledger.recordFromMessage(
       fromAccountId: movement.isOutgoing
           ? account.id
@@ -173,6 +233,15 @@ class MessageCapture {
       messageKey: key,
       source: movement.source,
     );
+    // So the other side's text, when it comes, can find it by its reference.
+    if (linked != null) {
+      _ledger.claimMovement(
+        transactionId: recorded,
+        accountId: account.id,
+        messageKey: '$_linkedKey$linked',
+        source: 'linked',
+      );
+    }
     return CaptureResult.recorded;
   }
 
@@ -317,7 +386,29 @@ class MessageCapture {
 
   /// The tracked account [movement] is about, if there's exactly one.
   TrackedAccount? accountFor(MoneyMovement movement) =>
-      _ownAccount(_ledger.accounts(), movement);
+      _oriented(_ledger.accounts(), movement)?.$1;
+
+  /// [movement] as the tracked account it's about saw it, so money in reads
+  /// as money in.
+  MoneyMovement? asTracked(MoneyMovement? movement) => movement == null
+      ? null
+      : _oriented(_ledger.accounts(), movement)?.$2 ?? movement;
+
+  /// The tracked account [movement] is about, and the movement as that
+  /// account saw it. The bank only knows a phone number being debited is money
+  /// coming in; an account at another bank being debited is too, when the
+  /// credited one is the person's account at this bank.
+  (TrackedAccount, MoneyMovement)? _oriented(
+    List<TrackedAccount> accounts,
+    MoneyMovement movement,
+  ) {
+    final account = _ownAccount(accounts, movement);
+    if (account != null) return (account, movement);
+    if (movement.source != 'bank transfer' || !movement.isOutgoing) return null;
+    final reached = movement.reachedHere;
+    final here = _ownAccount(accounts, reached);
+    return here == null ? null : (here, reached);
+  }
 
   /// The category, if the person still has it.
   /// Electricity or Water when the bill says which and that category is
@@ -338,7 +429,16 @@ class MessageCapture {
   TrackedAccount? _ownAccount(
     List<TrackedAccount> accounts,
     MoneyMovement movement,
-  ) => movement.isFromBank
+  ) => movement.source == imBankSource
+      ? _single(
+          accounts.where(
+            (a) =>
+                a.institution == imBankInstitution &&
+                _hasAccountNumber.contains(a.type) &&
+                _fitsMask(a, movement.ownNumber),
+          ),
+        )
+      : movement.isFromBank
       ? _byNumber(accounts, movement.ownNumber, _bank)
       : movement.source == airtelSource
       // tunga can't pay from Airtel Money yet, so its wallet has no funding
@@ -368,12 +468,23 @@ class MessageCapture {
     final number = movement.counterpartyNumber;
     if (number == null) return null;
     if (movement.isBill && _isPhoneNumber(number)) return null;
+    // The bank's texts don't say where the other side is: eKash reaches any
+    // bank or wallet, so it's whichever account of the person's ends that way.
     final account = movement.isFromBank
         ? _byNumber(
-            accounts,
-            number,
-            _isPhoneNumber(number) ? _walletProvider : _bank,
-          )
+                accounts,
+                number,
+                _isPhoneNumber(number) ? _walletProvider : _bank,
+              ) ??
+              _single(
+                accounts.where(
+                  (a) =>
+                      (_isPhoneNumber(number)
+                          ? a.type == TrackedAccountType.mobileWallet
+                          : _hasAccountNumber.contains(a.type)) &&
+                      _endsWithSaved(number, a),
+                ),
+              )
         : _byNumber(accounts, number, movement.counterpartyBank);
     return account?.id == own.id ? null : account;
   }
@@ -386,18 +497,64 @@ class MessageCapture {
   ) {
     if (number == null || institution == null) return null;
     return _single(
-      accounts.where((account) {
-        final saved = (account.maskedIdentifier ?? '').replaceAll(
-          RegExp(r'\D'),
-          '',
-        );
-        return account.institution != null &&
+      accounts.where(
+        (account) =>
+            account.institution != null &&
             _plain(account.institution!) == _plain(institution) &&
-            saved.length >= _minimumDigits &&
-            number.endsWith(saved);
-      }),
+            (number.contains(RegExp(r'\D'))
+                ? _showsSaved(number, account)
+                : _endsWithSaved(number, account)),
+      ),
     );
   }
+
+  /// Whether the digits saved for [account] fit [masked], such as
+  /// `1234*****01`, which shows only its last few. With none saved, any does.
+  bool _fitsMask(TrackedAccount account, String? masked) {
+    final saved = (account.maskedIdentifier ?? '').replaceAll(
+      RegExp(r'\D'),
+      '',
+    );
+    final shown = RegExp(r'(\d+)$').firstMatch(masked ?? '')?.group(1) ?? '';
+    return saved.isEmpty ||
+        shown.isEmpty ||
+        saved.endsWith(shown) ||
+        shown.endsWith(saved);
+  }
+
+  /// Whether [masked], such as `XXXXXXXX001`, shows enough of its last digits
+  /// to be [account], going by the digits saved for it.
+  bool _showsSaved(String masked, TrackedAccount account) {
+    final saved = (account.maskedIdentifier ?? '').replaceAll(
+      RegExp(r'\D'),
+      '',
+    );
+    final shown = RegExp(r'(\d+)$').firstMatch(masked)?.group(1) ?? '';
+    return shown.length >= _shownDigits &&
+        saved.length >= _shownDigits &&
+        (saved.endsWith(shown) || shown.endsWith(saved));
+  }
+
+  /// The fewest last digits a masked number must show to be matched.
+  static const int _shownDigits = 3;
+
+  /// Whether [number] ends with the digits saved for [account].
+  bool _endsWithSaved(String number, TrackedAccount account) {
+    final saved = (account.maskedIdentifier ?? '').replaceAll(
+      RegExp(r'\D'),
+      '',
+    );
+    return saved.length >= _minimumDigits && number.endsWith(saved);
+  }
+
+  /// Accounts a bank transfer can reach by account number. A card's last four
+  /// digits could match any account number, so cards aren't among them.
+  static const Set<TrackedAccountType> _hasAccountNumber = {
+    TrackedAccountType.bank,
+    TrackedAccountType.savings,
+    TrackedAccountType.investment,
+    TrackedAccountType.other,
+  };
 
   /// A Rwandan mobile number, the kind a wallet has.
   bool _isPhoneNumber(String digits) =>

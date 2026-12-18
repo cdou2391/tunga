@@ -576,7 +576,8 @@ class PaymentOrchestrator {
     // The same text seen twice, as a notification and an SMS, moves the
     // provider's balance once.
     if (result != MessageResult.duplicate) {
-      final movement = readMoneyMovement(message);
+      final movement = MessageCapture(_ledger)
+          .asTracked(readMoneyMovement(message));
       BalanceChain(_ledger).follow(movement);
       // A text about an account tunga doesn't track offers to add it.
       if (noteNewAccount(_ledger, movement, at: _now()) case final found?) {

@@ -28,23 +28,22 @@ class WhatsNew {
 
 /// Shown once after updating to the release that brought it.
 const WhatsNew currentWhatsNew = WhatsNew(
-  id: '0.90.0',
+  id: '0.91.0',
   items: [
     WhatsNewItem(
-      icon: Icons.send_outlined,
-      title: 'Send to anyone from one box',
+      icon: Icons.account_balance_outlined,
+      title: 'I&M Bank texts',
       howTo:
-          'From an MTN MoMo wallet, tap Send and type a phone number, '
-          'merchant code or bank account number. tunga works out the rest, '
-          'and the line under the number shows where it goes, such as '
-          '“Bank account · eKash”.',
+          'In Profile, open Read messages and turn on I&M Bank. Add your I&M '
+          'account with the last 4 digits of its number, and tunga keeps its '
+          'balance from I&M’s texts.',
     ),
     WhatsNewItem(
-      icon: Icons.today_outlined,
-      title: 'Each day’s spending in Activity',
+      icon: Icons.swap_horiz,
+      title: 'Moves between your accounts',
       howTo:
-          'Open Activity to see what you spent today and yesterday, on the '
-          'right of each day’s heading.',
+          'Money you send by eKash between your MoMo, BK and I&M accounts now '
+          'shows as one transfer, not as spending, once both texts arrive.',
     ),
   ],
 );

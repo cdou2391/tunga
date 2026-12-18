@@ -44,13 +44,16 @@ const Map<String, Map<String, Map<String, Object?>>> valuesChangedLater = {
   },
 };
 
-/// Tables whose definition later migrations change.
+/// Tables and triggers whose definition later migrations change.
 const Set<String> tablesChangedLater = {
   'table goals',
   'table loans',
   'table merchant_places',
   'table planned_payments',
   'table planned_schedules',
+  // Version 39: a text's payment can become the transfer it turned out to be.
+  'trigger transactions_identity_fixed',
+  'trigger entries_recategorize_only',
 };
 
 /// Every row of every table, by table, leaving out what later migrations

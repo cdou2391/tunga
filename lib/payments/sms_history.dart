@@ -7,6 +7,7 @@ import '../ledger/ledger_types.dart';
 import '../notifications/service_notice_book.dart';
 import 'account_finder.dart';
 import 'balance_chain.dart';
+import 'message_capture.dart';
 import 'payment_orchestrator.dart';
 import 'provider_messages.dart';
 import 'rails/mtn_messages.dart';
@@ -43,6 +44,7 @@ class SmsHistoryImport {
     void Function(int done, int total, int recorded)? onProgress,
   }) async {
     final chain = BalanceChain(ledger);
+    final capture = MessageCapture(ledger);
     final notes = texts.where((text) => text.isNotice).toList();
     // Each part of each transaction text, in the order the money moved: when
     // the text says, as texts can arrive out of order; otherwise when it came.
@@ -50,7 +52,7 @@ class SmsHistoryImport {
       for (final text in texts)
         if (!text.isNotice)
           for (final body in providerMessageParts(text.body))
-            _Part.read(body, text.receivedAt),
+            _Part.read(body, text.receivedAt, capture),
     ];
     final order = {for (final (i, part) in parts.indexed) part: i};
     parts.sort((x, y) {
@@ -308,8 +310,8 @@ class SmsHistoryScope extends InheritedNotifier<SmsHistoryController> {
 class _Part {
   _Part(this.body, this.movement, this.at);
 
-  factory _Part.read(String body, DateTime receivedAt) {
-    final movement = readMoneyMovement(body);
+  factory _Part.read(String body, DateTime receivedAt, MessageCapture capture) {
+    final movement = capture.asTracked(readMoneyMovement(body));
     // A text giving only the day is placed by when it came.
     final at = movement == null || movement.isDayOnly
         ? receivedAt

@@ -2,7 +2,7 @@ package tech.corecrest.tunga
 
 /** Exact sender IDs, never arbitrary prefixes or message-body guesses. */
 internal object MessageSenders {
-    val ids = listOf("M-Money", "BKeBANK", "BK BANK", "BKCardalert", "MoMo", "AirtelMoney")
+    val ids = listOf("M-Money", "BKeBANK", "BK BANK", "BKCardalert", "MoMo", "AirtelMoney", "IMBank RW")
     private val transactionPrefixes = mapOf(
         "M-Money" to listOf(
             "*162*",
@@ -38,14 +38,19 @@ internal object MessageSenders {
             Regex("^\\*165\\*\\s*TID \\S+\\*S\\* Money successfully sent "),
             Regex("^\\*149\\*\\s*TID:?\\s*\\S+\\*S\\* Airtime of "),
         ),
+        // I&M's texts start with the account holder's name.
+        "IMBank RW" to listOf(
+            Regex("^.+? ac [\\d*]+ (?:CR|DR) by [\\d,.]+ ?RWF on \\d{2}-\\d{2}-\\d{2}\\b"),
+        ),
     )
 
     /** A sender added later starts as the one it was added beside. */
     val followsSender = mapOf("BK BANK" to "BKeBANK", "BKCardalert" to "BKeBANK")
 
-    // Airtel Money came later: it's only read once the person turns it on.
+    // Airtel Money and I&M came later: they're only read once the person turns
+    // them on.
     fun initialSelection(hasNotificationAccess: Boolean): Set<String> =
-        if (hasNotificationAccess) (ids - "AirtelMoney").toSet() else emptySet()
+        if (hasNotificationAccess) (ids - "AirtelMoney" - "IMBank RW").toSet() else emptySet()
 
     /** MoMo's service notices, which never enter the transaction path. */
     const val NOTICE_SENDER = "MoMo"

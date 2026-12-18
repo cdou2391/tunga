@@ -18,6 +18,21 @@ class MessageSendersTest {
         }
     }
 
+    @Test fun imBankTransactionsAreReadOnlyWhenTurnedOn() {
+        val credit = "TEST PERSON ac 4000*****01 CR by 1,000RWF on 07-11-26 at KIGALI HQ, " +
+            "Ref:EKASH 30000000001 FROM TEST PERSON Bal=15,000RWF"
+        val enabled = setOf("IMBank RW")
+        assertEquals(
+            ProviderText("IMBank RW", credit, 1L),
+            MessageSenders.readSms("IMBank RW", enabled, 1L) { credit },
+        )
+        assertNull(MessageSenders.readSms("IMBank RW", emptySet(), 1L) {
+            throw AssertionError("Disabled SMS body was read")
+        })
+        assertNull(MessageSenders.readSms("IMBank RW", enabled, 1L) { "Your OTP is 123456" })
+        assertFalse("IMBank RW" in MessageSenders.initialSelection(hasNotificationAccess = true))
+    }
+
     @Test fun disabledAndLookalikeCardSmsNeverReadTheirBodies() {
         listOf("BKCardalert", "BK Cards", "BKCardalert offers", null).forEach { address ->
             val selected = if (address == "BKCardalert") {
@@ -105,7 +120,7 @@ class MessageSendersTest {
         assertFalse(MessageSenders.isTransactionSender("MoMo"))
         assertFalse(MessageSenders.isTransaction("MoMo", "TxId: 1 You have paid RWF 100"))
         assertEquals(
-            setOf("M-Money", "BKeBANK", "BK BANK", "BKCardalert", "AirtelMoney"),
+            setOf("M-Money", "BKeBANK", "BK BANK", "BKCardalert", "AirtelMoney", "IMBank RW"),
             MessageSenders.ids.filter(MessageSenders::isTransactionSender).toSet(),
         )
     }

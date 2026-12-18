@@ -4,6 +4,7 @@ import '../../beneficiaries/beneficiary_types.dart';
 import '../../ledger/wallet_funding.dart';
 import '../payment_rail.dart';
 import 'bk_link.dart';
+import 'im_bank_messages.dart';
 import 'mtn_messages.dart';
 
 /// How opening BK Mobile went. Only [opened] means it opened, and even then
@@ -152,6 +153,7 @@ class BkAppRail extends PaymentRail {
         movement.isBill ||
         movement.isCashWithdrawal ||
         movement.source == 'card alert' ||
+        movement.source == imBankSource ||
         // BK Pay, to a business, never a BK account.
         (movement.source == 'bank transfer' &&
             movement.counterpartyName != null)) {

@@ -1863,6 +1863,136 @@ class Ledger {
     [transactionId, accountId, messageKey, source],
   );
 
+  /// The transaction the message under [messageKey] answered for, if any.
+  String? claimedTransaction(String messageKey) =>
+      _db.select(
+            'SELECT transaction_id FROM message_claims WHERE message_key = ? '
+            'LIMIT 1',
+            [messageKey],
+          ).firstOrNull?['transaction_id']
+          as String?;
+
+  /// Makes [transactionId] the transfer it turned out to be, once a text
+  /// about [accountId] shows the money it records as paid or received moved
+  /// between two of the person's own accounts. [isOutgoing] and [amountMinor]
+  /// are as that text tells it, for [accountId]; [occurredAt], when that text
+  /// gives the time, replaces a time only the day was known for.
+  ///
+  /// Only a transaction recorded from a text, still waiting for review, not
+  /// started in tunga and linked to nothing else changes: its category side
+  /// moves to [accountId]. Amounts and fees stay. False when it can't.
+  bool mergeIntoTransfer({
+    required String transactionId,
+    required String accountId,
+    required bool isOutgoing,
+    required int amountMinor,
+    DateTime? occurredAt,
+  }) => _inTransaction(() {
+    final rows = _db.select(
+      '''
+      SELECT t.type, t.origin, t.payment_intent_id, t.occurred_at,
+        EXISTS (SELECT 1 FROM message_reviews r
+                WHERE r.transaction_id = t.id) AS unreviewed,
+        EXISTS (SELECT 1 FROM transactions c
+                WHERE c.reverses_transaction_id = t.id
+                   OR c.related_transaction_id = t.id) AS corrected,
+        EXISTS (SELECT 1 FROM loan_repayments WHERE transaction_id = t.id
+                UNION ALL SELECT 1 FROM loan_lendings WHERE transaction_id = t.id
+                UNION ALL SELECT 1 FROM loan_payouts WHERE transaction_id = t.id
+                UNION ALL SELECT 1 FROM planned_settlements
+                          WHERE transaction_id = t.id
+                UNION ALL SELECT 1 FROM planned_auto_links
+                          WHERE transaction_id = t.id
+                UNION ALL SELECT 1 FROM transaction_conversions
+                          WHERE transaction_id = t.id
+                UNION ALL SELECT 1 FROM message_estimates
+                          WHERE transaction_id = t.id) AS linked
+      FROM transactions t WHERE t.id = ?
+      ''',
+      [transactionId],
+    );
+    if (rows.isEmpty) return false;
+    final row = rows.single;
+    // Money out of [accountId] went into the other account, so the other
+    // text recorded it as received there, and the other way round.
+    final expected = isOutgoing
+        ? TransactionType.income.wire
+        : TransactionType.payment.wire;
+    if (row['type'] != expected ||
+        row['origin'] != TransactionOrigin.imported.wire ||
+        row['payment_intent_id'] != null ||
+        row['unreviewed'] != 1 ||
+        row['corrected'] == 1 ||
+        row['linked'] == 1) {
+      return false;
+    }
+    final principal = _db.select(
+      '''
+      SELECT e.id, e.ledger_account_id, e.amount_minor, e.currency, a.kind,
+        EXISTS (SELECT 1 FROM tracked_accounts k
+                WHERE k.ledger_account_id = e.ledger_account_id) AS tracked
+      FROM ledger_entries e
+      JOIN ledger_accounts a ON a.id = e.ledger_account_id
+      WHERE e.transaction_id = ? AND e.line = 'PRINCIPAL'
+      ''',
+      [transactionId],
+    );
+    if (principal.length != 2) return false;
+    final category = principal
+        .where(
+          (e) =>
+              e['kind'] == LedgerAccountKind.income.wire ||
+              e['kind'] == LedgerAccountKind.expense.wire,
+        )
+        .firstOrNull;
+    final own = principal.where((e) => e['tracked'] == 1).firstOrNull;
+    if (category == null ||
+        own == null ||
+        own['ledger_account_id'] == accountId ||
+        (own['amount_minor'] as int).abs() != amountMinor ||
+        _trackedRow(accountId)['currency'] != own['currency']) {
+      return false;
+    }
+    final at = _timestamp();
+    final when = occurredAt?.toUtc().toIso8601String();
+    _db.execute(
+      'UPDATE transactions SET type = ?, occurred_at = COALESCE(?, occurred_at), '
+      'updated_at = ? WHERE id = ?',
+      [TransactionType.transfer.wire, when, at, transactionId],
+    );
+    _db.execute(
+      'UPDATE ledger_entries SET ledger_account_id = ? WHERE id = ?',
+      [accountId, category['id']],
+    );
+    _audit(
+      'transaction',
+      transactionId,
+      'type',
+      row['type'] as String,
+      TransactionType.transfer.wire,
+      at,
+    );
+    _audit(
+      'transaction',
+      transactionId,
+      'account',
+      category['ledger_account_id'] as String,
+      accountId,
+      at,
+    );
+    if (when != null) {
+      _audit(
+        'transaction',
+        transactionId,
+        'occurredAt',
+        row['occurred_at'] as String,
+        when,
+        at,
+      );
+    }
+    return true;
+  });
+
   /// Whether the message under [messageKey] already answered for a movement.
   bool hasClaim(String messageKey) => _db.select(
     'SELECT 1 FROM message_claims WHERE message_key = ? LIMIT 1',

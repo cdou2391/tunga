@@ -241,6 +241,7 @@ void main() {
       MessageSender.bkBank: false,
       MessageSender.bkCard: false,
       MessageSender.airtel: true,
+      MessageSender.imBank: true,
     });
     expect(messages.smsRequests, 1);
     expect(messages.opens, 0);
@@ -505,6 +506,7 @@ void main() {
       MessageSender.bkBank: false,
       MessageSender.bkCard: false,
       MessageSender.airtel: true,
+      MessageSender.imBank: true,
     });
     expect(messages.opens, 1);
   });
