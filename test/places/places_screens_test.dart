@@ -119,7 +119,7 @@ void main() {
       await openPay(tester);
       await review(tester);
 
-      await tap(tester, find.text('Confirm & continue'));
+      await tap(tester, find.textContaining('Pay RWF'));
       expect(find.text('Remember where you pay merchants?'), findsOneWidget);
       await tap(tester, find.text('Turn on'));
       await payments.lastPlaceReading;
@@ -135,7 +135,7 @@ void main() {
       await openPay(tester);
       await review(tester);
 
-      await tap(tester, find.text('Confirm & continue'));
+      await tap(tester, find.textContaining('Pay RWF'));
       await tap(tester, find.text('Not now'));
 
       expect(reader.asks, 0);
@@ -152,7 +152,7 @@ void main() {
       await openPay(tester);
       await review(tester);
 
-      await tap(tester, find.text('Confirm & continue'));
+      await tap(tester, find.textContaining('Pay RWF'));
       await tap(tester, find.text('Turn on'));
 
       expect(ledger.places.isOn, isFalse);
@@ -166,7 +166,7 @@ void main() {
       await press(tester, '500');
       await tap(tester, find.byKey(const ValueKey('keypad-next')));
 
-      await tap(tester, find.text('Confirm & continue'));
+      await tap(tester, find.textContaining('Pay RWF'));
 
       expect(find.text('Remember where you pay merchants?'), findsNothing);
     });

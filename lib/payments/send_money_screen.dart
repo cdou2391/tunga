@@ -1285,6 +1285,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
           preview: preview,
           source: source,
           onSubmitted: _clear,
+          // The form shows it on going back to edit; this screen rebuilds then.
+          onCategoryChanged: (id) => _categoryId = id,
         ),
       ),
     );

@@ -42,6 +42,23 @@ class PaymentRequest {
   /// The planned payment, and the day it's due, that this pays.
   final String? plannedPlanId;
   final DateTime? plannedDueOn;
+
+  /// This same payment, put under [id].
+  PaymentRequest withCategory(String id) => PaymentRequest(
+    sourceAccountId: sourceAccountId,
+    destinationKind: destinationKind,
+    destinationIdentifier: destinationIdentifier,
+    amountMinor: amountMinor,
+    beneficiaryId: beneficiaryId,
+    recipientName: recipientName,
+    destinationProvider: destinationProvider,
+    destinationAccountId: destinationAccountId,
+    knownFeeMinor: knownFeeMinor,
+    categoryId: id,
+    note: note,
+    plannedPlanId: plannedPlanId,
+    plannedDueOn: plannedDueOn,
+  );
 }
 
 /// A payment someone has confirmed.
@@ -208,11 +225,12 @@ class RailWords {
     this.noMessage =
         'Make sure your {provider} number is active and try '
         'again.',
-    this.confirm = 'Confirm & continue',
-    this.beforeConfirm = 'tunga never sees your PIN.',
+    this.confirm = 'Pay {total}',
+    this.beforeConfirm = 'Your phone will dial {code}.',
   });
 
-  /// The review screen's button, and what it says above it.
+  /// The review screen's button, and what it says above it. `{total}` is
+  /// what's paid with the fee, and `{code}` the code the rail dials.
   final String confirm;
   final String beforeConfirm;
 

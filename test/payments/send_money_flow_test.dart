@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunga/beneficiaries/beneficiary_detail_screen.dart';
 import 'package:tunga/beneficiaries/beneficiary_types.dart';
+import 'package:tunga/accounts/accounts_screen.dart' show TungaBackButton;
 import 'package:tunga/ledger/ledger.dart';
 import 'package:tunga/ledger/ledger_types.dart';
 import 'package:tunga/payments/payment_orchestrator.dart';
@@ -101,6 +102,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The review's button, which names what's paid.
+  Future<void> tapPay(WidgetTester tester) async {
+    final button = find.textContaining('Pay RWF');
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+  }
+
   /// The keypad's arrow, which goes on to review.
   Future<void> tapNext(WidgetTester tester) async {
     final next = find.byKey(const ValueKey('keypad-next'));
@@ -143,7 +153,7 @@ void main() {
   Future<void> throughToResult(WidgetTester tester) async {
     await pump(tester);
     await fillIn(tester);
-    await tapButton(tester, 'Confirm & continue');
+    await tapPay(tester);
   }
 
   group('the Pay screen', () {
@@ -255,7 +265,7 @@ void main() {
       );
 
       await tapNext(tester);
-      expect(find.text('*182*1*2*0728123456*25000#'), findsOneWidget);
+      expect(find.textContaining('*182*1*2*0728123456*25000#'), findsOneWidget);
     });
 
     testWidgets('next moves from the number to the amount, then continues', (
@@ -354,7 +364,7 @@ void main() {
       expect(find.text('RWF 7,000'), findsOneWidget);
 
       await fillIn(tester, amount: '1000');
-      await tapButton(tester, 'Confirm & continue');
+      await tapPay(tester);
       await tapButton(tester, 'Yes, it went through');
 
       expect(ledger.balanceOf(second), 5980);
@@ -397,7 +407,7 @@ void main() {
         await tapNext(tester);
         expect(pulses, ['keyRefused']);
 
-        await tapButton(tester, 'Confirm & continue');
+        await tapPay(tester);
         expect(pulses, ['keyRefused', 'paymentStarted']);
       },
     );
@@ -475,7 +485,7 @@ void main() {
         warnIfMissed: false,
       );
       await tester.pumpAndSettle();
-      expect(find.text('Confirm & continue'), findsNothing);
+      expect(find.textContaining('Pay RWF'), findsNothing);
 
       await tapButton(tester, 'Salary');
       await tester.tap(find.text('MoMo').last);
@@ -534,8 +544,8 @@ void main() {
       if (waitsForNext) await pressKey(tester, 'next');
       await press(tester, '5000');
       await tapNext(tester);
-      expect(find.text(code), findsOneWidget);
-      await tapButton(tester, 'Confirm & continue');
+      expect(find.textContaining(code), findsOneWidget);
+      await tapPay(tester);
       expect(dialer.opened, [code]);
     }
 
@@ -696,9 +706,9 @@ void main() {
       await press(tester, '500');
       await tapNext(tester);
 
-      expect(find.text('*182*8*1*000123*500#'), findsOneWidget);
+      expect(find.textContaining('*182*8*1*000123*500#'), findsOneWidget);
 
-      await tapButton(tester, 'Confirm & continue');
+      await tapPay(tester);
 
       expect(dialer.opened, ['*182*8*1*000123*500#']);
       expect(find.text('Merchant code'), findsOneWidget);
@@ -950,7 +960,7 @@ void main() {
 
       await press(tester, '5000');
       await tapNext(tester);
-      await tapButton(tester, 'Confirm & continue');
+      await tapPay(tester);
 
       expect(dialer.opened.single, contains('0788123456'));
     });
@@ -1081,7 +1091,7 @@ void main() {
       await press(tester, '1000');
       await tapNext(tester);
       expect(find.textContaining('Your number'), findsWidgets);
-      await tapButton(tester, 'Confirm & continue');
+      await tapPay(tester);
 
       expect(dialer.opened.single, '*182*2*1*1*1*1000#');
     });
@@ -1138,7 +1148,7 @@ void main() {
 
         await press(tester, '1000');
         await tapNext(tester);
-        await tapButton(tester, 'Confirm & continue');
+        await tapPay(tester);
 
         expect(dialer.opened.single, '*182*2*1*1*1*1000#');
       });
@@ -1166,7 +1176,7 @@ void main() {
 
         await press(tester, '1000');
         await tapNext(tester);
-        await tapButton(tester, 'Confirm & continue');
+        await tapPay(tester);
 
         expect(dialer.opened.single, '*182*2*1*1*1*1000#');
       });
@@ -1187,7 +1197,7 @@ void main() {
       await press(tester, '0788123456');
       await press(tester, '500');
       await tapNext(tester);
-      await tapButton(tester, 'Confirm & continue');
+      await tapPay(tester);
 
       expect(dialer.opened.single, '*182*2*1*1*2*500*0788123456#');
     });
@@ -1225,7 +1235,7 @@ void main() {
       await tester.pumpAndSettle();
       await press(tester, '500');
       await tapNext(tester);
-      await tapButton(tester, 'Confirm & continue');
+      await tapPay(tester);
 
       expect(dialer.opened.single, '*182*2*1*1*2*500*0788123456#');
     });
@@ -1234,7 +1244,7 @@ void main() {
       await openAirtime(tester);
       await press(tester, '1000');
       await tapNext(tester);
-      await tapButton(tester, 'Confirm & continue');
+      await tapPay(tester);
       final before = ledger.balanceOf(wallet);
       await tapButton(tester, 'Yes, it went through');
 
@@ -1277,26 +1287,27 @@ void main() {
       await fillIn(tester);
 
       expect(find.text('Review payment'), findsOneWidget);
-      expect(find.byType(BackButton), findsOneWidget);
-      expect(find.text('RWF 5,000'), findsOneWidget);
+      expect(find.byType(TungaBackButton), findsOneWidget);
+      expect(find.text('YOU\'RE SENDING'), findsOneWidget);
+      expect(find.text('5,000'), findsOneWidget);
       expect(find.text('+250 728 123 456'), findsOneWidget);
       expect(find.text('Airtel Money'), findsOneWidget);
       expect(find.text('MoMo'), findsOneWidget);
-      expect(find.text('Balance RWF 100,000'), findsOneWidget);
-      expect(find.text('eKash via USSD'), findsOneWidget);
-      expect(find.text('*182*1*2*0728123456*5000#'), findsOneWidget);
+      expect(find.text('RWF 100,000 now'), findsOneWidget);
+      expect(find.text('RWF 94,980 after'), findsOneWidget);
+      expect(find.text('via eKash · USSD'), findsOneWidget);
+      expect(
+        find.text('Your phone will dial *182*1*2*0728123456*5000#.'),
+        findsOneWidget,
+      );
       expect(find.text('Uncategorized'), findsOneWidget);
-      expect(find.text('Edit details'), findsOneWidget);
+      expect(find.text('Edit'), findsOneWidget);
       // MTN charges a flat 20 to send to another provider.
       expect(find.text('RWF 20'), findsOneWidget);
       expect(find.text('Total'), findsOneWidget);
       expect(find.text('RWF 5,020'), findsOneWidget);
+      expect(find.text('Pay RWF 5,020'), findsOneWidget);
       expect(find.text('Not known'), findsNothing);
-      await tester.scrollUntilVisible(
-        find.text('tunga never sees your PIN.'),
-        100,
-        scrollable: find.byType(Scrollable).last,
-      );
       // Nothing is saved or dialled until the person confirms.
       expect(dialer.opened, isEmpty);
       expect(database.db.select('SELECT 1 FROM payment_intents'), isEmpty);
@@ -1322,14 +1333,50 @@ void main() {
 
       expect(find.text('AM'), findsOneWidget);
       expect(find.text('Annette Mukamana'), findsOneWidget);
-      expect(find.text('MTN MoMo • +250 788 123 456'), findsOneWidget);
+      expect(find.text('MTN MoMo · +250 788 123 456'), findsOneWidget);
+    });
+
+    testWidgets('the category can be changed before paying', (tester) async {
+      await pump(tester);
+      await fillIn(tester);
+
+      await tester.tap(find.text('Uncategorized'));
+      await tester.pumpAndSettle();
+      expect(find.text('Change category'), findsOneWidget);
+      await tester.tap(find.text('Education'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Education'), findsOneWidget);
+      expect(find.text('Uncategorized'), findsNothing);
+      await tapPay(tester);
+      expect(
+        database.db.select('SELECT category_id FROM payment_intents').single[0],
+        'category:education',
+      );
+    });
+
+    testWidgets('a category changed on review stays on going back', (
+      tester,
+    ) async {
+      await pump(tester);
+      await fillIn(tester);
+      await tester.tap(find.text('Uncategorized'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Education'));
+      await tester.pumpAndSettle();
+
+      await tapButton(tester, 'Edit');
+      await tapNext(tester);
+
+      expect(find.text('Review payment'), findsOneWidget);
+      expect(find.text('Education'), findsOneWidget);
     });
 
     testWidgets('edit details goes back with everything kept', (tester) async {
       await pump(tester);
       await fillIn(tester);
 
-      await tapButton(tester, 'Edit details');
+      await tapButton(tester, 'Edit');
 
       expect(find.text('Pay'), findsNWidgets(2));
       expect(find.text('0728 123 456'), findsOneWidget);
@@ -1525,7 +1572,7 @@ void main() {
         await tapButton(tester, name);
         await tapButton(tester, name);
         await fillIn(tester);
-        await tapButton(tester, 'Confirm & continue');
+        await tapPay(tester);
         await tapButton(tester, 'Yes, it went through');
 
         expect(
@@ -1565,7 +1612,7 @@ void main() {
       // The review shows it, with no way to change it there.
       expect(find.text('Transport'), findsOneWidget);
       expect(find.byIcon(Icons.directions_car_outlined), findsOneWidget);
-      await tapButton(tester, 'Confirm & continue');
+      await tapPay(tester);
       await tapButton(tester, 'Yes, it went through');
 
       expect(
@@ -1587,7 +1634,7 @@ void main() {
         await fillIn(tester);
         expect(find.byIcon(Icons.flight_outlined), findsOneWidget);
         ledger.archiveCategory(id);
-        await tapButton(tester, 'Confirm & continue');
+        await tapPay(tester);
         expect(find.text('Trips (archived)'), findsOneWidget);
         expect(find.textContaining('archived category'), findsOneWidget);
         expect(dialer.opened, isEmpty);
@@ -1775,8 +1822,8 @@ void main() {
       // The keypad starts on the amount.
       await press(tester, '2000');
       await tapNext(tester);
-      expect(find.text('*182*1*1*0788123456*2000#'), findsOneWidget);
-      await tapButton(tester, 'Confirm & continue');
+      expect(find.textContaining('*182*1*1*0788123456*2000#'), findsOneWidget);
+      await tapPay(tester);
       await tapButton(tester, 'Yes, it went through');
 
       expect(ledger.beneficiaries.recent().single.id, annette);
@@ -1824,12 +1871,12 @@ void main() {
       await tapNext(tester);
 
       expect(find.text('Review payment'), findsOneWidget);
-      expect(find.text('BPR Bank • 4012345678'), findsOneWidget);
-      expect(find.text('eKash via USSD'), findsOneWidget);
-      expect(find.text('*182*1*2*4012345678*5000#'), findsOneWidget);
+      expect(find.text('BPR Bank · 4012345678'), findsOneWidget);
+      expect(find.text('via eKash · USSD'), findsOneWidget);
+      expect(find.textContaining('*182*1*2*4012345678*5000#'), findsOneWidget);
       expect(find.text('RWF 5,020'), findsOneWidget);
 
-      await tapButton(tester, 'Confirm & continue');
+      await tapPay(tester);
 
       expect(dialer.opened, ['*182*1*2*4012345678*5000#']);
       expect(find.text('Account number'), findsOneWidget);
@@ -1857,7 +1904,7 @@ void main() {
       await tapNext(tester);
 
       expect(find.text('Review payment'), findsOneWidget);
-      expect(find.text('*182*8*1*12345*2000#'), findsOneWidget);
+      expect(find.textContaining('*182*8*1*12345*2000#'), findsOneWidget);
       // Paying a merchant is free.
       expect(find.text('RWF 0'), findsOneWidget);
       expect(find.text('Not known'), findsNothing);
@@ -1913,7 +1960,7 @@ void main() {
     await fillIn(tester);
     expect(tester.takeException(), isNull);
 
-    await tapButton(tester, 'Confirm & continue');
+    await tapPay(tester);
     expect(tester.takeException(), isNull);
 
     await tapButton(tester, 'Yes, it went through');

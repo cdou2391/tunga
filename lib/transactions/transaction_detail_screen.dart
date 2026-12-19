@@ -4,7 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../accounts/account_labels.dart';
 import '../accounts/accounts_screen.dart' show TungaBackButton;
 import '../beneficiaries/beneficiary_types.dart';
-import '../categories/category_icons.dart';
+import '../categories/category_picker.dart';
 import '../discovery/suggestions.dart';
 import '../fx/exchange_rate.dart';
 import '../ledger/currency.dart';
@@ -139,10 +139,10 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         ? LedgerAccountKind.income
         : LedgerAccountKind.expense;
     final categories = widget.ledger.categories(kind);
-    final chosen = await showDialog<String>(
-      context: context,
-      builder: (context) =>
-          _CategoryPicker(categories: categories, currentId: _item.categoryId),
+    final chosen = await showCategoryPicker(
+      context,
+      categories: categories,
+      currentId: _item.categoryId,
     );
     if (chosen == null || !mounted) return;
     try {
@@ -1151,104 +1151,3 @@ class _ReviewPrompt extends StatelessWidget {
 
 /// Categories as pills side by side, wrapping at the edges, in a dialog the
 /// width of the screen. The current one is filled. Closes with the id chosen.
-class _CategoryPicker extends StatelessWidget {
-  const _CategoryPicker({required this.categories, required this.currentId});
-
-  final List<LedgerCategory> categories;
-  final String? currentId;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: TungaSpacing.screen,
-        vertical: 24,
-      ),
-      child: SizedBox(
-        width: double.infinity,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Change category',
-                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: TungaSpacing.screen),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final category in categories)
-                        _CategoryPill(
-                          category: category,
-                          isCurrent: category.id == currentId,
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CategoryPill extends StatelessWidget {
-  const _CategoryPill({required this.category, required this.isCurrent});
-
-  final LedgerCategory category;
-  final bool isCurrent;
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = isCurrent ? TungaColors.onPrimaryFill : TungaColors.text;
-    return Semantics(
-      selected: isCurrent,
-      button: true,
-      child: Material(
-        color: isCurrent ? TungaColors.primaryFill : Colors.transparent,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: isCurrent ? TungaColors.primaryFill : TungaColors.border,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => Navigator.of(context).pop(category.id),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    categoryIcon(category.id, iconKey: category.iconKey),
-                    size: 18,
-                    color: isCurrent ? ink : TungaColors.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      category.name,
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: ink, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}

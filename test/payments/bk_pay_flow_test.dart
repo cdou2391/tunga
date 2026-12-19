@@ -141,7 +141,7 @@ void main() {
     await type(tester, '5000');
     await tap(tester, find.byKey(const ValueKey('keypad-next')));
 
-    expect(find.text('BK Mobile'), findsOneWidget);
+    expect(find.text('via BK Mobile'), findsOneWidget);
     expect(find.text('Continue to BK Mobile'), findsOneWidget);
     expect(find.textContaining('Add a reason'), findsOneWidget);
     expect(launcher.opened, isEmpty);

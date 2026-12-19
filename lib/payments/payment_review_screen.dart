@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../widgets/haptics.dart';
+import '../accounts/accounts_screen.dart' show TungaBackButton;
 import '../accounts/account_labels.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../categories/category_icons.dart';
+import '../categories/category_picker.dart';
 import '../ledger/currency.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_types.dart';
@@ -28,6 +30,7 @@ class PaymentReviewScreen extends StatefulWidget {
     required this.preview,
     required this.source,
     required this.onSubmitted,
+    this.onCategoryChanged,
     this.haptics = const Haptics(),
   });
 
@@ -39,6 +42,9 @@ class PaymentReviewScreen extends StatefulWidget {
 
   /// Called once the payment is saved, so the form can start afresh.
   final VoidCallback onSubmitted;
+
+  /// Called when the category is changed here, so the form can keep it.
+  final ValueChanged<String>? onCategoryChanged;
 
   /// Taps as the payment starts.
   final Haptics haptics;
@@ -52,6 +58,20 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
   final String _clientKey = const Uuid().v7();
   bool _sending = false;
 
+  /// The payment as it stands, with any category chosen here.
+  late PaymentRequest _request = widget.request;
+
+  Future<void> _changeCategory() async {
+    final chosen = await showCategoryPicker(
+      context,
+      categories: widget.ledger.categories(LedgerAccountKind.expense),
+      currentId: _request.categoryId ?? 'category:uncategorized_expense',
+    );
+    if (chosen == null || !mounted) return;
+    setState(() => _request = _request.withCategory(chosen));
+    widget.onCategoryChanged?.call(chosen);
+  }
+
   Future<void> _confirm() async {
     if (_sending) return;
     setState(() => _sending = true);
@@ -61,10 +81,7 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
     // After any question about the place, as the payment really starts.
     widget.haptics.paymentStarted();
     try {
-      final intent = widget.payments.create(
-        widget.request,
-        clientKey: _clientKey,
-      );
+      final intent = widget.payments.create(_request, clientKey: _clientKey);
       widget.onSubmitted();
       await widget.payments.send(intent.id);
       navigator.pushReplacement(
@@ -133,7 +150,7 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
   }
 
   String _categoryName() {
-    final id = widget.request.categoryId;
+    final id = _request.categoryId;
     final category = widget.ledger.category(
       id ?? 'category:uncategorized_expense',
     );
@@ -142,32 +159,38 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final request = widget.request;
+    final request = _request;
     final preview = widget.preview;
     final source = widget.source;
-    final labelStyle = text.labelLarge?.copyWith(
-      color: TungaColors.secondaryText,
-    );
-    const gap = SizedBox(height: TungaSpacing.base);
-    final amount = formatMoney(request.amountMinor, preview.currency);
     final fee = preview.feeMinor;
+    final total = request.amountMinor + (fee ?? 0);
+    final confirm = preview.words.confirm.replaceAll(
+      '{total}',
+      formatMoney(total, preview.currency),
+    );
+    final category = widget.ledger.category(
+      request.categoryId ?? 'category:uncategorized_expense',
+    );
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: 64,
-        leading: Center(
-          child: BackButton(
-            style: IconButton.styleFrom(
-              backgroundColor: TungaColors.darkEvergreen,
-              foregroundColor: Colors.white,
+        leadingWidth: TungaSpacing.gutter - 2 + TungaSpacing.touchTarget,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: TungaSpacing.gutter - 2),
+          child: TungaBackButton(),
+        ),
+        titleSpacing: 12,
+        title: Text('Review payment', style: TungaText.screenTitle),
+        actions: [
+          TextButton(
+            onPressed: _sending ? null : () => Navigator.of(context).pop(),
+            style: TextButton.styleFrom(
+              foregroundColor: TungaColors.primary,
+              textStyle: TungaText.figure,
             ),
+            child: const Text('Edit'),
           ),
-        ),
-        titleSpacing: 0,
-        title: Text(
-          'Review payment',
-          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-        ),
+          const SizedBox(width: TungaSpacing.gutter - 12),
+        ],
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
@@ -181,18 +204,11 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _BeforeConfirm(preview: preview),
+              const SizedBox(height: TungaSpacing.base + 4),
               FilledButton(
                 onPressed: _sending ? null : _confirm,
-                child: Text(widget.preview.words.confirm),
-              ),
-              gap,
-              OutlinedButton(
-                onPressed: _sending ? null : () => Navigator.of(context).pop(),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: TungaColors.primary,
-                  side: BorderSide(color: TungaColors.primary),
-                ),
-                child: const Text('Edit details'),
+                child: Text(confirm),
               ),
             ],
           ),
@@ -208,94 +224,41 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
             TungaSpacing.base,
           ),
           children: [
-            _RecipientCard(request: request, provider: preview.provider),
-            gap,
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Amount', style: labelStyle),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          amount,
-                          style: text.displaySmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            gap,
-            Text('From account', style: labelStyle),
+            Text(switch (request.destinationKind) {
+              DestinationKind.merchantCode => 'YOU\'RE PAYING',
+              DestinationKind.airtime => 'YOU\'RE BUYING',
+              _ => 'YOU\'RE SENDING',
+            }, style: TungaText.overline),
             const SizedBox(height: TungaSpacing.fine),
-            _IconCard(
-              icon: source.type.icon,
-              isDark: true,
-              logoProvider: source.institution,
-              title: source.name,
-              subtitle:
-                  'Balance '
-                  '${formatMoney(source.balanceMinor, source.currency)}',
-            ),
-            gap,
-            Text('Payment method', style: labelStyle),
-            const SizedBox(height: TungaSpacing.fine),
-            _IconCard(
-              icon: Icons.smartphone_outlined,
-              title: preview.method,
-              subtitle: preview.action,
-            ),
-            gap,
+            _Amount(minor: request.amountMinor, currency: preview.currency),
+            const SizedBox(height: TungaSpacing.screen),
+            _Route(request: request, preview: preview, source: source),
+            const SizedBox(height: TungaSpacing.base),
             _ValueRow(
-              label: 'Fees',
+              label: 'Fee',
               value: fee == null
                   ? 'Not known'
                   : formatMoney(fee, preview.currency),
             ),
-            gap,
             _ValueRow(
               label: fee == null ? 'Total before fees' : 'Total',
-              value: fee == null
-                  ? amount
-                  : formatMoney(request.amountMinor + fee, preview.currency),
+              value: formatMoney(total, preview.currency),
               isTotal: true,
             ),
-            gap,
             _ValueRow(
               label: 'Category',
-              value: _categoryName(),
-              icon: categoryIcon(
-                request.categoryId,
-                iconKey: widget.ledger
-                    .category(
-                      request.categoryId ?? 'category:uncategorized_expense',
-                    )
-                    .iconKey,
-              ),
-            ),
-            const SizedBox(height: TungaSpacing.base + 4),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.info_outline, size: 20, color: TungaColors.primary),
-                const SizedBox(width: TungaSpacing.base),
-                Expanded(
-                  child: Text(
-                    widget.preview.words.beforeConfirm,
-                    style: text.bodySmall?.copyWith(
-                      color: TungaColors.secondaryText,
-                    ),
-                  ),
+              showDivider: false,
+              trailing: _CategoryPill(
+                // A move between the person's own accounts isn't spending.
+                onTap: _sending || request.destinationAccountId != null
+                    ? null
+                    : _changeCategory,
+                name: _categoryName(),
+                icon: categoryIcon(
+                  request.categoryId,
+                  iconKey: category.iconKey,
                 ),
-              ],
+              ),
             ),
           ],
         ),
@@ -304,17 +267,52 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
   }
 }
 
-class _RecipientCard extends StatelessWidget {
-  const _RecipientCard({required this.request, required this.provider});
+/// The amount, large, beside its accent currency.
+class _Amount extends StatelessWidget {
+  const _Amount({required this.minor, required this.currency});
 
-  final PaymentRequest request;
-
-  /// The provider of the source wallet, for a destination with no known one.
-  final String provider;
+  final int minor;
+  final String currency;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    return Semantics(
+      label: formatMoney(minor, currency),
+      excludeSemantics: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 8, right: 6),
+              child: Text(currency, style: TungaText.currencyPrefix),
+            ),
+            Text(formatAmount(minor, currency), style: TungaText.hero),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Where the money leaves from, how it travels, and where it lands.
+class _Route extends StatelessWidget {
+  const _Route({
+    required this.request,
+    required this.preview,
+    required this.source,
+  });
+
+  final PaymentRequest request;
+  final PaymentPreview preview;
+  final TrackedAccount source;
+
+  static const double _avatar = 48;
+
+  @override
+  Widget build(BuildContext context) {
     final name = request.recipientName;
     final kind = request.destinationKind;
     final destination = displayPaymentDestination(
@@ -324,124 +322,165 @@ class _RecipientCard extends StatelessWidget {
     final destinationProvider =
         request.destinationProvider ??
         providerForPhone(request.destinationIdentifier) ??
-        provider;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: IntrinsicHeight(
-          child: Row(
+        preview.provider;
+    final fee = preview.feeMinor;
+    final nameStyle = TungaText.sectionTitle.copyWith(
+      fontWeight: FontWeight.w700,
+    );
+    return Container(
+      padding: const EdgeInsets.all(TungaSpacing.screen),
+      decoration: BoxDecoration(
+        color: TungaColors.card,
+        borderRadius: BorderRadius.circular(TungaSpacing.cardRadius + 8),
+        border: Border.all(color: TungaColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              name == null
-                  ? CircleAvatar(
-                      radius: 24,
-                      backgroundColor: TungaColors.iconTint,
-                      child: Icon(
-                        kind == DestinationKind.merchantCode
-                            ? Icons.storefront_outlined
-                            : Icons.phone_outlined,
-                        color: TungaColors.primary,
-                      ),
-                    )
-                  : PersonAvatar(name: name),
-              const VerticalDivider(width: TungaSpacing.screen * 1.5),
+              SizedBox.square(
+                dimension: _avatar,
+                child: logoAssetFor(source.institution) != null
+                    ? ProviderLogo(provider: source.institution!, size: _avatar)
+                    : RowIcon(icon: source.type.icon, size: _avatar),
+              ),
+              const SizedBox(width: TungaSpacing.base + 4),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text('FROM', style: TungaText.overline),
+                    Text(source.name, style: nameStyle),
+                  ],
+                ),
+              ),
+              const SizedBox(width: TungaSpacing.base),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      name ?? destination,
-                      style: text.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      '${formatMoney(source.balanceMinor, source.currency)} now',
+                      textAlign: TextAlign.end,
+                      style: TungaText.bodySmall,
                     ),
+                    // What's left is only known once the fee is.
+                    if (fee != null)
+                      Text(
+                        '${formatMoney(source.balanceMinor - request.amountMinor - fee, source.currency)} after',
+                        textAlign: TextAlign.end,
+                        style: TungaText.figure.copyWith(fontSize: 14),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              SizedBox(
+                width: _avatar,
+                height: 56,
+                child: CustomPaint(
+                  painter: _DottedLine(color: TungaColors.primary),
+                ),
+              ),
+              const SizedBox(width: TungaSpacing.base + 4),
+              Flexible(child: _MethodChip(method: preview.method)),
+            ],
+          ),
+          Row(
+            children: [
+              SizedBox.square(
+                dimension: _avatar,
+                child: name == null
+                    ? RowIcon(
+                        icon: kind == DestinationKind.merchantCode
+                            ? Icons.storefront_outlined
+                            : Icons.phone_outlined,
+                        size: _avatar,
+                      )
+                    : PersonAvatar(name: name, radius: _avatar / 2),
+              ),
+              const SizedBox(width: TungaSpacing.base + 4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('TO', style: TungaText.overline),
+                    Text(name ?? destination, style: nameStyle),
                     Text(
                       name == null
                           ? destinationProvider
-                          : '$destinationProvider • $destination',
-                      style: text.bodySmall?.copyWith(
-                        color: TungaColors.secondaryText,
-                      ),
+                          : '$destinationProvider · $destination',
+                      style: TungaText.bodySmall,
                     ),
                   ],
                 ),
               ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }
 }
 
-class _IconCard extends StatelessWidget {
-  const _IconCard({
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    this.isDark = false,
-    this.logoProvider,
-  });
+/// The dotted line from the account paying to who's paid.
+class _DottedLine extends CustomPainter {
+  const _DottedLine({required this.color});
 
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final bool isDark;
+  final Color color;
 
-  /// Shows this provider's logo in place of the icon, if it has one.
-  final String? logoProvider;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    final x = size.width / 2;
+    for (var y = 8.0; y < size.height - 6; y += 9) {
+      canvas.drawLine(Offset(x, y), Offset(x, y + 3), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DottedLine oldDelegate) => oldDelegate.color != color;
+}
+
+/// How the money moves, such as `via eKash · USSD`.
+class _MethodChip extends StatelessWidget {
+  const _MethodChip({required this.method});
+
+  /// As a rail describes it, such as `eKash via USSD`.
+  final String method;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final detail = subtitle;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            logoAssetFor(logoProvider) != null
-                ? ProviderLogo(provider: logoProvider!)
-                : isDark
-                ? Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: TungaColors.darkEvergreen,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, color: Colors.white),
-                  )
-                : RowIcon(icon: icon, size: 44),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: text.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (detail != null)
-                    // Keeps a code whole rather than breaking it.
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        detail,
-                        maxLines: 1,
-                        style: text.bodySmall?.copyWith(
-                          color: TungaColors.secondaryText,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
+    final parts = method.split(' via ');
+    final label = parts.length == 2
+        ? 'via ${parts[0]} · ${parts[1]}'
+        : 'via $method';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: TungaColors.raised,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.smartphone_outlined,
+            size: 16,
+            color: TungaColors.softText,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(label, style: TungaText.chip.copyWith(fontSize: 14)),
+          ),
+        ],
       ),
     );
   }
@@ -450,63 +489,144 @@ class _IconCard extends StatelessWidget {
 class _ValueRow extends StatelessWidget {
   const _ValueRow({
     required this.label,
-    required this.value,
+    this.value,
+    this.trailing,
     this.isTotal = false,
-    this.icon,
+    this.showDivider = true,
   });
 
   final String label;
-  final String value;
+  final String? value;
+  final Widget? trailing;
   final bool isTotal;
-  final IconData? icon;
+  final bool showDivider;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final color = isTotal ? TungaColors.primary : TungaColors.text;
-    final valueText = Text(
-      value,
-      style: (isTotal ? text.titleMedium : text.bodyMedium)?.copyWith(
-        fontWeight: FontWeight.w700,
-        color: color,
-      ),
-    );
+    final style = isTotal
+        ? TungaText.sectionTitle.copyWith(fontWeight: FontWeight.w700)
+        : TungaText.body.copyWith(color: TungaColors.secondaryText);
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: TungaSpacing.base + 2,
-      ),
-      decoration: BoxDecoration(
-        color: isTotal ? TungaColors.iconTint : TungaColors.surface,
-        borderRadius: BorderRadius.circular(TungaSpacing.cardRadius),
-        border: Border.all(
-          color: isTotal ? TungaColors.stackBack : TungaColors.border,
-        ),
-      ),
+      padding: const EdgeInsets.symmetric(vertical: TungaSpacing.base + 4),
+      decoration: showDivider
+          ? BoxDecoration(
+              border: Border(bottom: BorderSide(color: TungaColors.border)),
+            )
+          : null,
       // Wraps onto two lines rather than breaking a word at large text.
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: TungaSpacing.base,
+        runSpacing: TungaSpacing.fine,
         children: [
-          Text(
-            label,
-            style: text.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: isTotal ? TungaColors.primary : TungaColors.secondaryText,
+          Text(label, style: style),
+          trailing ?? Text(value!, style: isTotal ? style : TungaText.figure),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryPill extends StatelessWidget {
+  const _CategoryPill({required this.name, required this.icon, this.onTap});
+
+  final String name;
+  final IconData icon;
+
+  /// Opens the choice of category; null when it can't change here.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: onTap != null,
+      label: onTap == null ? null : 'Category: $name. Change category',
+      excludeSemantics: onTap != null,
+      child: Material(
+        color: Colors.transparent,
+        shape: StadiumBorder(side: BorderSide(color: TungaColors.border)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(14, 8, onTap == null ? 14 : 10, 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 18, color: TungaColors.primary),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      name,
+                      style: TungaText.figure.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (onTap != null) ...[
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.keyboard_arrow_down,
+                      size: 20,
+                      color: TungaColors.softText,
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
-          if (icon == null)
-            valueText
-          else
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 20, color: TungaColors.primary),
-                const SizedBox(width: TungaSpacing.fine),
-                Flexible(child: valueText),
-              ],
-            ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What happens on confirming: the code a USSD payment dials, or how
+/// another rail goes on.
+class _BeforeConfirm extends StatelessWidget {
+  const _BeforeConfirm({required this.preview});
+
+  final PaymentPreview preview;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = preview.words.beforeConfirm;
+    final code = preview.action;
+    final at = words.indexOf('{code}');
+    final style = TungaText.bodySmall;
+    final InlineSpan message = at < 0
+        ? TextSpan(text: words)
+        : code == null
+        ? const TextSpan(text: 'Your phone will dial the payment code.')
+        : TextSpan(
+            children: [
+              TextSpan(text: words.substring(0, at)),
+              TextSpan(
+                text: code,
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w700,
+                  color: TungaColors.text,
+                ),
+              ),
+              TextSpan(text: words.substring(at + '{code}'.length)),
+            ],
+          );
+    return Container(
+      padding: const EdgeInsets.all(TungaSpacing.base + 4),
+      decoration: BoxDecoration(
+        color: TungaColors.raised,
+        borderRadius: BorderRadius.circular(TungaSpacing.cardRadius + 4),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.lock_outline, size: 20, color: TungaColors.softText),
+          const SizedBox(width: TungaSpacing.base),
+          Expanded(child: Text.rich(message, style: style)),
         ],
       ),
     );

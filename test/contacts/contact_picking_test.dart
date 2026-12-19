@@ -90,7 +90,7 @@ void main() {
   Future<void> send(WidgetTester tester, String amount) async {
     await press(tester, amount);
     await tap(tester, find.byKey(const ValueKey('keypad-next')));
-    await tap(tester, find.text('Confirm & continue'));
+    await tap(tester, find.textContaining('Pay RWF'));
     await tap(tester, find.text('Yes, it went through'));
   }
 
