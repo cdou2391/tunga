@@ -868,6 +868,22 @@ class PaymentOrchestrator {
             [fee, matched.id],
           );
         }
+        // A merchant paid by typing its code is named as the text names it,
+        // so it shows and is categorised by that name.
+        final textName = facts.recipientName?.trim();
+        if (facts.state == ProviderState.completed &&
+            matched.destinationKind == DestinationKind.merchantCode &&
+            (matched.recipientName?.trim() ?? '').isEmpty &&
+            textName != null &&
+            textName.isNotEmpty) {
+          _db.execute(
+            'UPDATE payment_intents SET recipient_name = ? WHERE id = ?',
+            [textName, matched.id],
+          );
+          if (matched.status.isPosted) {
+            _ledger.nameCounterparty(_transactionIdOf(matched.id)!, textName);
+          }
+        }
         final intent = get(matched.id);
         if (facts.state == ProviderState.completed) {
           _settleAsCompleted(

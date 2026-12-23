@@ -68,8 +68,9 @@ String merchantMessage({
   String code = '1234567',
   String id = '50000000001',
   String fee = '0',
+  String name = 'TEST SHOP Limited',
 }) =>
-    'TxId:$id*S*Your payment of $amount RWF to TEST SHOP Limited $code was '
+    'TxId:$id*S*Your payment of $amount RWF to $name $code was '
     'completed at 2026-11-05 18:52:47.  Balance: 27,390 RWF. Fee $fee RWF.*EN#.';
 
 // Made up, in the format of MTN's real message about buying airtime.
@@ -648,6 +649,110 @@ void main() {
           PaymentStatus.confirmedByMessage,
         );
         expect(ledger.activities(beneficiaryId: shop), hasLength(1));
+      });
+
+      /// Who the payment's transaction was with, and its category.
+      ({String? name, String category}) posted(String intentId) {
+        final row = database.db
+            .select(
+              '''
+          SELECT t.counterparty_name, la.name AS category
+          FROM transactions t
+          JOIN ledger_entries e
+            ON e.transaction_id = t.id AND e.line = 'PRINCIPAL'
+          JOIN ledger_accounts la
+            ON la.id = e.ledger_account_id AND la.kind = 'EXPENSE'
+          WHERE t.payment_intent_id = ?
+          ''',
+              [intentId],
+            )
+            .single;
+        return (
+          name: row['counterparty_name'] as String?,
+          category: row['category'] as String,
+        );
+      }
+
+      group('a code typed, with no name', () {
+        final supermarket = merchantMessage(name: 'TEST SUPERMARKET');
+
+        test('takes the text\'s name, and a category from it', () async {
+          final intent = await payMerchant();
+
+          payments.receiveMessage(supermarket);
+
+          expect(posted(intent.id), (
+            name: 'TEST SUPERMARKET',
+            category: 'Groceries',
+          ));
+          expect(payments.get(intent.id).recipientName, 'TEST SUPERMARKET');
+        });
+
+        test(
+          'already reported as gone, it\'s named when the text comes',
+          () async {
+            final intent = await payMerchant();
+            payments.reportCompleted(intent.id);
+            expect(posted(intent.id).name, isNull);
+
+            payments.receiveMessage(supermarket);
+
+            expect(posted(intent.id), (
+              name: 'TEST SUPERMARKET',
+              category: 'Groceries',
+            ));
+          },
+        );
+
+        test('a name it was paid under stays', () async {
+          final intent = payments.create(
+            PaymentRequest(
+              sourceAccountId: wallet,
+              destinationKind: DestinationKind.merchantCode,
+              destinationIdentifier: '1234567',
+              amountMinor: 4800,
+              recipientName: 'Corner shop',
+            ),
+            clientKey: 'named',
+          );
+          await payments.send(intent.id);
+
+          payments.receiveMessage(supermarket);
+
+          expect(posted(intent.id).name, 'Corner shop');
+        });
+
+        test('a category chosen to pay stays', () async {
+          final intent = payments.create(
+            PaymentRequest(
+              sourceAccountId: wallet,
+              destinationKind: DestinationKind.merchantCode,
+              destinationIdentifier: '1234567',
+              amountMinor: 4800,
+              categoryId: 'category:restaurants',
+            ),
+            clientKey: 'chosen',
+          );
+          await payments.send(intent.id);
+
+          payments.receiveMessage(supermarket);
+
+          expect(posted(intent.id), (
+            name: 'TEST SUPERMARKET',
+            category: 'Fast food and restaurants',
+          ));
+        });
+
+        test('a name that says nothing leaves it Uncategorized', () async {
+          final intent = await payMerchant();
+
+          payments.receiveMessage(merchantMessage(name: 'TEST TRADING Ltd'));
+
+          expect(posted(intent.id), (
+            name: 'TEST TRADING Ltd',
+            category: 'Uncategorized',
+          ));
+        });
       });
 
       test('another code doesn\'t match', () async {

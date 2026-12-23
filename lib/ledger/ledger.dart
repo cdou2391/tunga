@@ -2144,6 +2144,23 @@ class Ledger {
     });
   }
 
+  /// Names who a transaction was with, when it has no name yet.
+  void nameCounterparty(String transactionId, String name) {
+    _inTransaction(() {
+      final row = _requireTransaction(transactionId);
+      if (((row['counterparty_name'] as String?) ?? '').trim().isNotEmpty) {
+        return;
+      }
+      final at = _timestamp();
+      _db.execute(
+        'UPDATE transactions SET counterparty_name = ?, updated_at = ? '
+        'WHERE id = ?',
+        [name, at, transactionId],
+      );
+      _audit('transaction', transactionId, 'counterparty_name', null, name, at);
+    });
+  }
+
   /// A reference that no transaction or payment has yet.
   String newUniqueReference() {
     while (true) {
