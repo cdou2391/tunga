@@ -6,6 +6,7 @@ import 'package:tunga/ledger/ledger_types.dart';
 import 'package:tunga/payments/payment_orchestrator.dart';
 import 'package:tunga/payments/payment_rail.dart';
 import 'package:tunga/payments/payment_status.dart';
+import 'package:tunga/payments/rails/airtel_messages.dart';
 import 'package:tunga/payments/rails/ussd_profiles.dart';
 import 'package:tunga/payments/rails/ussd_rail.dart';
 
@@ -546,6 +547,77 @@ void main() {
           PaymentStatus.confirmedByMessage,
         );
         expect(ledger.balanceOf(airtel), 19000);
+      });
+
+      group('to a bank through eKash', () {
+        // Made up, in the format of Airtel Money's real text: the bank where
+        // the network goes, and the holder's phone with a +.
+        String bankText({String bank = 'Bank of Kigali Plc'}) =>
+            '*165* TID MP261105.1400.E08048*S* Money successfully sent to '
+            'TEST PERSON +250788123456 in $bank . Amt 1,000. CHARGES Rwf 20. '
+            'NEW BAL is Rwf 18980.. *EN#';
+
+        // A bank payment is matched by the bank saved with who it's for.
+        Future<PaymentIntent> payBank() => payments.send(
+          payments
+              .create(
+                PaymentRequest(
+                  sourceAccountId: airtel,
+                  destinationKind: DestinationKind.bankAccount,
+                  destinationIdentifier: '4012345678',
+                  beneficiaryId: ledger.beneficiaries.add(
+                    name: 'Test Person',
+                    partyType: PartyType.person,
+                    kind: DestinationKind.bankAccount,
+                    provider: 'Bank of Kigali',
+                    identifier: '4012345678',
+                  ),
+                  destinationProvider: 'Bank of Kigali',
+                  recipientName: 'Test Person',
+                  amountMinor: 1000,
+                ),
+                clientKey: 'airtel-bank',
+              )
+              .id,
+        );
+
+        test('reads the bank and name, and not the phone as a wallet', () {
+          final movement = readAirtelMovement(bankText())!;
+          expect(movement.isOutgoing, isTrue);
+          expect(movement.amount, 1000);
+          expect(movement.fee, 20);
+          expect(movement.counterpartyName, 'TEST PERSON');
+          expect(movement.counterpartyBank, 'Bank of Kigali');
+          expect(movement.counterpartyNumber, isNull);
+          expect(movement.balanceMinor, 18980);
+
+          final facts = readAirtelSent(bankText())!;
+          expect(facts.destinationBank, 'Bank of Kigali');
+          expect(facts.destinationIdentifier, isNull);
+          expect(facts.recipientName, 'TEST PERSON');
+          expect(facts.feeMinor, 20);
+          expect(facts.fromProvider, 'Airtel Money');
+        });
+
+        test('Airtel\'s text confirms it, with the fee', () async {
+          final intent = await payBank();
+          expect(dialer.opened, ['*182*1*2*4012345678*1000#']);
+
+          expect(payments.receiveMessage(bankText()), MessageResult.applied);
+          expect(
+            payments.get(intent.id).status,
+            PaymentStatus.confirmedByMessage,
+          );
+          expect(ledger.balanceOf(airtel), 20000 - 1020);
+        });
+
+        test('a text about another bank doesn\'t confirm it', () async {
+          final intent = await payBank();
+
+          payments.receiveMessage(bankText(bank: 'Equity Bank Rwanda Plc'));
+
+          expect(payments.get(intent.id).status.isPosted, isFalse);
+        });
       });
 
       test('Airtel\'s text doesn\'t confirm a MoMo payment', () async {

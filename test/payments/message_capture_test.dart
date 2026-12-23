@@ -665,6 +665,86 @@ void main() {
       expect(movement.counterpartyName, 'TEST PERSON');
     });
 
+    // Made up, in the format of I&M's text after paying a merchant.
+    String imMerchant({String code = '23003004'}) => imText(
+      direction: 'DR',
+      amount: '800',
+      ref: 'EKASH IMBOB20261107TRW000001/$code FROM TEST',
+      balance: '13,180',
+    );
+
+    test('reads a merchant paid from the account by its code', () {
+      final movement = readMoneyMovement(imMerchant())!;
+      expect(movement.isOutgoing, isTrue);
+      expect(movement.isMerchant, isTrue);
+      expect(movement.counterpartyNumber, '23003004');
+      // FROM names the account holder, not who was paid.
+      expect(movement.counterpartyName, isNull);
+      expect(movement.amount, 800);
+      expect(movement.fee, 70);
+    });
+
+    test('money out never takes the holder after FROM as who was paid', () {
+      final movement = readMoneyMovement(
+        imText(direction: 'DR', ref: 'SOMETHING FROM TEST PERSON'),
+      )!;
+      expect(movement.counterpartyName, isNull);
+      expect(movement.isMerchant, isFalse);
+    });
+
+    test('a merchant payment is spending, shown by its code', () {
+      final im = addImBank();
+      // Ends like the merchant code, which must not make it a transfer.
+      final bank = addBank(digits: '3004');
+
+      expect(payments.receiveMessage(imMerchant()), MessageResult.recorded);
+
+      expect(ledger.balanceOf(im), 13180);
+      expect(ledger.balanceOf(bank), 200000);
+      final item = ledger.activities().first;
+      expect(item.type, TransactionType.payment);
+      expect(item.counterpartyIdentifier, '23003004');
+      expect(itemTitle(item), '23003004');
+    });
+
+    test('a saved merchant with the code is linked and named', () {
+      addImBank();
+      final shop = ledger.beneficiaries.add(
+        name: 'Corner Shop',
+        partyType: PartyType.business,
+        kind: DestinationKind.merchantCode,
+        provider: 'MTN MoMo',
+        identifier: '23003004',
+      );
+
+      payments.receiveMessage(imMerchant());
+
+      final item = ledger.activities().first;
+      expect(itemTitle(item), 'Corner Shop');
+      expect(
+        database.db.select(
+          'SELECT beneficiary_id FROM transactions WHERE id = ?',
+          [item.id],
+        ).single['beneficiary_id'],
+        shop,
+      );
+    });
+
+    test('a saved merchant with another code isn\'t linked', () {
+      addImBank();
+      ledger.beneficiaries.add(
+        name: 'Corner Shop',
+        partyType: PartyType.business,
+        kind: DestinationKind.merchantCode,
+        provider: 'MTN MoMo',
+        identifier: '23003005',
+      );
+
+      payments.receiveMessage(imMerchant());
+
+      expect(itemTitle(ledger.activities().first), '23003004');
+    });
+
     test('money in and out land on the I&M account, as its balance says', () {
       final im = addImBank();
 

@@ -271,7 +271,12 @@ class MoneyMovement {
     this.balanceCurrency,
     this.isLoanRepayment = false,
     this.linkedReference,
+    this.isMerchant = false,
   });
+
+  /// Whether it paid a merchant, whose code is [counterpartyNumber]. The code
+  /// is never one of the person's own accounts.
+  final bool isMerchant;
 
   /// The reference the other side's text gives the same money, when this
   /// text quotes it, as I&M's do for eKash: `Ref:EKASH 30000000001`.
@@ -308,6 +313,7 @@ class MoneyMovement {
     balanceCurrency: currency,
     isLoanRepayment: isLoanRepayment,
     linkedReference: linkedReference,
+    isMerchant: isMerchant,
   );
 
   /// The same transfer seen from the account it reached: money in, with no

@@ -191,6 +191,45 @@ void main() {
     });
   });
 
+  test(
+    'Airtel to a bank is spending, not a send to the holder\'s MoMo',
+    () async {
+      // The bank text names the holder's phone, which is the MoMo wallet's.
+      ledger.updateAccount(
+        accountId: wallet,
+        name: 'MoMo',
+        institution: 'MTN MoMo',
+        maskedIdentifier: '3783',
+      );
+      final airtel = ledger.createAccount(
+        name: 'Airtel',
+        type: TrackedAccountType.mobileWallet,
+        institution: 'Airtel Money',
+        openingBalanceMinor: 380,
+      );
+      final before = ledger.balanceOf(wallet);
+
+      final summary = await importer().run([
+        SmsText(
+          sender: 'AirtelMoney',
+          body:
+              '*165* TID MP261002.2007.E08048*S* Money successfully sent to '
+              'TEST PERSON +250788123783 in Bank of Kigali Plc . Amt 1,000. '
+              'CHARGES Rwf 20. NEW BAL is Rwf 380.. *EN#',
+          receivedAt: DateTime.parse('2026-10-02T20:07:40+02:00'),
+        ),
+      ]);
+
+      expect(summary.notRead, 0);
+      final id = ledger.transactionIdForKey(
+        'message:airtel-MP261002.2007.E08048',
+      )!;
+      expect(ledger.activityItem(id).type, isNot(TransactionType.transfer));
+      expect(ledger.balanceOf(airtel), 380);
+      expect(ledger.balanceOf(wallet), before);
+    },
+  );
+
   group('importing', () {
     test(
       'imports tracked BKCardalert SMS purchases without counting them twice',

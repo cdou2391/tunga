@@ -1350,7 +1350,9 @@ void main() {
       expect(find.text('Uncategorized'), findsNothing);
       await tapPay(tester);
       expect(
-        database.db.select('SELECT category_id FROM payment_intents').single[0],
+        database.db
+            .select('SELECT category_id FROM payment_intents')
+            .single['category_id'],
         'category:education',
       );
     });

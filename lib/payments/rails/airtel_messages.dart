@@ -100,10 +100,14 @@ RailMessage? readAirtelArrival(String message) {
 RailMessage? readAirtelSent(String message) {
   final movement = readAirtelMovement(message);
   if (movement == null || !movement.isOutgoing) return null;
+  // To a bank there's no account number: the bank and the holder's name, as
+  // MTN's eKash text gives them.
+  final isToBank = !movement.isAirtime && movement.counterpartyNumber == null;
   return RailMessage(
     state: ProviderState.completed,
     amountMinor: movement.amount,
     isAirtime: movement.isAirtime,
+    destinationBank: isToBank ? movement.counterpartyBank : null,
     destinationIdentifier: movement.counterpartyNumber,
     recipientName: movement.counterpartyName,
     feeMinor: movement.fee,
@@ -124,9 +128,13 @@ final RegExp _received = RegExp(
 
 /// `*165* TID MP261210.0907.E02821*S* Money successfully sent to NAME
 /// 0788123456 in MTN . Amt 1,000. CHARGES Rwf 20. NEW BAL is Rwf 980.. *EN#`
+///
+/// Through eKash to a bank, it names the bank where the network goes, and the
+/// account holder's phone, with a `+`, where the number goes: `sent to NAME
+/// +250788123456 in Bank of Kigali Plc .`
 final RegExp _sent = RegExp(
   r'^\*165\*\s*TID\s+([A-Z]{2}\d{6}\.\d{4}\.[A-Z0-9]+)\*S\*\s*'
-  r'Money successfully sent to (.+?) (\d{9,12}) in ([^.]+?)\s*\.\s*'
+  r'Money successfully sent to (.+?) \+?(\d{9,12}) in ([^.]+?)\s*\.\s*'
   r'Amt\s*([\d,]+)\.\s*CHARGES Rwf\s*([\d,]+)\.\s*NEW BAL is Rwf\s*([\d,]+)',
   caseSensitive: false,
 );
@@ -157,8 +165,14 @@ MoneyMovement? _movement({
     occurredAt: occurredAt,
     reference: 'airtel-${reference.toUpperCase()}',
     counterpartyName: name.trim(),
-    counterpartyNumber: normalizeRwandaPhone(number) ?? number,
-    counterpartyBank: _walletOn(network),
+    // A bank's text gives the holder's phone, which isn't where the money
+    // went, so it's never taken for a wallet sent to.
+    counterpartyNumber: _isWallet(network)
+        ? normalizeRwandaPhone(number) ?? number
+        : null,
+    counterpartyBank: _isWallet(network)
+        ? _walletOn(network)
+        : _bankNamed(network),
     source: airtelSource,
     balanceMinor: after,
     balanceCurrency: 'RWF',
@@ -174,6 +188,18 @@ String _walletOn(String network) {
   final plain = network.trim();
   return plain.toLowerCase().startsWith('mtn') ? 'MTN MoMo' : plain;
 }
+
+/// Whether [network] is a mobile network, rather than a bank eKash paid.
+bool _isWallet(String network) {
+  final plain = network.trim().toLowerCase();
+  return plain.startsWith('mtn') || plain.startsWith('airtel');
+}
+
+/// The bank as tunga names it: `Bank of Kigali Plc` is Bank of Kigali.
+String _bankNamed(String network) => network.trim().replaceFirst(
+  RegExp(r'\s+(?:plc|ltd|limited)$', caseSensitive: false),
+  '',
+);
 
 int? _francs(String text) => int.tryParse(text.replaceAll(',', ''));
 

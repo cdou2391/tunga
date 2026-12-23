@@ -89,6 +89,19 @@ class BeneficiaryBook {
     return null;
   }
 
+  /// The active beneficiary merchant [code] is saved for.
+  Beneficiary? withMerchantCode(String code) {
+    for (final beneficiary in active(search: code)) {
+      for (final destination in beneficiary.destinations) {
+        if (destination.kind == DestinationKind.merchantCode &&
+            destination.identifier == code) {
+          return beneficiary.withDestination(destination);
+        }
+      }
+    }
+    return null;
+  }
+
   /// Links transactions not yet linked that were with [id], going by the
   /// numbers and names providers' texts gave, and says how many.
   int linkTransactions(String id) =>

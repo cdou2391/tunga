@@ -216,7 +216,13 @@ class MessageCapture {
       feeMinor: movement.fee,
       idempotencyKey: key,
       occurredAt: movement.occurredAt,
-      counterpartyName: movement.counterpartyName,
+      counterpartyName:
+          movement.counterpartyName ??
+          (movement.isMerchant
+              ? _ledger.beneficiaries
+                    .withMerchantCode(movement.counterpartyNumber!)
+                    ?.displayName
+              : null),
       counterpartyIdentifier: movement.counterpartyNumber,
       categoryId: movement.isAirtime
           ? _category(airtimeCategoryId)
@@ -466,7 +472,7 @@ class MessageCapture {
       );
     }
     final number = movement.counterpartyNumber;
-    if (number == null) return null;
+    if (number == null || movement.isMerchant) return null;
     if (movement.isBill && _isPhoneNumber(number)) return null;
     // The bank's texts don't say where the other side is: eKash reaches any
     // bank or wallet, so it's whichever account of the person's ends that way.
