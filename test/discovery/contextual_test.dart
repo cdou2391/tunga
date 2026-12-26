@@ -198,7 +198,7 @@ void main() {
       ),
     );
 
-    final act = find.text('Save recipient');
+    final act = find.text('Save as beneficiary');
     await tester.ensureVisible(act);
     await tester.pumpAndSettle();
     await tester.tap(act);
@@ -207,7 +207,7 @@ void main() {
     expect(find.widgetWithText(TextFormField, 'Test Jess'), findsOneWidget);
   });
 
-  testWidgets('a payment\'s details can put the suggestion off', (
+  testWidgets('a payment\'s details offer one way to save, not two', (
     tester,
   ) async {
     final jess = payJessThrice();
@@ -220,15 +220,10 @@ void main() {
       ),
     );
 
-    final hide = find.byTooltip('Hide suggestion');
-    await tester.ensureVisible(hide);
-    await tester.pumpAndSettle();
-    await tester.tap(hide);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Don\'t suggest this'));
-    await tester.pumpAndSettle();
+    expect(find.text('Save as beneficiary'), findsOneWidget);
     expect(find.text('Save recipient'), findsNothing);
-    expect(ledger.discovery.isOpen('save:250788123456'), isFalse);
+    // It's still suggested elsewhere until saved or put off there.
+    expect(ledger.discovery.isOpen('save:250788123456'), isTrue);
   });
 
   testWidgets('with no plans, Planned explains itself and offers one spotted', (

@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import '../accounts/account_labels.dart';
 import '../accounts/accounts_screen.dart' show TungaBackButton;
+import '../beneficiaries/beneficiary_form_screen.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../categories/category_picker.dart';
 import '../discovery/suggestions.dart';
@@ -48,6 +49,9 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   /// Saving who it went to, or planning what it's part of, if that applies.
   Suggestion? _suggestion;
 
+  /// Who it went to, when they can be saved as a beneficiary.
+  ({DestinationKind kind, String identifier, String? name})? _toSave;
+
   @override
   void initState() {
     super.initState();
@@ -64,6 +68,27 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
       now: widget.now(),
       currency: _options.currency,
     );
+    _toSave = widget.ledger.beneficiaries.toSave(widget.transactionId);
+    // One way to save them is enough.
+    if (_toSave != null && _suggestion?.kind == SuggestionKind.saveRecipient) {
+      _suggestion = null;
+    }
+  }
+
+  Future<void> _save() async {
+    final toSave = _toSave;
+    if (toSave == null) return;
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => BeneficiaryFormScreen.paid(
+          ledger: widget.ledger,
+          kind: toSave.kind,
+          identifier: toSave.identifier,
+          name: toSave.name,
+        ),
+      ),
+    );
+    if (saved == true && mounted) _reload();
   }
 
   Future<void> _act(Suggestion suggestion) async {
@@ -556,6 +581,10 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                 ),
               ),
             ),
+            if (_toSave case final toSave?) ...[
+              const SizedBox(height: TungaSpacing.screen),
+              _SaveBeneficiaryCard(name: toSave.name, onTap: _save),
+            ],
             if (_suggestion case final suggestion?) ...[
               const SizedBox(height: TungaSpacing.screen),
               SuggestionBanner(
@@ -591,6 +620,45 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
       ),
     );
   }
+}
+
+/// Offers to save who a payment went to, for paying them again.
+class _SaveBeneficiaryCard extends StatelessWidget {
+  const _SaveBeneficiaryCard({required this.name, required this.onTap});
+
+  final String? name;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: ListTile(
+      key: const ValueKey('save-beneficiary'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: TungaColors.iconTint,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          Icons.person_add_alt_outlined,
+          color: TungaColors.primary,
+          size: 20,
+        ),
+      ),
+      title: Text(
+        'Save as beneficiary',
+        style: TungaText.body.copyWith(fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text(
+        'Pay ${name ?? 'them'} in one tap next time',
+        style: TungaText.bodySmall,
+      ),
+      trailing: Icon(Icons.chevron_right, color: TungaColors.softText),
+      onTap: onTap,
+    ),
+  );
 }
 
 /// The top of the receipt, centred: what it was, the amount, and how sure

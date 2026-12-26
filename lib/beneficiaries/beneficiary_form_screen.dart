@@ -19,8 +19,25 @@ class BeneficiaryFormScreen extends StatefulWidget {
     this.startName,
     this.startPhone,
     this.startMerchantCode,
+    this.startBankAccount,
     this.contacts = const AndroidContactPicker(),
   });
+
+  /// Adding someone paid at [identifier], of [kind], as [name].
+  factory BeneficiaryFormScreen.paid({
+    Key? key,
+    required Ledger ledger,
+    required DestinationKind kind,
+    required String identifier,
+    String? name,
+  }) => BeneficiaryFormScreen(
+    key: key,
+    ledger: ledger,
+    startName: name,
+    startPhone: kind == DestinationKind.phone ? identifier : null,
+    startMerchantCode: kind == DestinationKind.merchantCode ? identifier : null,
+    startBankAccount: kind == DestinationKind.bankAccount ? identifier : null,
+  );
 
   final Ledger ledger;
 
@@ -34,6 +51,10 @@ class BeneficiaryFormScreen extends StatefulWidget {
 
   /// A merchant code to start with, for a business paid often.
   final String? startMerchantCode;
+
+  /// A bank account number to start with. Its bank is chosen in the form,
+  /// since texts and payments don't always say which.
+  final String? startBankAccount;
 
   /// Where a name and number can be picked from.
   final ContactPicker contacts;
@@ -71,6 +92,8 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
       widget.beneficiary?.kind ??
       (widget.startMerchantCode != null
           ? DestinationKind.merchantCode
+          : widget.startBankAccount != null
+          ? DestinationKind.bankAccount
           : widget.startPhone == null
           ? null
           : DestinationKind.phone);
@@ -78,12 +101,17 @@ class _BeneficiaryFormScreenState extends State<BeneficiaryFormScreen>
   @override
   String? get _startProvider =>
       widget.beneficiary?.provider ??
-      (widget.startPhone == null ? null : providerForPhone(widget.startPhone!));
+      (widget.startBankAccount != null
+          ? bankProviders.first
+          : widget.startPhone == null
+          ? null
+          : providerForPhone(widget.startPhone!));
 
   @override
   String? get _startText =>
       widget.beneficiary?.displayDestination ??
       widget.startMerchantCode ??
+      widget.startBankAccount ??
       (widget.startPhone == null
           ? null
           : formatDestination(widget.startPhone!));

@@ -449,7 +449,11 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
           _SaveRow(
             name:
                 intent.recipientName?.trim().split(RegExp(r'\s+')).first ??
-                'this number',
+                switch (intent.destinationKind) {
+                  DestinationKind.merchantCode => 'this merchant',
+                  DestinationKind.bankAccount => 'this account',
+                  _ => 'this number',
+                },
             isSaved: _saved,
             onSave: () => _save(intent),
           ),
@@ -552,22 +556,29 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
     OutlinedButton(onPressed: _stopWaiting, child: const Text('Answer myself')),
   ];
 
-  /// Whether this went to a number that isn't saved for anyone yet.
+  /// Whether this went to a number, merchant code or bank account that isn't
+  /// saved for anyone yet.
   bool _canSave(PaymentIntent intent) {
     final ledger = widget.ledger;
     return ledger != null &&
-        intent.destinationKind == DestinationKind.phone &&
         intent.beneficiaryId == null &&
-        ledger.beneficiaries.withPhone(intent.destinationIdentifier) == null;
+        intent.destinationAccountId == null &&
+        const {
+          DestinationKind.phone,
+          DestinationKind.merchantCode,
+          DestinationKind.bankAccount,
+        }.contains(intent.destinationKind) &&
+        !ledger.beneficiaries.isSaved(intent.destinationIdentifier);
   }
 
   Future<void> _save(PaymentIntent intent) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => BeneficiaryFormScreen(
+        builder: (_) => BeneficiaryFormScreen.paid(
           ledger: widget.ledger!,
-          startName: intent.recipientName,
-          startPhone: intent.destinationIdentifier,
+          kind: intent.destinationKind,
+          identifier: intent.destinationIdentifier,
+          name: intent.recipientName,
         ),
       ),
     );

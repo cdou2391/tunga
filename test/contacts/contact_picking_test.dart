@@ -250,6 +250,21 @@ void main() {
       );
     });
 
+    testWidgets('a merchant code typed can be saved too', (tester) async {
+      await pumpSend(tester);
+      await tap(tester, find.byKey(const ValueKey('payment-type-Pay')));
+      await press(tester, '123456');
+      await tap(tester, find.byKey(const ValueKey('keypad-next')));
+      await send(tester, '1000');
+
+      await tap(tester, find.text('Save this merchant for next time'));
+
+      expect(find.widgetWithText(TextFormField, '123456'), findsOneWidget);
+      await tap(tester, find.widgetWithText(FilledButton, 'Add beneficiary'));
+      // A code alone has no name, so one is asked for.
+      expect(find.text('Enter a name.'), findsOneWidget);
+    });
+
     testWidgets('someone already saved isn\'t offered', (tester) async {
       annette();
       await pumpSend(tester);

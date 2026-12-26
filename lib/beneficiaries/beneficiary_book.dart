@@ -1,6 +1,7 @@
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 
+import '../payments/send_channel.dart' show typedDestinationKind;
 import 'beneficiary_matching.dart';
 import 'beneficiary_types.dart';
 
@@ -87,6 +88,61 @@ class BeneficiaryBook {
       }
     }
     return null;
+  }
+
+  /// Whether an active beneficiary has [identifier], however it's written. A
+  /// masked or short number can't be told, so it counts as saved.
+  bool isSaved(String identifier) {
+    final key = recipientNumberKey(identifier);
+    if (key == null) return true;
+    return active().any(
+      (beneficiary) => beneficiary.destinations.any(
+        (destination) => recipientNumberKey(destination.identifier) == key,
+      ),
+    );
+  }
+
+  /// Who money spent in [transactionId] went to, when it could be saved as a
+  /// beneficiary: a number, merchant code or bank account that's in no active
+  /// beneficiary yet. Null for anything else.
+  ({DestinationKind kind, String identifier, String? name})? toSave(
+    String transactionId,
+  ) {
+    final row = _db
+        .select(
+          '''
+      SELECT t.counterparty_identifier, t.counterparty_name,
+             p.destination_kind
+      FROM transactions t
+      LEFT JOIN payment_intents p ON p.id = t.payment_intent_id
+      WHERE t.id = ? AND t.beneficiary_id IS NULL
+        AND t.type IN ('PAYMENT', 'EXPENSE')
+        AND t.reverses_transaction_id IS NULL
+        AND t.counterparty_identifier IS NOT NULL
+      ''',
+          [transactionId],
+        )
+        .firstOrNull;
+    if (row == null) return null;
+    final paid = row['counterparty_identifier'] as String;
+    final wire = row['destination_kind'] as String?;
+    // Sent by tunga, it's known; read from a text, it's told by its digits.
+    final kind = wire == null
+        ? typedDestinationKind(paid)
+        : DestinationKind.fromWire(wire);
+    if (kind == null || kind == DestinationKind.airtime || isSaved(paid)) {
+      return null;
+    }
+    final identifier = kind == DestinationKind.phone
+        ? normalizeRwandaPhone(paid)
+        : paid.replaceAll(RegExp(r'\s'), '');
+    if (identifier == null) return null;
+    final name = (row['counterparty_name'] as String?)?.trim();
+    return (
+      kind: kind,
+      identifier: identifier,
+      name: name == null || name.isEmpty ? null : name,
+    );
   }
 
   /// The active beneficiary merchant [code] is saved for.
