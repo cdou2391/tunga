@@ -518,12 +518,14 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
                 DestinationKind.bankAccount => Icons.account_balance_outlined,
                 DestinationKind.merchantCode => Icons.storefront_outlined,
                 DestinationKind.airtime => Icons.phone_android_outlined,
+                DestinationKind.tax => Icons.receipt_long_outlined,
               },
               label: switch (kind) {
                 DestinationKind.phone => 'Destination number',
                 DestinationKind.bankAccount => 'Account number',
                 DestinationKind.merchantCode => 'Merchant code',
                 DestinationKind.airtime => 'For',
+                DestinationKind.tax => 'RRA Doc ID',
               },
               value: displayPaymentDestination(
                 kind,

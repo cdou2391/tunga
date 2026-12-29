@@ -111,7 +111,7 @@ class PaymentOrchestrator {
       feeMinor:
           request.knownFeeMinor ??
           rail.feeFor(request, provider: provider, currency: currency),
-      words: rail.words,
+      words: rail.wordsFor(request.destinationKind),
     );
   }
 
@@ -370,7 +370,8 @@ class PaymentOrchestrator {
   }
 
   /// What the person is told about the way this payment is made.
-  RailWords wordsFor(String id) => _railOf(id)?.words ?? const RailWords();
+  RailWords wordsFor(String id) =>
+      _railOf(id)?.wordsFor(get(id).destinationKind) ?? const RailWords();
 
   /// Why the last attempt certainly didn't start, when its rail can say.
   String? whyNotStarted(String id) {
@@ -715,7 +716,7 @@ class PaymentOrchestrator {
         )
         WHERE a.rail = ?
           AND a.outcome IS NOT ?
-          AND i.amount_minor = ?
+          AND (i.amount_minor = ? OR (? AND i.destination_kind = ?))
           AND (? IS NULL OR
                ltrim(i.destination_identifier, '0') = ltrim(?, '0'))
         ''',
@@ -723,6 +724,9 @@ class PaymentOrchestrator {
           rail.id,
           SendOutcome.failed.wire,
           facts.amountMinor,
+          // RRA decides a tax's amount, so it may not be the one typed.
+          facts.isTax ? 1 : 0,
+          DestinationKind.tax.wire,
           facts.destinationIdentifier,
           facts.destinationIdentifier,
         ],
@@ -784,6 +788,11 @@ class PaymentOrchestrator {
         )
         .toList();
     if (matches.length < 2) return matches;
+    // Several taxes: one for the amount paid is it.
+    final exact = matches
+        .where((row) => row['amount_minor'] == facts.amountMinor)
+        .toList();
+    if (exact.length == 1) return exact;
     // Several fit: one still waiting for its text is it, over earlier ones
     // already answered, as the same amount sent to someone again that day.
     final open = matches.where((row) {
@@ -841,10 +850,13 @@ class PaymentOrchestrator {
           // One already settled means this message is about money already
           // recorded.
           // Only one with the same name: another person's text is new money.
-          return _messageCandidates(
-                rail,
-                facts,
-              ).where((row) => _namesMatch(row, facts)).isEmpty
+          return _messageCandidates(rail, facts)
+                  .where(
+                    (row) =>
+                        row['amount_minor'] == facts.amountMinor &&
+                        _namesMatch(row, facts),
+                  )
+                  .isEmpty
               ? null
               : MessageResult.duplicate;
         }
@@ -883,6 +895,21 @@ class PaymentOrchestrator {
           if (matched.status.isPosted) {
             _ledger.nameCounterparty(_transactionIdOf(matched.id)!, textName);
           }
+        }
+        // A tax is what RRA asked for, which the text says.
+        if (facts.state == ProviderState.completed &&
+            facts.amountMinor != matched.amountMinor) {
+          if (matched.status.isPosted) {
+            _ledger.reconcileInitiatedPaymentAmount(
+              intentId: matched.id,
+              amountMinor: facts.amountMinor,
+              occurredAt: facts.occurredAt,
+            );
+          }
+          _db.execute(
+            'UPDATE payment_intents SET amount_minor = ? WHERE id = ?',
+            [facts.amountMinor, matched.id],
+          );
         }
         final intent = get(matched.id);
         if (facts.state == ProviderState.completed) {
@@ -989,6 +1016,8 @@ class PaymentOrchestrator {
   bool _matchesKind(Row row, RailMessage facts) {
     final isAirtime = row['destination_kind'] == DestinationKind.airtime.wire;
     if (isAirtime != facts.isAirtime) return false;
+    final isTax = row['destination_kind'] == DestinationKind.tax.wire;
+    if (isTax != facts.isTax) return false;
     if (_isToAirtel(facts)) {
       // Only money sent through eKash to an Airtel number.
       return row['destination_kind'] == DestinationKind.phone.wire &&

@@ -152,6 +152,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
   bool _isAirtime = false;
   bool _isAirtimeForSelf = true;
 
+  /// Paying Rwanda Revenue by a Doc ID, which only MTN MoMo can.
+  bool _isTax = false;
+
   /// What a scanned BK code asks for, in whole francs. While it's set, the
   /// amount is the code's and can't be typed over.
   int? _requestedAmount;
@@ -250,7 +253,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
       ? airtimeForSelf
       : normalizeDestination(_typedKind, _number);
 
-  bool get _isMerchant => _isPaying && !_isAirtime && !_isBk;
+  bool get _isMerchant => _isPaying && !_isAirtime && !_isTax && !_isBk;
+
+  /// Whether the account paying can pay a tax: only MTN MoMo has the code.
+  bool get _canPayTax => _sourceProvider == 'MTN MoMo';
 
   /// Whether one box takes a number, a merchant code or an account, and tunga
   /// works out which, and the way to send: when sending from MTN MoMo.
@@ -259,6 +265,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
   /// What's typed is for.
   DestinationKind get _typedKind => _isOneBox
       ? typedDestinationKind(_number) ?? DestinationKind.phone
+      : _isTax
+      ? DestinationKind.tax
       : _isMerchant
       ? DestinationKind.merchantCode
       : DestinationKind.phone;
@@ -367,8 +375,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
   });
 
   void _switchToAirtime(bool isAirtime) {
-    if (isAirtime == _isAirtime) return;
+    if (isAirtime == _isAirtime && !_isTax) return;
     if (isAirtime) _loadOwnNumber();
+    _isTax = false;
     _isAirtime = isAirtime;
     _isAirtimeForSelf = true;
     _beneficiary = null;
@@ -384,6 +393,25 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
     }
   }
 
+  void _chooseTax() {
+    setState(() {
+      _isAirtime = false;
+      _isAirtimeForSelf = true;
+      _isTax = true;
+      _beneficiary = null;
+      _number = '';
+      _contact = null;
+      _recipientError = null;
+      _target = _Target.number;
+      _categoryId ??= widget.ledger
+          .categories(LedgerAccountKind.expense)
+          .where((category) => isTaxesCategory(category.id, category.name))
+          .firstOrNull
+          ?.id;
+    });
+    _findNearby();
+  }
+
   void _chooseAirtimeForSelf(bool isForSelf) => setState(() {
     _isAirtimeForSelf = isForSelf;
     _number = '';
@@ -393,6 +421,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
 
   String get _destinationHint => _isBk
       ? 'Enter the 15-digit Bank of Kigali account number.'
+      : _isTax
+      ? 'Enter the RRA Doc ID, using digits only.'
       : _isOneBox
       ? 'Enter a phone number, merchant code or account number.'
       : _isMerchant
@@ -421,7 +451,12 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (_isPaying)
-                  _PayChoice(isAirtime: _isAirtime, onChanged: _chooseAirtime)
+                  _PayChoice(
+                    isAirtime: _isAirtime,
+                    isTax: _isTax,
+                    onChanged: _chooseAirtime,
+                    onTax: _canPayTax ? _chooseTax : null,
+                  )
                 else if (!_isOneBox)
                   _ChannelChoice(
                     provider: _sourceProvider,
@@ -468,19 +503,24 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
                   isReadOnly: !_hasRecipient,
                   beneficiary: _beneficiary,
                   isPaying: _isMerchant,
+                  isTax: _isTax,
                   isBankAccount: _isBk,
                   oneBoxKind: _isOneBox && _number.isNotEmpty
                       ? _typedKind
                       : null,
                   isOneBox: _isOneBox,
-                  route: _route,
+                  route: _isTax && _number.isNotEmpty
+                      ? 'Rwanda Revenue · MoMo'
+                      : _route,
                   number: _hasRecipient ? _number : _ownNumber ?? '',
                   isActive: _target == _Target.number,
                   onTapBody: _typeNumber,
                   onLongPressBody: _offerPaste,
                   onChoose: _chooseBeneficiary,
                   contactName: _contactName,
-                  onContacts: _isMerchant || _isBk ? null : _pickContact,
+                  onContacts: _isMerchant || _isBk || _isTax
+                      ? null
+                      : _pickContact,
                   onScan: _isMerchant || _isBk ? _scan : null,
                 ),
               ),
@@ -505,9 +545,11 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
       _number,
       _recipientError,
       _target,
+      _isTax,
     );
     _isPaying = isPaying;
     _isAirtime = false;
+    _isTax = false;
     _beneficiary = null;
     _number = '';
     _recipientError = null;
@@ -521,6 +563,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
       _number = kept.$4;
       _recipientError = kept.$5;
       _target = kept.$6;
+      _isTax = kept.$7;
     }
   }
 
@@ -605,6 +648,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
     if (isPaying == _isPaying) return;
     _isPaying = isPaying;
     _isAirtime = false;
+    _isTax = false;
     _beneficiary = null;
     _number = '';
     _recipientError = null;
@@ -688,7 +732,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
             ? _bkAccountLength
             : _isOneBox
             ? _accountLength
-            : _isMerchant
+            : _isMerchant || _isTax
             ? _merchantCodeLength
             : _numberLength;
         if (_number.length < limit) {
@@ -708,7 +752,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
             !_isOneBox ||
             (_number.startsWith('0') && _number.length == 10) ||
             (_number.startsWith('250') && _number.length == 12);
-        final phone = _isMerchant || !isWholeNumber
+        final phone = _isMerchant || _isTax || !isWholeNumber
             ? null
             : normalizeRwandaPhone(_number);
         if (phone != null) {
@@ -851,6 +895,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
       if (_isBk) {
         _target = _Target.amount;
       } else if (_isMerchant ||
+          _isTax ||
           (_isOneBox && _typedKind == DestinationKind.merchantCode)) {
         _target = _Target.number;
       } else if (_isOneBox && _typedKind == DestinationKind.bankAccount) {
@@ -876,7 +921,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
       final digits = text.replaceAll(RegExp(r'[\s\-]'), '');
       return isBkAccountNumber(digits) ? digits : null;
     }
-    if (_isMerchant) {
+    if (_isMerchant || _isTax) {
       final digits = text.replaceAll(RegExp(r'[\s\-]'), '');
       final isCode =
           RegExp(r'^\d+$').hasMatch(digits) &&
@@ -1063,6 +1108,13 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
     if (id == _sourceId) return;
     final wasBk = _isBk;
     _sourceId = id;
+    // Only MTN MoMo pays a tax, so another wallet starts on Merchant.
+    if (_isTax && !_canPayTax) {
+      _isTax = false;
+      _number = '';
+      _recipientError = null;
+      _target = _Target.number;
+    }
     if (wasBk == _isBk) {
       // From MoMo to Airtel Money, the same number may need the other channel.
       final phone = _isPaying ? null : normalizeRwandaPhone(_number);
@@ -1084,6 +1136,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
     _unlockAmount();
     _isPaying = false;
     _isAirtime = false;
+    _isTax = false;
     _channel = SendChannel.momo;
     _target = _Target.number;
   }
@@ -1219,6 +1272,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
       beneficiaryId: beneficiary?.id,
       recipientName: _isAirtime
           ? 'Airtime'
+          : _isTax
+          ? 'Rwanda Revenue'
           : beneficiary?.displayName ?? _contactName,
       destinationProvider:
           beneficiary?.provider ?? (_isBk ? bkPaymentProvider : null),
@@ -1309,6 +1364,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen>
     _isPaying = false;
     _isAirtime = false;
     _isAirtimeForSelf = true;
+    _isTax = false;
     _requestedAmount = null;
   }
 
@@ -1777,35 +1833,126 @@ class _ChannelChoice extends StatelessWidget {
   );
 }
 
-/// What can be paid. A merchant is the only option so far, so it's half the
-/// width, as it will be with another beside it.
+/// What can be paid: a merchant, airtime, or a tax when the account paying
+/// can pay one. Each shows its icon above its name, so three fit a phone.
 class _PayChoice extends StatelessWidget {
-  const _PayChoice({required this.isAirtime, required this.onChanged});
+  const _PayChoice({
+    required this.isAirtime,
+    required this.isTax,
+    required this.onChanged,
+    this.onTax,
+  });
 
   final bool isAirtime;
+  final bool isTax;
   final ValueChanged<bool> onChanged;
 
+  /// Chooses a tax; null when the account paying can't pay one.
+  final VoidCallback? onTax;
+
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: _OptionCard(
-          label: 'Merchant',
-          icon: Icons.storefront_outlined,
-          isSelected: !isAirtime,
-          onTap: () => onChanged(false),
+  Widget build(BuildContext context) {
+    const gap = SizedBox(width: TungaSpacing.base);
+    return Row(
+      children: [
+        Expanded(
+          child: _PayOption(
+            label: 'Merchant',
+            icon: Icons.storefront_outlined,
+            isSelected: !isAirtime && !isTax,
+            onTap: () => onChanged(false),
+          ),
+        ),
+        gap,
+        Expanded(
+          child: _PayOption(
+            label: 'Airtime',
+            icon: Icons.phone_android_outlined,
+            isSelected: isAirtime && !isTax,
+            onTap: () => onChanged(true),
+          ),
+        ),
+        if (onTax != null) ...[
+          gap,
+          Expanded(
+            child: _PayOption(
+              label: 'Tax (RRA)',
+              icon: Icons.receipt_long_outlined,
+              isSelected: isTax,
+              onTap: onTax!,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// One of the things Pay can pay, its icon above its name.
+class _PayOption extends StatelessWidget {
+  const _PayOption({
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: isSelected,
+    label: label,
+    excludeSemantics: true,
+    child: Material(
+      color: TungaColors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(TungaSpacing.smallRadius),
+        side: BorderSide(
+          color: isSelected ? TungaColors.primary : TungaColors.border,
+          width: isSelected ? 1.5 : 1,
         ),
       ),
-      const SizedBox(width: TungaSpacing.base),
-      Expanded(
-        child: _OptionCard(
-          label: 'Airtime',
-          icon: Icons.phone_android_outlined,
-          isSelected: isAirtime,
-          onTap: () => onChanged(true),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: TungaSpacing.tapTarget),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 20,
+                  color: isSelected
+                      ? TungaColors.primary
+                      : TungaColors.secondaryText,
+                ),
+                const SizedBox(height: 4),
+                // Shrinks rather than wrapping at large text.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TungaText.body.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
-    ],
+    ),
   );
 }
 
@@ -1975,6 +2122,7 @@ class _RecipientRow extends StatelessWidget {
     this.onScan,
     this.isReadOnly = false,
     this.isBankAccount = false,
+    this.isTax = false,
     this.isOneBox = false,
     this.oneBoxKind,
     this.route,
@@ -1995,6 +2143,10 @@ class _RecipientRow extends StatelessWidget {
 
   /// Whether this is a Bank of Kigali account number.
   final bool isBankAccount;
+
+  /// Whether this is an RRA Doc ID, which is never saved, so there's no one
+  /// to choose.
+  final bool isTax;
   final String number;
   final bool isActive;
   final VoidCallback onTapBody;
@@ -2053,9 +2205,11 @@ class _RecipientRow extends StatelessWidget {
                             : personColorsOf(saved.displayName).background,
                         child: saved == null
                             ? Icon(
-                                isBankAccount ||
-                                        oneBoxKind ==
-                                            DestinationKind.bankAccount
+                                isTax
+                                    ? Icons.receipt_long_outlined
+                                    : isBankAccount ||
+                                          oneBoxKind ==
+                                              DestinationKind.bankAccount
                                     ? Icons.account_balance_outlined
                                     : isPaying ||
                                           oneBoxKind ==
@@ -2082,7 +2236,9 @@ class _RecipientRow extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _RowLabel(
-                              isBankAccount
+                              isTax
+                                  ? 'RRA Doc ID'
+                                  : isBankAccount
                                   ? 'To BK account'
                                   : isPaying
                                   ? 'Merchant code'
@@ -2111,7 +2267,9 @@ class _RecipientRow extends StatelessWidget {
                                 child: Text(
                                   maxLines: 1,
                                   number.isEmpty
-                                      ? isBankAccount
+                                      ? isTax
+                                            ? 'Enter Doc ID'
+                                            : isBankAccount
                                             ? 'Account number'
                                             : isPaying
                                             ? 'Enter code'
@@ -2140,7 +2298,7 @@ class _RecipientRow extends StatelessWidget {
             ),
           ),
         ),
-        if (isReadOnly)
+        if (isReadOnly || isTax)
           const SizedBox.shrink()
         else if (saved == null) ...[
           if (onContacts != null)

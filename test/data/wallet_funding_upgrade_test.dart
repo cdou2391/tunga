@@ -156,12 +156,14 @@ void main() {
         validFunding,
       );
       // Version 31 adds the built-in Money lent and Loan repaid to you, and
-      // version 35 Electricity and Water, renaming Utilities.
+      // version 35 Electricity and Water, renaming Utilities, and version 41
+      // Taxes.
       const addedSince = {
         'category_account:loan_lent',
         'category_account:loan_collected',
         'category_account:electricity',
         'category_account:water',
+        'category_account:taxes',
       };
       for (final entry in before.entries) {
         expect(

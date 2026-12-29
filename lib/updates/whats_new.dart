@@ -28,22 +28,15 @@ class WhatsNew {
 
 /// Shown once after updating to the release that brought it.
 const WhatsNew currentWhatsNew = WhatsNew(
-  id: '0.91.0',
+  id: '0.91.9',
   items: [
     WhatsNewItem(
-      icon: Icons.account_balance_outlined,
-      title: 'I&M Bank texts',
+      icon: Icons.receipt_long_outlined,
+      title: 'Pay your taxes to RRA',
       howTo:
-          'In Profile, open Read messages and turn on I&M Bank. Add your I&M '
-          'account with the last 4 digits of its number, and tunga keeps its '
-          'balance from I&M’s texts.',
-    ),
-    WhatsNewItem(
-      icon: Icons.swap_horiz,
-      title: 'Moves between your accounts',
-      howTo:
-          'Money you send by eKash between your MoMo, BK and I&M accounts now '
-          'shows as one transfer, not as spending, once both texts arrive.',
+          'In Pay, choose Tax (RRA), then enter your Doc ID and the amount. '
+          'tunga dials MoMo for you and files the payment under Taxes, with '
+          'the amount and fee from MTN’s text.',
     ),
   ],
 );

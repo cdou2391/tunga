@@ -130,7 +130,10 @@ class BeneficiaryBook {
     final kind = wire == null
         ? typedDestinationKind(paid)
         : DestinationKind.fromWire(wire);
-    if (kind == null || kind == DestinationKind.airtime || isSaved(paid)) {
+    if (kind == null ||
+        kind == DestinationKind.airtime ||
+        kind == DestinationKind.tax ||
+        isSaved(paid)) {
       return null;
     }
     final identifier = kind == DestinationKind.phone
@@ -657,7 +660,10 @@ class BeneficiaryBook {
   }
 
   String _requireDestination(DestinationKind kind, String identifier) {
-    final destination = normalizeDestination(kind, identifier);
+    // A Doc ID is for one declaration, so it's never saved.
+    final destination = kind == DestinationKind.tax
+        ? null
+        : normalizeDestination(kind, identifier);
     if (destination == null) {
       throw BeneficiaryException(
         BeneficiaryErrorCode.invalidDestination,

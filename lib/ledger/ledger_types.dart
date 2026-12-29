@@ -277,9 +277,13 @@ class ActivityItem {
     this.conversion,
     this.needsReview = false,
     this.messageSender,
+    this.isTax = false,
   });
 
   final String id;
+
+  /// A tax paid through tunga, whose [counterpartyIdentifier] is RRA's Doc ID.
+  final bool isTax;
 
   /// The sender ID of the provider's message that recorded or confirmed it,
   /// such as M-Money or BKeBANK, when tunga knows.

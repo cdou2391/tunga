@@ -225,7 +225,8 @@ class _PaymentReviewScreenState extends State<PaymentReviewScreen> {
           ),
           children: [
             Text(switch (request.destinationKind) {
-              DestinationKind.merchantCode => 'YOU\'RE PAYING',
+              DestinationKind.merchantCode ||
+              DestinationKind.tax => 'YOU\'RE PAYING',
               DestinationKind.airtime => 'YOU\'RE BUYING',
               _ => 'YOU\'RE SENDING',
             }, style: TungaText.overline),
@@ -394,7 +395,9 @@ class _Route extends StatelessWidget {
             children: [
               SizedBox.square(
                 dimension: _avatar,
-                child: name == null
+                child: kind == DestinationKind.tax
+                    ? RowIcon(icon: Icons.receipt_long_outlined, size: _avatar)
+                    : name == null
                     ? RowIcon(
                         icon: kind == DestinationKind.merchantCode
                             ? Icons.storefront_outlined
@@ -411,7 +414,9 @@ class _Route extends StatelessWidget {
                     Text('TO', style: TungaText.overline),
                     Text(name ?? destination, style: nameStyle),
                     Text(
-                      name == null
+                      kind == DestinationKind.tax
+                          ? 'Tax · Doc ID $destination'
+                          : name == null
                           ? destinationProvider
                           : '$destinationProvider · $destination',
                       style: TungaText.bodySmall,

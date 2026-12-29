@@ -171,6 +171,7 @@ class RailMessage {
     this.destinationBank,
     this.recipientName,
     this.isAirtime = false,
+    this.isTax = false,
     this.providerReference,
     this.feeMinor,
     this.sourceIdentifier,
@@ -190,6 +191,10 @@ class RailMessage {
 
   /// Whether it's about buying airtime. It doesn't say for which number.
   final bool isAirtime;
+
+  /// Whether it's about paying Rwanda Revenue. RRA decides the amount, so it
+  /// may not be the one typed.
+  final bool isTax;
   final DateTime occurredAt;
   final String? providerReference;
 
@@ -353,6 +358,9 @@ abstract class PaymentRail {
 
   /// What the person is told about paying this way.
   RailWords get words => const RailWords();
+
+  /// What the person is told about paying [kind] this way.
+  RailWords wordsFor(DestinationKind kind) => words;
 
   /// Why an attempt certainly didn't start, from the [SendResult.details] this
   /// rail kept with it, or null to say what [words] say.

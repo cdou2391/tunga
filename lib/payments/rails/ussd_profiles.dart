@@ -19,6 +19,7 @@ class UssdProfile {
     this.merchantTemplate,
     this.airtimeForSelfTemplate,
     this.airtimeForOtherTemplate,
+    this.taxTemplate,
     required this.sameProviderFees,
     required this.otherProviderFees,
   });
@@ -41,6 +42,10 @@ class UssdProfile {
 
   /// The code for airtime for another number, or null if it isn't known.
   final String? airtimeForOtherTemplate;
+
+  /// The code for paying Rwanda Revenue by a Doc ID, with `{number}`, or null
+  /// if it isn't known. The amount isn't in it: RRA's is shown before the PIN.
+  final String? taxTemplate;
 
   /// The fees for a number on this provider, smallest band first.
   final List<UssdFeeBand> sameProviderFees;
@@ -67,6 +72,11 @@ class UssdProfile {
           ?.replaceFirst('{number}', '0${identifier.substring(3)}')
           .replaceFirst('{amount}', '$amount');
     }
+    if (kind == DestinationKind.tax) {
+      return taxTemplate != null && RegExp(r'^\d+$').hasMatch(identifier)
+          ? taxTemplate!.replaceFirst('{number}', identifier)
+          : null;
+    }
     if (kind != DestinationKind.phone) {
       final template = kind == DestinationKind.bankAccount
           ? otherProviderTemplate
@@ -89,13 +99,15 @@ class UssdProfile {
 
   /// What the provider charges the sender for [amount] whole units, or null if
   /// this profile can't say, as above the largest band. Paying a merchant and
-  /// buying airtime are free.
+  /// buying airtime are free. MTN's fee for a tax isn't known yet: its text
+  /// says it.
   int? feeFor({
     required DestinationKind kind,
     required String identifier,
     required int amount,
   }) {
-    if (codeFor(kind: kind, identifier: identifier, amount: amount) == null) {
+    if (kind == DestinationKind.tax ||
+        codeFor(kind: kind, identifier: identifier, amount: amount) == null) {
       return null;
     }
     if (kind == DestinationKind.merchantCode ||
@@ -123,6 +135,9 @@ const UssdProfile mtnMoMoProfile = UssdProfile(
   merchantTemplate: '*182*8*1*{number}*{amount}#',
   airtimeForSelfTemplate: '*182*2*1*1*1*{amount}#',
   airtimeForOtherTemplate: '*182*2*1*1*2*{amount}*{number}#',
+  // Confirmed by the person who uses it on 29 December 2026: MTN asks for the
+  // PIN, shows RRA's amount, then asks for the PIN again to pay.
+  taxTemplate: '*182*3*6*{number}#',
   // MTN's published sending fees, as given by the person who uses them on
   // 5 November 2026. The sender pays them. A payment keeps the fee it was
   // confirmed with, so changing these never rewrites an earlier payment.

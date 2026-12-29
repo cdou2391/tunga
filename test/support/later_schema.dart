@@ -21,17 +21,20 @@ const Map<String, Set<String>> columnsAddedLater = {
 const Map<String, Set<String>> rowsAddedLater = {
   // Version 31: Money lent and Loan repaid to you.
   // Version 35: Electricity and Water.
+  // Version 41: Taxes.
   'ledger_accounts': {
     'category_account:loan_lent',
     'category_account:loan_collected',
     'category_account:electricity',
     'category_account:water',
+    'category_account:taxes',
   },
   'categories': {
     'category:loan_lent',
     'category:loan_collected',
     'category:electricity',
     'category:water',
+    'category:taxes',
   },
 };
 

@@ -453,7 +453,7 @@ mixin _DestinationEditing<T extends StatefulWidget> on State<T> {
                   'Enter the account number, using digits only.',
                 DestinationKind.merchantCode =>
                   'Enter the code, using digits only.',
-                DestinationKind.airtime => null,
+                DestinationKind.airtime || DestinationKind.tax => null,
               }
             : null,
       ),

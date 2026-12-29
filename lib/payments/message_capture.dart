@@ -228,6 +228,8 @@ class MessageCapture {
           ? _category(airtimeCategoryId)
           : movement.isUtility
           ? _utilityCategory(movement)
+          : movement.isTax
+          ? _taxesCategory()
           : null,
       description: movement.description,
       // A message can be faked, so the person says whether it's theirs.
@@ -425,6 +427,12 @@ class MessageCapture {
     );
     return _category(id) ?? _category(utilitiesCategoryId);
   }
+
+  String? _taxesCategory() => _ledger
+      .categories(LedgerAccountKind.expense)
+      .where((category) => isTaxesCategory(category.id, category.name))
+      .firstOrNull
+      ?.id;
 
   String? _category(String id) => _ledger
       .categories(LedgerAccountKind.expense)

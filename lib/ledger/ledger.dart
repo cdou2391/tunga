@@ -611,6 +611,8 @@ class Ledger {
               LIMIT 1),
               CASE WHEN t.origin = 'IMPORTED' AND substr(t.idempotency_key, 1, 8) = 'message:'
                    THEN NULLIF(substr(t.idempotency_key, 9), '') END) AS provider_reference,
+             (SELECT pi.destination_kind FROM payment_intents pi
+              WHERE pi.id = t.payment_intent_id) AS destination_kind,
              cv.original_amount_minor AS cv_original_minor,
              cv.original_currency AS cv_original_currency,
              cv.settled_amount_minor AS cv_settled_minor,
@@ -976,6 +978,7 @@ class Ledger {
       conversion: _conversionFrom(row),
       needsReview: row['needs_review'] == 1,
       messageSender: _messageSender(row),
+      isTax: row['destination_kind'] == 'TAX',
     );
   }
 
@@ -1827,6 +1830,54 @@ class Ledger {
       entries: [
         _NewEntry(accountId, -delta, currency, isFee: true),
         _NewEntry(_fees, delta, currency, isFee: true),
+      ],
+    );
+  });
+
+  /// Reconciles a posted payment's amount to what a message says was paid,
+  /// as for a tax, whose amount Rwanda Revenue decides. The original stays
+  /// sealed; a linked payment of the difference, on the same side, records it
+  /// once.
+  void reconcileInitiatedPaymentAmount({
+    required String intentId,
+    required int amountMinor,
+    required DateTime occurredAt,
+  }) => _inTransaction(() {
+    _requirePositive(amountMinor);
+    final key = 'intent-amount:$intentId';
+    if (_existing(key) != null) return;
+    final accountId =
+        _db.select(
+              'SELECT source_account_id FROM payment_intents WHERE id = ?',
+              [intentId],
+            ).single['source_account_id']
+            as String;
+    final original =
+        _db.select('SELECT id FROM transactions WHERE payment_intent_id = ?', [
+              intentId,
+            ]).single['id']
+            as String;
+    final principal = _entriesOf(original).where((entry) => !entry.isFee);
+    final paid = principal
+        .where((entry) => entry.ledgerAccountId == accountId)
+        .fold(0, (sum, entry) => sum - entry.amountMinor);
+    final otherSide = principal
+        .firstWhere((entry) => entry.ledgerAccountId != accountId)
+        .ledgerAccountId;
+    final delta = amountMinor - paid;
+    if (delta == 0) return;
+    final currency = _trackedRow(accountId)['currency'] as String;
+    _post(
+      type: TransactionType.payment,
+      occurredAt: occurredAt,
+      description: 'Payment amount correction',
+      relatedTransactionId: original,
+      idempotencyKey: key,
+      origin: TransactionOrigin.imported,
+      evidence: TransactionEvidence.confirmedByMessage,
+      entries: [
+        _NewEntry(accountId, -delta, currency),
+        _NewEntry(otherSide, delta, currency),
       ],
     );
   });

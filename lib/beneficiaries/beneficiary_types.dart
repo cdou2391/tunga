@@ -18,7 +18,11 @@ enum DestinationKind {
   merchantCode('MERCHANT_CODE', 'Merchant code'),
 
   /// Buying airtime. It's only for a payment, and never saved on a beneficiary.
-  airtime('AIRTIME', 'Airtime');
+  airtime('AIRTIME', 'Airtime'),
+
+  /// Paying Rwanda Revenue a tax by its Doc ID. Only for a payment, and never
+  /// saved on a beneficiary, as each declaration has its own.
+  tax('TAX', 'Tax');
 
   const DestinationKind(this.wire, this.label);
 
@@ -46,7 +50,9 @@ String displayPaymentDestination(DestinationKind kind, String identifier) =>
         'Your number',
       DestinationKind.phone ||
       DestinationKind.airtime => formatDestination(identifier),
-      DestinationKind.bankAccount || DestinationKind.merchantCode => identifier,
+      DestinationKind.bankAccount ||
+      DestinationKind.merchantCode ||
+      DestinationKind.tax => identifier,
     };
 
 enum BeneficiaryErrorCode {
@@ -205,7 +211,7 @@ String? providerForPhone(String normalizedPhone) {
 String? normalizeDestination(DestinationKind kind, String input) =>
     switch (kind) {
       DestinationKind.phone => normalizeRwandaPhone(input),
-      DestinationKind.merchantCode =>
+      DestinationKind.merchantCode || DestinationKind.tax =>
         RegExp(r'^\d+$').hasMatch(input.trim()) ? input.trim() : null,
       DestinationKind.bankAccount => _normalizeBankAccount(input),
       DestinationKind.airtime =>

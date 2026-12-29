@@ -63,6 +63,9 @@ final RegExp _paidBill = RegExp(
   r'Fee\s*([\d,]+)\s*RWF',
 );
 
+/// Rwanda Revenue, as MTN's text and banks name it.
+final RegExp _rra = RegExp(r'\b(?:Rwanda Revenue|RRA)\b', caseSensitive: false);
+
 /// Water and electricity, whoever bills for them.
 final RegExp _utility = RegExp(
   r'\b(?:WASAC|EUCL|REG|Cash ?Power|electricity|water)\b',
@@ -272,7 +275,11 @@ class MoneyMovement {
     this.isLoanRepayment = false,
     this.linkedReference,
     this.isMerchant = false,
+    this.isTax = false,
   });
+
+  /// Whether it paid Rwanda Revenue.
+  final bool isTax;
 
   /// Whether it paid a merchant, whose code is [counterpartyNumber]. The code
   /// is never one of the person's own accounts.
@@ -314,6 +321,7 @@ class MoneyMovement {
     isLoanRepayment: isLoanRepayment,
     linkedReference: linkedReference,
     isMerchant: isMerchant,
+    isTax: isTax,
   );
 
   /// The same transfer seen from the account it reached: money in, with no
@@ -579,6 +587,7 @@ MoneyMovement? _movementFromBankSent(String message) {
     description: billPaid,
     isBill: billPaid != null,
     isUtility: billPaid != null && _utility.hasMatch(billPaid),
+    isTax: billPaid != null && _rra.hasMatch(billPaid),
   );
 }
 
@@ -701,6 +710,7 @@ MoneyMovement? _movementFromBill(String message) {
     reference: 'mtn-${match.group(1)}',
     counterpartyName: payee,
     isUtility: _utility.hasMatch(payee),
+    isTax: _rra.hasMatch(payee),
   );
 }
 
@@ -756,7 +766,30 @@ RailMessage? readMtnMessage(String message) =>
     _readSentToBank(message) ??
     _readPaidMerchant(message) ??
     _readBoughtAirtime(message) ??
+    _readPaidTax(message) ??
     _readReachedOwnBank(message);
+
+/// MTN's text after paying Rwanda Revenue by a Doc ID, which it doesn't give.
+RailMessage? _readPaidTax(String message) {
+  message = message.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final match = _paidBill.firstMatch(message);
+  if (match == null || !_rra.hasMatch(match.group(3)!)) return null;
+  final amount = _wholeFrancs(match.group(2)!);
+  final fee = _wholeFrancs(match.group(6)!);
+  final occurredAt = DateTime.tryParse(
+    '${match.group(4)}T${match.group(5)}+02:00',
+  );
+  if (amount == null || fee == null || occurredAt == null) return null;
+  return RailMessage(
+    state: ProviderState.completed,
+    amountMinor: amount,
+    isTax: true,
+    recipientName: match.group(3)!.trim(),
+    occurredAt: occurredAt,
+    feeMinor: fee,
+    providerReference: 'mtn-${match.group(1)}',
+  );
+}
 
 RailMessage? _readBoughtAirtime(String message) {
   final match = _boughtAirtime.firstMatch(message);

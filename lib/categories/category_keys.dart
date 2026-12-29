@@ -26,12 +26,19 @@ const categoryIconKeys = {
   'bills',
   'software',
   'loan',
+  'taxes',
 };
 
 const airtimeCategoryId = 'category:airtime';
 const utilitiesCategoryId = 'category:utilities';
 const electricityCategoryId = 'category:electricity';
 const waterCategoryId = 'category:water';
+const taxesCategoryId = 'category:taxes';
+
+/// Whether a category is the one taxes go in: the built-in one, or the
+/// person's own by that name, which it isn't added beside.
+bool isTaxesCategory(String id, String name) =>
+    id == taxesCategoryId || name.trim().toLowerCase() == 'taxes';
 
 final RegExp _electricity = RegExp(
   r'\b(?:EUCL|REG|Cash ?Power|electricity)\b',
@@ -70,6 +77,7 @@ String defaultCategoryIconKey(String? id) => switch (id) {
   'category:fees' ||
   'category:subscriptions' ||
   'category:bills' ||
+  'category:taxes' ||
   'category:software' => id!.substring('category:'.length),
   'category:loan_repayment' ||
   'category:loan_received' ||

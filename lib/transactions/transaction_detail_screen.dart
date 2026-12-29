@@ -528,8 +528,10 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                       ),
                     if (item.counterpartyIdentifier != null)
                       _ReceiptDetailRow(
-                        label: 'Destination',
-                        value: formatDestination(item.counterpartyIdentifier!),
+                        label: item.isTax ? 'RRA Doc ID' : 'Destination',
+                        value: item.isTax
+                            ? item.counterpartyIdentifier!
+                            : formatDestination(item.counterpartyIdentifier!),
                       ),
                     if (description.isNotEmpty &&
                         description != title &&

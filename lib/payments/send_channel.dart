@@ -34,7 +34,9 @@ enum SendChannel {
     String? from,
   }) => switch (kind) {
     DestinationKind.bankAccount => ekash,
-    DestinationKind.merchantCode || DestinationKind.airtime => null,
+    DestinationKind.merchantCode ||
+    DestinationKind.airtime ||
+    DestinationKind.tax => null,
     DestinationKind.phone => switch (providerForPhone(identifier)) {
       null => null,
       final provider when provider == (from ?? 'MTN MoMo') => momo,

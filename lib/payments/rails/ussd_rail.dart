@@ -151,6 +151,16 @@ class UssdRail extends PaymentRail {
     amount: request.amountMinor,
   );
 
+  /// MTN asks for the PIN twice for a tax, showing RRA's amount between.
+  @override
+  RailWords wordsFor(DestinationKind kind) => kind == DestinationKind.tax
+      ? const RailWords(
+          finish:
+              'Enter your PIN, check the amount matches, then enter your PIN '
+              'again to pay.',
+        )
+      : words;
+
   @override
   RailMessage? readMessage(String message) =>
       readMtnMessage(message) ??
@@ -164,6 +174,7 @@ class UssdRail extends PaymentRail {
       intent.destinationKind == DestinationKind.bankAccount ||
       intent.destinationKind == DestinationKind.merchantCode ||
       intent.destinationKind == DestinationKind.airtime ||
+      intent.destinationKind == DestinationKind.tax ||
       SendChannel.of(
             intent.destinationKind,
             intent.destinationIdentifier,
