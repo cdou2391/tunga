@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 
 import '../backup/backup.dart' as backup;
 import '../beneficiaries/beneficiary_book.dart';
+import '../beneficiaries/beneficiary_matching.dart';
 import '../budgets/budget_book.dart';
 import '../categories/category_habits.dart';
 import '../discovery/discovery_book.dart';
@@ -464,6 +465,7 @@ class Ledger {
     String? correctsTransactionId,
     String? accountId,
     String? beneficiaryId,
+    Payee? payee,
     String? categoryId,
     Set<String>? categoryIds,
     Set<TransactionType>? types,
@@ -517,6 +519,21 @@ class Ledger {
     if (beneficiaryId != null) {
       conditions.add('t.beneficiary_id = ?');
       parameters.add(beneficiaryId);
+    }
+    if (payee != null) {
+      _payeeFunctions;
+      // A number decides it. Without one, the name does.
+      conditions.add(
+        payee.numberKey == null
+            ? 'recipient_name_key(t.counterparty_name) = ?'
+            : '''
+        (recipient_number_key(t.counterparty_identifier) = ?
+         OR (recipient_number_key(t.counterparty_identifier) IS NULL
+             AND recipient_name_key(t.counterparty_name) = ?))
+      ''',
+      );
+      parameters.addAll([?payee.numberKey, payee.nameKey]);
+      conditions.add("t.type IN ('INCOME', 'EXPENSE', 'PAYMENT', 'REFUND')");
     }
     // [categoryId] and [categoryIds] together mean any of them.
     final inCategories = {?categoryId, ...?categoryIds};
@@ -979,8 +996,25 @@ class Ledger {
       needsReview: row['needs_review'] == 1,
       messageSender: _messageSender(row),
       isTax: row['destination_kind'] == 'TAX',
+      beneficiaryId: row['beneficiary_id'] as String?,
     );
   }
+
+  /// Lets SQL compare numbers and names the way beneficiaries are matched.
+  late final bool _payeeFunctions = () {
+    for (final (name, key) in [
+      ('recipient_number_key', recipientNumberKey),
+      ('recipient_name_key', recipientNameKey),
+    ]) {
+      _db.createFunction(
+        functionName: name,
+        argumentCount: const AllowedArgumentCount(1),
+        deterministic: true,
+        function: (arguments) => key(arguments[0] as String?),
+      );
+    }
+    return true;
+  }();
 
   /// Who sent the message behind a transaction: the kind of message that
   /// recorded it, or, for a payment tunga started, the provider that confirmed

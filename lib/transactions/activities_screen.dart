@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../widgets/motion.dart';
 import '../accounts/account_labels.dart';
 import '../accounts/account_period.dart';
+import '../beneficiaries/beneficiary_matching.dart';
 import '../beneficiaries/beneficiary_types.dart';
 import '../insights/money_figures.dart';
 import '../ledger/currency.dart';
@@ -68,6 +69,7 @@ class ActivitiesScreen extends StatefulWidget {
     this.payments,
     this.accountId,
     this.beneficiaryId,
+    this.payee,
     this.categoryId,
     this.categoryIds,
     this.initialMonth,
@@ -89,6 +91,9 @@ class ActivitiesScreen extends StatefulWidget {
 
   /// The beneficiary to show only payments to.
   final String? beneficiaryId;
+
+  /// Who to show only transactions with, when they aren't a beneficiary.
+  final Payee? payee;
 
   /// The category to show only transactions in.
   final String? categoryId;
@@ -254,6 +259,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     return widget.ledger.activities(
       accountId: _accountId,
       beneficiaryId: widget.beneficiaryId,
+      payee: widget.payee,
       categoryId: widget.categoryId,
       categoryIds: widget.categoryIds,
       types: _showsFees ? null : _typeFilters[_typeFilter],
@@ -282,6 +288,13 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     if (widget.beneficiaryId != null &&
         payment.beneficiaryId != widget.beneficiaryId) {
       return false;
+    }
+    if (widget.payee case final payee?) {
+      final number = recipientNumberKey(payment.destinationIdentifier);
+      final matches = payee.numberKey != null && number != null
+          ? number == payee.numberKey
+          : recipientNameKey(payment.recipientName) == payee.nameKey;
+      if (!matches) return false;
     }
     return term.isEmpty ||
         (payment.recipientName ?? '').toLowerCase().contains(term) ||
@@ -320,6 +333,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       widget.ledger.activities(
         accountId: _accountId,
         beneficiaryId: widget.beneficiaryId,
+        payee: widget.payee,
         categoryId: widget.categoryId,
         categoryIds: widget.categoryIds,
         // The whole week or month shown, even when one of its days is chosen.
@@ -344,6 +358,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
             widget.ledger.activities(
               accountId: _accountId,
               beneficiaryId: widget.beneficiaryId,
+              payee: widget.payee,
               categoryId: widget.categoryId,
               categoryIds: widget.categoryIds,
               from: DateTime(now.year, now.month, now.day - ago),

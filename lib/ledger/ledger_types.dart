@@ -1,3 +1,4 @@
+import '../beneficiaries/beneficiary_matching.dart';
 import '../fx/exchange_rate.dart';
 
 /// The kinds of account the ledger can post to.
@@ -253,6 +254,27 @@ class ActivityLine {
   final bool isFee;
 }
 
+/// Who a transaction was with, when they aren't a saved beneficiary: their
+/// number, or without one their name, keyed as beneficiaries are matched.
+class Payee {
+  const Payee({this.numberKey, this.nameKey});
+
+  /// Who [item] was with, or null when its text named no one.
+  ///
+  /// A tax is with RRA whatever its Doc ID, so it goes by name.
+  static Payee? of(ActivityItem item) {
+    final number = item.isTax
+        ? null
+        : recipientNumberKey(item.counterpartyIdentifier);
+    final name = recipientNameKey(item.counterpartyName);
+    if (number == null && name == null) return null;
+    return Payee(numberKey: number, nameKey: name);
+  }
+
+  final String? numberKey;
+  final String? nameKey;
+}
+
 /// A posted transaction as the screens show it.
 class ActivityItem {
   const ActivityItem({
@@ -278,9 +300,13 @@ class ActivityItem {
     this.needsReview = false,
     this.messageSender,
     this.isTax = false,
+    this.beneficiaryId,
   });
 
   final String id;
+
+  /// The saved beneficiary it was with, if it's linked to one.
+  final String? beneficiaryId;
 
   /// A tax paid through tunga, whose [counterpartyIdentifier] is RRA's Doc ID.
   final bool isTax;

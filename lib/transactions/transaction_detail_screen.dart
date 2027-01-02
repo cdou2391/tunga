@@ -15,6 +15,7 @@ import '../loans/loans_screen.dart' show LoanFormScreen, LoanSplitDialog;
 import '../planned/planned_labels.dart';
 import '../theme/tunga_theme.dart';
 import '../widgets/form_helpers.dart';
+import 'activities_screen.dart';
 import 'activity_labels.dart';
 import 'activity_tile.dart';
 
@@ -104,6 +105,29 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   }
 
   void _reload() => setState(_load);
+
+  /// Every payment with whoever this one was with: their beneficiary's, if
+  /// they're saved, or else those to the same number or name.
+  Future<void> _openPayee() async {
+    final item = _item;
+    final beneficiaryId = item.beneficiaryId;
+    final payee = beneficiaryId == null ? Payee.of(item) : null;
+    if (beneficiaryId == null && payee == null) return;
+    final name =
+        item.counterpartyName ??
+        formatDestination(item.counterpartyIdentifier!);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ActivitiesScreen(
+          ledger: widget.ledger,
+          beneficiaryId: beneficiaryId,
+          payee: payee,
+          title: 'Paid to $name',
+        ),
+      ),
+    );
+    if (mounted) _reload();
+  }
 
   void _confirmMine() {
     widget.ledger.confirmFromMessage(_item.id);
@@ -525,6 +549,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                       _ReceiptDetailRow(
                         label: 'Paid to',
                         value: item.counterpartyName!,
+                        onTap: _openPayee,
                       ),
                     if (item.counterpartyIdentifier != null)
                       _ReceiptDetailRow(
@@ -532,6 +557,10 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                         value: item.isTax
                             ? item.counterpartyIdentifier!
                             : formatDestination(item.counterpartyIdentifier!),
+                        // Without a name, the number stands for who it was.
+                        onTap: item.counterpartyName == null
+                            ? _openPayee
+                            : null,
                       ),
                     if (description.isNotEmpty &&
                         description != title &&
@@ -769,10 +798,14 @@ class _ReceiptDetailRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.isCode = false,
+    this.onTap,
   });
 
   final String label;
   final String value;
+
+  /// Opens what the value is about, shown as a link.
+  final VoidCallback? onTap;
 
   /// References read better in tabular figures, a little smaller.
   final bool isCode;
@@ -782,9 +815,12 @@ class _ReceiptDetailRow extends StatelessWidget {
     final labelText = Text(label, style: TungaText.bodySmall);
     final valueStyle = isCode
         ? TungaText.figure.copyWith(fontSize: 13, color: TungaColors.softText)
-        : TungaText.body.copyWith(fontWeight: FontWeight.w500);
+        : TungaText.body.copyWith(
+            fontWeight: FontWeight.w500,
+            color: onTap == null ? null : TungaColors.primary,
+          );
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: LayoutBuilder(
         builder: (context, constraints) => stacked
@@ -811,9 +847,21 @@ class _ReceiptDetailRow extends StatelessWidget {
                       style: valueStyle,
                     ),
                   ),
+                  if (onTap != null)
+                    Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: TungaColors.primary,
+                    ),
                 ],
               ),
       ),
+    );
+    if (onTap == null) return row;
+    return Semantics(
+      button: true,
+      hint: 'Shows every payment with them',
+      child: InkWell(onTap: onTap, child: row),
     );
   }
 }
